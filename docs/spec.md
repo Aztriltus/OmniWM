@@ -1,0 +1,172 @@
+# Spec
+
+What ZmniWM does, feature by feature. This is the target behaviour. Any implementation that behaves this way meets it. Each feature carries a status: **Built** (works today), **Changing** (works today, differently) or **Planned** (not built).
+
+## Product
+
+ZmniWM is a window tiler for one Mac used with one screen at a time: either the MacBook's own display or a single external display. Windows sit side by side on a horizontal strip that is wider than the screen and scrolls. A new window always lands next to the one in focus at a sensible width for the screen in use. The product is opinionated: it decides widths, rows, gaps and gestures itself and offers almost nothing to configure.
+
+It is judged on these outcomes:
+
+1. A new window lands where the user expects, at a width that suits the current screen, with no manual step.
+2. Switching between the external display and the MacBook screen gives back the arrangement last used on that screen.
+3. Every width the user can reach is a clean fraction of the screen: halves, thirds or quarters, as chosen for that screen.
+4. Reorganising many windows takes one gesture to zoom out and one drag per window, and the result is visible before the drop.
+5. A floating window is never lost behind tiled windows.
+6. Everything fits in about a dozen fixed shortcuts and five settings.
+
+## Scrolling columns
+
+Status: **Built**
+
+- Tiled windows form columns on one horizontal strip per screen. The strip scrolls so the focused column is always on screen.
+- A new window opens in a new column directly to the right of the focused column.
+- The user focuses a window by clicking it, by scrolling the strip to it, or by picking it in Overview. There are no keyboard shortcuts for moving focus.
+- The user can reorder columns.
+- The gap between windows is fixed.
+- Layout changes animate.
+- The user can undo and redo layout changes.
+
+## Rows and tabs within a column
+
+Status: **Built**, except automatic rows
+
+- A column can hold several windows stacked as rows. The user can move a window into the neighbouring column, out into its own column, or up and down within a column.
+- A column can instead show its windows as tabs, one visible at a time.
+- **Planned:** on a screen whose profile allows 2 rows, a new window goes under the focused window until that column has 2 windows. The next new window opens a new column to the right.
+
+## Widths
+
+Status: **Changing**
+
+- Each column has a width that is a share of the screen, not a pixel size.
+- The user can step a column through the current screen's widths, wider or narrower.
+- The user can toggle a column to full width and back, and toggle a window to fullscreen and back.
+- The user can drag a window's edge to resize its column. On release the column settles on the nearest of the current screen's widths.
+- Today: width steps are one list shared by all screens, a dragged width is kept in pixels, and a drag does not settle on a fraction.
+
+## Screen profiles
+
+Status: **Planned**
+
+The product recognises which kind of screen is in use. For each kind, the user decides two things:
+
+- **How the screen divides:** any combination of halves, thirds and quarters. Together they give the widths a column can take on that screen. Halves and thirds give 33 / 50 / 66 / 100; adding quarters gives 25 / 33 / 50 / 66 / 75 / 100. At least one must be chosen.
+- **Opening width:** which of those widths a new window opens at.
+
+| Profile | Recognised as | Divides into (default) | Widths | Opening width (default) | Rows |
+| --- | --- | --- | --- | --- | --- |
+| Laptop | The MacBook's own display | Halves, thirds | 33 / 50 / 66 / 100 | 100 | 1 |
+| Desktop | An external display of ordinary width | Halves, thirds | 33 / 50 / 66 / 100 | 50 | 1 |
+| Large | An external display with a very wide working area, such as a 4K screen at its smallest scaling | Halves, thirds | 33 / 50 / 66 / 100 | 33 | 2 |
+
+The user does not choose a profile. Rows cannot be changed.
+
+Cycling a column wider or narrower, dragging its edge, and opening a new window all use the same set of widths for the screen in use.
+
+## Remembering the arrangement per screen
+
+Status: **Planned**
+
+- Each screen keeps its own arrangement: column order, column widths, which windows share a column, tabs, and the desktop tile with the position of each floating window in it.
+- When the screen in use changes, every window that is still open returns to the place it had on that screen.
+- A window opened since that screen was last used is placed with that screen's defaults. A window closed since then is dropped.
+- The first time a screen is used, the arrangement is derived from the other screen's: column order is kept, widths become that profile's opening width, and columns are split into single rows when the profile allows only 1 row.
+- Arrangements are remembered while the product is running. They are not kept across quitting it.
+- Only one screen is tiled at a time. If two are active, the main one is tiled.
+
+## Overview
+
+Status: **Changing**
+
+Overview is the main way to reorganise windows, not a side feature.
+
+- A three-finger swipe up zooms out to show every window on the strip at once. The zoom follows the fingers continuously and can be reversed mid-swipe. A three-finger swipe down, or picking a window, zooms back in.
+- Windows stay sharp at every moment: at rest, during the zoom, and while being dragged. Their content is live.
+- Swiping sideways pans along the strip.
+- Dragging a window shows the outcome, not a marker. As the window is dragged, the other windows move to exactly where they would end up if it were dropped there, and the dragged window takes the size it would get. Dropping commits what is shown. Dragging back or cancelling returns everything to where it was.
+- A drag can: reorder columns, put a window into a column as a new row, pull a window out into its own column, and move a window into or out of the desktop tile.
+- Motion keeps up with the fingers at the screen's refresh rate, with no visible stutter when many windows are open.
+- The user can also type to filter windows by name and pick one to focus.
+
+Today: a window's picture is captured at its small on-screen size and refreshed about 5 times a second, so it looks soft during the zoom and whenever it is enlarged. A drag shows where the window would be inserted, not the resulting arrangement.
+
+## Mouse and trackpad
+
+Status: **Built**
+
+- Dragging a window by its title bar reorders columns live.
+- Dragging a window edge resizes its column (see Widths).
+- Double-clicking a title bar toggles full width.
+- A three-finger sideways swipe scrolls the strip and settles on a column.
+- Holding a modifier while turning the mouse wheel scrolls the strip.
+
+## Floating windows and the desktop tile
+
+Status: **Planned**
+
+- Floating windows live together in one tile on the strip, the desktop tile. Inside it the user moves and resizes each floating window freely.
+- The desktop tile behaves like any other column: it has a width from the same presets, can be resized by dragging, reordered and scrolled to. No tiled window ever covers it, so a floating window cannot end up behind tiled windows.
+- A floating window stays inside the desktop tile. When the tile is resized or the screen changes, its windows keep their relative positions and are pulled back inside if they would fall outside.
+- Focusing a floating window scrolls the strip to the desktop tile.
+- The desktop tile appears when the first window floats and disappears when the last one stops floating or closes.
+- The user can switch a window between floating and tiled, and list apps whose windows always float.
+- Dialogs, sheets and other short-lived windows that belong to another window are not put in the desktop tile. They stay over the window they belong to.
+- Known apps have a minimum tiled size so they are never squeezed below what they can draw.
+
+Today: floating windows sit anywhere on the screen, layered with the tiled windows, and can be hidden behind them. Bringing them forward takes a separate command.
+
+## Shortcuts
+
+Status: **Planned**
+
+- Every shortcut is one modifier combination plus a single key. The default combination is Control+Command. The user sets the combination once and all shortcuts follow it.
+- Shift plus an arrow moves the column or window in that direction.
+- There are about a dozen shortcuts and their keys are fixed. None of them moves focus.
+- Shortcuts can be paused and resumed.
+- Today: about 250 commands, 94 with default keys, on mixed modifiers.
+
+## Settings
+
+Status: **Planned**
+
+| Setting | Options | Default |
+| --- | --- | --- |
+| Start at login | on / off | off |
+| Shortcut modifier | any modifier combination | Control+Command |
+| How the screen divides, for each kind of screen | any of halves, thirds, quarters | halves and thirds |
+| Opening width, for each kind of screen | any of that screen's widths | Laptop 100, Desktop 50, Large 33 |
+| Apps that float | list of apps | empty |
+
+Everything else is decided by the product: gap size, animation, rows per screen, trackpad gestures, and shortcut keys.
+
+Today there are 221 settings across 19 pages.
+
+## Not in the product
+
+Removed on purpose. See the decision log before bringing any of these back.
+
+Workspaces of any kind · keyboard shortcuts for moving focus · more than one tiled screen at a time · the tree-splitting (BSP) layout · the desktop bar, island and widgets · command palette and app launcher · drop-down terminal · window switcher · clipboard history · hiding menu-bar icons · app colour theming · keep awake · scratchpads and window marks · keyboard modes · media keys · window borders · scripting, the command-line tool and outside control · automatic updates · settings for anything the product decides itself.
+
+Status: **Planned**. All of these still ship today.
+
+## Privacy and data
+
+- Needs Accessibility and Input Monitoring permission to move windows and read shortcuts. Overview needs Screen Recording permission to show windows.
+- Settings stay on the Mac. Nothing about windows or apps leaves it.
+- Target: no network use at all. Today the product still checks for updates once a day.
+
+## Quality bar
+
+- The project's own test suite passes after every stage of the strip-down.
+- A screen switch restores the arrangement with no window left off screen.
+- Overview keeps up with the screen's refresh rate while zooming and dragging. No measurement exists yet.
+- No baseline numbers yet. The first full test run on the fork has not been done.
+
+## Known issues
+
+- A column resized by dragging keeps its pixel width when the screen changes, so a column sized on the external display can be wider than the MacBook screen. Confirmed in code.
+- Width presets are shared by all screens, so a preset list chosen for the external display also applies on the MacBook. Confirmed in code.
+- Nothing is remembered per screen: after a screen switch the strip keeps its order but not the widths or rows last used there. Confirmed in code.
+- Overview looks soft and updates slowly. Reported by the owner; the capture size and the 5-per-second refresh are confirmed in code.
+- Floating windows can be hidden behind tiled windows. Reported by the owner; not reproduced.

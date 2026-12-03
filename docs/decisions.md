@@ -1,0 +1,190 @@
+# Decisions
+
+Why ZmniWM is the way it is. Each entry: the decision, the reason, and what was turned down. When a later decision covers the same thing, the older row is marked **Superseded YYYY-MM-DD** and kept. **The newest row on a topic wins.**
+
+Sources: Claude Code sessions from 2026-12-03 (the fork's first session). No earlier chat history exists for this project in Claude Code, Codex or Cursor. Upstream OmniWM history is in git, not here.
+
+Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner. They are listed again under Open questions.
+
+## Scope and goals
+
+**Where it stands:** A hard fork of OmniWM cut down to the scrolling-column tiler the owner uses. It is opinionated: the product decides, the user configures almost nothing. Tabbed columns stay and Overview becomes a first-class feature. Everything else optional goes.
+
+**Replaced:** none
+
+<details>
+<summary>6 decisions</summary>
+
+| Date | Decision | Why | Turned down |
+| --- | --- | --- | --- |
+| 2026-12-03 | **Hard fork. No more upstream merges.** | Owner: "Yes, hard fork". Deleting most of the code makes merging upstream impractical anyway. | Staying mergeable by hiding features behind settings instead of deleting them. |
+| 2026-12-03 | **Strip to the features the owner uses.** | Owner: "strip this open source project to just the features I use, make the keyboard shortcuts more UX friendly, and strip down the settings dramatically". | Keeping unused features switched off. |
+| 2026-12-03 | **Keep tabbed columns and Overview.** | Owner picked both when asked which extras they use. | Dropping them with the other extras. |
+| 2026-12-03 | **Drop the drop-down terminal and the command palette.** | Owner did not pick them. The terminal brings an embedded Ghostty build and a nix setup step; the palette brings most of the shell runtime and the launcher. | Keeping either. |
+| 2026-12-03 | **Opinionate instead of customising.** | Owner: "We should strip and opinionate rather than making it customisable". | Offering a setting wherever upstream had one. |
+| 2026-12-03 | **Build the new behaviour before deleting anything.** *(default)* | The new behaviour is small and useful at once; deletion is the risky part and is easier to check against a working app. | Stripping first, then building on the smaller codebase. |
+
+</details>
+
+## Workspaces
+
+**Where it stands:** No workspaces anywhere the user can see or reach. Internally one hidden workspace remains because the layout is keyed by it.
+
+**Replaced:** none
+
+<details>
+<summary>2 decisions</summary>
+
+| Date | Decision | Why | Turned down |
+| --- | --- | --- | --- |
+| 2026-12-03 | **Remove workspaces totally: no bar, no shortcuts, no settings.** | Owner: "The whole point is to just tile on a single screen or the other connected display. No workspace bar, no shortcuts around that so remove it totally". | Keeping workspaces but hiding the bar. |
+| 2026-12-03 | **Keep one hidden workspace internally; do not remove the type.** *(default)* | The workspace id is the primary key of layout, focus and restore state, referenced in about 420 source files and 260 test files. Removing it changes nothing the user can see. The settings already accept a single workspace. | Ripping the workspace type out of the code. |
+
+</details>
+
+## Screens
+
+**Where it stands:** One screen is tiled at a time. The product recognises Laptop, Desktop and Large screens and gives each two settings: how the screen divides (any of halves, thirds, quarters), and the width a new window opens at. Rows are fixed: 2 on Large, 1 elsewhere. Each screen remembers its own arrangement while the product runs.
+
+**Replaced:** profiles described by width percentages → by columns across (2026-12-03) → columns plus opening width, with steps derived from columns (2026-12-03) → halves / thirds / quarters checkboxes plus opening width (2026-12-03)
+
+<details>
+<summary>11 decisions</summary>
+
+| Date | Decision | Why | Turned down |
+| --- | --- | --- | --- |
+| 2026-12-03 | **Assume one screen at a time; drop multi-screen features.** | Owner: "I never extend the display, only use 4k or macbook monitors 1 at a time so we could simplify the logic". | Keeping commands and settings for several screens. |
+| 2026-12-03 | **Recognise the kind of screen automatically and set presets to suit.** | Owner: "It should automatically know if we're using a big screen vs laptop screen vs smaller display, and adjust the presets accordingly". | One preset list for all screens (today's behaviour); the user picking a profile by hand. |
+| 2026-12-03 | **On a large screen, fill the column first:** a new window goes under the focused one until the column has 2, then a new column opens. | Owner chose it. | New column first with stacking only by hand; a fixed 2 by 2 grid that scrolls a page at a time. |
+| 2026-12-03 | **Remember the arrangement per screen and restore it per window, in memory.** | Owner: "on display change it should re-tile and remember for the same set of opened windows", then chose per-window restore held in memory. | Restoring only when exactly the same windows are open; keeping arrangements across quitting (left as a possible follow-up, it is a larger piece of work). |
+| 2026-12-03 | **Superseded 2026-12-03.** Profile values: Laptop 50/66/100, opens at 100, 1 row. Desktop 33/50/66/100, opens at 50, 1 row. Large 25/33/50/66, opens at 33, 2 rows. *(default)* | Matches the owner's current setup: 33 on the 4K TV, 100 on the MacBook, and "cycling the presets don't cycle to 100" on the MacBook being the complaint. | Not yet discussed. |
+| 2026-12-03 | **Superseded 2026-12-03.** Profiles are defined by columns across: Laptop 1, Desktop 2, Large 3 (with 2 rows). A new window is one column wide. Width steps stay as before. | Owner: "Lets make it easier to understand by specifying the number of columns?" The numbers are the earlier widths restated (100, 50, 33). | Describing a profile by a new-window percentage. |
+| 2026-12-03 | **Superseded 2026-12-03 for columns across.** Profile values are fixed, not editable. *(default)* | Follows from "strip and opinionate". | Per-profile preset, width and row settings. |
+| 2026-12-03 | **Superseded 2026-12-03 in part:** columns is still a setting, but it no longer sets the opening width and steps are no longer fixed lists. Columns across is a setting for each kind of screen (defaults 1, 2, 3). Rows and width steps stay fixed. | Owner, asked whether columns should be fixed or a setting: "Make it a setting". | All profile values fixed. |
+| 2026-12-03 | **Superseded 2026-12-03 for how widths are chosen; opening width stands.** Each kind of screen has two settings: columns and opening width. Columns sets the width steps as whole multiples of one column (3 columns: 33 / 66 / 100). Opening width is one of those steps. | Owner: "I expect laptops choosing up to 3 columns to mean 2 settings: Open new windows in X%; Able to cycle 33, 66, 100". Claude had read "columns" as the opening width (1 column = 100%), which was wrong. Defaults Laptop 3 / 100, Desktop 2 / 50, Large 3 / 33 are Claude's. | One number that sets both; fixed step lists per profile. |
+| 2026-12-03 | **Widths are chosen with checkboxes for halves, thirds and quarters, combinable, each with an icon.** The widths available are every stop from the ones ticked. Defaults: halves and thirds on every screen. | A single columns number cannot give both thirds and halves; owner asked "how would we show this in a UI to keep both columns 2 and 3 and 4 options without resorting to picking only one of them?" and, shown mock-ups: "checkmark for halves, thirds, quarters seem clear. Just use icons too". | One columns number; a ruler with clickable stops; a list of width bars with a live screen preview (both mocked up, owner preferred the plain checkboxes). |
+| 2026-12-03 | **If two screens are active, tile only the main one.** *(default)* | The owner never extends the display, so this only needs to be safe, not good. | Tiling both. |
+
+</details>
+
+## Widths and resizing
+
+**Where it stands:** Widths are shares of the screen. A dragged resize settles on the nearest width enabled for that screen.
+
+**Replaced:** drag snaps to six fixed fractions → to the screen's own widths (2026-12-03)
+
+<details>
+<summary>3 decisions</summary>
+
+| Date | Decision | Why | Turned down |
+| --- | --- | --- | --- |
+| 2026-12-03 | **Superseded 2026-12-03.** A dragged resize snaps to 25 / 33 / 50 / 66 / 75 / 100. | Owner: "Dragging any window will resize that column and snap to the nearest point. Ideally we do 1/3 and 1/4 movements". | Free pixel widths (today's behaviour). |
+| 2026-12-03 | **A dragged resize snaps to the widths enabled for the screen in use,** the same set used for cycling and opening. *(default)* | One set of widths per screen is easier to predict than a drag reaching widths the keys cannot. All six are still available by ticking quarters. | Six fixed fractions on every screen. |
+| 2026-12-03 | **Store a dragged width as a share of the screen, not pixels.** *(default)* | A pixel width from the 4K screen carries over unchanged to the MacBook, which is the main cause of the broken screen switch. Shares also make per-screen restore simple. | Converting pixels at switch time only. |
+
+</details>
+
+## Shortcuts
+
+**Where it stands:** One modifier combination, set once, plus one key for every shortcut. Default Control+Command. About a dozen shortcuts with fixed keys. None moves focus; Shift plus an arrow moves a column or window.
+
+**Replaced:** Command+Option default → Control+Command (2026-12-03) · focus shortcuts → none (2026-12-03) · about 20 shortcuts → about a dozen (2026-12-03)
+
+<details>
+<summary>6 decisions</summary>
+
+| Date | Decision | Why | Turned down |
+| --- | --- | --- | --- |
+| 2026-12-03 | **Superseded 2026-12-03.** One modifier combination set once; every shortcut is that plus one key. Default Command+Option. | Owner: "we can just set a hyper key once, and all keyboard shortcuts require that hyper key + something else. I would default to CMD+Option". | Control+Option (Claude's recommendation); Option alone (types symbols, clashes with word jumping); the four-key hyper as the default. |
+| 2026-12-03 | **The default modifier is Control+Command.** The set-once rule stands. | Command+Option+arrows switch tabs in Chrome and Safari and Command+Option+I / J / C open browser developer tools; a global shortcut would take those keys. Owner: "How about Command+Control?" | Command+Option; letter keys on Command+Option. |
+| 2026-12-03 | **Shift plus an arrow moves the column or window.** | Owner: "This works". Kept after focus shortcuts were dropped, so the arrows without Shift stay free for apps such as Xcode. *(keeping Shift is a default)* | Separate letter keys for moving; arrows without Shift. |
+| 2026-12-03 | **No keyboard shortcuts for moving focus.** | Owner: "I don't think I'll use focus. Lets drop that feature too". It also removes the clash with Xcode's back and forward keys. Focus is by click, scroll or Overview. | Control+Command+arrows to focus columns and windows. |
+| 2026-12-03 | **Superseded 2026-12-03 by the row above (now about a dozen).** Cut to about 20 shortcuts. | Owner: "make the keyboard shortcuts more UX friendly". The owner has about 30 of 250 bound today and had unbound the Option+arrow focus and move keys. | Keeping the full command list with most unbound. |
+| 2026-12-03 | **Shortcut keys are fixed; only the modifier can change.** *(default)* | Follows from "strip and opinionate". | A rebinding list for every shortcut. |
+
+</details>
+
+## Overview
+
+**Where it stands:** Overview is a first-class feature and the main way to reorganise. It opens with a three-finger swipe up, stays sharp, and a drag shows the resulting arrangement before the drop.
+
+**Replaced:** none
+
+<details>
+<summary>4 decisions</summary>
+
+| Date | Decision | Why | Turned down |
+| --- | --- | --- | --- |
+| 2026-12-03 | **Overview is first-class and opens with a three-finger swipe up.** | Owner: "I also use 3 swipe up to open the Overview and use that for re-organising. I want that to be first-class feature too". | Treating it as an optional extra. |
+| 2026-12-03 | **A drag in Overview shows the outcome, not an insertion marker.** | Owner: "it can behave more like showing the outcome rather than just lines for where its gonna drop". | Insertion lines (today's behaviour). |
+| 2026-12-03 | **Overview must be sharp, smooth and built as close to the window system as possible.** | Owner: today's is "blurry, not optimised for trackpad, not intuitive enough to quickly organise"; it "needs to look impressive, smooth, performant, as low level to window manager as possible so it feels native". | Keeping today's small, slow window pictures. |
+| 2026-12-03 | **Choose how Overview is built by a measured trial** of two candidates (sharper pictures in a layer above the screen; shrinking the real windows), with 20 windows on the 4K screen. | Owner: "Sounds good". Upstream found the second unstable, so it needs numbers, not opinion. | Picking either without measuring. |
+
+</details>
+
+## Floating windows
+
+**Where it stands:** Floating windows live in one desktop tile on the strip, which is sized like any column. They can no longer hide behind tiled windows.
+
+**Replaced:** none
+
+<details>
+<summary>3 decisions</summary>
+
+| Date | Decision | Why | Turned down |
+| --- | --- | --- | --- |
+| 2026-12-03 | **All floating windows live in one desktop tile that the user sizes like a column; inside it they move freely.** | Owner: "Sometimes i can't find it since it sits behind the windows. Maybe lets have a desktop tile that house all the floating windows that users can tile that desktop to the size they want, with the floating windows in it freely adjustable". | Floating windows layered over the tiled strip (today's behaviour); a command to raise them. |
+| 2026-12-03 | **Dialogs and sheets stay over the window they belong to, not in the desktop tile.** *(default)* | A save dialog that jumps to another part of the strip would be worse than today. | Putting every floating window in the tile. |
+| 2026-12-03 | **The desktop tile appears with the first floating window and goes when the last one leaves.** *(default)* | An empty tile wastes strip space. | A permanent desktop tile. |
+
+</details>
+
+## Settings
+
+**Where it stands:** Five settings on one page: start at login, the shortcut modifier, how each kind of screen divides, its opening width, and apps that float. The product decides everything else.
+
+**Replaced:** about a dozen settings → three (2026-12-03) → four, adding columns across (2026-12-03) → five, adding opening width (2026-12-03)
+
+<details>
+<summary>5 decisions</summary>
+
+| Date | Decision | Why | Turned down |
+| --- | --- | --- | --- |
+| 2026-12-03 | **Superseded 2026-12-03.** Cut settings from 221 to about a dozen on one page. | Owner: "strip down the settings dramatically so its easier to use". | Hiding advanced settings behind a toggle. |
+| 2026-12-03 | **Three settings only: start at login, shortcut modifier, apps that float.** Gap, animation, presets, rows, gestures and shortcut keys are fixed. | Owner, on seeing the dozen: "Settings page need to be much cleaner... We should strip and opinionate rather than making it customisable". The exact three are Claude's reading of that. | A dozen settings including per-profile presets, gap size and trackpad options. |
+| 2026-12-03 | **Columns across per kind of screen is the fourth setting.** | Owner: "Make it a setting". | Keeping it fixed. |
+| 2026-12-03 | **Opening width per kind of screen is the fifth setting.** | Owner: choosing columns means "2 settings". | Deriving the opening width from columns. |
+| 2026-12-03 | **Move settings to a plain file once the settings page is rebuilt.** *(default)* | The current settings file is a script and needs a 73k-line embedded script runtime to read five values. | Keeping the scripted settings file. |
+
+</details>
+
+## Release and working agreements
+
+**Where it stands:** The fork is named ZmniWM, has its own identity, and the updater is removed first.
+
+**Replaced:** none
+
+<details>
+<summary>2 decisions</summary>
+
+| Date | Decision | Why | Turned down |
+| --- | --- | --- | --- |
+| 2026-12-03 | **The fork is named ZmniWM.** | Owner's choice. | None discussed. |
+| 2026-12-03 | **Remove the updater first and give the fork its own name and bundle id.** *(default)* | The updater installs upstream releases, which would overwrite the fork. A separate identity lets it sit beside the installed OmniWM. | Leaving the update check on. |
+
+</details>
+
+## Open questions
+
+- **Control+Command+F.** It is the system's own fullscreen toggle; the plan reuses it for the tiler's fullscreen. Acceptable? (Q, Space and D are avoided.)
+- **Fixed shortcut keys.** Is "only the modifier can change" right, or should each key be rebindable?
+- **The five settings.** Is anything missing that you would change more than once, such as gap size?
+- **Desktop tile details.** Dialogs stay with their window; the tile disappears when empty; a new floating window opens the tile next to the focused column. Right?
+- **Drag snapping per screen.** A drag now snaps to the widths ticked for that screen, not to six fixed fractions. Confirm.
+- **How the opening width is picked.** The owner chose the checkboxes; the control for the opening width is not settled. Draft: a simple choice among the screen's widths.
+- **Defaults.** Halves and thirds on every screen; opening at 100 on Laptop, 50 on Desktop, 33 on Large. Right?
+- **Rows.** Fixed at 2 on Large only. Should rows be a setting too?
+- **Two active screens.** Is tiling only the main one acceptable?
+- **Settings file.** Plain file, or keep the hand-editable scripted file?
+- **Order of work.** New behaviour first, then deletion?
+- **Hiding menu-bar icons and window borders.** Both are planned for removal; borders are already off in the owner's settings. Confirm.
