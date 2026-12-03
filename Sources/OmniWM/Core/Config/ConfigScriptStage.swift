@@ -210,12 +210,6 @@ extension ConfigScriptStage {
                 }
             },
             rule_apply: ruleApplyCallback,
-            dwindle: { context, tree, location, error, capacity in
-                guard let tree else { return false }
-                return Self.dispatch(into: context, at: location, error: error, capacity: capacity) {
-                    () throws(ConfigScriptError) in try .dwindleReplace(ConfigScriptDwindleReplace(tree: tree.pointee))
-                }
-            },
             mode: { context, name, oneShot, location, actionID, error, capacity in
                 guard let context, let actionID else { return false }
                 do throws(ConfigScriptError) {

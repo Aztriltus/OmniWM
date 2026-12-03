@@ -13,17 +13,11 @@ final class OverviewMutationSession {
     private let projection: OverviewViewportProjection
     private let windowFacts: OverviewWindowFacts
     private let structuralActions: OverviewStructuralActions
-    private var structuralTransferGeneration: UInt64 = 0
-    private var activeStructuralTransferGeneration: UInt64?
     private var projectionMutationGeneration: UInt64 = 0
     private var pendingProjectionWorkspaceIds: Set<WorkspaceDescriptor.ID> = []
 
     private var state: OverviewState {
         overview?.state ?? .closed
-    }
-
-    var isTransferring: Bool {
-        activeStructuralTransferGeneration != nil
     }
 
     init(
@@ -43,7 +37,6 @@ final class OverviewMutationSession {
     }
 
     func reset() {
-        activeStructuralTransferGeneration = nil
         projectionMutationGeneration &+= 1
         pendingProjectionWorkspaceIds.removeAll(keepingCapacity: true)
     }
@@ -53,7 +46,6 @@ final class OverviewMutationSession {
         if let floatingPlacement {
             wmController.placeFloatingWindow(mutation.selectedHandle, frame: floatingPlacement)
         }
-        let transferGeneration = serializesTransfer(mutation) ? beginStructuralTransfer() : nil
         let projectionGeneration = beginProjectionMutation(
             affectedWorkspaceIds: projectionWorkspaceIds(for: mutation)
         )
@@ -62,17 +54,12 @@ final class OverviewMutationSession {
             reason: .overviewMutation,
             affectedWorkspaceIds: mutation.affectedWorkspaceIds,
             postLayout: { [weak self] in
-                self?.finishStructuralMutation(
-                    mutation,
-                    projectionGeneration: projectionGeneration,
-                    transferGeneration: transferGeneration
-                )
+                self?.finishStructuralMutation(mutation, projectionGeneration: projectionGeneration)
             },
             postLayoutInvalidated: { [weak self] in
                 self?.finishStructuralMutation(
                     mutation,
                     projectionGeneration: projectionGeneration,
-                    transferGeneration: transferGeneration,
                     update: .immediate
                 )
             }
@@ -93,10 +80,8 @@ final class OverviewMutationSession {
     private func finishStructuralMutation(
         _ mutation: StructuralMutation,
         projectionGeneration: UInt64,
-        transferGeneration: UInt64?,
         update: OverviewLayoutUpdate = .structural
     ) {
-        defer { finishStructuralTransfer(transferGeneration) }
         guard projectionMutationGeneration == projectionGeneration else { return }
         synchronizeStructuralSelection(mutation)
         pendingProjectionWorkspaceIds.formUnion(projectionWorkspaceIds(for: mutation))
@@ -155,35 +140,5 @@ final class OverviewMutationSession {
             in: mutation.destinationWorkspaceId,
             onMonitor: monitor.id
         )
-        if wmController.workspaceManager.activeLayoutKind(for: mutation.destinationWorkspaceId) == .dwindle,
-           let engine = wmController.dwindleEngine,
-           let node = engine.findNode(for: mutation.selectedHandle.id, in: mutation.destinationWorkspaceId)
-        {
-            wmController.workspaceManager.withEngineMutationScope(in: mutation.destinationWorkspaceId) {
-                engine.setSelectedNode(node, in: mutation.destinationWorkspaceId)
-            }
-        }
-    }
-
-    private func serializesTransfer(_ mutation: StructuralMutation) -> Bool {
-        guard mutation.sourceWorkspaceId != mutation.destinationWorkspaceId,
-              let wmController
-        else {
-            return false
-        }
-        return wmController.workspaceManager.activeLayoutKind(for: mutation.sourceWorkspaceId)
-            != wmController.workspaceManager.activeLayoutKind(for: mutation.destinationWorkspaceId)
-    }
-
-    private func beginStructuralTransfer() -> UInt64? {
-        guard activeStructuralTransferGeneration == nil else { return nil }
-        structuralTransferGeneration &+= 1
-        activeStructuralTransferGeneration = structuralTransferGeneration
-        return structuralTransferGeneration
-    }
-
-    private func finishStructuralTransfer(_ generation: UInt64?) {
-        guard let generation, activeStructuralTransferGeneration == generation else { return }
-        activeStructuralTransferGeneration = nil
     }
 }

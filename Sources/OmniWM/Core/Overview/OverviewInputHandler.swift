@@ -261,8 +261,7 @@ extension OverviewInputHandler {
         default:
             guard OverviewStructuralActions.isStructuralHotkey(command) else { return .blocked }
             guard case .open = state,
-                  controller?.hasActiveDragSession == false,
-                  controller?.canPerformStructuralHotkey == true
+                  controller?.hasActiveDragSession == false
             else {
                 return .handled
             }

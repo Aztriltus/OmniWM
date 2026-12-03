@@ -91,12 +91,6 @@ struct OverviewOverflowPill: Equatable {
     var orientation: Monitor.Orientation = .horizontal
 }
 
-struct OverviewDwindleGroup: Equatable {
-    let id: DwindleTileId
-    let windowHandles: [WindowHandle]
-    let activeHandle: WindowHandle
-}
-
 struct OverviewWindowItem {
     let handle: WindowHandle
     let windowId: Int
@@ -168,7 +162,6 @@ struct OverviewLayout {
     var niriColumnDropZonesByWorkspace: [WorkspaceDescriptor.ID: [OverviewColumnDropZone]]
     var dragTarget: OverviewDragTarget?
     var niriColumnsByWorkspace: [WorkspaceDescriptor.ID: [OverviewNiriColumn]]
-    var dwindleGroupsByWorkspace: [WorkspaceDescriptor.ID: [OverviewDwindleGroup]]
     private(set) var stripPanByWorkspace: [WorkspaceDescriptor.ID: CGFloat]
     private var windowPositionByHandle: [WindowHandle: WindowPosition]
 
@@ -182,7 +175,6 @@ struct OverviewLayout {
         niriColumnDropZonesByWorkspace = [:]
         dragTarget = nil
         niriColumnsByWorkspace = [:]
-        dwindleGroupsByWorkspace = [:]
         stripPanByWorkspace = [:]
         windowPositionByHandle = [:]
     }
@@ -354,13 +346,11 @@ struct OverviewLayout {
         if let column = niriColumn(containing: handle, in: workspaceId), column.isTabbed {
             return column.windowHandles
         }
-        return dwindleGroupsByWorkspace[workspaceId]?
-            .first(where: { $0.windowHandles.contains(handle) })?.windowHandles
+        return nil
     }
 
     func tabbedWindowGroups(in workspaceId: WorkspaceDescriptor.ID) -> [[WindowHandle]] {
-        let columns = (niriColumnsByWorkspace[workspaceId] ?? []).filter(\.isTabbed).map(\.windowHandles)
-        return columns + (dwindleGroupsByWorkspace[workspaceId] ?? []).map(\.windowHandles)
+        (niriColumnsByWorkspace[workspaceId] ?? []).filter(\.isTabbed).map(\.windowHandles)
     }
 
     func stripPanRevealing(_ handle: WindowHandle) -> CGFloat {

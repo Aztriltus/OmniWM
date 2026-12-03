@@ -14,16 +14,6 @@ extension IPCJSONWriter {
         end(125)
     }
 
-    mutating func value(_ value: borrowing IPCDwindleRequest) throws {
-        begin(123)
-        var first = true
-        self.key("name", &first)
-        try self.value(value.name)
-        self.key("tree", &first)
-        try self.value(value.tree)
-        end(125)
-    }
-
     mutating func value(_ value: borrowing IPCSubscribeRequest) throws {
         begin(123)
         var first = true
@@ -55,8 +45,6 @@ extension IPCJSONWriter {
         case let .windowMark(payload):
             try self.value(payload)
         case let .windowGather(payload):
-            try self.value(payload)
-        case let .dwindle(payload):
             try self.value(payload)
         case let .subscribe(payload):
             try self.value(payload)

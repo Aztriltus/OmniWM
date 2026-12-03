@@ -86,7 +86,6 @@ import QuartzCore
     }
 
     private(set) lazy var niriHandler = NiriLayoutHandler(controller: controller)
-    private(set) lazy var dwindleHandler = DwindleLayoutHandler(controller: controller)
     private(set) lazy var diffExecutor = LayoutDiffExecutor(refreshController: self)
 
     var isDiscoveryInProgress: Bool {
@@ -143,7 +142,6 @@ import QuartzCore
         }
         nextPendingRevealTransactionId = 1
         revealGroups.resetIdentitySequence()
-        dwindleHandler.groupReveals.resetPendingGroupReveals()
         nativeFullscreenRestoredFrameApplyTokens.removeAll()
 
         resetDisplayLinkAndAnimationState()
@@ -472,7 +470,6 @@ extension LayoutRefreshController {
             }
             diffExecutor.execute(plan, controller: controller)
             controller.workspaceManager.setNiriRestorePlacements(plan.niriRestorePlacements)
-            controller.workspaceManager.setDwindleRestorePlacements(plan.dwindleRestorePlacements)
         }
     }
 }

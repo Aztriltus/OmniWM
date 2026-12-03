@@ -25,22 +25,19 @@ public struct IPCCommandsQueryResult: Codable, Equatable, Sendable {
     public let windowActions: [IPCWindowActionDescriptor]
     public let windowMarkActions: [IPCWindowMarkActionDescriptor]
     public let windowGatherActions: [IPCWindowGatherActionDescriptor]
-    public let dwindleActions: [IPCDwindleActionDescriptor]
 
     public init(
         commands: [IPCCommandDescriptor],
         workspaceActions: [IPCWorkspaceActionDescriptor],
         windowActions: [IPCWindowActionDescriptor],
         windowMarkActions: [IPCWindowMarkActionDescriptor],
-        windowGatherActions: [IPCWindowGatherActionDescriptor],
-        dwindleActions: [IPCDwindleActionDescriptor]
+        windowGatherActions: [IPCWindowGatherActionDescriptor]
     ) {
         self.commands = commands
         self.workspaceActions = workspaceActions
         self.windowActions = windowActions
         self.windowMarkActions = windowMarkActions
         self.windowGatherActions = windowGatherActions
-        self.dwindleActions = dwindleActions
     }
 }
 
@@ -65,7 +62,6 @@ public struct IPCCapabilitiesQueryResult: Codable, Equatable, Sendable {
     public let windowActions: [IPCWindowActionDescriptor]
     public let windowMarkActions: [IPCWindowMarkActionDescriptor]
     public let windowGatherActions: [IPCWindowGatherActionDescriptor]
-    public let dwindleActions: [IPCDwindleActionDescriptor]
     public let subscriptions: [IPCSubscriptionDescriptor]
 
     public init(
@@ -81,7 +77,6 @@ public struct IPCCapabilitiesQueryResult: Codable, Equatable, Sendable {
         windowActions: [IPCWindowActionDescriptor],
         windowMarkActions: [IPCWindowMarkActionDescriptor],
         windowGatherActions: [IPCWindowGatherActionDescriptor],
-        dwindleActions: [IPCDwindleActionDescriptor],
         subscriptions: [IPCSubscriptionDescriptor]
     ) {
         self.protocolVersion = protocolVersion
@@ -96,7 +91,6 @@ public struct IPCCapabilitiesQueryResult: Codable, Equatable, Sendable {
         self.windowActions = windowActions
         self.windowMarkActions = windowMarkActions
         self.windowGatherActions = windowGatherActions
-        self.dwindleActions = dwindleActions
         self.subscriptions = subscriptions
     }
 }

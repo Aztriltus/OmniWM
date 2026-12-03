@@ -34,53 +34,6 @@ extension NiriLayoutEngine {
         let targetWorkspaceId: WorkspaceDescriptor.ID
     }
 
-    func moveWindowToWorkspace(
-        _ window: NiriWindow,
-        from sourceWorkspaceId: WorkspaceDescriptor.ID,
-        to targetWorkspaceId: WorkspaceDescriptor.ID,
-        placement: NiriColumnPlacement? = nil,
-        sourceState: inout ViewportState,
-        targetState: inout ViewportState
-    ) -> WorkspaceMoveResult? {
-        assertSanctionedMutation()
-        guard sourceWorkspaceId != targetWorkspaceId,
-              states[sourceWorkspaceId] != nil,
-              findColumn(containing: window, in: sourceWorkspaceId) != nil
-        else {
-            return nil
-        }
-
-        let targetWorkspaceState = ensureState(for: targetWorkspaceId)
-        if targetWorkspaceState.nodesByToken[window.token] != nil {
-            removeWindow(token: window.token, in: targetWorkspaceId)
-        }
-        precondition(targetWorkspaceState.nodesByToken[window.token] == nil)
-
-        guard let sizing = detachWindowForTransfer(window, from: sourceWorkspaceId, sourceState: &sourceState) else {
-            return nil
-        }
-
-        let targetColumn: NiriContainer
-        if let existingColumn = claimEmptyColumnIfWorkspaceEmpty(in: targetWorkspaceState.root) {
-            targetColumn = existingColumn
-        } else {
-            let newColumn = NiriContainer()
-            insertColumn(newColumn, at: placement ?? .append, in: targetWorkspaceId)
-            targetColumn = newColumn
-        }
-        initializeNewContainerSizing(targetColumn, in: targetWorkspaceId, initialState: sizing)
-        targetColumn.appendChild(window)
-        targetWorkspaceState.index(window)
-
-        targetState.selectedNodeId = window.id
-
-        return WorkspaceMoveResult(
-            newFocusNodeId: sourceState.selectedNodeId,
-            movedToken: window.token,
-            targetWorkspaceId: targetWorkspaceId
-        )
-    }
-
     func moveColumnToWorkspace(
         _ column: NiriContainer,
         from sourceWorkspaceId: WorkspaceDescriptor.ID,

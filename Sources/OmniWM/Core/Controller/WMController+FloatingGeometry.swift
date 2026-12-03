@@ -219,7 +219,7 @@ extension WMController {
         referenceMonitor: Monitor?
     ) -> Bool {
         let token = entry.token
-        if let currentFrame, isNiriStrip(entry.workspaceId) {
+        if let currentFrame {
             niriEngine?.noteStripGlide(for: token, from: currentFrame)
         }
         if let currentFrame {

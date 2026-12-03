@@ -59,53 +59,6 @@ struct OverviewEnvironment {
     var onCachedProjectionRefreshed: (Set<WorkspaceDescriptor.ID>) -> Void = { _ in }
 }
 
-struct DwindleOverviewWorkspaceProjection {
-    struct Group {
-        let id: DwindleTileId
-        let tokens: [WindowToken]
-        let activeToken: WindowToken
-    }
-
-    let eligibleTokens: Set<WindowToken>
-    let frames: [WindowToken: CGRect]
-    let groups: [Group]
-
-    init(
-        engine: DwindleLayoutEngine,
-        workspaceId: WorkspaceDescriptor.ID,
-        eligibleTokens: Set<WindowToken>
-    ) {
-        self.eligibleTokens = eligibleTokens
-
-        var frames = engine.currentFrames(in: workspaceId).filter { eligibleTokens.contains($0.key) }
-        var groups: [Group] = []
-
-        for snapshot in engine.groupedTileSnapshots(in: workspaceId) {
-            let tokens = snapshot.members.compactMap { eligibleTokens.contains($0.token) ? $0.token : nil }
-            guard let firstToken = tokens.first else { continue }
-            let frame = snapshot.contentFrame ?? snapshot.tileFrame
-            if let frame {
-                for token in tokens {
-                    frames[token] = frame
-                }
-            }
-            if tokens.count > 1 {
-                groups.append(Group(
-                    id: snapshot.id,
-                    tokens: tokens,
-                    activeToken: tokens.contains(snapshot.activeToken) ? snapshot.activeToken : firstToken
-                ))
-            }
-        }
-        self.frames = frames
-        self.groups = groups
-    }
-
-    func includes(_ token: WindowToken) -> Bool {
-        eligibleTokens.contains(token)
-    }
-}
-
 extension OverviewController {
     enum OverviewDismissReason {
         case cancel

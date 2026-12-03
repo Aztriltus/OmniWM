@@ -22,12 +22,10 @@ extension NiriLayoutHandler {
         var plans: [WorkspaceLayoutPlan] = []
         let workspaceIds = activeWorkspaces.sorted(by: { $0.uuidString < $1.uuidString })
         for wsId in workspaceIds {
-            guard let workspace = controller.workspaceManager.descriptor(for: wsId),
+            guard controller.workspaceManager.descriptor(for: wsId) != nil,
                   let monitor = controller.workspaceManager.monitor(for: wsId)
             else { continue }
 
-            let layoutType = controller.settings.workspaces.layoutType(for: workspace.name)
-            if layoutType == .dwindle { continue }
             let isActiveWorkspace = controller.workspaceManager.activeWorkspaceOrFirst(on: monitor.id)?.id == wsId
 
             guard let snapshot = makeWorkspaceSnapshot(

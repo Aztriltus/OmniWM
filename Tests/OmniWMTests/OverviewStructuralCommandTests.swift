@@ -19,7 +19,7 @@ final class OverviewStructuralCommandTests: XCTestCase {
     }
 
     func testNativeFullscreenSnapshotIncludesCardWithFullScreenCaption() throws {
-        let fixture = try makeFixture(layouts: [.niri])
+        let fixture = try makeFixture()
         let fullscreen = try addManagedWindow(
             pid: 461_041, windowId: 42, to: fixture.workspaceIds[0], fixture: fixture
         )
@@ -46,7 +46,7 @@ final class OverviewStructuralCommandTests: XCTestCase {
     }
 
     func testOverviewActivationUsesNativeFullscreenOwner() async throws {
-        let fixture = try makeFixture(layouts: [.niri])
+        let fixture = try makeFixture()
         let fullscreen = try addManagedWindow(
             pid: 461_042, windowId: 43, to: fixture.workspaceIds[0], fixture: fixture
         )
@@ -89,7 +89,7 @@ final class OverviewStructuralCommandTests: XCTestCase {
     }
 
     func testUnassignableConsumeOrExpelCommandsHaveNoOverviewRouting() throws {
-        let fixture = try makeFixture(layouts: [.niri])
+        let fixture = try makeFixture()
         let selected = try addManagedWindow(
             pid: 461_020,
             windowId: 22,
@@ -114,7 +114,7 @@ final class OverviewStructuralCommandTests: XCTestCase {
     }
 
     func testSelectedOverviewHandleMovesInsteadOfLiveFocusedHandle() throws {
-        let fixture = try makeFixture(layouts: [.niri])
+        let fixture = try makeFixture()
         let workspaceId = fixture.workspaceIds[0]
         let selected = try addManagedWindow(pid: 461_001, windowId: 1, to: workspaceId, fixture: fixture)
         let liveFocused = try addManagedWindow(pid: 461_001, windowId: 2, to: workspaceId, fixture: fixture)
@@ -140,7 +140,7 @@ final class OverviewStructuralCommandTests: XCTestCase {
     }
 
     func testNiriStructuralNoOpPreservesOrderingAndRememberedFocus() throws {
-        let fixture = try makeFixture(layouts: [.niri])
+        let fixture = try makeFixture()
         let workspaceId = fixture.workspaceIds[0]
         let first = try addManagedWindow(pid: 461_004, windowId: 1, to: workspaceId, fixture: fixture)
         let second = try addManagedWindow(pid: 461_004, windowId: 2, to: workspaceId, fixture: fixture)
@@ -162,7 +162,7 @@ final class OverviewStructuralCommandTests: XCTestCase {
     }
 
     func testHiddenWindowCannotExecuteOverviewStructuralHotkey() throws {
-        let fixture = try makeFixture(layouts: [.niri])
+        let fixture = try makeFixture()
         let workspaceId = fixture.workspaceIds[0]
         _ = try addManagedWindow(pid: 461_030, windowId: 40, to: workspaceId, fixture: fixture)
         let selected = try addManagedWindow(
@@ -197,7 +197,7 @@ final class OverviewStructuralCommandTests: XCTestCase {
     }
 
     func testRemovalCallbackObservesAuthoritativeWindowRemoval() throws {
-        let fixture = try makeFixture(layouts: [.niri])
+        let fixture = try makeFixture()
         let workspaceId = fixture.workspaceIds[0]
         let handle = try addManagedWindow(pid: 461_008, windowId: 1, to: workspaceId, fixture: fixture)
         let manager = fixture.controller.workspaceManager
@@ -222,7 +222,7 @@ final class OverviewStructuralCommandTests: XCTestCase {
     }
 
     func testHiddenWindowCannotBeginOverviewDrag() throws {
-        let fixture = try makeFixture(layouts: [.niri])
+        let fixture = try makeFixture()
         let workspaceId = fixture.workspaceIds[0]
         let handle = try addManagedWindow(
             pid: 461_032,
@@ -247,7 +247,7 @@ final class OverviewStructuralCommandTests: XCTestCase {
     }
 
     func testDragDoesNotMutateAfterDraggedApplicationBecomesHidden() throws {
-        let fixture = try makeFixture(layouts: [.niri])
+        let fixture = try makeFixture()
         let workspaceId = fixture.workspaceIds[0]
         let target = try addManagedWindow(
             pid: 461_033,
@@ -292,7 +292,7 @@ final class OverviewStructuralCommandTests: XCTestCase {
     func testMouseDragInsertsNiriCardAtTargetRegion() throws {
         let cases: [(Bool, pid_t, Int)] = [(true, 461_020, 20), (false, 461_021, 23)]
         for (upperRegion, pid, firstWindowId) in cases {
-            let fixture = try makeFixture(layouts: [.niri])
+            let fixture = try makeFixture()
             let workspaceId = fixture.workspaceIds[0]
             let target = try addManagedWindow(pid: pid, windowId: firstWindowId, to: workspaceId, fixture: fixture)
             _ = try addManagedWindow(pid: pid, windowId: firstWindowId + 1, to: workspaceId, fixture: fixture)
@@ -325,7 +325,7 @@ final class OverviewStructuralCommandTests: XCTestCase {
     }
 
     func testMouseDragInsertsNiriWindowAtExactColumnGap() throws {
-        let fixture = try makeFixture(layouts: [.niri])
+        let fixture = try makeFixture()
         let workspaceId = fixture.workspaceIds[0]
         let first = try addManagedWindow(pid: 461_022, windowId: 26, to: workspaceId, fixture: fixture)
         let second = try addManagedWindow(pid: 461_022, windowId: 27, to: workspaceId, fixture: fixture)
@@ -353,7 +353,7 @@ final class OverviewStructuralCommandTests: XCTestCase {
     }
 
     func testOverviewSelectionSettlesExistingReorderAndViewportMotion() async throws {
-        let fixture = try makeFixture(layouts: [.niri])
+        let fixture = try makeFixture()
         let controller = fixture.controller
         let workspaceId = fixture.workspaceIds[0]
         var handles: [WindowHandle] = []
@@ -396,7 +396,7 @@ final class OverviewStructuralCommandTests: XCTestCase {
     }
 
     func testOverviewMoveOfInactiveColumnKeepsColumnsOutsideMovedRangeInPlace() async throws {
-        let fixture = try makeFixture(layouts: [.niri])
+        let fixture = try makeFixture()
         let controller = fixture.controller
         let workspaceId = fixture.workspaceIds[0]
         let engine = try XCTUnwrap(controller.niriEngine)
@@ -456,7 +456,7 @@ final class OverviewStructuralCommandTests: XCTestCase {
         XCTAssertEqual(stationaryAfter.minX, stationaryBefore.minX)
     }
 
-    private func makeFixture(layouts: [LayoutType] = [.niri]) throws -> Fixture {
+    private func makeFixture(workspaceCount: Int = 1) throws -> Fixture {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("OmniWMOverviewStructuralCommandTests-\(UUID().uuidString)", isDirectory: true)
         let settings = SettingsStore(
@@ -501,11 +501,7 @@ final class OverviewStructuralCommandTests: XCTestCase {
         controller.niriEngine = niriEngine
         controller.niriLayoutHandler.syncMonitorsToNiriEngine()
 
-        let dwindleEngine = DwindleLayoutEngine()
-        dwindleEngine.animationClock = controller.animationClock
-        controller.dwindleEngine = dwindleEngine
-
-        let workspaceIds = try layouts.indices.map { index in
+        let workspaceIds = try (0 ..< workspaceCount).map { index in
             try XCTUnwrap(
                 controller.workspaceManager.workspaceId(for: String(index + 1), createIfMissing: false)
             )
@@ -570,9 +566,7 @@ final class OverviewStructuralCommandTests: XCTestCase {
         overview.onAnimationComplete(state: .open)
 
         var niriSnapshots: [WorkspaceDescriptor.ID: NiriOverviewWorkspaceSnapshot] = [:]
-        for workspaceId in fixture.workspaceIds
-            where workspaceManager.activeLayoutKind(for: workspaceId) == .niri
-        {
+        for workspaceId in fixture.workspaceIds {
             niriSnapshots[workspaceId] = fixture.controller.niriLayoutHandler.overviewSnapshot(for: workspaceId)
         }
         let layout = OverviewLayoutCalculator(
@@ -603,16 +597,7 @@ final class OverviewStructuralCommandTests: XCTestCase {
             to: workspaceId
         )
         controller.workspaceManager.withEngineMutationScope(in: workspaceId) {
-            switch controller.workspaceManager.activeLayoutKind(for: workspaceId) {
-            case .niri:
-                _ = controller.niriEngine?.addWindow(token: token, to: workspaceId, afterSelection: nil)
-            case .dwindle:
-                _ = controller.dwindleEngine?.addWindow(
-                    token: token,
-                    to: workspaceId,
-                    activeWindowFrame: nil
-                )
-            }
+            _ = controller.niriEngine?.addWindow(token: token, to: workspaceId, afterSelection: nil)
         }
         return try XCTUnwrap(controller.workspaceManager.handle(for: token))
     }

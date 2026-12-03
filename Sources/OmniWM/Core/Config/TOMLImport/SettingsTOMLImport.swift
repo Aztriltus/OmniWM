@@ -134,7 +134,8 @@ enum SettingsTOMLImport {
         }
         for section in [
             "workspaceBar", "island", "hiddenBar", "launcher", "commandPalette", "shellPermissions",
-            "workspaces", "mouseWarp", "routing", "monitors", "monitorRoutingOverrides"
+            "workspaces", "mouseWarp", "routing", "monitors", "monitorRoutingOverrides", "dwindle",
+            "monitorDwindleOverrides"
         ]
             where settings.removeValue(forKey: section) != nil
         {

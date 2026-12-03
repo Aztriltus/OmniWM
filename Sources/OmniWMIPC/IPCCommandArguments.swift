@@ -23,12 +23,6 @@ extension KeyedDecodingContainer where Key == IPCCommandCodingKeys {
         switch try firstArgumentKind(for: name) {
         case nil: return []
         case .direction: return try [.direction(decode(IPCDirectionArguments.self, forKey: .arguments).direction)]
-        case .layout: return try [.layout(decode(IPCLayoutArguments.self, forKey: .arguments).layout)]
-        case .resizeAxis:
-            let values = try decode(IPCResizeArguments.self, forKey: .arguments)
-            return [.resizeAxis(values.axis), .resizeOperation(values.operation)]
-        case .resizeOperation:
-            return try [.resizeOperation(decode(IPCResizeOperationArguments.self, forKey: .arguments).operation)]
         case .sizeChange: return try [.sizeChange(decode(IPCSizeChangeArguments.self, forKey: .arguments).change)]
         case .workspaceNumber: return try workspaceArguments(for: name)
         case .columnIndex: return try [.integer(decode(IPCColumnIndexArguments.self, forKey: .arguments).columnIndex)]
@@ -75,16 +69,8 @@ struct IPCCommandArgumentWriter {
         try container.encode(IPCDirectionArguments(direction: value), forKey: .arguments)
     }
 
-    mutating func encode(layout value: IPCWorkspaceLayout) throws {
-        try container.encode(IPCLayoutArguments(layout: value), forKey: .arguments)
-    }
-
     mutating func encode(sizeChange value: IPCSizeChange) throws {
         try container.encode(IPCSizeChangeArguments(change: value), forKey: .arguments)
-    }
-
-    mutating func encode(resizeOperation value: IPCResizeOperation) throws {
-        try container.encode(IPCResizeOperationArguments(operation: value), forKey: .arguments)
     }
 
     mutating func encode(integer value: Int, field: IPCCommandIntegerField) throws {
@@ -109,10 +95,6 @@ struct IPCCommandArgumentWriter {
             IPCWorkspaceOnMonitorArguments(workspaceNumber: workspaceNumber, direction: direction),
             forKey: .arguments
         )
-    }
-
-    mutating func encode(axis: IPCResizeAxis, operation: IPCResizeOperation) throws {
-        try container.encode(IPCResizeArguments(axis: axis, operation: operation), forKey: .arguments)
     }
 }
 
@@ -143,19 +125,6 @@ private struct IPCWindowIndexArguments: Codable, Equatable, Sendable {
 private struct IPCWorkspaceOnMonitorArguments: Codable, Equatable, Sendable {
     let workspaceNumber: Int
     let direction: IPCDirection
-}
-
-private struct IPCLayoutArguments: Codable, Equatable, Sendable {
-    let layout: IPCWorkspaceLayout
-}
-
-private struct IPCResizeArguments: Codable, Equatable, Sendable {
-    let axis: IPCResizeAxis
-    let operation: IPCResizeOperation
-}
-
-private struct IPCResizeOperationArguments: Codable, Equatable, Sendable {
-    let operation: IPCResizeOperation
 }
 
 private struct IPCSizeChangeArguments: Codable, Equatable, Sendable {

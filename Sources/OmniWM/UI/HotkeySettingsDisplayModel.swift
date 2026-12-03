@@ -181,10 +181,7 @@ enum HotkeySettingsDisplayModel {
         guard !normalizedQuery.isEmpty else { return true }
         if let terms = ActionCatalog.normalizedSearchTerms(for: binding.id) {
             if terms.contains(where: { $0.contains(normalizedQuery) }) { return true }
-        } else if ActionCatalog.normalizedSearchTerm(binding.command.displayName).contains(normalizedQuery)
-            || ActionCatalog.normalizedSearchTerm(binding.command.layoutCompatibility.rawValue)
-            .contains(normalizedQuery)
-        {
+        } else if ActionCatalog.normalizedSearchTerm(binding.command.displayName).contains(normalizedQuery) {
             return true
         }
         func matches(_ trigger: HotkeyTrigger) -> Bool {

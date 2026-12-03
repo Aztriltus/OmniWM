@@ -81,8 +81,7 @@ extension OverviewStructuralActions {
         position: InsertPosition
     ) -> DragMutationOutcome {
         guard let wmController else { return .unchanged }
-        guard windowFacts.isNiriLayout(workspaceId: targetWsId),
-              let targetEntry = windowFacts.visibleManagedEntry(for: targetHandle),
+        guard let targetEntry = windowFacts.visibleManagedEntry(for: targetHandle),
               windowFacts.isStructurallyMutable(targetEntry)
         else {
             return .unchanged
@@ -107,7 +106,6 @@ extension OverviewStructuralActions {
         insertIndex: Int
     ) -> DragMutationOutcome {
         guard let wmController else { return .unchanged }
-        guard windowFacts.isNiriLayout(workspaceId: targetWsId) else { return .unchanged }
         guard wmController.niriLayoutHandler.insertWindowInNewColumn(
             handle: session.handle,
             insertIndex: insertIndex,

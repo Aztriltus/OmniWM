@@ -152,7 +152,6 @@ extension OverviewLayout {
     }
 
     func tabControls(for section: OverviewWorkspaceSection) -> [OverviewTabControl] {
-        let isDwindle = dwindleGroupsByWorkspace[section.workspaceId] != nil
         return tabbedWindowGroups(in: section.workspaceId).compactMap { group in
             let members = group.filter { window(for: $0)?.matchesSearch == true }
             guard members.count > 1,
@@ -163,21 +162,13 @@ extension OverviewLayout {
             let frame: CGRect
             let label: String
             let style: OverviewTabControl.Style
-            if bounds.width >= 100, bounds.height >= (isDwindle ? 92 : 60) {
+            if bounds.width >= 100, bounds.height >= 60 {
                 frame = CGRect(
-                    x: bounds.minX + 8, y: bounds.minY + (isDwindle ? 40 : 36),
+                    x: bounds.minX + 8, y: bounds.minY + 36,
                     width: min(112, bounds.width - 16), height: 22
                 )
                 label = "\(activeIndex + 1) / \(members.count)"
                 style = .segmented
-            } else if isDwindle, bounds.width >= 74, bounds.height >= 68 {
-                label = "\(members.count) ▾"
-                let width = max(32, ceil((label as NSString).size(withAttributes: [
-                    .font: NSFont.systemFont(ofSize: 12)
-                ]).width) + 12)
-                guard bounds.width >= width + 42 else { return nil }
-                frame = CGRect(x: bounds.minX + 8, y: bounds.maxY - 30, width: width, height: 22)
-                style = .pickerOnly
             } else {
                 return nil
             }

@@ -51,12 +51,6 @@ extension IPCCommandArgumentKind {
              .scratchpadIndex,
              .visibleContainerCount:
             "<number>"
-        case .layout:
-            "<default|niri|dwindle>"
-        case .resizeAxis:
-            "<horizontal|vertical>"
-        case .resizeOperation:
-            "<grow|shrink>"
         case .sizeChange:
             "<size-change>"
         }
@@ -124,18 +118,6 @@ public struct IPCCommandArgumentDescriptor: Codable, Equatable, Sendable {
         kind: .visibleContainerCount,
         summary: "Number of columns that fit on screen, from 1 to 5, or 0 for Off."
     )
-    static let layout = Self(
-        kind: .layout,
-        summary: "Workspace layout selection."
-    )
-    static let resizeAxis = Self(
-        kind: .resizeAxis,
-        summary: "Dwindle split axis."
-    )
-    static let resizeOperation = Self(
-        kind: .resizeOperation,
-        summary: "Whether to grow or shrink."
-    )
     static let sizeChange = Self(
         kind: .sizeChange,
         summary: "Size change such as 100, 50%, +10, or -10%."
@@ -153,35 +135,30 @@ public struct IPCCommandDescriptor: Codable, Equatable, Sendable {
     public let name: IPCCommandName
     public let summary: String
     public let arguments: [IPCCommandArgumentDescriptor]
-    public let layoutCompatibility: IPCAutomationLayoutCompatibility
 
     public init(
         commandWords: [String],
         name: IPCCommandName,
         summary: String,
-        arguments: [IPCCommandArgumentDescriptor] = [],
-        layoutCompatibility: IPCAutomationLayoutCompatibility = .shared
+        arguments: [IPCCommandArgumentDescriptor] = []
     ) {
         self.commandWords = commandWords
         self.path = IPCCommandDescriptor.makePath(commandWords: commandWords, arguments: arguments)
         self.name = name
         self.summary = summary
         self.arguments = arguments
-        self.layoutCompatibility = layoutCompatibility
     }
 
     init(
         name: IPCCommandName,
         summary: String,
-        arguments: [IPCCommandArgumentDescriptor] = [],
-        layoutCompatibility: IPCAutomationLayoutCompatibility = .shared
+        arguments: [IPCCommandArgumentDescriptor] = []
     ) {
         self.init(
             commandWords: [name.rawValue],
             name: name,
             summary: summary,
-            arguments: arguments,
-            layoutCompatibility: layoutCompatibility
+            arguments: arguments
         )
     }
 

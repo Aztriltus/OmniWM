@@ -38,10 +38,6 @@ final class OverviewController {
     private let inputSession: OverviewInputSession
     let input: OverviewInputHandler
 
-    var canPerformStructuralHotkey: Bool {
-        !mutationSession.isTransferring
-    }
-
     var onPrepareActivation: ((WindowHandle, WorkspaceDescriptor.ID) -> Void)?
     var onActivateWindow: ((WindowHandle, WorkspaceDescriptor.ID) -> Void)?
     var onActivateWorkspace: ((WorkspaceDescriptor.ID) -> Bool)?
@@ -153,7 +149,6 @@ extension OverviewController {
         _ command: HotkeyCommand,
         selectedHandle: WindowHandle
     ) -> StructuralMutationOutcome? {
-        guard !mutationSession.isTransferring else { return .unchanged }
         let outcome = performStructuralHotkey(command, selectedHandle: selectedHandle)
         if let outcome, case let .changed(mutation) = outcome {
             mutationSession.completeStructuralMutation(mutation)

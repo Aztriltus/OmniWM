@@ -10,12 +10,6 @@ extension ConfigScriptEventObservers {
         current?.onFullscreenChange = niriFullscreenChange
     }
 
-    func replaceDwindle(_ previous: DwindleLayoutEngine?, with current: DwindleLayoutEngine?) {
-        guard previous !== current else { return }
-        previous?.onFullscreenChange = nil
-        current?.onFullscreenChange = dwindleFullscreenChange
-    }
-
     func discardFirstAdmissionChanges(_ token: WindowToken?) {
         guard let token else { return }
         windowStates.priorModes.removeValue(forKey: token)
@@ -38,17 +32,12 @@ extension ConfigScriptEventObservers {
     }
 
     func niriFullscreenChange(_ token: WindowToken, _ previous: Bool) {
-        noteManagedFullscreenChange(token, was: previous, layout: .niri)
+        noteManagedFullscreenChange(token, was: previous)
     }
 
-    func dwindleFullscreenChange(_ token: WindowToken, _ previous: Bool) {
-        noteManagedFullscreenChange(token, was: previous, layout: .dwindle)
-    }
-
-    private func noteManagedFullscreenChange(_ token: WindowToken, was previous: Bool, layout: ActiveLayoutKind) {
+    private func noteManagedFullscreenChange(_ token: WindowToken, was previous: Bool) {
         guard windowStates.priorFullscreen[token] == nil,
-              let manager = controller?.workspaceManager, let workspace = manager.workspace(for: token),
-              manager.activeLayoutKind(for: workspace) == layout else { return }
+              let manager = controller?.workspaceManager, manager.workspace(for: token) != nil else { return }
         windowStates.priorFullscreen[token] = manager.readConfigWindow(token) { $0.mode == .tiling } == true && previous
         manager.settleScriptWindowState(self)
     }

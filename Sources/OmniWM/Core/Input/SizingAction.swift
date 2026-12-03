@@ -214,35 +214,9 @@ extension SizingAction {
         case .setWindowSecondarySpan:
             .sizing(.setWindowSecondarySpan)
         case .balanceSizes:
-            .dwindle(.balanceSizes)
+            .sizing(.balanceSizes)
         case .setVisibleContainers:
             .sizing(.setVisibleContainers)
-        }
-    }
-
-    var compatibility: LayoutCompatibility {
-        switch self {
-        case .cycleSizeForward,
-             .cycleSizeBackward,
-             .balanceSizes,
-             .setVisibleContainers,
-             .undo,
-             .redo:
-            .shared
-        case .cycleWindowPrimarySpanForward,
-             .cycleWindowPrimarySpanBackward,
-             .cycleWindowSecondarySpanForward,
-             .cycleWindowSecondarySpanBackward,
-             .toggleContainerFullPrimarySpan,
-             .expandContainerToAvailablePrimarySpan,
-             .resetWindowSecondarySpan,
-             .resizeContainerPrimarySpan,
-             .resizeWindowPrimarySpan,
-             .resizeWindowSecondarySpan,
-             .setContainerPrimarySpan,
-             .setWindowPrimarySpan,
-             .setWindowSecondarySpan:
-            .niri
         }
     }
 }

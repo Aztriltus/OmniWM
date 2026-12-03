@@ -18,8 +18,6 @@ extension SettingsStore {
             appRules: appRules,
             monitorOrientationSettings: monitors.orientationOverrides,
             monitorNiriSettings: niri.monitorOverrides,
-            dwindle: dwindle.export(),
-            monitorDwindleSettings: dwindle.monitorOverrides,
             monitorGapSettings: gaps.monitorOverrides.filter(\.hasOverrides),
             gestures: gestures.export(),
             statusBar: statusBar.export(),

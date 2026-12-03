@@ -56,9 +56,7 @@ extension WMController {
         }
 
         let niri: NiriInitialPlacement?
-        if let action = policy.niri, action.otherwise != .default || action.atCountAction != .default,
-           manager.activeLayoutKind(for: workspaceId) == .niri
-        {
+        if let action = policy.niri, action.otherwise != .default || action.atCountAction != .default {
             let anchor = context.focusedWorkspaceId == workspaceId ? context.focusedToken : nil
             niri = NiriInitialPlacement(workspaceId: workspaceId, action: action, anchor: anchor)
         } else {

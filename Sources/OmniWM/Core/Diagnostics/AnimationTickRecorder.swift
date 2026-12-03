@@ -11,7 +11,6 @@ enum AnimationTickTrace {
         let displayId: CGDirectDisplayID
         let timing: DisplayTickTiming
         let scrollMs: Double
-        let dwindleMs: Double
         let closingMs: Double
         let reconcileMs: Double
         let surfaceMs: Double
@@ -26,7 +25,6 @@ enum AnimationTickTrace {
             displayId: CGDirectDisplayID,
             timing: DisplayTickTiming,
             scrollMs: Double,
-            dwindleMs: Double,
             closingMs: Double,
             reconcileMs: Double,
             surfaceMs: Double,
@@ -40,7 +38,6 @@ enum AnimationTickTrace {
             self.displayId = displayId
             self.timing = timing
             self.scrollMs = scrollMs
-            self.dwindleMs = dwindleMs
             self.closingMs = closingMs
             self.reconcileMs = reconcileMs
             self.surfaceMs = surfaceMs
@@ -57,14 +54,13 @@ enum AnimationTickTrace {
     ) { record in
         let timing = String(
             format: "interval=%.2fms expected=%.2fms entry_slack=%.2fms completion_slack=%.2fms"
-                + " scroll=%.2fms dwindle=%.2fms closing=%.2fms reconcile=%.2fms total=%.2fms"
+                + " scroll=%.2fms closing=%.2fms reconcile=%.2fms total=%.2fms"
                 + " surface=%.3fms transaction_scope=%.3fms idle_stop=%.3fms park_audit=%.3fms",
             record.timing.intervalMs,
             record.timing.expectedMs,
             record.timing.entrySlackMs,
             record.timing.completionSlackMs,
             record.scrollMs,
-            record.dwindleMs,
             record.closingMs,
             record.reconcileMs,
             record.timing.workMs,

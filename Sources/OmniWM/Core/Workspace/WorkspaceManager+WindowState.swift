@@ -21,25 +21,6 @@ extension WorkspaceManager {
         )
     }
 
-    func setDwindleRestorePlacements(_ placements: [WindowToken: PersistedDwindlePlacement]) {
-        var changedPlacements: [WindowToken: PersistedDwindlePlacement] = [:]
-        for (token, captured) in placements {
-            guard let entry = windowQueries.entry(for: token), entry.mode == .tiling else { continue }
-            let stored = StateReducer.dwindleRestorePlacement(for: entry)
-            let placement = captured.preservingPrunedSteps(of: stored)
-            if placement != stored {
-                changedPlacements[token] = placement
-            }
-        }
-        guard !changedPlacements.isEmpty else { return }
-        recordReconcileEvent(
-            .dwindlePlacementsResolved(
-                placements: changedPlacements,
-                source: .workspaceManager
-            )
-        )
-    }
-
     func managedReplacementMetadata(for token: WindowToken) -> ManagedReplacementMetadata? {
         windowQueries.managedReplacementMetadata(for: token)
     }

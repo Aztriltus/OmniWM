@@ -31,7 +31,6 @@ struct ConfigScriptTarget: Sendable {
     struct Workspace: Sendable {
         let id: WorkspaceDescriptor.ID
         let name: String
-        let layout: ActiveLayoutKind
     }
 
     fileprivate let bundleId: String?
@@ -49,7 +48,7 @@ struct ConfigScriptTarget: Sendable {
             windowId: windowId,
             bundleId: bundleId,
             workspace: workspace?.name,
-            layout: workspace?.layout.rawValue
+            layout: workspace == nil ? nil : "niri"
         )
     }
 }
@@ -88,15 +87,9 @@ extension WMController {
             }
             guard available == true else { return .staleWindowId }
             if focus == .layoutSelection {
-                switch manager.activeLayoutKind(for: workspaceId) {
-                case .niri:
-                    guard let selected = manager.niriViewportState(for: workspaceId).selectedNodeId,
-                          niriEngine?.findNode(for: token, in: workspaceId)?.id == selected
-                    else { return .staleWindowId }
-                case .dwindle:
-                    guard dwindleEngine?.selectedNode(in: workspaceId)?.windowToken == token
-                    else { return .staleWindowId }
-                }
+                guard let selected = manager.niriViewportState(for: workspaceId).selectedNodeId,
+                      niriEngine?.findNode(for: token, in: workspaceId)?.id == selected
+                else { return .staleWindowId }
             }
         }
         return commandHandler.performCommand(command)
@@ -118,8 +111,6 @@ extension WMController {
             return .invalidArguments
         case let .gather(gather):
             return performConfigScriptGather(gather, target: target)
-        case let .dwindleReplace(replace):
-            return performConfigScriptDwindleReplace(replace, target: target).externalResult
         case let .window(window):
             guard target.sessionID == scriptSession.identity else { return .staleWindowId }
             if window.action == .summonRight {
@@ -179,8 +170,7 @@ extension WorkspaceManager {
 
     private func configScriptWorkspace(_ id: WorkspaceDescriptor.ID) -> ConfigScriptTarget.Workspace? {
         guard let name = workspaceCatalog.name(for: id) else { return nil }
-        let layout = settings.workspaces.configScriptLayout(for: name)
-        return ConfigScriptTarget.Workspace(id: id, name: name, layout: layout)
+        return ConfigScriptTarget.Workspace(id: id, name: name)
     }
 }
 
@@ -196,14 +186,12 @@ extension HotkeyCommand {
         switch self {
         case .sizing(.undo),
              .sizing(.redo),
-             .sizing(.balanceSizes),
-             .dwindle(.preselectClear): .none
+             .sizing(.balanceSizes): .none
         case .sizing,
              .column,
              .move,
              .moveColumn,
              .windowMovement,
-             .dwindle,
              .fullscreen(.managed): .layoutSelection
         case .focus,
              .focusNavigation,

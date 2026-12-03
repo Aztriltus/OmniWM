@@ -22,7 +22,8 @@ extension IPCSizingCommand {
              .cycleWindowSecondarySpanBackward,
              .toggleContainerFullPrimarySpan,
              .expandContainerToAvailablePrimarySpan,
-             .resetWindowSecondarySpan:
+             .resetWindowSecondarySpan,
+             .balanceSizes:
             break
         }
     }

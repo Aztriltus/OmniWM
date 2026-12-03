@@ -121,15 +121,6 @@ enum SettingsSearchIndex {
         ),
         setting("Add Preset", section: .layouts, tab: "niri", anchor: "Add Preset"),
         setting("Reset Cycle Presets", section: .layouts, tab: "niri", anchor: "Reset Cycle Presets"),
-        setting("Dwindle Layout", section: .layouts, tab: "dwindle", anchor: "Dwindle Layout"),
-        setting("Smart Split", section: .layouts, tab: "dwindle", anchor: "Smart Split"),
-        setting("Move to Root: Stable", section: .layouts, tab: "dwindle", anchor: "Move to Root: Stable"),
-        setting("Default Split Ratio", section: .layouts, tab: "dwindle", anchor: "Default Split Ratio"),
-        setting("Split Width Multiplier", section: .layouts, tab: "dwindle", anchor: "Split Width Multiplier"),
-        setting("Single Window", section: .layouts, tab: "dwindle", anchor: "Dwindle Layout"),
-        setting("Use Global Gap Settings", section: .layouts, tab: "dwindle", anchor: "Use Global Gap Settings"),
-        setting("Dwindle Gaps", section: .layouts, tab: "dwindle", anchor: "Dwindle Gaps"),
-        setting("Inner Gap", section: .layouts, tab: "dwindle", anchor: "Dwindle Gaps"),
         setting("Overview", section: .overview, anchor: "Overview"),
         setting("Enable Overview", section: .overview, anchor: "Enable Overview"),
         setting("Layout", section: .overview, anchor: "Layout"),
@@ -244,7 +235,7 @@ extension SettingsSearchIndex {
         case .general: ["language", "startup", "login", "updates"]
         case .appearance: ["theme", "dark", "light", "animations", "corners", "borders", "glow"]
         case .menuBar: ["status bar", "menu bar", "icons", "status menu", "controls"]
-        case .layouts: ["spacing", "gaps", "margins", "niri", "dwindle", "columns", "tiling"]
+        case .layouts: ["spacing", "gaps", "margins", "niri", "columns", "tiling"]
         case .appRules: ["app rules", "float", "tile", "bundle", "match"]
         case .hotkeys: ["hotkeys", "keyboard", "shortcuts", "hyper", "commands", "pause", "prefix", "mode key"]
         case .advanced: ["config", "luau", "luau", "ipc", "cli", "terminal"]

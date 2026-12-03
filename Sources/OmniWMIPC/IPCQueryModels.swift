@@ -19,7 +19,6 @@ public enum IPCQueryName: String, Codable, CaseIterable, Equatable, Sendable {
     case subscriptions
     case capabilities
     case metrics
-    case dwindleTree = "dwindle-tree"
 }
 
 public struct IPCQuerySelectors: Codable, Equatable, Sendable {
@@ -303,7 +302,6 @@ public struct IPCWorkspaceQuerySnapshot: Codable, Equatable, Sendable {
     public let rawName: String?
     public let displayName: String?
     public let number: Int?
-    public let layout: IPCWorkspaceLayout?
     public let display: IPCDisplayRef?
     public let isFocused: Bool?
     public let isVisible: Bool?
@@ -317,7 +315,6 @@ public struct IPCWorkspaceQuerySnapshot: Codable, Equatable, Sendable {
         rawName: String? = nil,
         displayName: String? = nil,
         number: Int? = nil,
-        layout: IPCWorkspaceLayout? = nil,
         display: IPCDisplayRef? = nil,
         isFocused: Bool? = nil,
         isVisible: Bool? = nil,
@@ -330,7 +327,6 @@ public struct IPCWorkspaceQuerySnapshot: Codable, Equatable, Sendable {
         self.rawName = rawName
         self.displayName = displayName
         self.number = number
-        self.layout = layout
         self.display = display
         self.isFocused = isFocused
         self.isVisible = isVisible

@@ -95,11 +95,4 @@ final class OverviewWindowFacts {
         guard !columns.isEmpty else { return nil }
         return NiriOverviewWorkspaceSnapshot(workspaceId: snapshot.workspaceId, columns: columns, strip: snapshot.strip)
     }
-
-    func isNiriLayout(workspaceId: WorkspaceDescriptor.ID) -> Bool {
-        guard let wmController else { return false }
-        guard let name = wmController.workspaceManager.descriptor(for: workspaceId)?.name else { return false }
-        let layoutType = wmController.settings.workspaces.layoutType(for: name)
-        return layoutType != .dwindle
-    }
 }

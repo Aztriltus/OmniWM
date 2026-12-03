@@ -14,7 +14,7 @@ extension NiriLayoutHandler {
             throw .init(reason: "no workspace has that ID")
         }
         let manager = controller.workspaceManager
-        guard manager.activeLayoutKind(for: workspaceId) == .niri, let engine = controller.niriEngine else {
+        guard let engine = controller.niriEngine else {
             throw .init(reason: "scrolling needs a Niri workspace")
         }
         guard let monitor = manager.monitor(for: workspaceId),

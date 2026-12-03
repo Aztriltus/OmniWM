@@ -39,7 +39,7 @@ struct SettingsLuauDecoder: Decoder, SingleValueDecodingContainer {
 
     private static let retiredTopLevelSettings: Set<String> = [
         "workspaceBar", "island", "hiddenBar", "launcher", "commandPalette", "shellPermissions", "monitorBarOverrides",
-        "workspaces", "mouseWarp", "routing", "monitors"
+        "workspaces", "mouseWarp", "routing", "monitors", "dwindle", "monitorDwindleOverrides"
     ]
 
     private static let retiredNestedSettings: [[String]: Set<String>] = [

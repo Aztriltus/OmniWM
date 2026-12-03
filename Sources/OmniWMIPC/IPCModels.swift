@@ -22,7 +22,6 @@ public enum IPCRequestKind: String, Codable, Equatable, Sendable {
     case window
     case windowMark = "window-mark"
     case windowGather = "window-gather"
-    case dwindle
     case subscribe
 }
 
@@ -37,7 +36,6 @@ public enum IPCResponseKind: String, Codable, Equatable, Sendable {
     case window
     case windowMark = "window-mark"
     case windowGather = "window-gather"
-    case dwindle
     case subscribe
     case error
 
@@ -63,8 +61,6 @@ public enum IPCResponseKind: String, Codable, Equatable, Sendable {
             self = .windowMark
         case .windowGather:
             self = .windowGather
-        case .dwindle:
-            self = .dwindle
         case .subscribe:
             self = .subscribe
         }

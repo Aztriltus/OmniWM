@@ -66,12 +66,7 @@ struct WorldView {
     }
 
     func isWindowFullscreenInLayout(_ entry: borrowing WindowState) -> Bool {
-        switch controller.workspaceManager.activeLayoutKind(for: entry.workspaceId) {
-        case .dwindle:
-            return controller.dwindleEngine?.isWindowFullscreen(entry.token, in: entry.workspaceId) == true
-        case .niri:
-            return controller.niriEngine?.isWindowFullscreen(entry.token, in: entry.workspaceId) == true
-        }
+        controller.niriEngine?.isWindowFullscreen(entry.token, in: entry.workspaceId) == true
     }
 
     func isManagedWindowDisplayable(_ entry: borrowing WindowState) -> Bool {
@@ -100,9 +95,7 @@ struct WorldView {
     }
 
     func tabRailInfos() -> [TabRailInfo] {
-        var infos = controller.niriLayoutHandler.desiredTabRailInfos()
-        infos.append(contentsOf: controller.dwindleLayoutHandler.desiredTabRailInfos())
-        return infos
+        controller.niriLayoutHandler.desiredTabRailInfos()
     }
 
     var tabRailStyle: TabRailStyle {
@@ -150,7 +143,6 @@ struct WorldView {
         for monitor in monitors {
             guard masks.contains(where: { $0.key.monitorId == monitor.id }),
                   let workspace = controller.workspaceManager.activeWorkspaceOrFirst(on: monitor.id),
-                  controller.workspaceManager.activeLayoutKind(for: workspace.id) == .niri,
                   !hasPendingNativeFullscreenTransition(in: workspace.id)
             else { continue }
             if !navigationEnabled {

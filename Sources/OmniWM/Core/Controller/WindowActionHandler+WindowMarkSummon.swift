@@ -58,16 +58,7 @@ extension WindowActionHandler {
         guard handle.id != anchorToken else { return .selfSummon }
 
         let supportsSummon: (WorkspaceDescriptor.ID) -> Bool = { workspaceId in
-            guard let workspaceName = controller.workspaceManager.descriptor(for: workspaceId)?.name else {
-                return false
-            }
-            switch controller.settings.workspaces.layoutType(for: workspaceName) {
-            case .dwindle:
-                return controller.dwindleEngine != nil
-            case .niri,
-                 .defaultLayout:
-                return controller.niriEngine != nil
-            }
+            controller.workspaceManager.descriptor(for: workspaceId) != nil && controller.niriEngine != nil
         }
         guard supportsSummon(targetEntry.workspaceId), supportsSummon(anchorWorkspaceId) else {
             return .unsupportedLayout

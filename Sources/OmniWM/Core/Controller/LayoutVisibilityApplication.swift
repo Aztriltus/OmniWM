@@ -25,13 +25,6 @@ struct LayoutVisibilityApplication {
     private var frameUpdates: [AXFrameApplicationTarget] = []
     private var terminalRecoveryFrameUpdates: [AXFrameApplicationTarget] = []
     private var revealFrameUpdates: [(target: AXFrameApplicationTarget, transactionId: UInt64)] = []
-    private var deferredRevealFrameUpdates: [DeferredRevealFrameUpdate] = []
-    private struct DeferredRevealFrameUpdate {
-        let pid: pid_t
-        let windowId: Int
-        let frame: CGRect
-        let token: WindowToken
-    }
 
     init(
         plan: WorkspaceLayoutPlan,
@@ -107,10 +100,6 @@ struct LayoutVisibilityApplication {
                 hiddenEntries.append((entry, side))
             }
         }
-
-        for change in diff.deferredHides {
-            hiddenTokens.insert(change.token)
-        }
     }
 
     private mutating func prepareRestores() {
@@ -125,7 +114,7 @@ struct LayoutVisibilityApplication {
         }
 
         for (entry, hiddenState) in shownEntries
-            where !hiddenTokens.contains(entry.token) && !isDeferredReveal(entry.token)
+            where !hiddenTokens.contains(entry.token)
         {
             guard let hiddenState, restoreTokens.insert(entry.token).inserted else { continue }
             restoreEntries.append((entry, hiddenState))
@@ -210,7 +199,6 @@ struct LayoutVisibilityApplication {
                 where !restoreTokens.contains(entry.token)
                 && pendingRevealTransactionIdsByToken[entry.token] == nil
                 && !blockedRevealTokens.contains(entry.token)
-                && !isDeferredReveal(entry.token)
             {
                 controller.workspaceManager.setHiddenState(nil, for: entry.token)
             }
@@ -253,17 +241,12 @@ struct LayoutVisibilityApplication {
         resolvedEntries[token] = entry
         return entry
     }
-
-    private func isDeferredReveal(_ token: WindowToken) -> Bool {
-        diff.deferredHides.contains { $0.revealToken == token }
-    }
 }
 
 extension LayoutVisibilityApplication {
     private mutating func prepareFrames() {
         frameUpdates.reserveCapacity(diff.frameChanges.count)
         revealFrameUpdates.reserveCapacity(pendingRevealTransactionIdsByToken.count)
-        deferredRevealFrameUpdates.reserveCapacity(diff.deferredHides.count)
 
         for change in diff.frameChanges {
             guard !hiddenTokens.contains(change.token),
@@ -287,18 +270,6 @@ extension LayoutVisibilityApplication {
                     transactionId: transactionId
                 ))
             } else {
-                if isDeferredReveal(change.token) {
-                    controller.axManager.forceApplyNextFrame(for: entry.windowId)
-                    deferredRevealFrameUpdates.append(
-                        DeferredRevealFrameUpdate(
-                            pid: entry.pid,
-                            windowId: entry.windowId,
-                            frame: change.frame,
-                            token: change.token
-                        )
-                    )
-                    continue
-                }
                 prepareOrdinaryFrame(change, entry: entry)
             }
         }
@@ -341,7 +312,6 @@ extension LayoutVisibilityApplication {
             controller: controller
         )
 
-        applyDeferredRevealFrames()
         applyRevealFrames()
     }
 
@@ -366,33 +336,6 @@ extension LayoutVisibilityApplication {
                         return
                     }
                     refreshController.completePendingRevealTransaction(
-                        with: result,
-                        transactionId: transactionId
-                    )
-                }
-            )
-        }
-    }
-
-    private func applyDeferredRevealFrames() {
-        guard !deferredRevealFrameUpdates.isEmpty else { return }
-        for update in deferredRevealFrameUpdates {
-            guard let entry = controller.workspaceManager.entry(for: update.token),
-                  let axRef = entry.axRef,
-                  let transactionId = refreshController.dwindleHandler.groupReveals.beginPendingGroupRevealTransaction(
-                      for: entry,
-                      targetFrame: update.frame,
-                      monitor: monitor,
-                      hides: diff.deferredHides.filter { $0.revealToken == update.token },
-                      preserveWorkspaceInactive: !plan.isActiveWorkspace
-                  )
-            else {
-                continue
-            }
-            controller.axManager.applyFramesParallel(
-                [.init(pid: entry.pid, window: axRef, frame: update.frame)],
-                terminalObserver: { [weak refreshController] result in
-                    refreshController?.dwindleHandler.groupReveals.completePendingGroupRevealTransaction(
                         with: result,
                         transactionId: transactionId
                     )

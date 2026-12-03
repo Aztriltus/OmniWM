@@ -101,7 +101,7 @@ extension MouseEventHandler {
             }
             let speed = controller.settings.gestures.windowMoveSensitivity
             let point = gestureWindowLocation(for: lockedContext, in: monitor.frame, speed: speed, clamp: true)
-            updateActiveMove(at: point, on: monitor)
+            moveCarriedWindow(to: point)
         case .windowResize:
             guard state.gestureOwnsWindowInteraction, state.isResizing else {
                 abortActiveGestureIfNeeded()

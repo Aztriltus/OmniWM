@@ -27,7 +27,6 @@ struct ConfigScriptDispatch: Sendable {
         case mark(WindowMarkAction)
         case workspace(ConfigScriptWorkspaceRequest)
         case ruleApply(ConfigScriptRuleApplyTarget)
-        indirect case dwindleReplace(ConfigScriptDwindleReplace)
         case launchCapture(ConfigScriptLaunchCapture)
     }
 
@@ -44,7 +43,6 @@ struct ConfigScriptDispatch: Sendable {
         case let .mark(action): "mark " + action.kind.rawValue
         case let .workspace(request): "workspace " + request.name.rawValue
         case .ruleApply: "rule apply"
-        case .dwindleReplace: "dwindle replace"
         case .launchCapture: "launch"
         }
     }

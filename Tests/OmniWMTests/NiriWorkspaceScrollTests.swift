@@ -200,8 +200,7 @@ struct NiriWorkspaceScrollFixture {
     init(
         center: CenterFocusedColumn = .never,
         overscroll: Bool = false,
-        windowCount: Int = 5,
-        layout: LayoutType = .niri
+        windowCount: Int = 5
     ) throws {
         controller = WindowAdmissionTestSupport.controller(prefix: "NiriWorkspaceScroll")
         monitor = Self.makeMonitor()
@@ -220,8 +219,6 @@ struct NiriWorkspaceScrollFixture {
         controller.niriLayoutHandler.enableNiriLayout(centerFocusedColumn: center)
         engine = try XCTUnwrap(controller.niriEngine)
         prepareRuntime()
-        guard layout == .niri else { return }
-
         let pid: pid_t = 95_301
         for index in 0 ..< windowCount {
             let token = WindowToken(pid: pid, windowId: Int(pid) + index)

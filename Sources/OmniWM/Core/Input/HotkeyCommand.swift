@@ -21,28 +21,6 @@ struct HotkeyInvocation: Equatable, Sendable {
     }
 }
 
-enum LayoutCompatibility: String {
-    case shared = "Shared"
-    case niri = "Niri"
-    case dwindle = "Dwindle"
-
-    var localizedDisplayName: String {
-        Self.localizedNames[self] ?? rawValue
-    }
-
-    private static let localizedNames: [LayoutCompatibility: String] = [
-        .shared: String(localized: LocalizedStringResource(
-            "command.scope.shared", defaultValue: "Shared", table: "Commands", bundle: .omniWM
-        )),
-        .niri: String(localized: LocalizedStringResource(
-            "command.scope.niri", defaultValue: "Niri", table: "Commands", bundle: .omniWM
-        )),
-        .dwindle: String(localized: LocalizedStringResource(
-            "command.scope.dwindle", defaultValue: "Dwindle", table: "Commands", bundle: .omniWM
-        ))
-    ]
-}
-
 enum WindowMarkHotkeyAction: Equatable, Hashable {
     case set
     case remove
@@ -71,7 +49,6 @@ enum HotkeyCommand: Equatable, Hashable {
     case windowMovement(WindowMovementAction)
     case column(ColumnAction)
     case sizing(SizingAction)
-    case dwindle(DwindleAction)
     case scratchpad(ScratchpadAction)
     case configFunction(Int)
     case namedKeyMode(Int)
@@ -93,17 +70,6 @@ enum HotkeyCommand: Equatable, Hashable {
         ActionCatalog.localizedTitle(for: self) ?? displayName
     }
 
-    var layoutCompatibility: LayoutCompatibility {
-        switch self {
-        case .configFunction,
-             .namedKeyMode,
-             .runProgram,
-             .showNotice: .shared
-        case let .sizing(action): action.compatibility
-        default: ActionCatalog.layoutCompatibility(for: self) ?? .shared
-        }
-    }
-
     var repeatsInPrefix: Bool {
         switch self {
         case .move,
@@ -112,10 +78,7 @@ enum HotkeyCommand: Equatable, Hashable {
              .windowMovement(.up),
              .sizing(.resizeContainerPrimarySpan),
              .sizing(.resizeWindowPrimarySpan),
-             .sizing(.resizeWindowSecondarySpan),
-             .dwindle(.resizeAlongAxis),
-             .dwindle(.resizeFocusedWindow),
-             .dwindle(.resizeInDirection):
+             .sizing(.resizeWindowSecondarySpan):
             true
         default:
             false

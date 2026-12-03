@@ -123,7 +123,6 @@ final class WMController {
     @ObservationIgnored
     lazy var settingsWindowController = SettingsWindowController.shared
 
-    var isTransferringWindow: Bool = false
 
     @ObservationIgnored
     private(set) lazy var mouseEventHandler = MouseEventHandler(controller: self)
@@ -141,10 +140,6 @@ final class WMController {
     private(set) lazy var layoutRefreshController = LayoutRefreshController(controller: self)
     var niriLayoutHandler: NiriLayoutHandler {
         layoutRefreshController.niriHandler
-    }
-
-    var dwindleLayoutHandler: DwindleLayoutHandler {
-        layoutRefreshController.dwindleHandler
     }
 
     @ObservationIgnored

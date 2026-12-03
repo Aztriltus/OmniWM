@@ -121,8 +121,7 @@ extension WorkspaceManager {
                     restoreToFloating: restoreIntent.restoreToFloating,
                     rescueEligible: restoreIntent.rescueEligible,
                     niriPlacement: restoreIntent.niriPlacement,
-                    detachedNiriContainerSizingState: restoreIntent.detachedNiriContainerSizingState,
-                    dwindlePlacement: restoreIntent.dwindlePlacement
+                    detachedNiriContainerSizingState: restoreIntent.detachedNiriContainerSizingState
                 )
             )
         }

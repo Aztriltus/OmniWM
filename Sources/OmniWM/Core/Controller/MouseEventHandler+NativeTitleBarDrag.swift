@@ -17,24 +17,10 @@ extension MouseEventHandler {
 
     func geometricFocusIntentCandidate(at location: CGPoint, in strip: PressedStrip) -> WindowToken? {
         guard let controller else { return nil }
-        let token: WindowToken?
-        switch strip.layoutKind {
-        case .dwindle:
-            if case let .dwindle(hit) = strip.doubleClick {
-                token = hit?.token
-            } else {
-                token = controller.dwindleEngine?.hitTestFocusableWindow(
-                    point: location,
-                    in: strip.workspaceId,
-                    at: controller.animationClock.now()
-                )
-            }
-        case .niri:
-            token = controller.niriEngine?.hitTestFocusableWindow(
-                point: location,
-                in: strip.workspaceId
-            )?.token
-        }
+        let token = controller.niriEngine?.hitTestFocusableWindow(
+            point: location,
+            in: strip.workspaceId
+        )?.token
         guard let token,
               controller.workspaceManager.entry(for: token)?.mode == .tiling
         else { return nil }
@@ -245,9 +231,8 @@ extension MouseEventHandler {
         in workspaceId: WorkspaceDescriptor.ID,
         controller: WMController
     ) -> Bool {
-        let (startFrame, rejection) = start
-        let onNiriStrip = controller.isNiriStrip(workspaceId)
-        let onLandscapeStrip = onNiriStrip && controller.isOnLandscapeDisplay(workspaceId)
+        let startFrame = start.frame
+        let onLandscapeStrip = controller.isOnLandscapeDisplay(workspaceId)
         let layoutStartFrame = controller.axManager.lastAppliedFrame(for: drag.token.windowId)
         let pending = hadUnsettledFrameWrite ? controller.axManager.awaitedFrameWrite(for: drag.token.windowId) : nil
         let pendingChangesSize = hadUnsettledFrameWrite
@@ -255,21 +240,12 @@ extension MouseEventHandler {
                 controller.axManager.hasPendingFrameSizeChange(for: drag.token.windowId, comparedTo: $0.size)
             } ?? true : false
         let hasResizePress = onLandscapeStrip || isPortraitResizePress(in: pending ?? layoutStartFrame)
-        drag.canStartLiveNiriDrag = onNiriStrip && (onLandscapeStrip || !hasResizePress)
-        let resizeFallbackFrame = onNiriStrip || rejection == nil ? layoutStartFrame : nil
+        drag.canStartLiveNiriDrag = onLandscapeStrip || !hasResizePress
         drag
             .adoptionStartFrame = hadUnsettledFrameWrite ? nil : startFrame ??
-            (hasResizePress ? resizeFallbackFrame : nil)
+            (hasResizePress ? layoutStartFrame : nil)
         drag.pendingWriteStartFrame = hadUnsettledFrameWrite && hasResizePress
-            && (onNiriStrip || rejection != .sizeWrite)
             && (onLandscapeStrip || !pendingChangesSize) ? pending ?? layoutStartFrame : nil
-        if !onNiriStrip {
-            let frame = startFrame ?? layoutStartFrame
-            if !isPortraitResizePress(in: frame) {
-                drag.liveStartFrame = frame
-                drag.canStartLiveDwindleDrag = true
-            }
-        }
         if drag.canStartLiveNiriDrag {
             let entry = controller.workspaceManager.entry(for: drag.token)
             drag.liveStartFrame = entry.flatMap(fastNativeWindowFrame) ?? layoutStartFrame ?? startFrame
@@ -296,8 +272,7 @@ extension MouseEventHandler {
     }
 
     private func finishNiriSlideBeforeDrag(in workspaceId: WorkspaceDescriptor.ID, controller: WMController) {
-        guard controller.isNiriStrip(workspaceId),
-              let engine = controller.niriEngine,
+        guard let engine = controller.niriEngine,
               !engine.isLiveColumnMoveActive(in: workspaceId),
               !engine.isLiveStackDropPending(in: workspaceId),
               hasPendingNiriAnimationWork(
@@ -365,14 +340,9 @@ extension MouseEventHandler {
             discardNativeTitleBarDragState()
             return
         }
-        let finishedLiveDrag = if drag.dwindleLiveDrag {
-            finishLiveDwindleDrag(token: drag.token, at: drag.releaseLocation)
-        } else {
-            drag.liveDrag && finishLiveColumnDrag(token: drag.token, startSize: drag.adoptionStartFrame?.size)
-        }
+        let finishedLiveDrag = drag.liveDrag
+            && finishLiveColumnDrag(token: drag.token, startSize: drag.adoptionStartFrame?.size)
         drag.liveDrag = false
-        drag.dwindleLiveDrag = false
-        drag.canStartLiveDwindleDrag = false
         drag.pendingExcludedCorrection = excludedFrameWrite
         state.nativeTitleBarDrag = drag
         let observedFrame = terminalNativeWindowFrame(for: entry)
@@ -382,9 +352,7 @@ extension MouseEventHandler {
             receivedFrameChange: drag.receivedFrameChange
         )
         let needsCorrection = finishedLiveDrag || excludedFrameWrite || observedDisplacement
-        if drag.pointerWasDragged,
-           needsCorrection || drag.receivedFrameChange || drag.dwindleResizeWorkspaceId != nil
-        {
+        if drag.pointerWasDragged, needsCorrection || drag.receivedFrameChange {
             observeReleasedTiledScriptGeometry(entry.token, frame: observedFrame, controller: controller)
         }
         settleReleasedNativeTitleBarDrag(
@@ -402,7 +370,7 @@ extension MouseEventHandler {
         needsCorrection: Bool
     ) {
         var drag = drag
-        guard needsCorrection || drag.dwindleResizeWorkspaceId != nil else {
+        guard needsCorrection else {
             if drag.receivedFrameChange {
                 state.nativeTitleBarDrag = nil
             } else {

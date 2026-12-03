@@ -10,7 +10,6 @@ extension HotkeyCommand {
         case let .windowMovement(command): self.init(ipc: command)
         case let .column(command): self.init(ipc: command)
         case let .sizing(command): self.init(ipc: command)
-        case let .dwindle(command): self.init(ipc: command)
         case let .scratchpad(command): self.init(ipc: command)
         case .toggleFloatingFocus: self = .toggleFloatingFocus
         case let .fullscreen(command): self = .fullscreen(command)
@@ -20,8 +19,7 @@ extension HotkeyCommand {
         case .openSettings: self = .openSettings
         case .workspace,
              .monitorFocus,
-             .swapWorkspaceWithMonitor,
-             .workspaceLayout: return nil
+             .swapWorkspaceWithMonitor: return nil
         case .raiseAllFloatingWindows: self = .raiseAllFloatingWindows
         case .rescueOffscreenWindows: self = .rescueOffscreenWindows
         }
@@ -141,29 +139,8 @@ extension HotkeyCommand {
             self = .sizing(.setWindowSecondarySpan(NiriSizeChange(ipc: change)))
         case let .setVisibleContainers(count):
             self = .sizing(.setVisibleContainers(count))
-        }
-    }
-
-    init(ipc command: IPCDwindleCommand) {
-        switch command {
         case .balanceSizes:
             self = .sizing(.balanceSizes)
-        case .moveToRoot:
-            self = .dwindle(.moveToRoot)
-        case .toggleSplit:
-            self = .dwindle(.toggleSplit)
-        case .swapSplit:
-            self = .dwindle(.swapSplit)
-        case let .resize(axis, operation):
-            self = .dwindle(.resizeAlongAxis(DwindleOrientation(ipc: axis), operation == .grow))
-        case let .resizeFocused(operation):
-            self = .dwindle(.resizeFocusedWindow(operation == .grow))
-        case let .resizeDirection(ipcDirection):
-            self = .dwindle(.resizeInDirection(Direction(ipc: ipcDirection)))
-        case let .preselect(ipcDirection):
-            self = .dwindle(.preselect(Direction(ipc: ipcDirection)))
-        case .preselectClear:
-            self = .dwindle(.preselectClear)
         }
     }
 
@@ -188,17 +165,6 @@ extension Direction {
             self = .up
         case .down:
             self = .down
-        }
-    }
-}
-
-extension DwindleOrientation {
-    init(ipc axis: IPCResizeAxis) {
-        switch axis {
-        case .horizontal:
-            self = .horizontal
-        case .vertical:
-            self = .vertical
         }
     }
 }

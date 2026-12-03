@@ -189,20 +189,6 @@ extension ConfigScriptCallbackQueue {
         cause: ConfigScriptEventCause?, controller: WMController
     ) throws(ConfigScriptError) {
         switch dispatch.operation {
-        case let .dwindleReplace(replace):
-            switch controller.performConfigScriptDwindleReplace(replace, target: target) {
-            case .result(.executed),
-                 .result(.noChange):
-                return
-            case let .result(result):
-                throw ConfigScriptError(
-                    line: dispatch.line, message: dispatch.refusalMessage(result), source: dispatch.source
-                )
-            case let .refused(refusal):
-                throw ConfigScriptError(
-                    line: dispatch.line, message: "dwindle replace: \(refusal.reason).", source: dispatch.source
-                )
-            }
         case let .batch(request):
             try applyBatch(request, dispatch: dispatch, target: target, cause: cause, controller: controller)
         default:
@@ -257,8 +243,7 @@ extension ConfigScriptCallbackQueue {
 extension ConfigScriptDispatch {
     fileprivate var isCheckedLayoutEffect: Bool {
         switch operation {
-        case .dwindleReplace,
-             .batch: true
+        case .batch: true
         default: false
         }
     }

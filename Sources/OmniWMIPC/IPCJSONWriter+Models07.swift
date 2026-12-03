@@ -17,8 +17,6 @@ extension IPCJSONWriter {
         try self.value(value.captureActions)
         self.key("commands", &first)
         try self.value(value.commands)
-        self.key("dwindleActions", &first)
-        try self.value(value.dwindleActions)
         self.key("protocolVersion", &first)
         try self.value(value.protocolVersion)
         self.key("queries", &first)

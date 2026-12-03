@@ -11,8 +11,7 @@ extension NiriLayoutHandler {
 
         var infos: [TabRailInfo] = []
         for monitor in controller.workspaceManager.monitors {
-            guard let workspace = controller.workspaceManager.activeWorkspaceOrFirst(on: monitor.id),
-                  controller.workspaceManager.activeLayoutKind(for: workspace.id) == .niri
+            guard let workspace = controller.workspaceManager.activeWorkspaceOrFirst(on: monitor.id)
             else { continue }
 
             infos.append(contentsOf: niriTabRailInfos(
@@ -239,7 +238,6 @@ extension NiriLayoutHandler {
     ) -> TabSelection? {
         guard case let .niriColumn(columnId) = info.owner else { return nil }
         let workspaceId = info.workspaceId
-        guard controller.workspaceManager.activeLayoutKind(for: workspaceId) == .niri else { return nil }
         guard controller.workspaceManager.isSeqCurrent(
             info.plannedSeq,
             for: workspaceId,

@@ -78,8 +78,7 @@ extension WMController {
             requestedMode: requestedMode,
             existingMode: entry.mode
         )
-        let isNiriWorkspace = workspaceManager.activeLayoutKind(for: entry.workspaceId) == .niri
-        if (admission?.mode ?? requestedMode) == .tiling, arrivesQuietly, entry.mode != .tiling, isNiriWorkspace {
+        if (admission?.mode ?? requestedMode) == .tiling, arrivesQuietly, entry.mode != .tiling {
             workspaceManager.quietArrivalTokens.insert(token)
         } else {
             workspaceManager.quietArrivalTokens.remove(token)
@@ -99,8 +98,7 @@ extension WMController {
         finishWindowOverrideTracking(token)
         layoutRefreshController.requestRelayout(
             reason: .windowRuleReevaluation,
-            affectedWorkspaceIds: [entry.workspaceId],
-            suppressWindowActivation: arrivesQuietly && !isNiriWorkspace
+            affectedWorkspaceIds: [entry.workspaceId]
         )
     }
 

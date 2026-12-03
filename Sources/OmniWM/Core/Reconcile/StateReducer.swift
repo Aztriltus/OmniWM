@@ -66,8 +66,7 @@ enum StateReducer {
             restoreToFloating: entry.mode == .floating,
             rescueEligible: entry.desiredState.rescueEligible || floatingState?.restoreToFloating == true,
             niriPlacement: niriRestorePlacement(for: entry),
-            detachedNiriContainerSizingState: entry.restoreIntent?.detachedNiriContainerSizingState,
-            dwindlePlacement: dwindleRestorePlacement(for: entry)
+            detachedNiriContainerSizingState: entry.restoreIntent?.detachedNiriContainerSizingState
         )
     }
 
@@ -80,11 +79,6 @@ enum StateReducer {
         return staysOnRestoreWorkspace
             ? preservedNiriPlacement
             : preservedNiriPlacement?.withoutColumnPosition
-    }
-
-    static func dwindleRestorePlacement(for entry: WindowState) -> PersistedDwindlePlacement? {
-        let keepsTilingPlacement = entry.mode == .tiling && entry.restoreIntent?.workspaceId == entry.workspaceId
-        return keepsTilingPlacement ? entry.restoreIntent?.dwindlePlacement : nil
     }
 
     static func replay(_ trace: [ReconcileTraceRecord]) -> [ActionPlan] {
@@ -156,7 +150,6 @@ enum StateReducer {
             reduceFloatingState(event, context: context, plan: &plan)
             return true
         case .niriPlacementsResolved,
-             .dwindlePlacementsResolved,
              .layoutOperationPerformed,
              .managedReplacementMetadataChanged:
             reducePlacementNotes(event, context: context, plan: &plan)

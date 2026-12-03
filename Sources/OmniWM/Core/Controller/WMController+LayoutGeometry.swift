@@ -31,22 +31,6 @@ extension WMController {
         return innerGap(for: monitor)
     }
 
-    func resolvedDwindleSettings(for monitor: Monitor) -> ResolvedDwindleSettings {
-        resolvedDwindleSettings(for: monitor, scale: backingScaleFactor(for: monitor))
-    }
-
-    func resolvedDwindleSettings(for monitor: Monitor, scale: CGFloat) -> ResolvedDwindleSettings {
-        let resolved = settings.dwindle.resolved(for: monitor)
-        return ResolvedDwindleSettings(
-            smartSplit: resolved.smartSplit,
-            defaultSplitRatio: resolved.defaultSplitRatio,
-            splitWidthMultiplier: resolved.splitWidthMultiplier,
-            singleWindowFit: resolved.singleWindowFit,
-            useGlobalGaps: resolved.useGlobalGaps,
-            innerGap: max(resolved.innerGap, borderClearance(scale: scale))
-        )
-    }
-
     func layoutFrames(
         for monitor: Monitor,
         scale: CGFloat

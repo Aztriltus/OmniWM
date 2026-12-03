@@ -35,7 +35,6 @@ final class NiriGatherFocusOperationRecorder {
 struct NiriGatherFixture {
     struct WorkspaceSpec {
         let name: String
-        var layoutType: LayoutType = .niri
         var monitor: Monitor?
     }
 
@@ -86,14 +85,6 @@ struct NiriGatherFixture {
     func add(_ ids: [Int], to workspaceId: WorkspaceDescriptor.ID, minHeight: CGFloat = 1) {
         for id in ids {
             _ = WindowAdmissionTestSupport.track(token(id), in: workspaceId, controller: controller)
-        }
-        guard manager.activeLayoutKind(for: workspaceId) == .niri else {
-            manager.withEngineMutationScope {
-                for id in ids {
-                    _ = controller.dwindleEngine?.addWindow(token: token(id), to: workspaceId, activeWindowFrame: nil)
-                }
-            }
-            return
         }
         manager.withEngineMutationScope {
             for id in ids {

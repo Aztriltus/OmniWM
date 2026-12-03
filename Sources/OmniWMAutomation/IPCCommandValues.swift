@@ -8,22 +8,6 @@ public enum IPCDirection: String, Codable, CaseIterable, Equatable, Sendable {
     case down
 }
 
-public enum IPCResizeAxis: String, Codable, CaseIterable, Equatable, Sendable {
-    case horizontal
-    case vertical
-}
-
-public enum IPCWorkspaceLayout: String, Codable, CaseIterable, Equatable, Sendable {
-    case defaultLayout = "default"
-    case niri
-    case dwindle
-}
-
-public enum IPCResizeOperation: String, Codable, CaseIterable, Equatable, Sendable {
-    case grow
-    case shrink
-}
-
 public enum IPCSizeChangeKind: String, Codable, Equatable, Sendable {
     case setFixed = "set-fixed"
     case setProportion = "set-proportion"
@@ -60,9 +44,6 @@ public struct IPCSizeChange: Codable, Equatable, Sendable {
 public enum IPCCommandArgumentValue: Equatable, Sendable {
     case direction(IPCDirection)
     case integer(Int)
-    case layout(IPCWorkspaceLayout)
-    case resizeAxis(IPCResizeAxis)
-    case resizeOperation(IPCResizeOperation)
     case sizeChange(IPCSizeChange)
 }
 
@@ -78,17 +59,11 @@ public enum IPCCommandArgumentKind: String, Codable, CaseIterable, Equatable, Se
     case windowIndex = "window-index"
     case scratchpadIndex = "scratchpad-index"
     case visibleContainerCount = "visible-container-count"
-    case layout
-    case resizeAxis = "resize-axis"
-    case resizeOperation = "resize-operation"
     case sizeChange = "size-change"
 
     public var literalValues: [String]? {
         switch self {
         case .direction: IPCDirection.allCases.map(\.rawValue)
-        case .layout: IPCWorkspaceLayout.allCases.map(\.rawValue)
-        case .resizeAxis: IPCResizeAxis.allCases.map(\.rawValue)
-        case .resizeOperation: IPCResizeOperation.allCases.map(\.rawValue)
         case .scratchpadIndex: IPCScratchpadSlots.range.map(String.init)
         case .visibleContainerCount: IPCVisibleContainerCounts.range.map(String.init)
         case .workspaceNumber,

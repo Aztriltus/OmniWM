@@ -36,22 +36,6 @@ extension ActionCatalog {
                 ),
                 visibility: .advanced,
                 keywords: ["container", "tile", "group"]
-            ),
-            action(
-                id: "moveColumn.up",
-                command: .moveColumn(.up),
-                category: .column,
-                binding: .unassigned,
-                visibility: .advanced,
-                keywords: ["container", "tile", "group"]
-            ),
-            action(
-                id: "moveColumn.down",
-                command: .moveColumn(.down),
-                category: .column,
-                binding: .unassigned,
-                visibility: .advanced,
-                keywords: ["container", "tile", "group"]
             )
         ])
     }

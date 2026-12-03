@@ -106,7 +106,6 @@ final class HotkeySettingsDisplayModelTests: XCTestCase {
     func testSearchKeepsUncataloguedBindingFallbackAndNoMatchState() {
         let binding = HotkeyBinding(id: "custom-binding", command: .focusNavigation(.previous), trigger: .unassigned)
         XCTAssertEqual(searchIDs(binding.command.displayName, bindings: [binding]), [binding.id])
-        XCTAssertEqual(searchIDs(binding.command.layoutCompatibility.rawValue, bindings: [binding]), [binding.id])
         let groups = HotkeySettingsDisplayModel.search("zzzznotfound", bindings: HotkeyBindingRegistry.defaults())
         XCTAssertTrue(groups.isEmpty)
     }

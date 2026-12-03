@@ -83,14 +83,6 @@ export type OmniWMSettings = {
         }?,
         width: number?,
     }?,
-    dwindle: {
-        defaultSplitRatio: number?,
-        moveToRootStable: boolean?,
-        singleWindowFit: string?,
-        smartSplit: boolean?,
-        splitWidthMultiplier: number?,
-        useGlobalGaps: boolean?,
-    }?,
     focus: {
         clickFocusWithoutScrolling: boolean?,
         edgeNavigationEnabled: boolean?,
@@ -156,18 +148,6 @@ export type OmniWMSettings = {
     keyboardModes: {
         pauseTimeoutSeconds: number?,
     }?,
-    monitorDwindleOverrides: { {
-        defaultSplitRatio: number?,
-        id: string,
-        innerGap: number?,
-        monitorDisplayId: number?,
-        monitorDisplayUUID: string?,
-        monitorName: string,
-        singleWindowFit: string?,
-        smartSplit: boolean?,
-        splitWidthMultiplier: number?,
-        useGlobalGaps: boolean?,
-    } }?,
     monitorGapOverrides: { {
         fullscreenUsesOuterGaps: boolean?,
         id: string,
@@ -294,7 +274,7 @@ export type ConfigRule = {
     passThrough: { string }?,
 }
 
-export type ConfigRead = "workspaceWindows" | "windows" | "workspaces" | "monitors" | "placement" | "focusTarget" | "dwindle" | "marks" | "apps" | "rules" | "frames" | "columns" | "details"
+export type ConfigRead = "workspaceWindows" | "windows" | "workspaces" | "monitors" | "placement" | "focusTarget" | "marks" | "apps" | "rules" | "frames" | "columns" | "details"
 export type ConfigReadOptions = { reads: { ConfigRead } }
 export type ConfigCommandOptions = { read reads: { read [number]: ConfigRead }? }
 export type ConfigRect = { read x: number, read y: number, read width: number, read height: number }
@@ -314,7 +294,7 @@ export type ConfigWorkspaceColumn = {
 }
 export type ConfigWorkspaceRow = {
     read id: string, read name: string, read monitor: string?,
-    read displayName: string?, read number: number?, read layout: ("niri" | "dwindle")?,
+    read displayName: string?, read number: number?, read layout: "niri"?,
     read focused: boolean?, read visible: boolean?, read current: boolean?,
     read windowCounts: { read total: number, read tiled: number, read floating: number, read scratchpad: number }?,
     read focusedWindow: string?, read scrollOffset: number?, read columns: { read [number]: ConfigWorkspaceColumn }?,
@@ -332,12 +312,6 @@ export type ConfigPlacement = { read workspace: string, read display: string?, r
         read members: { read [number]: string }, read vertical: boolean,
     }
 export type ConfigFocusTarget = { read id: string, read nativeFullscreen: boolean }
-export type ConfigDwindleNode = { read kind: "split", read orientation: "horizontal" | "vertical", read ratio: number }
-    | { read kind: "leaf", read members: { read [number]: string }, read active: number }
-export type ConfigDwindleTree = {
-    read workspaceId: string, read revision: string, read preselect: ("left" | "right" | "up" | "down")?,
-    read nodes: { read [number]: ConfigDwindleNode },
-}
 export type ConfigMarkRow = {
     read name: string, read id: string, read workspaceId: string, read workspace: string,
     read appName: string?, read bundleId: string?, read title: string?,
@@ -361,13 +335,12 @@ export type ConfigLookups = {
     read monitors: { read [number]: ConfigMonitorRow }?,
     read placement: ConfigPlacement?,
     read focusTarget: ConfigFocusTarget?,
-    read dwindle: ConfigDwindleTree?,
     read marks: { read [number]: ConfigMarkRow }?,
     read apps: { read [number]: ConfigAppRow }?,
     read rules: { read [number]: ConfigRuleRow }?,
     read truncated: {
         read workspaceWindows: boolean?, read windows: boolean?, read workspaces: boolean?, read monitors: boolean?,
-        read placement: boolean?, read focusTarget: boolean?, read dwindle: boolean?, read marks: boolean?,
+        read placement: boolean?, read focusTarget: boolean?, read marks: boolean?,
         read apps: boolean?, read rules: boolean?,
         read details: {
             read workspaceWindows: boolean?, read windows: boolean?, read workspaces: boolean?, read monitors: boolean?,
@@ -486,25 +459,18 @@ export type ConfigCommands = {
     read moveColumnToFirst: () -> ConfigAction,
     read moveColumnToIndex: (column_index: string | number) -> ConfigAction,
     read moveColumnToLast: () -> ConfigAction,
-    read moveToRoot: () -> ConfigAction,
     read moveWindowDown: () -> ConfigAction,
     read moveWindowUp: () -> ConfigAction,
     read openSettings: () -> ConfigAction,
-    read preselect: ((word2: "clear") -> ConfigAction)
-        & ((direction: "left" | "right" | "up" | "down") -> ConfigAction),
     read raiseAllFloatingWindows: () -> ConfigAction,
     read rescueOffscreenWindows: () -> ConfigAction,
     read resetWindowSecondarySpan: () -> ConfigAction,
-    read resize: (resize_axis: "horizontal" | "vertical", resize_operation: "grow" | "shrink") -> ConfigAction,
-    read resizeDirection: (direction: "left" | "right" | "up" | "down") -> ConfigAction,
-    read resizeFocused: (resize_operation: "grow" | "shrink") -> ConfigAction,
     read scratchpad: ((word2: "assign", scratchpad_index: "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | number) -> ConfigAction)
         & ((word2: "toggle", scratchpad_index: "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | number) -> ConfigAction),
     read setContainerPrimarySpan: (size_change: string) -> ConfigAction,
     read setVisibleContainers: (visible_container_count: "0" | "1" | "2" | "3" | "4" | "5") -> ConfigAction,
     read setWindowPrimarySpan: (size_change: string) -> ConfigAction,
     read setWindowSecondarySpan: (size_change: string) -> ConfigAction,
-    read swapSplit: () -> ConfigAction,
     read toggleColumnTabbed: () -> ConfigAction,
     read toggleContainerFullPrimarySpan: () -> ConfigAction,
     read toggleFloatingFocus: () -> ConfigAction,
@@ -513,7 +479,6 @@ export type ConfigCommands = {
     read toggleNativeFullscreen: () -> ConfigAction,
     read toggleOverview: () -> ConfigAction,
     read toggleShortcutPause: () -> ConfigAction,
-    read toggleSplit: () -> ConfigAction,
     read toggleWindowMode: () -> ConfigAction,
 }
 
@@ -541,7 +506,6 @@ export type ConfigDispatch =
     & { read dispatch: (kind: "window", action: "place-in-own-column", id: string, slot: string | number) -> () }
     & { read dispatch: (kind: "window", action: "set-floating-frame", id: string, frame: ConfigFloatingFrame) -> () }
     & { read dispatch: (kind: "window", action: "gather", ids: {string}, from: ("workspace" | "monitor" | "all")?) -> () }
-    & { read dispatch: (kind: "dwindle", action: "replace", tree: ConfigDwindleTree) -> () }
     & { read dispatch: (kind: "mark", action: "set" | "focus" | "summon" | "remove", name: string) -> () }
     & { read dispatch: (kind: "workspace", action: "scroll", target: ConfigWorkspaceSelector, offset: number, options: { read animate: boolean? }?) -> () }
     & { read dispatch: (kind: "rule", action: "apply", target: ConfigRuleApplyTarget?) -> () }

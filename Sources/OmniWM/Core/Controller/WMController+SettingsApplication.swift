@@ -31,7 +31,6 @@ extension WMController {
         updateWorkspaceConfig()
         updateMonitorOrientations()
         updateMonitorNiriSettings()
-        updateMonitorDwindleSettings()
         updateMonitorGapSettings()
 
         borderSettingsChanged()
@@ -84,7 +83,6 @@ extension WMController {
         let width = TabRailStyle(appIcons: enabled).reservedWidth
         workspaceManager.withEngineMutationScope {
             niriEngine?.updateTabIndicatorWidth(width, motion: motionPolicy.snapshot())
-            dwindleEngine?.tabRailWidth = width
         }
         workspaceManager.invalidateAllLayouts()
         layoutRefreshController.requestRelayout(reason: .layoutConfigChanged)
@@ -184,15 +182,5 @@ extension WMController {
             edgePeekShare: edgePeekShare
         )
         applyNiriStripPolicies()
-
-        if dwindleEngine == nil {
-            enableDwindleLayout()
-        }
-        updateDwindleConfig(
-            smartSplit: settings.dwindle.smartSplit,
-            defaultSplitRatio: settings.dwindle.defaultSplitRatio,
-            splitWidthMultiplier: settings.dwindle.splitWidthMultiplier,
-            singleWindowFit: settings.dwindle.singleWindowFit
-        )
     }
 }

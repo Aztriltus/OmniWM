@@ -10,8 +10,6 @@ extension StateReducer {
         switch event {
         case let .niriPlacementsResolved(placements, _):
             plan.notes = ["niri_placements=\(placements.count)"]
-        case let .dwindlePlacementsResolved(placements, _):
-            plan.notes = ["dwindle_placements=\(placements.count)"]
         case let .layoutOperationPerformed(_, operation, _):
             plan.notes = ["layout_op=\(operation.summary)"]
         case let .managedReplacementMetadataChanged(_, workspaceId, monitorId, _, _):

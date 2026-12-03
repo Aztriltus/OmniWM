@@ -17,14 +17,6 @@ extension WMController {
         layoutRefreshController.requestRelayout(reason: .monitorSettingsChanged)
     }
 
-    func isNiriStrip(_ workspaceId: WorkspaceDescriptor.ID) -> Bool {
-        workspaceManager.activeLayoutKind(for: workspaceId) == .niri
-    }
-
-    func isLandscapeNiriStrip(_ workspaceId: WorkspaceDescriptor.ID) -> Bool {
-        isNiriStrip(workspaceId) && isOnLandscapeDisplay(workspaceId)
-    }
-
     func isOnLandscapeDisplay(_ workspaceId: WorkspaceDescriptor.ID) -> Bool {
         guard let monitor = workspaceManager.monitor(for: workspaceId) else { return false }
         return settings.monitors.effectiveOrientation(for: monitor) == .horizontal
@@ -33,12 +25,6 @@ extension WMController {
     func updateMonitorNiriSettings() {
         guard niriEngine != nil else { return }
         niriLayoutHandler.refreshResolvedMonitorSettings(rebalanceChangedSpans: true)
-        layoutRefreshController.requestRelayout(reason: .monitorSettingsChanged)
-    }
-
-    func updateMonitorDwindleSettings() {
-        guard dwindleEngine != nil else { return }
-        workspaceManager.invalidateAllLayouts()
         layoutRefreshController.requestRelayout(reason: .monitorSettingsChanged)
     }
 
@@ -120,38 +106,8 @@ extension WMController {
         niriLayoutHandler.balanceSizesAllWorkspaces(on: monitorId, onlyAutomaticSpans: true)
     }
 
-    func enableDwindleLayout() {
-        dwindleLayoutHandler.enableDwindleLayout()
-    }
-
-    func updateDwindleConfig(
-        smartSplit: Bool? = nil,
-        defaultSplitRatio: CGFloat? = nil,
-        splitWidthMultiplier: CGFloat? = nil,
-        singleWindowFit: SingleWindowFit? = nil,
-        innerGap: CGFloat? = nil
-    ) {
-        dwindleLayoutHandler.updateDwindleConfig(
-            smartSplit: smartSplit,
-            defaultSplitRatio: defaultSplitRatio,
-            splitWidthMultiplier: splitWidthMultiplier,
-            singleWindowFit: singleWindowFit,
-            innerGap: innerGap
-        )
-    }
-
     var niriEngine: NiriLayoutEngine? {
         get { workspaceManager.niriEngine }
         set { workspaceManager.niriEngine = newValue }
-    }
-
-    var dwindleEngine: DwindleLayoutEngine? {
-        get { workspaceManager.dwindleEngine }
-        set {
-            if let current = workspaceManager.dwindleEngine, current !== newValue {
-                layoutRefreshController.stopAllDwindleAnimations()
-            }
-            workspaceManager.dwindleEngine = newValue
-        }
     }
 }

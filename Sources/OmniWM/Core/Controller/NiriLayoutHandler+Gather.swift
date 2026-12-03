@@ -61,9 +61,7 @@ extension NiriLayoutHandler {
         let manager = controller.workspaceManager
         let destinationId = destination.workspaceId
         guard manager.descriptor(for: destinationId) != nil else { return .refused(.destinationUnavailable) }
-        guard manager.activeLayoutKind(for: destinationId) == .niri,
-              let engine = controller.niriEngine
-        else {
+        guard let engine = controller.niriEngine else {
             return .refused(.unsupportedLayout)
         }
 
@@ -153,7 +151,6 @@ extension NiriLayoutHandler {
         if entry.observedState.isMinimized { return .minimized }
         if entry.observedState.isNativeWithdrawn { return .nativeWithdrawn }
         if entry.mode == .floating { return .floating }
-        if manager.activeLayoutKind(for: entry.workspaceId) != .niri { return .unsupportedLayout }
         return nil
     }
 }

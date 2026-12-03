@@ -140,6 +140,10 @@ struct ConfigScriptSnapshotWriter {
         rows = cached.count
     }
 
+    private mutating func patch(_ value: UInt16, at offset: Int) {
+        bytes.withUnsafeMutableBytes { $0.storeBytes(of: value.littleEndian, toByteOffset: offset, as: UInt16.self) }
+    }
+
     mutating func details(_ write: (inout Self) -> Bool) {
         let offset = bytes.count
         let prefix = MemoryLayout<UInt16>.size

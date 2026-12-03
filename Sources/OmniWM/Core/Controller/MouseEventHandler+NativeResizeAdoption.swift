@@ -65,37 +65,23 @@ extension MouseEventHandler {
         observedFrame: CGRect?
     ) -> Bool {
         guard let controller else { return false }
-        if drag.dwindleResizeWorkspaceId != nil
-            || controller.workspaceManager.activeLayoutKind(for: entry.workspaceId) == .dwindle
+        guard drag.pointerWasDragged,
+              let start = nativeResizeStartFrame(drag, entry: entry),
+              let observedFrame
+        else { return false }
+        let edges = Self.nativeResizeEdges(from: start, to: observedFrame, allowsCentred: true)
+        guard !edges.isEmpty else { return false }
+        if edges.contains([.left, .right]) || edges.contains([.top, .bottom]),
+           !controller.isOnLandscapeDisplay(entry.workspaceId),
+           drag.pressLocation.map({ Self.isNativeResizePress(at: $0, in: start) }) != true
         {
-            let wasResizing = drag.dwindleResizeWorkspaceId != nil
-            controller.axManager.forceApplyNextFrame(for: entry.windowId)
-            updateNativeDwindleResize(&drag, entry: entry, observedFrame: observedFrame, renderOnChange: false)
-            guard wasResizing || drag.dwindleResizeWorkspaceId != nil else { return false }
-            if let workspaceId = drag.dwindleResizeWorkspaceId {
-                controller.layoutRefreshController.renderDwindleInteractiveResize(for: workspaceId)
-            }
-            finishNativeDwindleResize(&drag)
-            requestNativeTitleBarDragCorrection(for: entry)
-        } else {
-            guard drag.pointerWasDragged,
-                  let start = nativeResizeStartFrame(drag, entry: entry),
-                  let observedFrame
-            else { return false }
-            let edges = Self.nativeResizeEdges(from: start, to: observedFrame, allowsCentred: true)
-            guard !edges.isEmpty else { return false }
-            if edges.contains([.left, .right]) || edges.contains([.top, .bottom]),
-               !controller.isOnLandscapeDisplay(entry.workspaceId),
-               drag.pressLocation.map({ Self.isNativeResizePress(at: $0, in: start) }) != true
-            {
-                return false
-            }
-            let completed = completedNativeResize(
-                of: drag, edges: edges, from: start, observed: observedFrame, entry: entry
-            )
-            guard adoptNiriNativeResize(entry, edges: edges, from: start, to: completed, shownAt: observedFrame)
-            else { return false }
+            return false
         }
+        let completed = completedNativeResize(
+            of: drag, edges: edges, from: start, observed: observedFrame, entry: entry
+        )
+        guard adoptNiriNativeResize(entry, edges: edges, from: start, to: completed, shownAt: observedFrame)
+        else { return false }
         drag.adoptionStartFrame = nil
         drag.pendingWriteStartFrame = nil
         drag.liveStartFrame = nil
@@ -106,20 +92,11 @@ extension MouseEventHandler {
 
     @discardableResult
     func adoptHostedNativeResize(_ entry: WindowState, from start: CGRect, to observed: CGRect) -> Bool {
-        guard let controller,
-              entry.target.hostedMetadata != nil, entry.mode == .tiling, entry.layoutReason == .standard,
+        guard entry.target.hostedMetadata != nil, entry.mode == .tiling, entry.layoutReason == .standard,
               entry.hiddenState == nil else { return false }
         let edges = Self.nativeResizeEdges(from: start, to: observed, allowsCentred: true)
         guard !edges.isEmpty else { return false }
-        if controller.workspaceManager.activeLayoutKind(for: entry.workspaceId) == .niri {
-            return adoptNiriNativeResize(entry, edges: edges, from: start, to: observed, shownAt: observed)
-        }
-        var drag = MouseInputState.NativeTitleBarDrag(token: entry.token)
-        drag.adoptionStartFrame = start
-        updateNativeDwindleResize(&drag, entry: entry, observedFrame: observed, renderOnChange: false)
-        guard drag.dwindleResizeWorkspaceId != nil else { return false }
-        finishNativeDwindleResize(&drag)
-        return true
+        return adoptNiriNativeResize(entry, edges: edges, from: start, to: observed, shownAt: observed)
     }
 
     private func nativeResizeStartFrame(
@@ -345,77 +322,6 @@ extension MouseEventHandler {
         engine.clearInteractiveResize()
         keepCentredResizeInPlace(window, primary, context: context, state: &state)
         return true
-    }
-
-    func updateNativeDwindleResize(
-        _ drag: inout MouseInputState.NativeTitleBarDrag,
-        entry: WindowState,
-        observedFrame: CGRect?,
-        renderOnChange: Bool = true
-    ) {
-        let workspaceId = entry.workspaceId
-        guard let controller,
-              let engine = controller.dwindleEngine,
-              controller.workspaceManager.activeLayoutKind(for: workspaceId) == .dwindle,
-              drag.dwindleResizeWorkspaceId == nil || drag.dwindleResizeWorkspaceId == workspaceId,
-              let monitor = controller.workspaceManager.monitor(for: workspaceId),
-              let start = nativeResizeStartFrame(drag, entry: entry)
-        else {
-            finishNativeDwindleResize(&drag)
-            return
-        }
-        guard let observedFrame else { return }
-        let allowsCentered = allowsCenteredNativeDwindleResize(entry, from: start)
-        let edges = Self.nativeResizeEdges(from: start, to: observedFrame, allowsCentred: allowsCentered)
-        guard !edges.isEmpty || observedFrame.approximatelyEqual(to: start, tolerance: FrameTolerance.screenMatch)
-        else { return }
-        if drag.dwindleResizeWorkspaceId == nil {
-            guard !edges.isEmpty else { return }
-            guard engine.interactiveResizeBegin(
-                token: entry.token,
-                edges: edges,
-                startLocation: start.origin,
-                in: workspaceId,
-                innerGap: controller.resolvedDwindleSettings(for: monitor).innerGap,
-                edgePolicy: .exact,
-                allowsCentered: allowsCentered
-            ) else { return }
-            controller.dwindleLayoutHandler.refreshEngineConstraints(workspaceId: workspaceId, monitor: monitor)
-            drag.dwindleResizeWorkspaceId = workspaceId
-            controller.layoutRefreshController.stopDwindleAnimation(for: monitor.displayId)
-            engine.cancelAnimations(in: workspaceId)
-        }
-        guard let resize = engine.interactiveResize,
-              resize.token == entry.token, resize.workspaceId == workspaceId
-        else {
-            finishNativeDwindleResize(&drag)
-            return
-        }
-        let combinedEdges = resize.edges.union(edges)
-        if entry.axRef != nil { state.nativeTitleBarDrag = drag }
-        if engine.interactiveResizeUpdate(
-            currentLocation: Self.nativeResizeLocation(combinedEdges, from: start, to: observedFrame),
-            edges: edges
-        ), renderOnChange {
-            controller.layoutRefreshController.renderDwindleInteractiveResize(for: workspaceId)
-        }
-    }
-
-    private func allowsCenteredNativeDwindleResize(_ entry: borrowing WindowState, from start: CGRect) -> Bool {
-        if entry.target.hostedMetadata != nil { return true }
-        guard Self.modifierFlagsMatch(state.leftPressModifiers, required: .maskAlternate),
-              let press = state.leftPressLocation else { return false }
-        return Self.isNativeResizePress(at: press, in: start)
-    }
-
-    func finishNativeDwindleResize(_ drag: inout MouseInputState.NativeTitleBarDrag) {
-        guard let workspaceId = drag.dwindleResizeWorkspaceId else { return }
-        drag.dwindleResizeWorkspaceId = nil
-        drag.adoptionStartFrame = nil
-        guard let resize = controller?.dwindleEngine?.interactiveResize,
-              resize.token == drag.token, resize.workspaceId == workspaceId
-        else { return }
-        finishDwindleResize()
     }
 
     func nativeResizeTarget(

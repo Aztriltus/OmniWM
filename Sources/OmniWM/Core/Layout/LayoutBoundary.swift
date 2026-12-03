@@ -102,61 +102,6 @@ struct NiriWorkspaceSnapshot {
     var edgePictures: NiriEdgePictureState = .none
 }
 
-struct DwindleWorkspaceSnapshot {
-    let workspaceId: WorkspaceDescriptor.ID
-    let monitor: LayoutMonitorSnapshot
-    let windows: [LayoutWindowSnapshot]
-    let excludedTokens: Set<WindowToken>
-    let plannedSeq: UInt64
-    let preferredFocusToken: WindowToken?
-    let preferredHideSide: HideSide
-    let settings: ResolvedDwindleSettings
-    let isActiveWorkspace: Bool
-}
-
-struct DwindleAnimationGeometryContext: Equatable {
-    let monitorId: Monitor.ID
-    let displayId: CGDirectDisplayID
-    let workingFrame: CGRect
-    let borderSafeFillFrame: CGRect
-    let fullscreenLayoutFrame: CGRect
-    let scale: CGFloat
-    let settings: ResolvedDwindleSettings
-    let tabRailWidth: CGFloat
-
-    init(
-        monitorId: Monitor.ID,
-        displayId: CGDirectDisplayID,
-        workingFrame: CGRect,
-        borderSafeFillFrame: CGRect? = nil,
-        fullscreenLayoutFrame: CGRect,
-        scale: CGFloat,
-        settings: ResolvedDwindleSettings,
-        tabRailWidth: CGFloat
-    ) {
-        self.monitorId = monitorId
-        self.displayId = displayId
-        self.workingFrame = workingFrame
-        self.borderSafeFillFrame = borderSafeFillFrame ?? fullscreenLayoutFrame
-        self.fullscreenLayoutFrame = fullscreenLayoutFrame
-        self.scale = scale
-        self.settings = settings
-        self.tabRailWidth = tabRailWidth
-    }
-}
-
-struct DwindleAnimationTargetCandidate {
-    let workspaceId: WorkspaceDescriptor.ID
-    let engineIdentifier: ObjectIdentifier
-    let geometry: DwindleAnimationGeometryContext
-    let targetFrames: [WindowToken: CGRect]
-}
-
-enum DwindleAnimationTargetDisposition {
-    case replace(DwindleAnimationTargetCandidate)
-    case clear(engineIdentifier: ObjectIdentifier, geometry: DwindleAnimationGeometryContext)
-}
-
 struct FrameMutationComponents: OptionSet, Equatable, Hashable, Sendable {
     let rawValue: UInt8
 
@@ -207,12 +152,6 @@ enum LayoutVisibilityChange {
     case hide(WindowToken, side: HideSide)
 }
 
-struct LayoutDeferredHide {
-    let token: WindowToken
-    let side: HideSide
-    let revealToken: WindowToken
-}
-
 struct NativeFullscreenSlotProjection: Equatable {
     let currentToken: WindowToken
     let frame: CGRect
@@ -233,7 +172,6 @@ struct WorkspaceLayoutDiff {
     var frameChanges: [LayoutFrameChange] = []
     var visibilityChanges: [LayoutVisibilityChange] = []
     var restoreChanges: [LayoutRestoreChange] = []
-    var deferredHides: [LayoutDeferredHide] = []
     var edgeHiddenFrames: [WindowToken: CGRect] = [:]
     var picturePreparation: NiriPicturePreparation?
     var nativeFullscreenSlots: [WindowToken: NativeFullscreenSlotProjection] = [:]
@@ -250,7 +188,6 @@ struct WorkspaceSessionPatch {
 enum AnimationDirective {
     case none
     case startNiriScroll(workspaceId: WorkspaceDescriptor.ID)
-    case startDwindleAnimation(workspaceId: WorkspaceDescriptor.ID, monitorId: Monitor.ID)
     case activateWindow(token: WindowToken)
 }
 
@@ -273,9 +210,7 @@ struct WorkspaceLayoutPlan {
     var diff: WorkspaceLayoutDiff
     var niriRestorePlacements: [WindowToken: PersistedNiriPlacement] = [:]
     var quietArrivalTokens: Set<WindowToken> = []
-    var dwindleRestorePlacements: [WindowToken: PersistedDwindlePlacement] = [:]
     var animationDirectives: [AnimationDirective] = []
-    var dwindleAnimationTargetDisposition: DwindleAnimationTargetDisposition?
     var isAnimationTick = false
     var isInteractiveResize = false
     var isInteractiveMove = false

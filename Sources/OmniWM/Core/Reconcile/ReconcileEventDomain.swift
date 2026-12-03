@@ -26,7 +26,6 @@ extension WMEvent {
              .windowAdmissionHintsChanged,
              .topLevelInventoryObserved,
              .niriPlacementsResolved,
-             .dwindlePlacementsResolved,
              .layoutOperationPerformed,
              .managedReplacementMetadataChanged,
              .hiddenApplicationsChanged,

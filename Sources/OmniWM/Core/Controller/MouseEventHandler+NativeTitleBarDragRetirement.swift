@@ -64,11 +64,9 @@ extension MouseEventHandler {
     }
 
     func discardNativeTitleBarDragState() {
-        cancelLiveDwindleTabPull()
         correctDeferredNativeResizeFrameIfNeeded()
         state.nativeResizeStart = nil
         clearNativeResizeStartRejections()
-        cancelLiveDwindleDrag()
         cancelLiveColumnDrag()
         livePointer.location = nil
         livePointer.samples = []
@@ -76,8 +74,7 @@ extension MouseEventHandler {
         state.nativeTitleBarDragPressTimestamp = nil
         state.nativeTitleBarDragFallbackToken = nil
         state.nativeTitleBarDragFallbackReleased = false
-        if var drag = state.nativeTitleBarDrag {
-            finishNativeDwindleResize(&drag)
+        if let drag = state.nativeTitleBarDrag {
             _ = controller?.axManager.endNativeTitleBarDrag(for: drag.token)
         }
         state.nativeTitleBarDrag = nil
@@ -106,9 +103,6 @@ extension MouseEventHandler {
     }
 
     func discardNativeTitleBarDrag(for token: WindowToken) {
-        if state.moveLayout == .dwindle, controller?.dwindleEngine?.liveMoveToken == token {
-            cancelActiveMouseInteraction()
-        }
         if isCarryingWindowByGesture, liveDragSession?.carriedWindow?.token == token {
             cancelLiveColumnDrag()
         }

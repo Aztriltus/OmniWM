@@ -19,9 +19,6 @@ extension LayoutRefreshController {
                 continue
             case let .startNiriScroll(workspaceId):
                 startScrollAnimation(for: workspaceId)
-            case let .startDwindleAnimation(workspaceId, monitorId):
-                guard let monitor = controller.workspaceManager.monitor(byId: monitorId) else { continue }
-                startDwindleAnimation(for: workspaceId, monitor: monitor)
             case let .activateWindow(token):
                 guard !suppressWindowActivation,
                       !controller.shouldSuppressManagedFocusRecovery,

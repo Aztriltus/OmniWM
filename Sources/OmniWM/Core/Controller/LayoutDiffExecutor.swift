@@ -38,8 +38,7 @@ final class LayoutDiffExecutor {
 
     nonisolated static func isFrameOnly(_ diff: WorkspaceLayoutDiff) -> Bool {
         diff.visibilityChanges.isEmpty &&
-            diff.restoreChanges.isEmpty &&
-            diff.deferredHides.isEmpty
+            diff.restoreChanges.isEmpty
     }
 
     func prepareFrameOnlyUpdates(

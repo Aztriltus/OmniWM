@@ -152,7 +152,6 @@ final class OverviewViewportProjection {
             workspaces: workspaces,
             windows: localizedWindowData,
             niriSnapshotsByWorkspace: niriSnapshotsByWorkspace,
-            dwindleGroupsByWorkspace: overviewSnapshot.dwindleGroupsByWorkspace,
             searchQuery: searchQuery,
             stripPans: stripPans,
             monitorId: monitor.id

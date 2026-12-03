@@ -65,33 +65,6 @@ extension WMController {
         }
     }
 
-    private func deferInactiveDwindleGroupFocus(
-        _ entry: WindowState,
-        origin: ManagedFocusOrigin
-    ) -> Bool {
-        let workspaceId = entry.workspaceId
-        guard entry.mode == .tiling,
-              entry.layoutReason == .standard,
-              workspaceManager.activeLayoutKind(for: workspaceId) == .dwindle,
-              let monitorId = workspaceManager.monitorId(for: workspaceId),
-              workspaceManager.activeWorkspace(on: monitorId)?.id == workspaceId,
-              let snapshot = dwindleEngine?.tileSnapshot(for: entry.token, in: workspaceId),
-              snapshot.members.count > 1,
-              snapshot.activeToken != entry.token
-        else {
-            return false
-        }
-
-        if let activeRequest = intentLedger.activeManagedRequest {
-            _ = cancelManagedFocusRequest(activeRequest)
-        }
-        return dwindleLayoutHandler.activateWindow(
-            entry.token,
-            in: workspaceId,
-            origin: origin
-        ) == .activated
-    }
-
     func focusWindow(_ handle: WindowHandle) {
         focusWindow(handle.id)
     }
@@ -116,9 +89,6 @@ extension WMController {
             if workspaceManager.showsNativeFullscreenPlaceholder(for: token) {
                 selectNativeFullscreenPlaceholder(entry)
             }
-            return nil
-        }
-        if deferInactiveDwindleGroupFocus(entry, origin: origin) {
             return nil
         }
 

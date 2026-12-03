@@ -8,8 +8,7 @@ extension NiriLayoutHandler {
         for workspaceId: WorkspaceDescriptor.ID, usesLiveBackingScale: Bool = true
     ) -> NiriColumnSummary? {
         guard let controller,
-              let engine = controller.niriEngine,
-              controller.workspaceManager.activeLayoutKind(for: workspaceId) == .niri
+              let engine = controller.niriEngine
         else { return nil }
         let geometry = controller.workspaceManager.monitor(for: workspaceId).map { monitor in
             let scale = usesLiveBackingScale ? controller.backingScaleFactor(for: monitor)

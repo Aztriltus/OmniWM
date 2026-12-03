@@ -20,22 +20,8 @@ struct IPCCommandArgumentSource {
         return value
     }
 
-    func layout() throws(IPCCommandRequestConstructionError) -> IPCWorkspaceLayout {
-        guard values.count == 1, case let .layout(value) = values[0] else {
-            throw .invalidArgumentType
-        }
-        return value
-    }
-
     func sizeChange() throws(IPCCommandRequestConstructionError) -> IPCSizeChange {
         guard values.count == 1, case let .sizeChange(value) = values[0] else {
-            throw .invalidArgumentType
-        }
-        return value
-    }
-
-    func resizeOperation() throws(IPCCommandRequestConstructionError) -> IPCResizeOperation {
-        guard values.count == 1, case let .resizeOperation(value) = values[0] else {
             throw .invalidArgumentType
         }
         return value
@@ -58,15 +44,5 @@ struct IPCCommandArgumentSource {
             throw .invalidArgumentType
         }
         return (workspaceNumber, direction)
-    }
-
-    func resize() throws(IPCCommandRequestConstructionError) -> (axis: IPCResizeAxis, operation: IPCResizeOperation) {
-        guard values.count == 2,
-              case let .resizeAxis(axis) = values[0],
-              case let .resizeOperation(operation) = values[1]
-        else {
-            throw .invalidArgumentType
-        }
-        return (axis, operation)
     }
 }

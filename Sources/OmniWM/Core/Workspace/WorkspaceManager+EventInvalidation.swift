@@ -77,7 +77,6 @@ extension WorkspaceManager {
             noteInvalidation(workspaceId: workspaceId, domains: .layout)
 
         case .niriPlacementsResolved,
-             .dwindlePlacementsResolved,
              .topLevelInventoryObserved,
              .windowAdmissionHintsChanged:
             break

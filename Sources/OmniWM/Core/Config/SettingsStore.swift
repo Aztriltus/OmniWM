@@ -13,7 +13,6 @@ final class SettingsStore {
     let monitors = MonitorConfigurationSettings()
     let gaps = GapSettings()
     let niri = NiriSettings()
-    let dwindle: DwindlePreferences
     let gestures = GestureSettings()
     let workspaces = WorkspaceSettings()
 
@@ -129,7 +128,6 @@ final class SettingsStore {
         runtimeState: RuntimeStateStore = RuntimeStateStore(),
         autosaveEnabled: Bool = true
     ) {
-        dwindle = DwindlePreferences(gaps: gaps)
         self.persistence = persistence
         self.runtimeState = runtimeState
         self.autosaveEnabled = autosaveEnabled
@@ -138,7 +136,6 @@ final class SettingsStore {
         monitors.onChange = { [weak self] in self?.scheduleSave() }
         gaps.onChange = { [weak self] in self?.layoutConfigurationDidChange() }
         niri.onChange = { [weak self] in self?.scheduleSave() }
-        dwindle.onChange = { [weak self] in self?.scheduleSave() }
         gestures.onChange = { [weak self] in
             self?.scheduleSave()
             self?.notifyTrackpadAvailabilityIfChanged()
@@ -287,8 +284,6 @@ extension SettingsStore {
         monitors.orientationOverrides = export.monitorOrientationSettings
         niri.monitorOverrides = export.monitorNiriSettings
 
-        dwindle.apply(export.dwindle)
-        dwindle.monitorOverrides = export.monitorDwindleSettings
         gaps.monitorOverrides = export.monitorGapSettings.filter(\.hasOverrides)
 
         applyServiceSettings(export)

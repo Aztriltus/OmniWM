@@ -6,11 +6,7 @@ import Foundation
 
 extension MouseEventHandler {
     func handleTabRailDrag(_ drag: TabRailDrag) {
-        if case .dwindleTile = drag.info.owner {
-            beginLiveDwindleTabPull(drag)
-        } else {
-            beginLiveNiriTabPull(drag)
-        }
+        beginLiveNiriTabPull(drag)
     }
 
     private func beginLiveNiriTabPull(_ drag: borrowing TabRailDrag) {
@@ -19,7 +15,6 @@ extension MouseEventHandler {
               liveDragSession?.carriedWindow == nil,
               let controller,
               let entry = controller.workspaceManager.entry(for: token),
-              controller.isNiriStrip(entry.workspaceId),
               let engine = controller.niriEngine,
               let context = liveColumnContext(for: entry.workspaceId),
               let window = engine.findNode(for: token, in: entry.workspaceId),
@@ -31,8 +26,7 @@ extension MouseEventHandler {
             ?? entry.axRef.flatMap(nativeWindowFrameProvider)
         else { return }
 
-        let layoutStart = controller.niriLayoutHandler
-            .layoutChangeStartCoveringEveryNiriWorkspace(in: entry.workspaceId)
+        let layoutStart = controller.niriLayoutHandler.layoutChangeStart(in: entry.workspaceId)
         let began = controller.workspaceManager.withNiriViewportState(for: entry.workspaceId) { viewportState in
             engine.liveColumnMoveBegin(
                 windowId: window.id,
@@ -81,10 +75,6 @@ extension MouseEventHandler {
     }
 
     func moveCarriedWindow(to location: CGPoint) {
-        if liveDragSession?.carriedWindow?.layout == .dwindle {
-            moveLiveDwindleTabPull(to: location)
-            return
-        }
         guard let pull = liveDragSession?.carriedWindow,
               let controller,
               let engine = controller.niriEngine,
@@ -106,7 +96,7 @@ extension MouseEventHandler {
             return
         }
         updateLiveColumnDrag(at: location)
-        if liveDragSession?.carriedWindow?.layout == .niri, let workspaceId = engine.liveColumnMove?.workspaceId {
+        if let workspaceId = engine.liveColumnMove?.workspaceId {
             controller.layoutRefreshController.requestImmediateRelayout(
                 reason: .interactiveGesture, affectedWorkspaceIds: [workspaceId]
             )
@@ -117,10 +107,6 @@ extension MouseEventHandler {
         guard liveDragSession?.carriedWindow != nil else { return }
         moveCarriedWindow(to: location)
         guard let pull = liveDragSession?.carriedWindow, let controller else { return }
-        if pull.layout == .dwindle {
-            finishLiveDwindleTabPull()
-            return
-        }
         guard let engine = controller.niriEngine else { return }
         let released = engine.liveColumnMove?.floatingFrame
         _ = finishLiveColumnDrag(token: pull.token, releaseFrame: released)

@@ -62,7 +62,6 @@ extension WMController {
 
     private func permitsParkedRetryRaise(for entry: WindowState, acrossFullscreen: Bool) -> Bool {
         guard entry.hiddenState?.offscreenSide != nil,
-              workspaceManager.activeLayoutKind(for: entry.workspaceId) == .niri,
               let monitor = workspaceManager.monitor(for: entry.workspaceId)
         else { return false }
         return acrossFullscreen || settings.monitors.effectiveOrientation(for: monitor) == .vertical

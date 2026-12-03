@@ -29,7 +29,6 @@ extension ConfigScriptEventObservers {
         if kinds.contains(.windowFullscreen) {
             manager.scriptWindowFullscreenObserver = self
             replaceNiri(nil, with: manager.niriEngine)
-            replaceDwindle(nil, with: manager.dwindleEngine)
         }
         if kinds.contains(.windowUpdateState) || kinds
             .contains(.windowFullscreen) { manager.scriptWindowModeObserver = self }
@@ -45,7 +44,6 @@ extension ConfigScriptEventObservers {
         if manager.scriptWindowFullscreenObserver === self {
             manager.scriptWindowFullscreenObserver = nil
             replaceNiri(manager.niriEngine, with: nil)
-            replaceDwindle(manager.dwindleEngine, with: nil)
         }
         if manager.scriptWindowModeObserver === self { manager.scriptWindowModeObserver = nil }
     }
@@ -138,11 +136,6 @@ extension ConfigScriptEventObservers {
     func managedFullscreen(
         _ token: WindowToken, workspaceId: WorkspaceDescriptor.ID, manager: WorkspaceManager
     ) -> Bool {
-        if let name = manager.workspaceCatalog.name(for: workspaceId),
-           manager.settings.workspaces.configScriptLayout(for: name) == .dwindle
-        {
-            return manager.dwindleEngine?.isWindowFullscreen(token, in: workspaceId) == true
-        }
         return manager.niriEngine?.isWindowFullscreen(token, in: workspaceId) == true
     }
 

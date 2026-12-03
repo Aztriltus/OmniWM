@@ -175,11 +175,7 @@ final class OverviewDragSession {
     }
 
     func beginDrag(on monitorId: Monitor.ID, handle: WindowHandle, startPoint: CGPoint) {
-        guard case .open = state,
-              !mutationSession.isTransferring
-        else {
-            return
-        }
+        guard case .open = state else { return }
         guard let entry = windowFacts.visibleManagedEntry(for: handle),
               windowFacts.isStructurallyMutable(entry)
         else { return }

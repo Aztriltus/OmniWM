@@ -358,5 +358,3 @@ struct NodeActivationOptions {
         )
     }
 }
-
-extension NiriLayoutHandler: LayoutSizable {}

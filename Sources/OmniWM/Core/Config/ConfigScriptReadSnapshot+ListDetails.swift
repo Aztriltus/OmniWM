@@ -48,15 +48,11 @@ extension WMController {
         to row: inout ConfigScriptSnapshotWriter
     ) -> Bool {
         let id = workspace.id
-        let niri = settings.workspaces.configScriptLayout(for: workspace.name) == .niri
-        let state = niri ? workspaceManager.niriViewportState(for: id) : nil
-        var columns = false
-        if let state {
-            columns = indexScriptViewportColumns(
-                in: id, on: monitor, state: state, engine: context.engine, scratch: &scratch
-            )
-        }
-        let flags = Self.scriptWorkspaceDetailFlags(id, niri: niri, columns: columns, context: context)
+        let state = workspaceManager.niriViewportState(for: id)
+        let columns = indexScriptViewportColumns(
+            in: id, on: monitor, state: state, engine: context.engine, scratch: &scratch
+        )
+        let flags = Self.scriptWorkspaceDetailFlags(id, columns: columns, context: context)
         guard row.string(settings.workspaces.configScriptDisplayName(for: workspace.name)),
               row.detailValue(Self.scriptWorkspaceNumber(workspace.name)), row.flag(flags),
               writeScriptWindowCounts(in: id, scratch: &scratch, to: &row)
@@ -66,18 +62,16 @@ extension WMController {
         } else if !row.string(String?.none) {
             return false
         }
-        guard let state else { return true }
         guard row.detailNumber(state.viewOffset) else { return false }
         return !columns || writeScriptViewportColumns(scratch: scratch, to: &row)
     }
 
     private static func scriptWorkspaceDetailFlags(
-        _ id: WorkspaceDescriptor.ID, niri: Bool, columns: Bool, context: borrowing ScriptWorkspaceDetailContext
+        _ id: WorkspaceDescriptor.ID, columns: Bool, context: borrowing ScriptWorkspaceDetailContext
     ) -> UInt8 {
         var flags = context.visibleWorkspaceIds.contains(id) ? OMNI_CONFIG_WORKSPACE_DETAIL_VISIBLE : 0
         if context.focusedWorkspaceId == id { flags |= OMNI_CONFIG_WORKSPACE_DETAIL_FOCUSED }
         if context.currentWorkspaceId == id { flags |= OMNI_CONFIG_WORKSPACE_DETAIL_CURRENT }
-        if !niri { flags |= OMNI_CONFIG_WORKSPACE_DETAIL_DWINDLE }
         if columns { flags |= OMNI_CONFIG_WORKSPACE_DETAIL_COLUMNS }
         return UInt8(flags)
     }

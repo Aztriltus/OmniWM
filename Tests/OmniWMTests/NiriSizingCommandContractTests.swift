@@ -11,7 +11,6 @@ final class NiriSizingCommandContractTests: XCTestCase {
     func testNewSizingActionsExposeAxisRelativeContracts() throws {
         let cycle = try XCTUnwrap(ActionCatalog.spec(for: .sizing(.cycleSizeForward)))
         XCTAssertEqual(cycle.id, "cycleSizeForward")
-        XCTAssertEqual(cycle.layoutCompatibility, .shared)
         XCTAssertEqual(cycle.category, .layout)
         XCTAssertEqual(cycle.ipcCommandName, .sizing(.cycleSizeForward))
 
@@ -19,12 +18,10 @@ final class NiriSizingCommandContractTests: XCTestCase {
             ActionCatalog.spec(for: .sizing(.resizeContainerPrimarySpan(grow: true)))
         )
         XCTAssertEqual(primary.id, "resizeContainerPrimarySpan.grow")
-        XCTAssertEqual(primary.layoutCompatibility, .niri)
         XCTAssertNil(primary.ipcCommandName)
 
         let secondary = try XCTUnwrap(ActionCatalog.spec(for: .sizing(.resetWindowSecondarySpan)))
         XCTAssertEqual(secondary.id, "resetWindowSecondarySpan")
-        XCTAssertEqual(secondary.layoutCompatibility, .niri)
         XCTAssertEqual(secondary.ipcCommandName, .sizing(.resetWindowSecondarySpan))
     }
 
@@ -52,20 +49,18 @@ final class NiriSizingCommandContractTests: XCTestCase {
         }
     }
 
-    func testSizingManifestUsesNewPathsAndCompatibility() throws {
+    func testSizingManifestUsesNewPaths() throws {
         let cycle = try XCTUnwrap(
             IPCAutomationManifest.commandDescriptors(matching: ["cycle-size", "forward"]).first
         )
         XCTAssertEqual(cycle.name, .sizing(.cycleSizeForward))
         XCTAssertEqual(cycle.path, "command cycle-size forward")
-        XCTAssertEqual(cycle.layoutCompatibility, .shared)
 
         let setPrimary = try XCTUnwrap(
             IPCAutomationManifest.commandDescriptor(for: .sizing(.setContainerPrimarySpan))
         )
         XCTAssertEqual(setPrimary.commandWords, ["set-container-primary-span"])
         XCTAssertEqual(setPrimary.arguments.map(\.kind), [.sizeChange])
-        XCTAssertEqual(setPrimary.layoutCompatibility, .niri)
     }
 
     func testSizingRequestsRoundTripWithNewWireNames() throws {

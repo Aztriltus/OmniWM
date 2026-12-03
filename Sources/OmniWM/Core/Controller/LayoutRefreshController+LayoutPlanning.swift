@@ -32,21 +32,16 @@ extension LayoutRefreshController {
             effects.visibility = .init()
             return EffectPlan(effects: effects)
         }
-        let (niriWorkspaces, dwindleWorkspaces) = partitionWorkspacesByLayoutType(layoutWorkspaceIds)
+        let niriWorkspaces = existingLayoutWorkspaces(layoutWorkspaceIds)
 
         let workspacePlans = buildWorkspacePlansInBatch {
             var plans: [WorkspaceLayoutPlan] = []
-            plans.reserveCapacity(niriWorkspaces.count + dwindleWorkspaces.count)
+            plans.reserveCapacity(niriWorkspaces.count)
             if !niriWorkspaces.isEmpty {
                 plans.append(contentsOf: self.niriHandler.layoutWithNiriEngine(
                     activeWorkspaces: niriWorkspaces,
                     useScrollAnimationPath: useScrollAnimationPath
                 ))
-            }
-            if !dwindleWorkspaces.isEmpty {
-                plans.append(
-                    contentsOf: self.dwindleHandler.layoutWithDwindleEngine(activeWorkspaces: dwindleWorkspaces)
-                )
             }
             return plans
         }
@@ -71,20 +66,11 @@ extension LayoutRefreshController {
     ) -> EffectPlan {
         guard let controller else { return .init() }
 
-        var dwindleWorkspaces: Set<WorkspaceDescriptor.ID> = []
         var focusedWorkspacesToRecover: Set<WorkspaceDescriptor.ID> = []
         var workspacesAllowingPreferredRecovery: Set<WorkspaceDescriptor.ID> = []
         let niriRemovalSeeds = makeNiriRemovalSeeds(from: payloads)
 
         for payload in payloads {
-            switch payload.layoutType {
-            case .dwindle:
-                dwindleWorkspaces.insert(payload.workspaceId)
-            case .niri,
-                 .defaultLayout:
-                break
-            }
-
             if payload.shouldRecoverFocus {
                 focusedWorkspacesToRecover.insert(payload.workspaceId)
             }
@@ -95,18 +81,13 @@ extension LayoutRefreshController {
 
         let workspacePlans = buildWorkspacePlansInBatch {
             var plans: [WorkspaceLayoutPlan] = []
-            plans.reserveCapacity(dwindleWorkspaces.count + niriRemovalSeeds.count)
+            plans.reserveCapacity(niriRemovalSeeds.count)
             if !niriRemovalSeeds.isEmpty {
                 plans.append(contentsOf: self.niriHandler.layoutWithNiriEngine(
                     activeWorkspaces: Set(niriRemovalSeeds.keys),
                     useScrollAnimationPath: true,
                     removalSeeds: niriRemovalSeeds
                 ))
-            }
-            if !dwindleWorkspaces.isEmpty {
-                plans.append(
-                    contentsOf: self.dwindleHandler.layoutWithDwindleEngine(activeWorkspaces: dwindleWorkspaces)
-                )
             }
             return plans
         }
@@ -121,29 +102,9 @@ extension LayoutRefreshController {
         return EffectPlan(workspacePlans: workspacePlans, effects: effects)
     }
 
-    func partitionWorkspacesByLayoutType(
-        _ workspaces: Set<WorkspaceDescriptor.ID>
-    ) -> (niri: Set<WorkspaceDescriptor.ID>, dwindle: Set<WorkspaceDescriptor.ID>) {
-        guard let controller else { return ([], []) }
-
-        var niriWorkspaces: Set<WorkspaceDescriptor.ID> = []
-        var dwindleWorkspaces: Set<WorkspaceDescriptor.ID> = []
-
-        for wsId in workspaces {
-            guard let ws = controller.workspaceManager.descriptor(for: wsId) else {
-                continue
-            }
-            let layoutType = controller.settings.workspaces.layoutType(for: ws.name)
-            switch layoutType {
-            case .dwindle:
-                dwindleWorkspaces.insert(wsId)
-            case .niri,
-                 .defaultLayout:
-                niriWorkspaces.insert(wsId)
-            }
-        }
-
-        return (niriWorkspaces, dwindleWorkspaces)
+    func existingLayoutWorkspaces(_ workspaces: Set<WorkspaceDescriptor.ID>) -> Set<WorkspaceDescriptor.ID> {
+        guard let controller else { return [] }
+        return workspaces.filter { controller.workspaceManager.descriptor(for: $0) != nil }
     }
 
     func liveLayoutWorkspaceIds(

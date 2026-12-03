@@ -43,14 +43,16 @@ enum HotkeyBindingRegistry {
         "moveColumnToWorkspaceDown", "focusWindowOrWorkspaceDown", "focusWindowOrWorkspaceUp",
         "moveWindowDownOrToWorkspaceDown", "moveWindowUpOrToWorkspaceUp", "toggleWorkspaceLayout", "renameWorkspace",
         "focusMonitorPrevious", "focusMonitorNext", "focusMonitorLast", "overview.nextDisplay",
-        "overview.previousDisplay"
+        "overview.previousDisplay", "moveToRoot", "toggleSplit", "swapSplit", "moveColumn.up", "moveColumn.down",
+        "preselectClear"
     ]
 
     private static let retiredActionPrefixes = [
         "openCommandPalette.", "palette.", "toggleShellWidget.", "openShellApp.", "newShellAppWindow.",
         "switchWorkspace.", "moveToWorkspace.", "moveColumnToWorkspace.", "switchWorkspaceSlot.",
         "moveToWorkspaceSlot.", "moveWorkspaceToMonitor.", "moveWindowToMonitor.", "swapWorkspaceWithMonitor.",
-        "moveToWorkspaceOnMonitor."
+        "moveToWorkspaceOnMonitor.", "resizeGrow.", "resizeShrink.", "resizeFocusedWindow.", "resizeInDirection.",
+        "preselect."
     ]
 
     private static func isRetiredActionID(_ id: String) -> Bool {

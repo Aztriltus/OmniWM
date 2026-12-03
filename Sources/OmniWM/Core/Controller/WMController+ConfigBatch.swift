@@ -144,7 +144,7 @@ extension WMController {
         guard manager.descriptor(for: workspace) != nil else {
             throw .init(row: number, reason: "the source or destination workspace ID is unknown")
         }
-        guard manager.activeLayoutKind(for: workspace) == .niri, let monitor = manager.monitor(for: workspace) else {
+        guard let monitor = manager.monitor(for: workspace) else {
             throw .init(row: number, reason: "the source and destination need Niri workspaces assigned to a display")
         }
         let topology = manager.spaceTopology
@@ -171,8 +171,6 @@ extension WMController {
         if touches(engine.interactiveResize?.workspaceId) || touches(engine.interactiveMove?.workspaceId)
             || touches(engine.liveColumnMove?.workspaceId) || engine
             .isLiveStackDropPending(in: workspace) { return true }
-        if let dwindleEngine, touches(dwindleEngine.interactiveMove?.workspaceId)
-            || touches(dwindleEngine.interactiveResize?.workspaceId) { return true }
         let mouse = mouseEventHandler
         if mouse.isTrackpadSwipeSessionActive, mouse.state.lockedGestureContext?.monitorId == monitor { return true }
         if let token = mouse.liveDragSession?.carriedWindow?.token,

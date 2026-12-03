@@ -21,7 +21,6 @@ struct ActionSpec: Equatable {
     let keywords: [String]
     let category: HotkeyCategory
     let visibility: HotkeyVisibility
-    let layoutCompatibility: LayoutCompatibility
     let defaultBinding: KeyBinding
     let ipcCommandName: IPCCommandName?
 
@@ -35,8 +34,6 @@ struct ActionSpec: Equatable {
                 localizedTitle,
                 title,
                 id,
-                layoutCompatibility.localizedDisplayName,
-                layoutCompatibility.rawValue,
                 category.localizedDisplayName,
                 category.rawValue
             ]
@@ -97,11 +94,6 @@ enum ActionCatalog {
 
     static func localizedTitle(for command: HotkeyCommand) -> String? {
         spec(for: command)?.localizedTitle
-    }
-
-    static func layoutCompatibility(for command: HotkeyCommand) -> LayoutCompatibility? {
-        if case .openApp = command { return compatibility(for: command) }
-        return spec(for: command)?.layoutCompatibility
     }
 
     static func category(for id: String) -> HotkeyCategory? {
@@ -178,10 +170,6 @@ enum ActionCatalog {
         appendSpanAdjustmentBindings(&specs)
         appendSplitStructureBindings(&specs)
         appendVisibleContainerBindings(&specs)
-        appendAxisResizeBindings(&specs)
-        appendFocusedResizeBindings(&specs)
-        appendDirectionalResizeBindings(&specs)
-        appendPreselectionBindings(&specs)
         specs.append(contentsOf: IPCKeyboardModeCommand.allCases.map { $0.actionSpec() })
         appendLayoutHistoryBindings(&specs)
         appendLocalShortcutBindings(&specs)
@@ -210,44 +198,9 @@ enum ActionCatalog {
             keywords: uniqueTerms(keywords + [title, id]),
             category: category,
             visibility: visibility,
-            layoutCompatibility: compatibility(for: command),
             defaultBinding: binding,
             ipcCommandName: ipcCommandName(for: command)
         )
-    }
-
-    private static func compatibility(for command: HotkeyCommand) -> LayoutCompatibility {
-        switch command {
-        case .moveColumn(.up),
-             .moveColumn(.down):
-            .dwindle
-        case .configFunction,
-             .namedKeyMode,
-             .runProgram,
-             .showNotice,
-             .focus,
-             .move,
-             .moveColumn(.left),
-             .moveColumn(.right),
-             .fullscreen,
-             .overviewShortcut,
-             .raiseAllFloatingWindows,
-             .toggleFloatingFocus,
-             .rescueOffscreenWindows,
-             .windowState,
-             .openSettings,
-             .windowMark,
-             .presentation,
-             .keyboardMode,
-             .openApp:
-            .shared
-        case let .focusNavigation(action): action.compatibility
-        case let .windowMovement(action): action.compatibility
-        case let .column(action): action.compatibility
-        case let .sizing(action): action.compatibility
-        case let .dwindle(action): action.compatibility
-        case let .scratchpad(action): action.compatibility
-        }
     }
 
     private static func titleResource(for command: HotkeyCommand) -> LocalizedStringResource {
@@ -283,7 +236,6 @@ enum ActionCatalog {
         case let .windowMovement(action): action.actionDisplayName()
         case let .column(action): action.actionDisplayName()
         case let .sizing(action): action.actionDisplayName()
-        case let .dwindle(action): action.actionDisplayName()
         case let .scratchpad(action): action.actionDisplayName()
         }
     }
@@ -292,28 +244,22 @@ enum ActionCatalog {
 struct ActionSearchKeys {
     let localizedTitle: String
     let category: HotkeyCategory
-    let layoutCompatibility: LayoutCompatibility
     let title: String
     let terms: [String]
     let categoryTerms: [String]
-    let layoutTerms: [String]
 
     init(spec: ActionSpec, normalizedTerms: [String]) {
         localizedTitle = spec.localizedTitle
         category = spec.category
-        layoutCompatibility = spec.layoutCompatibility
         title = ActionCatalog.normalizedSearchTerm(spec.localizedTitle)
         categoryTerms = [spec.category.rawValue, spec.category.localizedDisplayName]
             .map(ActionCatalog.normalizedSearchTerm)
-        layoutTerms = [spec.layoutCompatibility.rawValue, spec.layoutCompatibility.localizedDisplayName]
-            .map(ActionCatalog.normalizedSearchTerm)
-        let excludedTerms = [title] + categoryTerms + layoutTerms
+        let excludedTerms = [title] + categoryTerms
         terms = normalizedTerms.filter { !excludedTerms.contains($0) }
     }
 
     func matches(_ spec: ActionSpec) -> Bool {
         spec.localizedTitle == localizedTitle && spec.category == category
-            && spec.layoutCompatibility == layoutCompatibility
     }
 }
 

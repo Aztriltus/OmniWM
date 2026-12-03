@@ -2,8 +2,8 @@
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
 enum SettingsFieldID: String, CaseIterable {
-    case appRules, appearance, borders, dwindle, focus, gaps, general, gestures, hotkeys, keyboardModes
-    case monitorDwindleOverrides, monitorGapOverrides, monitorNiriOverrides, monitorOrientationOverrides
+    case appRules, appearance, borders, focus, gaps, general, gestures, hotkeys, keyboardModes
+    case monitorGapOverrides, monitorNiriOverrides, monitorOrientationOverrides
     case niri, overview, scratchpads, statusBar, statusMenu
     case appearanceTabRailAppIcons = "appearance.tabRailAppIcons"
     case bordersColor = "borders.color"
@@ -56,12 +56,6 @@ enum SettingsFieldID: String, CaseIterable {
     case bordersGradientStartGreen = "borders.gradient.start.green"
     case bordersGradientStartRed = "borders.gradient.start.red"
     case bordersWidth = "borders.width"
-    case dwindleDefaultSplitRatio = "dwindle.defaultSplitRatio"
-    case dwindleMoveToRootStable = "dwindle.moveToRootStable"
-    case dwindleSingleWindowFit = "dwindle.singleWindowFit"
-    case dwindleSmartSplit = "dwindle.smartSplit"
-    case dwindleSplitWidthMultiplier = "dwindle.splitWidthMultiplier"
-    case dwindleUseGlobalGaps = "dwindle.useGlobalGaps"
     case focusClickFocusWithoutScrolling = "focus.clickFocusWithoutScrolling"
     case focusEdgeNavigationEnabled = "focus.edgeNavigationEnabled"
     case focusEdgeNavigationInterval = "focus.edgeNavigationInterval"

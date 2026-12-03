@@ -19,7 +19,6 @@ final class ConsumeOrExpelCommandContractTests: XCTestCase {
             XCTAssertEqual(spec.id, id)
             XCTAssertEqual(spec.command, command)
             XCTAssertEqual(spec.visibility, .unassignable)
-            XCTAssertEqual(spec.layoutCompatibility, .niri)
             XCTAssertEqual(spec.defaultBinding, .unassigned)
             XCTAssertEqual(spec.ipcCommandName, ipcName)
             XCTAssertNotNil(spec.ipcDescriptor)

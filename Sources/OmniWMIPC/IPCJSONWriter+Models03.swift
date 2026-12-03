@@ -121,10 +121,6 @@ extension IPCJSONWriter {
         end(125)
     }
 
-    mutating func value(_ value: borrowing IPCWorkspaceLayout) throws {
-        try self.value(value.rawValue)
-    }
-
     mutating func fields0(_ value: borrowing IPCWorkspaceQuerySnapshot, _ first: inout Bool) throws {
         if let fieldValue = value.columns {
             self.key("columns", &first)
@@ -163,10 +159,6 @@ extension IPCJSONWriter {
         }
         if let fieldValue = value.isVisible {
             self.key("isVisible", &first)
-            try self.value(fieldValue)
-        }
-        if let fieldValue = value.layout {
-            self.key("layout", &first)
             try self.value(fieldValue)
         }
         if let fieldValue = value.number {

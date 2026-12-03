@@ -75,13 +75,6 @@ extension LayoutRefreshController {
         )
     }
 
-    func renderDwindleInteractiveResize(for workspaceId: WorkspaceDescriptor.ID) {
-        guard let controller,
-              let monitor = controller.workspaceManager.monitor(for: workspaceId)
-        else { return }
-        _ = dwindleHandler.applyFramesOnDemand(workspaceId: workspaceId, monitor: monitor)
-    }
-
     func requestLayoutCommandRelayout(
         affectedWorkspaceIds: Set<WorkspaceDescriptor.ID>,
         postLayout: PostLayoutAction? = nil,
@@ -214,9 +207,7 @@ extension LayoutRefreshController {
             if layoutState.isIncrementalRefreshInProgress || layoutState.isImmediateLayoutInProgress {
                 return
             }
-            if !niriHandler.scrollAnimationByDisplay.isEmpty
-                || !dwindleHandler.dwindleAnimationByDisplay.isEmpty
-            {
+            if !niriHandler.scrollAnimationByDisplay.isEmpty {
                 return
             }
         }

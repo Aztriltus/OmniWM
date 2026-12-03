@@ -20,8 +20,6 @@ extension SettingsExport {
             appRules: BuiltInSettingsDefaults.appRules,
             monitorOrientationSettings: [],
             monitorNiriSettings: [],
-            dwindle: Dwindle.defaults(),
-            monitorDwindleSettings: [],
             monitorGapSettings: [],
             gestures: Gestures.defaults(),
             statusBar: StatusBar.defaults(),
@@ -79,19 +77,6 @@ extension SettingsExport.Niri {
             keepSizesOnDisplayMove: false,
             keepSizesOnSettingsChange: false,
             keepStripEndsOnScreen: false
-        )
-    }
-}
-
-extension SettingsExport.Dwindle {
-    static func defaults() -> Self {
-        Self(
-            smartSplit: false,
-            defaultSplitRatio: 1.0,
-            splitWidthMultiplier: 1.0,
-            singleWindowFit: .fullScreen,
-            useGlobalGaps: true,
-            moveToRootStable: true
         )
     }
 }

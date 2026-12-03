@@ -6,79 +6,26 @@ import QuartzCore
 
 struct NiriLayoutChangeStart {
     let workspaceId: WorkspaceDescriptor.ID
-    let snapshots: [WorkspaceDescriptor.ID: NiriLayoutSnapshot]
+    let snapshot: NiriLayoutSnapshot
     let startedAt: TimeInterval
     let userActionCount: UInt64
     let sizes: [WindowToken: CGSize]
-    let coversEveryNiriWorkspace: Bool
 }
 
 extension NiriLayoutHandler {
     func layoutChangeStart(in workspaceId: WorkspaceDescriptor.ID?) -> NiriLayoutChangeStart? {
-        layoutChangeStart(in: workspaceId, coveringEveryNiriWorkspace: false)
-    }
-
-    func layoutChangeStartCoveringEveryNiriWorkspace(
-        in workspaceId: WorkspaceDescriptor.ID?
-    ) -> NiriLayoutChangeStart? {
-        layoutChangeStart(in: workspaceId, coveringEveryNiriWorkspace: true)
-    }
-
-    private func layoutChangeStart(
-        in workspaceId: WorkspaceDescriptor.ID?,
-        coveringEveryNiriWorkspace: Bool
-    ) -> NiriLayoutChangeStart? {
         guard let controller,
               let workspaceId,
-              controller.isNiriStrip(workspaceId),
               let engine = controller.niriEngine,
-              let main = engine.layoutSnapshot(in: workspaceId, focused: focusedToken(in: workspaceId))
+              let snapshot = engine.layoutSnapshot(in: workspaceId, focused: focusedToken(in: workspaceId))
         else { return nil }
-        var snapshots = [workspaceId: main]
-        var sizes = engine.windowSizes(in: workspaceId)
-        if coveringEveryNiriWorkspace {
-            captureEveryOtherNiriWorkspace(into: &snapshots, sizes: &sizes, engine: engine, controller: controller)
-        }
         return NiriLayoutChangeStart(
             workspaceId: workspaceId,
-            snapshots: snapshots,
+            snapshot: snapshot,
             startedAt: layoutStepClock(),
             userActionCount: controller.userActionCount,
-            sizes: sizes,
-            coversEveryNiriWorkspace: coveringEveryNiriWorkspace
+            sizes: engine.windowSizes(in: workspaceId)
         )
-    }
-
-    func coveringEveryNiriWorkspace(_ start: NiriLayoutChangeStart?) -> NiriLayoutChangeStart? {
-        guard let start, !start.coversEveryNiriWorkspace, let controller, let engine = controller.niriEngine else {
-            return start
-        }
-        var snapshots = start.snapshots
-        var sizes = start.sizes
-        captureEveryOtherNiriWorkspace(into: &snapshots, sizes: &sizes, engine: engine, controller: controller)
-        return NiriLayoutChangeStart(
-            workspaceId: start.workspaceId,
-            snapshots: snapshots,
-            startedAt: start.startedAt,
-            userActionCount: start.userActionCount,
-            sizes: sizes,
-            coversEveryNiriWorkspace: true
-        )
-    }
-
-    private func captureEveryOtherNiriWorkspace(
-        into snapshots: inout [WorkspaceDescriptor.ID: NiriLayoutSnapshot],
-        sizes: inout [WindowToken: CGSize],
-        engine: NiriLayoutEngine,
-        controller: WMController
-    ) {
-        for other in controller.workspaceManager.workspaces.map(\.id)
-            where snapshots.index(forKey: other) == nil && controller.workspaceManager
-            .activeLayoutKind(for: other) == .niri
-        {
-            snapshots[other] = engine.layoutSnapshot(in: other, focused: focusedToken(in: other))
-            sizes.merge(engine.windowSizes(in: other)) { here, _ in here }
-        }
     }
 
     func activeLayoutChangeStart() -> NiriLayoutChangeStart? {
@@ -87,10 +34,9 @@ extension NiriLayoutHandler {
 
     func recordLayoutChange(since start: NiriLayoutChangeStart?) {
         guard let start, let engine = controller?.niriEngine else { return }
-        engine.recordLayoutChanges(
+        engine.recordLayoutChange(
             in: start.workspaceId,
-            since: start.snapshots,
-            coveringEveryWorkspace: start.coversEveryNiriWorkspace,
+            since: start.snapshot,
             timing: NiriLayoutStepTiming(
                 startedAt: start.startedAt,
                 recordedAt: layoutStepClock(),
@@ -109,7 +55,6 @@ extension NiriLayoutHandler {
     ) -> Bool {
         guard let controller,
               let workspaceId = requestedWorkspaceId ?? layoutHistoryWorkspaceId(),
-              controller.isNiriStrip(workspaceId),
               let engine = controller.niriEngine,
               !engine.isLiveColumnMoveActive(in: workspaceId),
               !engine.isLiveStackDropPending(in: workspaceId),

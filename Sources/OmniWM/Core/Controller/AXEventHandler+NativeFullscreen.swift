@@ -76,8 +76,7 @@ extension AXEventHandler {
         guard entry.mode == .tiling else { return false }
         guard controller.workspaceManager.nativeManagedFocusToken == entry.token else { return false }
         guard !controller.workspaceManager.isScratchpadToken(entry.token) else { return false }
-        guard let descriptor = controller.workspaceManager.descriptor(for: entry.workspaceId) else { return false }
-        guard controller.settings.workspaces.layoutType(for: descriptor.name) != .dwindle else { return false }
+        guard controller.workspaceManager.descriptor(for: entry.workspaceId) != nil else { return false }
         if entry.observedState.isNativeFullscreen {
             return true
         }

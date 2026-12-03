@@ -9,11 +9,9 @@ public enum IPCCommandName: RawRepresentable, CaseIterable, Hashable, Sendable {
     case column(IPCColumnCommandName)
     case sizing(IPCSizingCommandName)
     case swapWorkspaceWithMonitor
-    case dwindle(IPCDwindleCommandName)
     case raiseAllFloatingWindows
     case toggleFloatingFocus
     case rescueOffscreenWindows
-    case workspaceLayout(IPCWorkspaceLayoutCommandName)
     case fullscreen(IPCFullscreenCommand)
     case presentation(IPCPresentationCommand)
     case keyboardMode(IPCKeyboardModeCommand)
@@ -37,16 +35,12 @@ public enum IPCCommandName: RawRepresentable, CaseIterable, Hashable, Sendable {
             name.rawValue
         case .swapWorkspaceWithMonitor:
             "swap-workspace-with-monitor"
-        case let .dwindle(name):
-            name.rawValue
         case .raiseAllFloatingWindows:
             "raise-all-floating-windows"
         case .toggleFloatingFocus:
             "toggle-floating-focus"
         case .rescueOffscreenWindows:
             "rescue-offscreen-windows"
-        case let .workspaceLayout(name):
-            name.rawValue
         case let .fullscreen(name):
             name.rawValue
         case let .presentation(name):
@@ -81,8 +75,6 @@ public enum IPCCommandName: RawRepresentable, CaseIterable, Hashable, Sendable {
             name = name ?? IPCMonitorFocusCommand(rawValue: rawValue).map(Self.monitorFocus)
             name = name ?? IPCColumnCommandName(rawValue: rawValue).map(Self.column)
             name = name ?? IPCSizingCommandName(rawValue: rawValue).map(Self.sizing)
-            name = name ?? IPCDwindleCommandName(rawValue: rawValue).map(Self.dwindle)
-            name = name ?? IPCWorkspaceLayoutCommandName(rawValue: rawValue).map(Self.workspaceLayout)
             name = name ?? IPCFullscreenCommand(rawValue: rawValue).map(Self.fullscreen)
             name = name ?? IPCPresentationCommand(rawValue: rawValue).map(Self.presentation)
             name = name ?? IPCKeyboardModeCommand(rawValue: rawValue).map(Self.keyboardMode)
@@ -102,11 +94,9 @@ public enum IPCCommandName: RawRepresentable, CaseIterable, Hashable, Sendable {
         names.append(contentsOf: IPCColumnCommandName.allCases.map(Self.column))
         names.append(contentsOf: IPCSizingCommandName.allCases.map(Self.sizing))
         names.append(.swapWorkspaceWithMonitor)
-        names.append(contentsOf: IPCDwindleCommandName.allCases.map(Self.dwindle))
         names.append(.raiseAllFloatingWindows)
         names.append(.toggleFloatingFocus)
         names.append(.rescueOffscreenWindows)
-        names.append(contentsOf: IPCWorkspaceLayoutCommandName.allCases.map(Self.workspaceLayout))
         names.append(contentsOf: IPCFullscreenCommand.allCases.map(Self.fullscreen))
         names.append(contentsOf: IPCPresentationCommand.allCases.map(Self.presentation))
         names.append(contentsOf: IPCKeyboardModeCommand.allCases.map(Self.keyboardMode))

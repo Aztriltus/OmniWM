@@ -149,7 +149,6 @@ extension NiriLayoutHandler {
         guard let controller,
               let engine = controller.niriEngine,
               let workspaceId = controller.workspaceManager.entry(for: token)?.workspaceId,
-              controller.workspaceManager.activeLayoutKind(for: workspaceId) == .niri,
               let selectedId = controller.workspaceManager.niriViewportState(for: workspaceId).selectedNodeId,
               let focusedColumn = engine.findNode(by: selectedId, in: workspaceId).flatMap(engine.column(of:)),
               !focusedColumn.windowNodes.contains(where: { $0.token == token })

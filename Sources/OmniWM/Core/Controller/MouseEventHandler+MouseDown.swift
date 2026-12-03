@@ -8,12 +8,10 @@ extension MouseEventHandler {
     enum FusionDoubleClickLookup {
         case pending
         case done(FusionDoubleClickCandidate?)
-        case dwindle(DwindlePressHit?)
     }
 
     struct PressedStrip {
         let workspaceId: WorkspaceDescriptor.ID
-        let layoutKind: ActiveLayoutKind
         let hasEdgePeeks: Bool
         var doubleClick = FusionDoubleClickLookup.pending
     }
@@ -22,11 +20,9 @@ extension MouseEventHandler {
         guard let controller,
               let workspaceId = workspaceIdForPointer(at: location) ?? controller.activeWorkspace()?.id
         else { return nil }
-        let layoutKind = controller.workspaceManager.activeLayoutKind(for: workspaceId)
         return PressedStrip(
             workspaceId: workspaceId,
-            layoutKind: layoutKind,
-            hasEdgePeeks: layoutKind == .niri && controller.niriEngine?.edgePeeksPossible == true
+            hasEdgePeeks: controller.niriEngine?.edgePeeksPossible == true
         )
     }
 
@@ -46,15 +42,9 @@ extension MouseEventHandler {
         }
         guard !state.isMoving, !state.isResizing else { return false }
 
-        guard var strip = strip ?? pressedStrip(at: location) else { return false }
-        let nativeDwindleResize = keepsNativeDwindleResizePress(
-            at: location, modifiers: modifiers, button: button, in: &strip, windowId: windowIdUnderPointer
-        )
+        guard let strip = strip ?? pressedStrip(at: location) else { return false }
 
-        if button == .left,
-           modifiers.isDisjoint(with: Self.relevantModifierFlags) || nativeDwindleResize
-           || strip.layoutKind == .niri
-        {
+        if button == .left {
             recordPointerFocusIntent(
                 at: location,
                 strip: strip,
@@ -64,22 +54,6 @@ extension MouseEventHandler {
         }
 
         return false
-    }
-
-    private func keepsNativeDwindleResizePress(
-        at location: CGPoint, modifiers: CGEventFlags, button: MouseButton,
-        in strip: inout PressedStrip, windowId: Int?
-    ) -> Bool {
-        guard button == .left, Self.modifierFlagsMatch(modifiers, required: .maskAlternate),
-              strip.layoutKind == .dwindle, let controller, let engine = controller.dwindleEngine else { return false }
-        let now = controller.animationClock.now()
-        guard let token = engine.hitTestFocusableWindow(point: location, in: strip.workspaceId, at: now),
-              windowId == nil || windowId == token.windowId,
-              let frame = engine.presentedFrame(for: token, in: strip.workspaceId, at: now),
-              Self.isNativeResizePress(at: location, in: frame)
-        else { return false }
-        strip.doubleClick = .dwindle(DwindlePressHit(token: token, zone: nil))
-        return true
     }
 
     private func recordPointerFocusIntent(

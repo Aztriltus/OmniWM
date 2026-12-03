@@ -38,15 +38,23 @@ final class LayoutSectionsSettingsExportTests: XCTestCase {
             "keepSizesOnSettingsChange": .boolean(false),
             "keepStripEndsOnScreen": .boolean(false)
         ]))
-        XCTAssertEqual(tree["dwindle"], .record([
-            "smartSplit": .boolean(false),
-            "defaultSplitRatio": .integer(1),
-            "splitWidthMultiplier": .integer(1),
-            "singleWindowFit": .string("fill"),
-            "useGlobalGaps": .boolean(true),
-            "moveToRootStable": .boolean(true)
-        ]))
         XCTAssertEqual(try SettingsLuauFixture.decode(data), defaults)
+    }
+
+    func testRetiredDwindleSettingsAndHotkeyIdsAreIgnoredOnLoad() throws {
+        var fields = try SettingsLuauFixture.fields()
+        fields["dwindle"] = .record(["smartSplit": .boolean(true), "defaultSplitRatio": .number(0.6)])
+        fields["monitorDwindleOverrides"] = .list([
+            .record(["id": .string(UUID().uuidString), "monitorName": .string("Panel"), "smartSplit": .boolean(false)])
+        ])
+
+        XCTAssertEqual(try SettingsLuauFixture.decode(SettingsLuauFixture.source(fields)), .defaults())
+
+        let retired = ["moveToRoot", "toggleSplit", "swapSplit", "moveColumn.up", "moveColumn.down", "preselectClear"]
+            + ["resizeGrow.horizontal", "resizeShrink.vertical", "resizeFocusedWindow.grow"]
+            + ["resizeInDirection.left", "preselect.up"]
+        let persisted = retired.map { PersistedHotkeyBinding(id: $0, binding: .unassigned) }
+        XCTAssertNoThrow(try HotkeyBindingRegistry.resolve(persisted))
     }
 
     func testNonoptionalSectionFieldsRemainRequired() throws {
@@ -56,10 +64,6 @@ final class LayoutSectionsSettingsExportTests: XCTestCase {
             "niri": [
                 "visibleContainerCount", "infiniteLoop", "centerFocusedColumn",
                 "alwaysCenterSingleColumn", "singleWindowFit"
-            ],
-            "dwindle": [
-                "smartSplit", "defaultSplitRatio", "splitWidthMultiplier",
-                "singleWindowFit", "useGlobalGaps", "moveToRootStable"
             ]
         ]
         for (section, keys) in sections {

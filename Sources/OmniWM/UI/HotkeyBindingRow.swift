@@ -144,9 +144,7 @@ struct HotkeyBindingRow: View {
     }
 
     private var scope: String {
-        binding.command.isPresentationLocal
-            ? binding.category.localizedDisplayName
-            : binding.command.layoutCompatibility.localizedDisplayName
+        binding.category.localizedDisplayName
     }
 
     private var accessibilityValue: String {

@@ -39,7 +39,7 @@ struct AppearanceSettingsPage: View {
                 ))
                 .id("Show app icons in tab rails")
                 .settingsField(.appearanceTabRailAppIcons)
-                SettingsCaption(localized: "Replaces compact markers with app icons. Applies to Niri and Dwindle.")
+                SettingsCaption(localized: "Replaces compact markers with app icons.")
 
                 Toggle("Enable Animations", isOn: animationsEnabled)
                     .id("Enable Animations")

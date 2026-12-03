@@ -53,10 +53,7 @@ extension WindowActionHandler {
         else {
             return nil
         }
-        let targetLayoutKind = controller.workspaceManager.activeLayoutKind(for: workspaceId)
-        if targetLayoutKind == .niri, controller.niriEngine == nil {
-            return nil
-        }
+        guard let engine = controller.niriEngine else { return nil }
 
         let currentWsId = controller.activeWorkspace()?.id
 
@@ -68,30 +65,15 @@ extension WindowActionHandler {
             }
         }
 
-        switch targetLayoutKind {
-        case .dwindle:
-            if !prepareDwindleNavigationTarget(navigationToken, workspaceId: workspaceId) {
-                _ = controller.workspaceManager.applySessionPatch(
-                    .init(
-                        workspaceId: workspaceId,
-                        viewportState: nil,
-                        rememberedFocusToken: token,
-                        plannedSeq: controller.workspaceManager.worldSeq
-                    )
-                )
-            }
-        case .niri:
-            guard let engine = controller.niriEngine else { return nil }
-            if settlesMotion {
-                settleNavigationMotion(in: workspaceId, controller: controller)
-            }
-            prepareNiriNavigationTarget(
-                navigationToken,
-                workspaceId: workspaceId,
-                engine: engine,
-                controller: controller
-            )
+        if settlesMotion {
+            settleNavigationMotion(in: workspaceId, controller: controller)
         }
+        prepareNiriNavigationTarget(
+            navigationToken,
+            workspaceId: workspaceId,
+            engine: engine,
+            controller: controller
+        )
         return handle
     }
 
@@ -189,28 +171,5 @@ extension WindowActionHandler {
             postLayout: focusTarget,
             postLayoutInvalidated: focusTargetIfStillCurrent
         )
-    }
-
-    func prepareDwindleNavigationTarget(
-        _ token: WindowToken,
-        workspaceId: WorkspaceDescriptor.ID
-    ) -> Bool {
-        guard let controller,
-              controller.workspaceManager.activeLayoutKind(for: workspaceId) == .dwindle,
-              let entry = controller.workspaceManager.entry(for: token),
-              entry.workspaceId == workspaceId,
-              entry.mode == .tiling,
-              entry.layoutReason == .standard,
-              controller.dwindleEngine?.findNode(for: token, in: workspaceId) != nil
-        else {
-            return false
-        }
-
-        return controller.dwindleLayoutHandler.activateWindow(
-            token,
-            in: workspaceId,
-            layoutRefresh: false,
-            focusAfterLayout: false
-        ) != .missing
     }
 }

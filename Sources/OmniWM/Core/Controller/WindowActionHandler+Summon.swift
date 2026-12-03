@@ -45,25 +45,13 @@ extension WindowActionHandler {
         guard token != anchorToken else { return false }
 
         let targetWorkspaceId = anchorWorkspaceId
-        switch layoutType(for: targetWorkspaceId) {
-        case .dwindle:
-            return summonWindowRightInDwindle(
-                token: token,
-                sourceWorkspaceId: targetEntry.workspaceId,
-                targetWorkspaceId: targetWorkspaceId,
-                focusedToken: anchorToken,
-                focusOrigin: focusOrigin
-            )
-        case .niri,
-             .defaultLayout:
-            return summonWindowRightInNiri(
-                token: token,
-                sourceWorkspaceId: targetEntry.workspaceId,
-                targetWorkspaceId: targetWorkspaceId,
-                focusedToken: anchorToken,
-                focusOrigin: focusOrigin
-            )
-        }
+        return summonWindowRightInNiri(
+            token: token,
+            sourceWorkspaceId: targetEntry.workspaceId,
+            targetWorkspaceId: targetWorkspaceId,
+            focusedToken: anchorToken,
+            focusOrigin: focusOrigin
+        )
     }
 
     @discardableResult
@@ -99,36 +87,6 @@ extension WindowActionHandler {
         return false
     }
 
-    @discardableResult
-    private func summonWindowRightInDwindle(
-        token: WindowToken,
-        sourceWorkspaceId: WorkspaceDescriptor.ID,
-        targetWorkspaceId: WorkspaceDescriptor.ID,
-        focusedToken: WindowToken,
-        focusOrigin: ManagedFocusOrigin
-    ) -> Bool {
-        guard let controller,
-              let engine = controller.dwindleEngine,
-              let focusedNode = engine.findNode(for: focusedToken, in: targetWorkspaceId),
-              focusedNode.isLeaf
-        else {
-            return false
-        }
-
-        if sourceWorkspaceId == targetWorkspaceId {
-            guard controller.workspaceManager.withEngineMutationScope(label: "summon_window", {
-                engine.summonWindowRight(token, beside: focusedToken, in: targetWorkspaceId)
-            }) else {
-                return false
-            }
-            controller.workspaceManager.recordLayoutOperation(.windowInserted(token: token), in: targetWorkspaceId)
-            commitSummonedWindowFocus(token, in: targetWorkspaceId, origin: focusOrigin)
-            return true
-        }
-
-        return false
-    }
-
     private func commitSummonedWindowFocus(
         _ token: WindowToken,
         in workspaceId: WorkspaceDescriptor.ID,
@@ -154,14 +112,5 @@ extension WindowActionHandler {
         if startNiriScrollAnimation {
             controller.layoutRefreshController.startScrollAnimation(for: workspaceId)
         }
-    }
-
-    private func layoutType(for workspaceId: WorkspaceDescriptor.ID) -> LayoutType {
-        guard let controller,
-              let workspaceName = controller.workspaceManager.descriptor(for: workspaceId)?.name
-        else {
-            return .defaultLayout
-        }
-        return controller.settings.workspaces.layoutType(for: workspaceName)
     }
 }

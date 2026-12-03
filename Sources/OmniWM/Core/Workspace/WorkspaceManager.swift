@@ -91,9 +91,6 @@ final class WorkspaceManager {
         self.settings = settings
         if monitors.isEmpty { monitors = [Monitor.fallback()] }
         rebuildMonitorIndexes()
-        world.installActiveLayoutResolver { [unowned self] workspaceId in
-            self.activeLayoutKind(for: workspaceId)
-        }
         applySettings()
         reconcileInteractionMonitorState(notify: false)
     }
@@ -299,7 +296,6 @@ extension WorkspaceManager {
             var restoreIntent = StateReducer.restoreIntent(for: entry, monitors: monitors)
             restoreIntent.niriPlacement = hydration.niriPlacement
             restoreIntent.detachedNiriContainerSizingState = hydration.detachedNiriContainerSizingState
-            restoreIntent.dwindlePlacement = hydration.dwindlePlacement
             world.setRestoreIntent(restoreIntent, for: token)
         }
 
@@ -439,14 +435,6 @@ extension WorkspaceManager {
             schedulePersistedWindowRestoreCatalogSave()
         }
         return captured
-    }
-
-    var dwindleEngine: DwindleLayoutEngine? {
-        get { world.dwindleEngine }
-        set {
-            scriptWindowFullscreenObserver?.replaceDwindle(world.dwindleEngine, with: newValue)
-            world.installDwindleEngine(newValue)
-        }
     }
 
     func layoutTopology(for workspaceId: WorkspaceDescriptor.ID) -> LayoutTopology {

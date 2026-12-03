@@ -24,16 +24,6 @@ private func localizedModifierName(_ name: String) -> String {
     }.joined(separator: "+")
 }
 
-extension LayoutType {
-    var localizedDisplayName: String {
-        switch self {
-        case .defaultLayout: String(localized: "Default")
-        case .niri: String(localized: "Niri (Scrolling)")
-        case .dwindle: String(localized: "Dwindle (BSP)")
-        }
-    }
-}
-
 extension WindowRuleLayoutAction {
     var localizedDisplayName: String {
         switch self {

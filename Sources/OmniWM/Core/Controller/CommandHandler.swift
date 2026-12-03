@@ -61,26 +61,7 @@ final class CommandHandler {
             return .ignoredOverview
         }
 
-        let compatibility = command.layoutCompatibility
-        guard compatibility == .shared || Self.isLayoutCompatible(
-            compatibility,
-            with: controller.commandHandler.currentLayoutType()
-        ) else {
-            return .ignoredLayoutMismatch
-        }
-
         return performAllowedCommand(command, source: source, controller: controller)
-    }
-
-    static func isLayoutCompatible(_ compatibility: LayoutCompatibility, with layoutType: LayoutType) -> Bool {
-        switch (compatibility, layoutType) {
-        case (.niri, .dwindle),
-             (.dwindle, .niri),
-             (.dwindle, .defaultLayout):
-            false
-        default:
-            true
-        }
     }
 
     private static func performAllowedCommand(
@@ -89,8 +70,7 @@ final class CommandHandler {
         controller: WMController
     ) -> ExternalCommandResult {
         var changeStart = layoutChangeStart(recording: command, controller: controller)
-        let mixedTransferSource = mixedTransferSelection(for: command, controller: controller)
-        defer { finishLayoutChange(changeStart, transfer: mixedTransferSource, controller: controller) }
+        defer { finishLayoutChange(changeStart, controller: controller) }
         return dispatch(command, source: source, controller: controller, changeStart: &changeStart)
     }
 
@@ -112,7 +92,6 @@ final class CommandHandler {
         case let .fullscreen(action): return handler.perform(action, controller: controller)
         case let .moveColumn(direction): handler.moveContainer(direction: direction)
         case let .sizing(action): return handler.perform(action, controller: controller)
-        case let .dwindle(action): return handler.perform(action, controller: controller)
         case .overviewShortcut: return .notFound
         case .raiseAllFloatingWindows: return controller.raiseAllFloatingWindows()
         case .toggleFloatingFocus: return controller.toggleFloatingFocus()
@@ -140,85 +119,32 @@ final class CommandHandler {
 }
 
 extension CommandHandler {
-    func layoutHandler<T>(as capability: T.Type) -> T? {
-        guard let controller else { return nil }
-        let layoutType = currentLayoutType()
-        let handler: AnyObject = switch layoutType {
-        case .dwindle:
-            controller.layoutRefreshController.dwindleHandler
-        case .niri,
-             .defaultLayout:
-            controller.layoutRefreshController.niriHandler
-        }
-        return handler as? T
-    }
-
     private func moveWindow(direction: Direction) {
-        switch currentLayoutType() {
-        case .dwindle:
-            _ = controller?.dwindleLayoutHandler.moveWindow(direction: direction)
-        case .niri,
-             .defaultLayout:
-            _ = moveWindowInNiri(direction: direction)
-        }
+        _ = moveWindowInNiri(direction: direction)
     }
 
     private func focusWindow(direction: Direction) {
-        guard let controller else { return }
-        switch currentLayoutType() {
-        case .dwindle:
-            if controller.dwindleLayoutHandler.focusNeighbor(direction: direction) {
-                return
-            }
-            _ = controller.dwindleLayoutHandler.wrapGroupFocus(direction: direction)
-        case .niri,
-             .defaultLayout:
-            _ = controller.niriLayoutHandler.focusNeighbor(direction: direction)
-        }
+        _ = controller?.niriLayoutHandler.focusNeighbor(direction: direction)
     }
 
     func moveWindowWithinContainer(direction: Direction) {
-        switch currentLayoutType() {
-        case .dwindle:
-            controller?.dwindleLayoutHandler.moveGroupMember(direction: direction)
-        case .niri,
-             .defaultLayout:
-            controller?.niriLayoutHandler.moveWindowWithinContainer(direction: direction)
-        }
+        controller?.niriLayoutHandler.moveWindowWithinContainer(direction: direction)
     }
 
     private func moveContainer(direction: Direction) {
-        switch currentLayoutType() {
-        case .dwindle:
-            _ = controller?.dwindleLayoutHandler.swapWindow(direction: direction)
-        case .niri,
-             .defaultLayout:
-            controller?.niriLayoutHandler.moveColumn(direction: direction)
-        }
+        controller?.niriLayoutHandler.moveColumn(direction: direction)
     }
 
     func focusWindowWrapping(direction: Direction) {
-        switch currentLayoutType() {
-        case .dwindle:
-            _ = controller?.dwindleLayoutHandler.wrapGroupFocus(direction: direction)
-        case .niri,
-             .defaultLayout:
-            if direction == .down {
-                controller?.niriLayoutHandler.focusWindowDownOrTopInNiri()
-            } else if direction == .up {
-                controller?.niriLayoutHandler.focusWindowUpOrBottomInNiri()
-            }
+        if direction == .down {
+            controller?.niriLayoutHandler.focusWindowDownOrTopInNiri()
+        } else if direction == .up {
+            controller?.niriLayoutHandler.focusWindowUpOrBottomInNiri()
         }
     }
 
     func toggleFullscreen() {
-        switch currentLayoutType() {
-        case .dwindle:
-            controller?.dwindleLayoutHandler.toggleFullscreen()
-        case .niri,
-             .defaultLayout:
-            controller?.niriLayoutHandler.toggleFullscreen()
-        }
+        controller?.niriLayoutHandler.toggleFullscreen()
     }
 
     private func moveWindowInNiri(direction: Direction) -> WindowMoveOutcome {
@@ -289,12 +215,6 @@ extension CommandHandler {
         if !setter(axRef, false) {
             _ = controller.workspaceManager.markNativeFullscreenSuspended(token)
         }
-    }
-
-    private func currentLayoutType() -> LayoutType {
-        guard let controller else { return .niri }
-        guard let ws = controller.activeWorkspace() else { return .niri }
-        return controller.settings.workspaces.layoutType(for: ws.name)
     }
 }
 

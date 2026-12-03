@@ -76,8 +76,6 @@ struct NiriLayoutSnapshot {
     let manualWidthColumnCount: Int?
     let manualHeightColumnCount: Int?
     let focused: WindowToken?
-    var away: [NiriLayoutAway] = []
-    var foreignTransfer: NiriForeignTransfer?
 
     static var empty: NiriLayoutSnapshot {
         NiriLayoutSnapshot(columns: [], manualWidthColumnCount: nil, manualHeightColumnCount: nil, focused: nil)
@@ -88,26 +86,6 @@ struct NiriLayoutSnapshot {
             && zip(columns, other.columns).allSatisfy { $0.hasSameLayout(as: $1) }
             && manualWidthColumnCount == other.manualWidthColumnCount
             && manualHeightColumnCount == other.manualHeightColumnCount
-    }
-}
-
-struct NiriLayoutAway {
-    let workspaceId: WorkspaceDescriptor.ID
-    let tokens: [WindowToken]
-    let snapshot: NiriLayoutSnapshot
-}
-
-struct NiriForeignTransfer {
-    let departed: [WindowToken]
-    let away: [DwindleLayoutAway]
-}
-
-struct NiriLayoutTransfers {
-    var bringIn: [(token: WindowToken, from: WorkspaceDescriptor.ID)] = []
-    var sendAway: [NiriLayoutAway] = []
-
-    var isEmpty: Bool {
-        bringIn.isEmpty && sendAway.isEmpty
     }
 }
 
@@ -150,59 +128,8 @@ struct NiriLayoutHistory {
         direction == .undo ? undoSnapshots.last : redoSnapshots.last
     }
 
-    func hasForeignEntry(_ direction: NiriLayoutHistoryDirection) -> Bool {
-        switch direction {
-        case .undo:
-            guard !undoSnapshots.isEmpty else { return false }
-            return undoSnapshots[undoSnapshots.count - 1].foreignTransfer != nil
-        case .redo:
-            guard !redoSnapshots.isEmpty else { return false }
-            return redoSnapshots[redoSnapshots.count - 1].foreignTransfer != nil
-        }
-    }
-
-    func withForeignEntry<Result>(
-        _ direction: NiriLayoutHistoryDirection,
-        _ body: (borrowing NiriLayoutSnapshot) -> Result
-    ) -> Result? {
-        guard hasForeignEntry(direction) else { return nil }
-        switch direction {
-        case .undo: return body(undoSnapshots[undoSnapshots.count - 1])
-        case .redo: return body(redoSnapshots[redoSnapshots.count - 1])
-        }
-    }
-
-    mutating func recordForeign(_ snapshot: consuming NiriLayoutSnapshot) {
-        Self.pushOwned(snapshot, onto: &undoSnapshots)
-        redoSnapshots.removeAll()
-        newest = nil
-    }
-
-    mutating func pushForeign(
-        _ snapshot: consuming NiriLayoutSnapshot,
-        onto direction: NiriLayoutHistoryDirection
-    ) {
-        switch direction {
-        case .undo: Self.pushOwned(snapshot, onto: &undoSnapshots)
-        case .redo: Self.pushOwned(snapshot, onto: &redoSnapshots)
-        }
-    }
-
-    private static func pushOwned(_ snapshot: consuming NiriLayoutSnapshot, onto list: inout [NiriLayoutSnapshot]) {
-        list.append(snapshot)
-        if list.count > Self.limit { list.removeFirst(list.count - Self.limit) }
-    }
-
     mutating func pop(_ direction: NiriLayoutHistoryDirection) -> NiriLayoutSnapshot? {
         direction == .undo ? popUndo() : popRedo()
-    }
-
-    mutating func pushOpposite(of direction: NiriLayoutHistoryDirection, _ snapshot: NiriLayoutSnapshot) {
-        if direction == .undo {
-            pushRedo(snapshot)
-        } else {
-            pushUndo(snapshot)
-        }
     }
 
     mutating func popUndo() -> NiriLayoutSnapshot? {
@@ -304,8 +231,6 @@ extension NiriLayoutEngine {
         var history = workspace.layoutHistory
         defer { workspace.layoutHistory = history }
         while let entry = history.last(direction) {
-            guard entry.foreignTransfer == nil else { return nil }
-            guard layoutHistoryTransfers(entry, in: workspaceId).isEmpty else { return nil }
             _ = history.pop(direction)
             guard let current = layoutSnapshot(in: workspaceId, focused: focused) else { return nil }
             guard restoreLayoutSnapshot(entry, in: workspaceId),

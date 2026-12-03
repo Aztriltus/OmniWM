@@ -57,24 +57,12 @@ extension WMController {
         tabRailManager.onDrag = { [weak self] drag in
             self?.mouseEventHandler.handleTabRailDrag(drag)
         }
-        tabRailManager.acceptsDrags = { [weak self] info in
-            guard let self else { return false }
-            switch info.owner {
-            case .niriColumn: return isNiriStrip(info.workspaceId)
-            case .dwindleTile: return workspaceManager.activeLayoutKind(for: info.workspaceId) == .dwindle
-            }
-        }
+        tabRailManager.acceptsDrags = { _ in true }
         tabRailManager.onSelect = { [weak self] info, visualIndex, token in
             guard let self else { return }
             switch info.owner {
             case .niriColumn:
                 layoutRefreshController.selectTabInNiri(
-                    info: info,
-                    visualIndex: visualIndex,
-                    expectedToken: token
-                )
-            case .dwindleTile:
-                dwindleLayoutHandler.selectGroupMember(
                     info: info,
                     visualIndex: visualIndex,
                     expectedToken: token
@@ -122,9 +110,6 @@ extension WMController {
                 }
                 for displayId in displayIds {
                     self.layoutRefreshController.stopScrollAnimation(for: displayId)
-                }
-                for displayId in self.dwindleLayoutHandler.animationDisplayIds(for: workspaceId) {
-                    self.layoutRefreshController.stopDwindleAnimation(for: displayId)
                 }
             }
         }

@@ -28,10 +28,6 @@ extension IPCJSONWriter {
             try arguments(command, &first)
         case let .sizing(command):
             try arguments(command, &first)
-        case let .dwindle(command):
-            try arguments(command, &first)
-        case let .workspaceLayout(command):
-            try arguments(command, &first)
         case let .scratchpad(command):
             try arguments(command, &first)
         case let .swapWorkspaceWithMonitor(argument):

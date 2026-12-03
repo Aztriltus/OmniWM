@@ -32,12 +32,4 @@ extension ScratchpadAction {
             .scratchpad(.toggle)
         }
     }
-
-    var compatibility: LayoutCompatibility {
-        switch self {
-        case .assign,
-             .toggle:
-            .shared
-        }
-    }
 }

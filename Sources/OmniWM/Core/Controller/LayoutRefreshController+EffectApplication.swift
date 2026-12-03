@@ -150,15 +150,6 @@ extension LayoutRefreshController {
         else {
             return nil
         }
-        if let disposition = plan.dwindleAnimationTargetDisposition,
-           !dwindleHandler.canAcceptAnimationTarget(
-               disposition,
-               workspaceId: plan.workspaceId,
-               monitor: plan.monitor
-           )
-        {
-            return nil
-        }
         controller.workspaceManager.quietArrivalTokens.subtract(plan.quietArrivalTokens)
         return acceptLayoutPlan(plan, suppressWindowActivation: suppressWindowActivation, controller: controller)
     }
@@ -173,14 +164,6 @@ extension LayoutRefreshController {
         publishAcceptedLayoutSurfaces(plan, controller: controller)
         controller.niriLayoutHandler.followOverflowMessage(in: plan.workspaceId)
         controller.niriLayoutHandler.scheduleOverflowCheck()
-        if let disposition = plan.dwindleAnimationTargetDisposition {
-            acceptDwindleAnimationTarget(
-                disposition,
-                workspaceId: plan.workspaceId,
-                displayId: plan.monitor.displayId,
-                plannedSeq: controller.workspaceManager.worldSeq
-            )
-        }
         if !plan.animationDirectives.isEmpty {
             applyAnimationDirectives(
                 plan.animationDirectives,

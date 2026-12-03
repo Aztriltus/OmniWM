@@ -36,36 +36,6 @@ extension WorkspaceManager {
         return plans
     }
 
-    @discardableResult
-    func withBatchedWorkspaceMove(
-        sourceWorkspaceId: WorkspaceDescriptor.ID,
-        targetWorkspaceId: WorkspaceDescriptor.ID,
-        _ engineMove: (inout ViewportState, inout ViewportState)
-            -> (result: NiriLayoutEngine.WorkspaceMoveResult, tokens: [WindowToken])?
-    ) -> NiriLayoutEngine.WorkspaceMoveResult? {
-        var sourceState = niriViewportState(for: sourceWorkspaceId)
-        var targetState = niriViewportState(for: targetWorkspaceId)
-        var captured: NiriLayoutEngine.WorkspaceMoveResult?
-        commitWorldEvent(
-            .userCommand(workspaceId: nil, label: "workspace_move", source: .command),
-            monitors: monitors,
-            preMutate: {
-                guard let moved = engineMove(&sourceState, &targetState) else { return }
-                captured = moved.result
-                self.normalizeNiriRefreshRate(&sourceState, for: sourceWorkspaceId)
-                self.normalizeNiriRefreshRate(&targetState, for: targetWorkspaceId)
-                self.applyViewportInBatch(sourceState, for: sourceWorkspaceId)
-                self.applyViewportInBatch(targetState, for: targetWorkspaceId)
-                for token in moved.tokens {
-                    self.setWorkspace(for: token, to: targetWorkspaceId)
-                }
-                self.captureLiveNiriPlacements(containing: moved.tokens, in: targetWorkspaceId)
-            },
-            resolvePlan: { plan, _, _ in plan }
-        )
-        return captured
-    }
-
     func withBatchedNiriSourceMutation(
         workspaceId: WorkspaceDescriptor.ID,
         _ engineMutation: (inout ViewportState) -> Void

@@ -47,7 +47,6 @@ final class SetVisibleContainersCommandTests: XCTestCase {
         XCTAssertEqual(HotkeyCommand(direct: request.command), .sizing(.setVisibleContainers(count)))
         let descriptor = try XCTUnwrap(IPCAutomationManifest.commandDescriptor(for: .sizing(.setVisibleContainers)))
         XCTAssertEqual(descriptor.arguments.map(\.kind), [.visibleContainerCount])
-        XCTAssertEqual(descriptor.layoutCompatibility, .shared)
         XCTAssertEqual(IPCCommandArgumentKind.visibleContainerCount.literalValues, counts.map(String.init))
 
         let specs = ActionCatalog.allSpecs().filter { $0.id.hasPrefix("setVisibleContainers.") }
@@ -57,7 +56,6 @@ final class SetVisibleContainersCommandTests: XCTestCase {
         XCTAssertEqual(specs.last?.localizedTitle, "Set Visible Containers to \(counts.upperBound)")
         for spec in specs {
             XCTAssertEqual(spec.defaultBinding, .unassigned, spec.id)
-            XCTAssertEqual(spec.layoutCompatibility, .shared, spec.id)
             XCTAssertEqual(spec.visibility, .normal, spec.id)
             XCTAssertEqual(spec.ipcCommandName, .sizing(.setVisibleContainers), spec.id)
         }

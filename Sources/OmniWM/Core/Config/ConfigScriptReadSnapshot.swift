@@ -272,9 +272,7 @@ extension WMController {
             for: workspace.id, context: resolution, visibleMonitorId: shownMonitor
         )?.id
         let monitor = monitorId?.scriptIdentifier
-        let layout = manager.activeLayoutKind(for: workspace.id)
-        let niri = layout == .niri ? manager.niriEngine : nil
-        let dwindle = layout == .dwindle ? manager.dwindleEngine?.existingState(for: workspace.id) : nil
+        let niri = manager.niriEngine
         if output.columned { scratch.columns.index(niri, in: workspace.id, windows: tokens.count) }
         if output.acceptsDetails {
             indexScriptColumnDetails(in: workspace.id, monitorId: monitorId, engine: niri, into: &scratch.columnDetails)
@@ -286,9 +284,7 @@ extension WMController {
                           row.string(workspace.name), row.string(monitor) else { return false }
                     let floating = entry.mode == .floating
                     let native = entry.observedState.isNativeFullscreen
-                    let fullscreen = native || (!floating && (layout == .niri
-                            ? niri?.isWindowFullscreen(token, in: workspace.id) == true
-                            : dwindle?.isWindowFullscreen(token) == true))
+                    let fullscreen = native || (!floating && niri?.isWindowFullscreen(token, in: workspace.id) == true)
                     let flags = (floating ? OMNI_CONFIG_WINDOW_FLOATING : 0) |
                         (fullscreen ? OMNI_CONFIG_WINDOW_FULLSCREEN : 0) |
                         (native ? OMNI_CONFIG_WINDOW_NATIVE_FULLSCREEN : 0) |
@@ -336,13 +332,6 @@ extension WMController {
             appendScriptMarks(windowMarkRegistry.marks, session: origin.session, to: &output)
             finishScriptList(&output)
         }
-        if reads.contains(.dwindle) {
-            output.start(tag: UInt8(OMNI_CONFIG_SECTION_DWINDLE))
-            if let workspaceId = origin.workspaceId {
-                appendScriptDwindle(in: workspaceId, session: origin.session, to: &output)
-            }
-            finishScriptList(&output)
-        }
         if reads.contains(.placement) {
             output.start(.placement)
             appendScriptPlacement(of: origin.token, session: origin.session, resolution: resolution(), to: &output)
@@ -381,8 +370,7 @@ extension WMController {
         else { return }
         let display = manager.monitorIdShowingWorkspace(workspaceId)
             ?? manager.resolvedWorkspaceMonitorId(for: workspaceId, context: resolution())
-        let engine = manager.activeLayoutKind(for: workspaceId) == .niri ? niriEngine : nil
-        let strip = engine.flatMap { scriptStrip(of: token, in: workspaceId, display: display, engine: $0) }
+        let strip = niriEngine.flatMap { scriptStrip(of: token, in: workspaceId, display: display, engine: $0) }
         _ = output.row { row in
             guard row.string(name), row.string(display?.scriptIdentifier) else { return false }
             guard let strip else { return row.flag(0) }

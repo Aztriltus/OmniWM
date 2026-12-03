@@ -328,61 +328,6 @@ final class NiriWorkspaceIsolationTests: XCTestCase {
         assertIndexMatchesTree(engine, in: workspaceB)
     }
 
-    func testTreeIndexInvariantHoldsAcrossMutationFamilies() throws {
-        let engine = NiriLayoutEngine()
-        let workspaceA = WorkspaceDescriptor.ID()
-        let workspaceB = WorkspaceDescriptor.ID()
-        let workspaceC = WorkspaceDescriptor.ID()
-        let token1 = WindowToken(pid: 943, windowId: 1)
-        let token2 = WindowToken(pid: 943, windowId: 2)
-        let token3 = WindowToken(pid: 943, windowId: 3)
-
-        _ = engine.addWindow(token: token1, to: workspaceA, afterSelection: nil)
-        _ = engine.addWindow(token: token2, to: workspaceA, afterSelection: nil)
-        _ = engine.addWindow(token: token1, to: workspaceB, afterSelection: nil)
-        assertIndexMatchesTree(engine, in: workspaceA)
-        assertIndexMatchesTree(engine, in: workspaceB)
-
-        XCTAssertTrue(engine.rekeyWindow(from: token2, to: token3, in: workspaceA))
-        assertIndexMatchesTree(engine, in: workspaceA)
-        assertIndexMatchesTree(engine, in: workspaceB)
-
-        let movedNode = try XCTUnwrap(engine.findNode(for: token3, in: workspaceA))
-        var sourceState = ViewportState()
-        var targetState = ViewportState()
-        XCTAssertNotNil(
-            engine.moveWindowToWorkspace(
-                movedNode,
-                from: workspaceA,
-                to: workspaceB,
-                sourceState: &sourceState,
-                targetState: &targetState
-            )
-        )
-        assertIndexMatchesTree(engine, in: workspaceA)
-        assertIndexMatchesTree(engine, in: workspaceB)
-
-        XCTAssertEqual(engine.syncWindows([token1], in: workspaceB, selectedNodeId: nil), [token3])
-        assertIndexMatchesTree(engine, in: workspaceA)
-        assertIndexMatchesTree(engine, in: workspaceB)
-
-        XCTAssertEqual(removeWindowsBatch(engine, tokens: [token1], in: workspaceA).removedTokens, [token1])
-        assertIndexMatchesTree(engine, in: workspaceA)
-        assertIndexMatchesTree(engine, in: workspaceB)
-
-        let placements = engine.persistedPlacements(in: workspaceB)
-        XCTAssertTrue(engine.restoreInitialPlacements(placements, matching: [token1], in: workspaceC))
-        assertIndexMatchesTree(engine, in: workspaceB)
-        assertIndexMatchesTree(engine, in: workspaceC)
-
-        engine.removeWindow(token: token1, in: workspaceC)
-        assertIndexMatchesTree(engine, in: workspaceC)
-
-        engine.removeWorkspaceState(workspaceB)
-        XCTAssertNil(engine.states[workspaceB])
-        assertIndexMatchesTree(engine, in: workspaceA)
-        assertIndexMatchesTree(engine, in: workspaceC)
-    }
 }
 
 extension NiriWorkspaceIsolationTests {

@@ -132,8 +132,6 @@ extension IPCJSONWriter {
         var first = true
         self.key("commands", &first)
         try self.value(value.commands)
-        self.key("dwindleActions", &first)
-        try self.value(value.dwindleActions)
         self.key("windowActions", &first)
         try self.value(value.windowActions)
         self.key("windowGatherActions", &first)

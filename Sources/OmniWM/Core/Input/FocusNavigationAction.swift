@@ -123,24 +123,4 @@ extension FocusNavigationAction {
             .focus(.centerVisibleColumns)
         }
     }
-
-    var compatibility: LayoutCompatibility {
-        switch self {
-        case .previous,
-             .windowDownOrTop,
-             .windowUpOrBottom:
-            .shared
-        case .downOrLeft,
-             .upOrRight,
-             .windowInColumn,
-             .windowTop,
-             .windowBottom,
-             .columnFirst,
-             .columnLast,
-             .column,
-             .centerColumn,
-             .centerVisibleColumns:
-            .niri
-        }
-    }
 }

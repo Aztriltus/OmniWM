@@ -46,14 +46,4 @@ extension ColumnAction {
             .column(.toggleTabbed)
         }
     }
-
-    var compatibility: LayoutCompatibility {
-        switch self {
-        case .moveToFirst,
-             .moveToLast,
-             .moveToIndex,
-             .toggleTabbed:
-            .niri
-        }
-    }
 }

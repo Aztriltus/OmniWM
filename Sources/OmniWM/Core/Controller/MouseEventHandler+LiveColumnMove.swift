@@ -6,7 +6,7 @@ import Foundation
 
 extension MouseEventHandler {
     var isLiveColumnDragActive: Bool {
-        state.nativeTitleBarDrag?.liveDrag == true || liveDragSession?.carriedWindow?.layout == .niri
+        state.nativeTitleBarDrag?.liveDrag == true || liveDragSession?.carriedWindow != nil
     }
 
     func holdsSelectionScroll(in workspaceId: WorkspaceDescriptor.ID) -> Bool {
@@ -33,16 +33,12 @@ extension MouseEventHandler {
         guard let controller,
               let engine = controller.niriEngine,
               let entry = controller.workspaceManager.entry(for: token),
-              controller.workspaceManager.activeLayoutKind(for: entry.workspaceId) == .niri,
               !engine.isLiveColumnMoveActive(in: entry.workspaceId)
         else { return }
         scrollSelectionIntoView(token, in: entry.workspaceId, engine: engine)
     }
 
     func trackLiveColumnDrag(at location: CGPoint, button: MouseButton) -> Bool {
-        if state.nativeTitleBarDrag?.canStartLiveDwindleDrag == true {
-            return trackLiveDwindleDrag(at: location, button: button)
-        }
         if button == .left, liveDragSession?.carriedWindow != nil {
             moveCarriedWindow(to: location)
             return true
@@ -92,10 +88,8 @@ extension MouseEventHandler {
             traceLiveDragCheck(drag, entry: entry)
         }
         guard !drag.liveDrag, !drag.liveDragDeclined,
-              drag.dwindleResizeWorkspaceId == nil,
               drag.canStartLiveNiriDrag,
               let controller,
-              controller.isNiriStrip(entry.workspaceId),
               let start = drag.liveStartFrame ?? drag.adoptionStartFrame,
               let observed = entry.axRef.flatMap(nativeWindowFrameProvider),
               Self.isNativeMove(from: start, to: observed),
@@ -105,8 +99,7 @@ extension MouseEventHandler {
         else { return false }
 
         finishPendingLiveStackDrop()
-        let layoutStart = controller.niriLayoutHandler
-            .layoutChangeStartCoveringEveryNiriWorkspace(in: entry.workspaceId)
+        let layoutStart = controller.niriLayoutHandler.layoutChangeStart(in: entry.workspaceId)
         let began = controller.workspaceManager.withNiriViewportState(for: entry.workspaceId) { viewportState in
             engine.liveColumnMoveBegin(
                 windowId: window.id,
@@ -145,7 +138,6 @@ extension MouseEventHandler {
         let observed = entry.axRef.flatMap(nativeWindowFrameProvider)
         traceLiveDragDecline(
             "check token=\(TraceFormat.token(entry.token)) declined=\(drag.liveDragDeclined) "
-                + "resize=\(drag.dwindleResizeWorkspaceId != nil) "
                 + "start=\(TraceFormat.rect(drag.adoptionStartFrame)) live-start=\(TraceFormat.rect(drag.liveStartFrame)) "
                 + "observed=\(TraceFormat.rect(observed)) "
                 + "moved=\(start.flatMap { old in observed.map { Self.isNativeMove(from: old, to: $0) } } ?? false)"

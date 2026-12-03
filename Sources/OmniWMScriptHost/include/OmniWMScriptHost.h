@@ -133,7 +133,6 @@ typedef void (*omni_settings_table)(void *context, const uint8_t *json, size_t l
 #define OMNI_CONFIG_READ_WORKSPACE_WINDOW_FRAMES 64u
 #define OMNI_CONFIG_READ_WINDOW_FRAMES 128u
 #define OMNI_CONFIG_READ_MONITOR_FRAMES 512u
-#define OMNI_CONFIG_READ_DWINDLE 4096u
 #define OMNI_CONFIG_READ_COLUMN_SHIFT 13u
 #define OMNI_CONFIG_READ_WORKSPACE_WINDOW_COLUMNS 8192u
 #define OMNI_CONFIG_READ_WINDOW_COLUMNS 16384u
@@ -173,7 +172,6 @@ typedef void (*omni_settings_table)(void *context, const uint8_t *json, size_t l
 #define OMNI_CONFIG_WORKSPACE_DETAIL_FOCUSED 1u
 #define OMNI_CONFIG_WORKSPACE_DETAIL_VISIBLE 2u
 #define OMNI_CONFIG_WORKSPACE_DETAIL_CURRENT 4u
-#define OMNI_CONFIG_WORKSPACE_DETAIL_DWINDLE 8u
 #define OMNI_CONFIG_WORKSPACE_DETAIL_COLUMNS 16u
 #define OMNI_CONFIG_COLUMN_TABBED 1u
 #define OMNI_CONFIG_COLUMN_VIEWPORT_SHIFT 1u
@@ -193,7 +191,6 @@ typedef void (*omni_settings_table)(void *context, const uint8_t *json, size_t l
 
 #define OMNI_CONFIG_FOCUS_TARGET_NATIVE_FULLSCREEN 1u
 
-#define OMNI_CONFIG_SECTION_DWINDLE 64u
 #define OMNI_CONFIG_SECTION_MARKS 65u
 #define OMNI_CONFIG_SECTION_APPS 66u
 #define OMNI_CONFIG_SECTION_RULES 67u
@@ -205,15 +202,6 @@ typedef void (*omni_settings_table)(void *context, const uint8_t *json, size_t l
 #define OMNI_CONFIG_RULE_SCRATCHPAD 32u
 #define OMNI_CONFIG_RULE_VALID 64u
 #define OMNI_CONFIG_RULE_PASS_THROUGH 128u
-#define OMNI_CONFIG_DWINDLE_SPLIT 0u
-#define OMNI_CONFIG_DWINDLE_LEAF 1u
-#define OMNI_CONFIG_DWINDLE_HORIZONTAL 0u
-#define OMNI_CONFIG_DWINDLE_VERTICAL 1u
-#define OMNI_CONFIG_DWINDLE_LEFT 1u
-#define OMNI_CONFIG_DWINDLE_RIGHT 2u
-#define OMNI_CONFIG_DWINDLE_UP 3u
-#define OMNI_CONFIG_DWINDLE_DOWN 4u
-#define OMNI_CONFIG_DWINDLE_MEMBER_LIMIT 256u
 
 #define OMNI_CONFIG_STORE_STRING_LIMIT 4096u
 #define OMNI_CONFIG_STORE_KEY_LENGTH 64u
@@ -327,25 +315,6 @@ typedef enum omni_config_effect_kind {
     OMNI_CONFIG_SHOW_NOTICE
 } omni_config_effect_kind;
 
-typedef struct omni_config_dwindle_node {
-    uint8_t kind;
-    uint8_t orientation;
-    double ratio;
-    uint16_t first_member;
-    uint16_t member_count;
-    uint16_t active;
-} omni_config_dwindle_node;
-
-typedef struct omni_config_dwindle_tree {
-    omni_config_span workspace_id;
-    omni_config_span revision;
-    uint8_t preselect;
-    const omni_config_dwindle_node *nodes;
-    size_t node_count;
-    const omni_config_span *members;
-    size_t member_count;
-} omni_config_dwindle_tree;
-
 typedef enum omni_config_batch_action {
     OMNI_CONFIG_BATCH_MOVE_TO_WORKSPACE,
     OMNI_CONFIG_BATCH_PLACE_IN_OWN_COLUMN
@@ -453,8 +422,6 @@ typedef struct omni_config_callbacks {
     bool (*workspace)(void *context, const omni_config_workspace_request *request, omni_config_location location,
         char *error, size_t capacity);
     omni_config_rule_apply_callback rule_apply;
-    bool (*dwindle)(void *context, const omni_config_dwindle_tree *tree, omni_config_location location, char *error,
-        size_t capacity);
     bool (*mode)(void *context, omni_config_span name, bool one_shot, omni_config_location location,
         uint32_t *action_id, char *error, size_t capacity);
     omni_config_store_callbacks store;

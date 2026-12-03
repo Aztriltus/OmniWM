@@ -49,11 +49,6 @@ extension MouseEventHandler {
             return false
         case .dragging:
             drag.receivedFrameChange = true
-            if drag.canStartLiveDwindleDrag,
-               handleLiveDwindleDragFrameChange(&drag, entry: entry)
-            {
-                return true
-            }
             if handleLiveColumnDragFrameChange(&drag, entry: entry) {
                 return true
             }
@@ -81,15 +76,6 @@ extension MouseEventHandler {
         _ entry: WindowState, drag: inout MouseInputState.NativeTitleBarDrag
     ) -> Bool {
         drag.receivedFrameChange = true
-        if drag.dwindleResizeWorkspaceId != nil
-            || controller?.isNiriStrip(entry.workspaceId) == false
-        {
-            updateNativeDwindleResize(
-                &drag,
-                entry: entry,
-                observedFrame: entry.axRef.flatMap(nativeWindowFrameProvider)
-            )
-        }
         state.nativeTitleBarDrag = drag
         return true
     }
@@ -102,10 +88,6 @@ extension MouseEventHandler {
               !nativeWindowFrameMatchesManagedTarget(observedFrame, entry: entry)
         else { return false }
         let released = state.nativeTitleBarDragFallbackReleased
-        let hasResizeStart = state.nativeResizeStart?.token == entry.token
-            && state.nativeResizeStart?.wasDragged == true
-        let onNiriStrip = controller.isNiriStrip(entry.workspaceId)
-        let keepsBaseline = hasResizeStart || onNiriStrip
         if !released || state.moveTap != nil,
            state.nativeResizeStart?.token == entry.token,
            state.nativeResizeStart?.wasDragged == false || state.moveTap != nil
@@ -120,7 +102,7 @@ extension MouseEventHandler {
         let drag = MouseInputState.NativeTitleBarDrag(token: entry.token)
         if released {
             if let pendingFrame = controller.axManager.pendingFrameWrite(for: entry.windowId),
-               !keepsBaseline || controller.axManager.hasInFlightFrameWrite(for: entry.token)
+               controller.axManager.hasInFlightFrameWrite(for: entry.token)
             {
                 awaitNativeTitleBarDragFrameWrite(
                     pendingFrame,
@@ -132,9 +114,6 @@ extension MouseEventHandler {
         }
         state.nativeTitleBarDrag = drag
         beginNativeTitleBarDragIfNeeded(button: .left)
-        if !keepsBaseline {
-            state.nativeTitleBarDrag?.adoptionStartFrame = nil
-        }
         if released {
             finishNativeTitleBarDragIfNeeded(button: .left)
         } else {
@@ -196,9 +175,7 @@ extension MouseEventHandler {
         entry: WindowState,
         observedFrame: CGRect?
     ) -> Bool {
-        guard let controller,
-              controller.isNiriStrip(entry.workspaceId),
-              let observedFrame,
+        guard let observedFrame,
               let start = drag.adoptionStartFrame ?? drag.pendingWriteStartFrame ?? drag.liveStartFrame,
               abs(observedFrame.width - start.width) > FrameTolerance.screenMatch
               || abs(observedFrame.height - start.height) > FrameTolerance.screenMatch,

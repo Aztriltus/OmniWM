@@ -26,8 +26,6 @@ struct SettingsExport: Equatable {
     var monitorOrientationSettings: [MonitorOrientationSettings]
     var monitorNiriSettings: [MonitorNiriSettings]
 
-    var dwindle: Dwindle
-    var monitorDwindleSettings: [MonitorDwindleSettings]
 
     var monitorGapSettings: [MonitorGapSettings]
 
@@ -90,15 +88,6 @@ struct SettingsExport: Equatable {
         var keepSizesOnDisplayMove: Bool?
         var keepSizesOnSettingsChange: Bool?
         var keepStripEndsOnScreen: Bool?
-    }
-
-    struct Dwindle: Codable, Equatable {
-        var smartSplit: Bool
-        var defaultSplitRatio: Double
-        var splitWidthMultiplier: Double
-        var singleWindowFit: SingleWindowFit
-        var useGlobalGaps: Bool
-        var moveToRootStable: Bool
     }
 
     struct Overview: Codable, Equatable {

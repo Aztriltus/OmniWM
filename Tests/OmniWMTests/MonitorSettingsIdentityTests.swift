@@ -387,15 +387,6 @@ final class MonitorSettingsIdentityTests: XCTestCase {
             ),
             for: monitor
         )
-        settings.dwindle.update(
-            MonitorDwindleSettings(
-                monitorName: "Wrong",
-                monitorDisplayUUID: displayUUIDB,
-                monitorDisplayId: 7,
-                smartSplit: true
-            ),
-            for: monitor
-        )
         settings.gaps.update(
             MonitorGapSettings(
                 monitorName: "Wrong",
@@ -409,7 +400,6 @@ final class MonitorSettingsIdentityTests: XCTestCase {
 
         assertIdentity(try XCTUnwrap(settings.monitors.orientationOverrides.first), monitor: monitor)
         assertIdentity(try XCTUnwrap(settings.niri.monitorOverrides.first), monitor: monitor)
-        assertIdentity(try XCTUnwrap(settings.dwindle.monitorOverrides.first), monitor: monitor)
         assertIdentity(try XCTUnwrap(settings.gaps.monitorOverrides.first), monitor: monitor)
         XCTAssertEqual(settings.gaps.monitorOverrides.first?.fullscreenUsesOuterGaps, false)
     }
@@ -574,17 +564,13 @@ extension MonitorSettingsIdentityTests {
         XCTAssertEqual(connected.first?.settings(in: rows), second)
     }
 
-    func testNiriAndDwindleRowsWithoutOverridesAreEmpty() {
+    func testNiriRowsWithoutOverridesAreEmpty() {
         var niri = MonitorNiriSettings(monitorName: "Panel", monitorDisplayUUID: displayUUIDA, infiniteLoop: true)
-        var dwindle = MonitorDwindleSettings(monitorName: "Panel", monitorDisplayUUID: displayUUIDA, innerGap: 4)
         XCTAssertTrue(niri.hasOverrides)
-        XCTAssertTrue(dwindle.hasOverrides)
 
         niri.infiniteLoop = nil
-        dwindle.innerGap = nil
 
         XCTAssertFalse(niri.hasOverrides)
-        XCTAssertFalse(dwindle.hasOverrides)
     }
 
     func testPickerUsesTheSameCaseInsensitiveLegacyMatchAsLayout() throws {

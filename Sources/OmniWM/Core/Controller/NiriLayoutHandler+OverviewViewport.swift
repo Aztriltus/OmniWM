@@ -12,7 +12,6 @@ extension NiriLayoutHandler {
         for (workspaceId, pan) in pans {
             guard pan.isFinite, pan != 0,
                   manager.descriptor(for: workspaceId) != nil,
-                  manager.activeLayoutKind(for: workspaceId) == .niri,
                   let monitor = manager.monitor(for: workspaceId)
             else { continue }
             let applied = manager.withEngineMutationScope(in: workspaceId, label: "overview_pan") {

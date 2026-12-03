@@ -62,17 +62,4 @@ extension WindowMovementAction {
             .windowMovement(.expelFromColumn)
         }
     }
-
-    var compatibility: LayoutCompatibility {
-        switch self {
-        case .down,
-             .up:
-            .shared
-        case .consumeOrExpelLeft,
-             .consumeOrExpelRight,
-             .consumeIntoColumn,
-             .expelFromColumn:
-            .niri
-        }
-    }
 }

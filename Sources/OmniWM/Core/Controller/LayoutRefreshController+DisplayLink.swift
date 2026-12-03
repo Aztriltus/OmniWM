@@ -80,7 +80,6 @@ extension LayoutRefreshController {
         } else if let workspaceId = niriHandler.scrollAnimationByDisplay.removeValue(forKey: displayId) {
             niriHandler.cancelAnimationMotion(for: workspaceId)
         }
-        stopDwindleAnimation(for: displayId)
     }
 
     private func detectRefreshRates() {
@@ -137,8 +136,7 @@ extension LayoutRefreshController {
                 displayId: displayId,
                 timing: timing,
                 scrollMs: (phaseTiming.scrollEndTime - entryTime) * 1000,
-                dwindleMs: (phaseTiming.dwindleEndTime - phaseTiming.scrollEndTime) * 1000,
-                closingMs: (phaseTiming.closingEndTime - phaseTiming.dwindleEndTime) * 1000,
+                closingMs: (phaseTiming.closingEndTime - phaseTiming.scrollEndTime) * 1000,
                 reconcileMs: (completionTime - phaseTiming.closingEndTime) * 1000,
                 surfaceMs: (phaseTiming.surfaceEndTime - phaseTiming.closingEndTime) * 1000,
                 transactionScopeMs: (animationApplyEndTime - phaseTiming.surfaceEndTime) * 1000,
@@ -187,78 +185,6 @@ extension LayoutRefreshController {
         stopDisplayLinkIfIdle(for: displayId)
     }
 
-    func acceptDwindleAnimationTarget(
-        _ disposition: DwindleAnimationTargetDisposition,
-        workspaceId: WorkspaceDescriptor.ID,
-        displayId: CGDirectDisplayID,
-        plannedSeq: UInt64
-    ) {
-        let detachedDisplayIds = dwindleHandler.acceptAnimationTarget(
-            disposition,
-            workspaceId: workspaceId,
-            displayId: displayId,
-            plannedSeq: plannedSeq
-        )
-        for detachedDisplayId in detachedDisplayIds {
-            stopDisplayLinkIfIdle(for: detachedDisplayId)
-        }
-    }
-
-    func suspendStaleDwindleAnimation(
-        workspaceId: WorkspaceDescriptor.ID,
-        displayId: CGDirectDisplayID
-    ) {
-        let shouldRequestRelayout = dwindleHandler.suspendStaleAnimation(
-            workspaceId: workspaceId,
-            displayId: displayId
-        )
-        stopDisplayLinkIfIdle(for: displayId)
-        guard shouldRequestRelayout else { return }
-        requestRelayout(
-            reason: .staleLayoutPlan,
-            affectedWorkspaceIds: [workspaceId]
-        )
-    }
-
-    func startDwindleAnimation(for workspaceId: WorkspaceDescriptor.ID, monitor: Monitor) {
-        guard let controller else { return }
-        let targetDisplayId = monitor.displayId
-        guard controller.workspaceManager.activeWorkspaceOrFirst(on: monitor.id)?.id == workspaceId else {
-            for displayId in dwindleHandler.animationDisplayIds(for: workspaceId) {
-                stopDwindleAnimation(for: displayId)
-            }
-            controller.dwindleEngine?.cancelAnimations(in: workspaceId)
-            return
-        }
-        guard controller.motionPolicy.animationsEnabled else {
-            stopDwindleAnimation(for: targetDisplayId)
-            return
-        }
-        guard dwindleHandler.animationSessionByDisplay[targetDisplayId]?.workspaceId == workspaceId else {
-            stopDwindleAnimation(for: targetDisplayId)
-            controller.dwindleEngine?.cancelAnimations(in: workspaceId)
-            return
-        }
-
-        let registrationChanged = dwindleHandler.registerDwindleAnimation(
-            workspaceId,
-            monitor: monitor,
-            on: targetDisplayId
-        )
-        if displayLinkActivationForTests?(targetDisplayId) == true {
-            return
-        }
-        if !registrationChanged, layoutState.displayLinksByDisplay[targetDisplayId] != nil {
-            return
-        }
-
-        if let displayLink = getOrCreateDisplayLink(for: targetDisplayId) {
-            displayLink.add(to: .main, forMode: .common)
-        } else {
-            stopDwindleAnimation(for: targetDisplayId)
-        }
-    }
-
     func cancelFrameAnimations(forPID pid: pid_t) {
         let displayIds = Array(layoutState.closingAnimationsByDisplay.keys)
         for displayId in displayIds {
@@ -281,30 +207,8 @@ extension LayoutRefreshController {
         }
     }
 
-    func stopDwindleAnimation(for displayId: CGDirectDisplayID) {
-        for workspaceId in dwindleHandler.removeAnimationState(for: displayId) {
-            controller?.dwindleEngine?.cancelAnimations(in: workspaceId)
-        }
-        stopDisplayLinkIfIdle(for: displayId)
-    }
-
-    func stopAllDwindleAnimations() {
-        let removed = dwindleHandler.removeAllAnimationState()
-        for workspaceId in removed.workspaceIds {
-            controller?.dwindleEngine?.cancelAnimations(in: workspaceId)
-        }
-        for displayId in removed.displayIds {
-            stopDisplayLinkIfIdle(for: displayId)
-        }
-    }
-
-    func hasDwindleAnimationRunning(in workspaceId: WorkspaceDescriptor.ID) -> Bool {
-        dwindleHandler.hasDwindleAnimationRunning(in: workspaceId)
-    }
-
     func resetDisplayLinkAndAnimationState() {
         let niriWorkspaceIds = Set(niriHandler.scrollAnimationByDisplay.values)
-        let removedDwindleState = dwindleHandler.removeAllAnimationState()
         for workspaceId in niriWorkspaceIds {
             niriHandler.cancelAnimationMotion(
                 for: workspaceId,
@@ -315,9 +219,6 @@ extension LayoutRefreshController {
             invalidateDisplayLink(for: displayId, reason: .reset)
         }
         niriHandler.scrollAnimationByDisplay.removeAll()
-        for workspaceId in removedDwindleState.workspaceIds {
-            controller?.dwindleEngine?.cancelAnimations(in: workspaceId)
-        }
         layoutState.closingAnimationsByDisplay.removeAll()
         closingAnimationIdsByObjectId.removeAll(keepingCapacity: true)
         lastSubmittedClosingFramesByAnimationId.removeAll(keepingCapacity: true)
@@ -328,7 +229,6 @@ extension LayoutRefreshController {
         reason: DisplayLinkStopReason = .idle
     ) {
         if niriHandler.scrollAnimationByDisplay[displayId] == nil,
-           dwindleHandler.dwindleAnimationByDisplay[displayId] == nil,
            layoutState.closingAnimationsByDisplay[displayId].map({ $0.isEmpty }) ?? true
         {
             invalidateDisplayLink(for: displayId, reason: reason)
@@ -359,7 +259,6 @@ extension LayoutRefreshController {
 
     private func hasDisplayLinkWork(for displayId: CGDirectDisplayID) -> Bool {
         niriHandler.scrollAnimationByDisplay[displayId] != nil
-            || dwindleHandler.dwindleAnimationByDisplay[displayId] != nil
             || !(layoutState.closingAnimationsByDisplay[displayId]?.isEmpty ?? true)
     }
 
@@ -377,7 +276,6 @@ extension LayoutRefreshController {
 
     private struct DisplayAnimationPhaseTiming {
         let scrollEndTime: CFTimeInterval
-        let dwindleEndTime: CFTimeInterval
         let closingEndTime: CFTimeInterval
         let surfaceEndTime: CFTimeInterval
     }
@@ -388,15 +286,12 @@ extension LayoutRefreshController {
         traceActive: Bool
     ) -> DisplayAnimationPhaseTiming {
         var scrollEndTime: CFTimeInterval = 0
-        var dwindleEndTime: CFTimeInterval = 0
         var closingEndTime: CFTimeInterval = 0
         var surfaceEndTime: CFTimeInterval = 0
 
         SkyLight.shared.withTransactionScope {
             niriHandler.tickScrollAnimation(targetTime: displayLink.targetTimestamp, displayId: displayId)
             scrollEndTime = traceActive ? CACurrentMediaTime() : 0
-            dwindleHandler.tickDwindleAnimation(targetTime: displayLink.targetTimestamp, displayId: displayId)
-            dwindleEndTime = traceActive ? CACurrentMediaTime() : 0
             tickClosingAnimations(targetTime: displayLink.targetTimestamp, displayId: displayId)
             closingEndTime = traceActive ? CACurrentMediaTime() : 0
             controller?.surfaceReconciler.reconcileAnimationTick()
@@ -404,7 +299,6 @@ extension LayoutRefreshController {
         }
         return DisplayAnimationPhaseTiming(
             scrollEndTime: scrollEndTime,
-            dwindleEndTime: dwindleEndTime,
             closingEndTime: closingEndTime,
             surfaceEndTime: surfaceEndTime
         )

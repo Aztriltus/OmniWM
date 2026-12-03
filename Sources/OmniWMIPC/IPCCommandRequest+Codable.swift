@@ -26,10 +26,6 @@ extension IPCCommandRequest: Codable {
             try command.encodeArguments(to: &writer)
         case let .swapWorkspaceWithMonitor(direction):
             try writer.encode(direction: direction)
-        case let .dwindle(command):
-            try command.encodeArguments(to: &writer)
-        case let .workspaceLayout(command):
-            try command.encodeArguments(to: &writer)
         case let .scratchpad(command):
             try command.encodeArguments(to: &writer)
         case .monitorFocus,

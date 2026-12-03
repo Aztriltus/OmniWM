@@ -44,7 +44,6 @@ extension WorldStore {
     func pushEngineSanction() {
         let sanctioned = isEngineMutationSanctioned
         niriEngine?.isMutationSanctioned = sanctioned
-        dwindleEngine?.isMutationSanctioned = sanctioned
     }
 
     func withWindowMoveObserver(_ publish: (ConfigScriptEventObservers) -> Void) {

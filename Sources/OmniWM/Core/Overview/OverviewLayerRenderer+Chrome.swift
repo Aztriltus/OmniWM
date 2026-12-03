@@ -31,10 +31,7 @@ extension OverviewLayerRenderer {
             for control in layout.tabControls(for: section) {
                 guard let window = layout.window(for: control.handle),
                       let card = windowLayers[control.handle] else { continue }
-                if let motion = reconcileTabControl(
-                    control, window: window, card: card,
-                    isDwindle: layout.dwindleGroupsByWorkspace[section.workspaceId] != nil
-                ) {
+                if let motion = reconcileTabControl(control, window: window, card: card) {
                     newMaskMotion.append(motion)
                 }
                 tabHandles.insert(control.handle)
@@ -52,8 +49,7 @@ extension OverviewLayerRenderer {
     private func reconcileTabControl(
         _ control: OverviewTabControl,
         window: OverviewWindowItem,
-        card: OverviewWindowLayer,
-        isDwindle: Bool
+        card: OverviewWindowLayer
     ) -> OverviewLayerMotion? {
         let frame = control.frame.offsetBy(dx: -window.overviewFrame.minX, dy: -window.overviewFrame.minY)
         let previousLayer = tabControlLayers[control.handle]
@@ -68,44 +64,10 @@ extension OverviewLayerRenderer {
         }
         layer.frame = frame
         updateTabControlLayer(layer, control: control)
-        let maskMotion: OverviewLayerMotion?
-        if control.style == .segmented, isDwindle {
-            maskMotion = updateDwindleTabMask(layer, frame: frame, card: card, window: window)
-        } else {
-            layer.mask = nil
-            maskMotion = nil
-        }
+        layer.mask = nil
         if layer.superlayer !== card.root { card.root.addSublayer(layer) }
         tabControlLayers[control.handle] = layer
-        return maskMotion
-    }
-
-    private func updateDwindleTabMask(
-        _ layer: CALayer,
-        frame: CGRect,
-        card: OverviewWindowLayer,
-        window: OverviewWindowItem
-    ) -> OverviewLayerMotion? {
-        func maskFrame(for size: CGSize) -> CGRect {
-            CGRect(
-                x: 8 - frame.minX, y: -frame.minY,
-                width: max(0, size.width - 16), height: max(0, size.height - 30)
-            )
-        }
-        let mask: CALayer
-        let motion: OverviewLayerMotion?
-        if let existing = layer.mask {
-            mask = existing
-            motion = nil
-        } else {
-            mask = CALayer()
-            mask.backgroundColor = CGColor(gray: 1, alpha: 1)
-            mask.frame = maskFrame(for: card.displayedFrame.size)
-            motion = OverviewLayerMotion(mask)
-            layer.mask = mask
-        }
-        mask.frame = maskFrame(for: window.overviewFrame.size)
-        return motion
+        return nil
     }
 
     func addRibbon(for section: OverviewWorkspaceSection, frame: CGRect, to sectionLayer: CALayer) {
@@ -184,7 +146,6 @@ extension OverviewLayerRenderer {
     func workspaceChromeNeedsUpdate(_ layout: OverviewLayout) -> Bool {
         guard let previous = chromeLayout,
               previous.niriColumnsByWorkspace == layout.niriColumnsByWorkspace,
-              previous.dwindleGroupsByWorkspace == layout.dwindleGroupsByWorkspace,
               previous.workspaceSections.count == layout.workspaceSections.count
         else { return true }
         return zip(previous.workspaceSections, layout.workspaceSections).contains { previous, next in

@@ -115,16 +115,8 @@ extension WMController {
 
     func preferredKeyboardFocusFrame(for token: WindowToken) -> CGRect? {
         if let workspaceId = workspaceManager.entry(for: token)?.workspaceId {
-            switch workspaceManager.activeLayoutKind(for: workspaceId) {
-            case .niri:
-                if let node = niriEngine?.findNode(for: token, in: workspaceId) {
-                    return node.renderedFrame ?? node.frame
-                }
-            case .dwindle:
-                if let engine = dwindleEngine {
-                    return engine.contentFrame(for: token, in: workspaceId)
-                        ?? engine.findNode(for: token, in: workspaceId)?.cachedFrame
-                }
+            if let node = niriEngine?.findNode(for: token, in: workspaceId) {
+                return node.renderedFrame ?? node.frame
             }
         }
         if let floatingState = workspaceManager.floatingState(for: token) {

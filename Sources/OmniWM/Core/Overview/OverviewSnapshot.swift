@@ -13,7 +13,6 @@ final class OverviewSnapshot {
     private(set) var workspaces: [OverviewWorkspaceLayoutItem] = []
     private(set) var windows: [WindowHandle: OverviewWindowLayoutData] = [:]
     private(set) var niriSnapshotsByWorkspace: [WorkspaceDescriptor.ID: NiriOverviewWorkspaceSnapshot] = [:]
-    private(set) var dwindleGroupsByWorkspace: [WorkspaceDescriptor.ID: [OverviewDwindleGroup]] = [:]
 
     init(wmController: WMController, facts: OverviewWindowFacts) {
         self.wmController = wmController
@@ -28,7 +27,6 @@ final class OverviewSnapshot {
         workspaces = []
         windows = [:]
         niriSnapshotsByWorkspace = [:]
-        dwindleGroupsByWorkspace = [:]
     }
 
     func remove(_ handle: WindowHandle) -> OverviewWindowLayoutData? {
@@ -38,7 +36,7 @@ final class OverviewSnapshot {
     func refresh(affectedWorkspaceIds: Set<WorkspaceDescriptor.ID>, settledNiriFrames: Bool = false) {
         guard let wmController else { return }
         let workspaceManager = wmController.workspaceManager
-        refreshWorkspaces(affectedWorkspaceIds: affectedWorkspaceIds, workspaceManager: workspaceManager)
+        refreshWorkspaces(workspaceManager: workspaceManager)
         let projections = refreshEngineProjections(
             affectedWorkspaceIds: affectedWorkspaceIds,
             wmController: wmController,
@@ -51,19 +49,9 @@ final class OverviewSnapshot {
                 frames: projections.frames
             )
         }
-
-        for (workspaceId, projection) in projections.dwindleProjections {
-            reconcileDwindleOverviewProjection(
-                projection,
-                workspaceId: workspaceId
-            )
-        }
     }
 
-    private func refreshWorkspaces(
-        affectedWorkspaceIds: Set<WorkspaceDescriptor.ID>,
-        workspaceManager: WorkspaceManager
-    ) {
+    private func refreshWorkspaces(workspaceManager: WorkspaceManager) {
         guard let wmController else { return }
         var workspaces: [OverviewWorkspaceLayoutItem] = []
         for monitor in workspaceManager.monitors {
@@ -82,18 +70,11 @@ final class OverviewSnapshot {
             }
         }
         self.workspaces = workspaces
-
-        let workspaceIds = Set(workspaces.map(\.id))
-        dwindleGroupsByWorkspace = dwindleGroupsByWorkspace.filter {
-            workspaceIds.contains($0.key) && !affectedWorkspaceIds.contains($0.key)
-                && workspaceManager.activeLayoutKind(for: $0.key) == .dwindle
-        }
     }
 
     private struct EngineProjections {
         var frames: [WindowToken: CGRect]
         var niriWorkspaceIds: Set<WorkspaceDescriptor.ID>
-        var dwindleProjections: [WorkspaceDescriptor.ID: DwindleOverviewWorkspaceProjection]
     }
 
     private func refreshEngineProjections(
@@ -101,40 +82,25 @@ final class OverviewSnapshot {
         wmController: WMController,
         settledNiriFrames: Bool
     ) -> EngineProjections {
-        let workspaceManager = wmController.workspaceManager
         var engineFrames: [WindowToken: CGRect] = [:]
         var niriWorkspaceIds: Set<WorkspaceDescriptor.ID> = []
-        var dwindleProjections: [WorkspaceDescriptor.ID: DwindleOverviewWorkspaceProjection] = [:]
         for workspaceId in affectedWorkspaceIds {
-            switch workspaceManager.activeLayoutKind(for: workspaceId) {
-            case .niri:
-                niriWorkspaceIds.insert(workspaceId)
-                let frames = (settledNiriFrames ? wmController.niriLayoutHandler.settledFrames(in: workspaceId) : nil)
-                    ?? wmController.niriEngine?.captureWindowFrames(in: workspaceId)
-                if let frames {
-                    engineFrames.merge(frames) { _, new in new }
-                }
-                if let snapshot = wmController.niriLayoutHandler.overviewSnapshot(for: workspaceId),
-                   let filteredSnapshot = facts.cachedNiriSnapshot(snapshot)
-                {
-                    niriSnapshotsByWorkspace[workspaceId] = filteredSnapshot
-                } else {
-                    niriSnapshotsByWorkspace.removeValue(forKey: workspaceId)
-                }
-            case .dwindle:
-                if let projection = dwindleOverviewProjection(for: workspaceId) {
-                    dwindleProjections[workspaceId] = projection
-                    engineFrames.merge(projection.frames) { _, new in new }
-                }
+            niriWorkspaceIds.insert(workspaceId)
+            let frames = (settledNiriFrames ? wmController.niriLayoutHandler.settledFrames(in: workspaceId) : nil)
+                ?? wmController.niriEngine?.captureWindowFrames(in: workspaceId)
+            if let frames {
+                engineFrames.merge(frames) { _, new in new }
+            }
+            if let snapshot = wmController.niriLayoutHandler.overviewSnapshot(for: workspaceId),
+               let filteredSnapshot = facts.cachedNiriSnapshot(snapshot)
+            {
+                niriSnapshotsByWorkspace[workspaceId] = filteredSnapshot
+            } else {
                 niriSnapshotsByWorkspace.removeValue(forKey: workspaceId)
             }
         }
 
-        return EngineProjections(
-            frames: engineFrames,
-            niriWorkspaceIds: niriWorkspaceIds,
-            dwindleProjections: dwindleProjections
-        )
+        return EngineProjections(frames: engineFrames, niriWorkspaceIds: niriWorkspaceIds)
     }
 
     private func refreshCachedWindows(engineFrames: [WindowToken: CGRect]) {
@@ -173,7 +139,6 @@ final class OverviewSnapshot {
 
         var workspaces: [OverviewWorkspaceLayoutItem] = []
         var windowData: [WindowHandle: OverviewWindowLayoutData] = [:]
-        var dwindleGroupsByWorkspace: [WorkspaceDescriptor.ID: [OverviewDwindleGroup]] = [:]
 
         for monitor in workspaceManager.monitors {
             let activeWs = workspaceManager.activeWorkspace(on: monitor.id)
@@ -190,11 +155,8 @@ final class OverviewSnapshot {
                     displayId: monitor.displayId
                 ))
 
-                let dwindleProjection = dwindleOverviewProjection(for: ws.id)
-
                 for entry in workspaceManager.entries(in: ws.id) {
                     guard facts.isOverviewEligible(entry, workspaceManager: workspaceManager),
-                          dwindleProjection?.includes(entry.token) != false,
                           let handle = workspaceManager.handle(for: entry.token)
                     else {
                         continue
@@ -202,14 +164,8 @@ final class OverviewSnapshot {
 
                     windowData[handle] = facts.makeOverviewWindowData(
                         for: entry,
-                        preferredFrame: dwindleProjection?.frames[entry.token],
+                        preferredFrame: nil,
                         appInfoCache: wmController.appInfoCache
-                    )
-                }
-                if let dwindleProjection, !dwindleProjection.groups.isEmpty {
-                    dwindleGroupsByWorkspace[ws.id] = overviewGroups(
-                        dwindleProjection,
-                        workspaceManager: workspaceManager
                     )
                 }
             }
@@ -217,7 +173,6 @@ final class OverviewSnapshot {
 
         self.workspaces = workspaces
         windows = windowData
-        self.dwindleGroupsByWorkspace = dwindleGroupsByWorkspace
         niriSnapshotsByWorkspace = buildNiriOverviewSnapshots()
     }
 
@@ -232,97 +187,6 @@ final class OverviewSnapshot {
 }
 
 extension OverviewSnapshot {
-    private func overviewGroups(
-        _ projection: DwindleOverviewWorkspaceProjection,
-        workspaceManager: WorkspaceManager
-    ) -> [OverviewDwindleGroup] {
-        projection.groups.compactMap { group in
-            let handles = group.tokens.compactMap { workspaceManager.handle(for: $0) }
-            guard handles.count > 1, let activeHandle = handles.first(where: { $0.id == group.activeToken }) else {
-                return nil
-            }
-            return OverviewDwindleGroup(id: group.id, windowHandles: handles, activeHandle: activeHandle)
-        }
-    }
-
-    private func dwindleOverviewProjection(
-        for workspaceId: WorkspaceDescriptor.ID
-    ) -> DwindleOverviewWorkspaceProjection? {
-        guard let wmController,
-              wmController.workspaceManager.activeLayoutKind(for: workspaceId) == .dwindle,
-              let engine = wmController.dwindleEngine
-        else {
-            return nil
-        }
-        let eligibleTokens = Set(
-            wmController.workspaceManager.entries(in: workspaceId).lazy
-                .filter { self.facts.isOverviewEligible($0, workspaceManager: wmController.workspaceManager) }
-                .map(\.token)
-        )
-        return DwindleOverviewWorkspaceProjection(
-            engine: engine,
-            workspaceId: workspaceId,
-            eligibleTokens: eligibleTokens
-        )
-    }
-
-    private func reconcileDwindleOverviewProjection(
-        _ projection: DwindleOverviewWorkspaceProjection,
-        workspaceId: WorkspaceDescriptor.ID
-    ) {
-        guard let wmController else { return }
-        let workspaceManager = wmController.workspaceManager
-        var desiredHandles: Set<WindowHandle> = []
-
-        for entry in workspaceManager.entries(in: workspaceId) {
-            guard facts.isOverviewEligible(entry, workspaceManager: workspaceManager),
-                  projection.includes(entry.token),
-                  let handle = workspaceManager.handle(for: entry.token)
-            else {
-                continue
-            }
-
-            desiredHandles.insert(handle)
-            let frame = projection.frames[entry.token]
-                ?? windows[handle]?.frame
-                ?? facts.windowFrame(entry)
-                ?? .zero
-            if let data = windows[handle] {
-                if data.token != entry.token || data.workspaceId != workspaceId || data.frame != frame || data
-                    .floatingPreviewFrame != facts.floatingPreviewFrame(for: entry)
-                {
-                    windows[handle] = OverviewWindowLayoutData(
-                        token: entry.token,
-                        workspaceId: workspaceId,
-                        title: data.title,
-                        appName: data.appName,
-                        appIcon: data.appIcon,
-                        frame: frame,
-                        isNativeFullscreen: data.isNativeFullscreen,
-                        floatingPreviewFrame: facts.floatingPreviewFrame(for: entry)
-                    )
-                }
-            } else {
-                windows[handle] = facts.makeOverviewWindowData(
-                    for: entry,
-                    preferredFrame: frame,
-                    appInfoCache: wmController.appInfoCache
-                )
-            }
-        }
-
-        if !projection.groups.isEmpty {
-            dwindleGroupsByWorkspace[workspaceId] = overviewGroups(projection, workspaceManager: workspaceManager)
-        }
-
-        let staleHandles = windows.compactMap { handle, data in
-            data.workspaceId == workspaceId && !desiredHandles.contains(handle) ? handle : nil
-        }
-        for handle in staleHandles {
-            windows.removeValue(forKey: handle)
-        }
-    }
-
     private func reconcileNiriOverviewProjection(
         workspaceId: WorkspaceDescriptor.ID,
         frames: [WindowToken: CGRect]
@@ -382,8 +246,7 @@ extension OverviewSnapshot {
         snapshots.reserveCapacity(workspaces.count)
 
         for workspace in workspaces {
-            guard facts.isNiriLayout(workspaceId: workspace.id),
-                  let snapshot = wmController.niriLayoutHandler.overviewSnapshot(for: workspace.id),
+            guard let snapshot = wmController.niriLayoutHandler.overviewSnapshot(for: workspace.id),
                   let filteredSnapshot = facts.cachedNiriSnapshot(snapshot)
             else {
                 continue

@@ -24,7 +24,6 @@ extension MouseEventHandler {
 
     private enum FocusFollowsMouseTarget {
         case niri(workspaceId: WorkspaceDescriptor.ID, window: NiriWindow)
-        case dwindle(workspaceId: WorkspaceDescriptor.ID, token: WindowToken)
         case floating(token: WindowToken)
     }
 
@@ -181,36 +180,20 @@ extension MouseEventHandler {
         }
 
         guard let workspaceId = workspaceIdForPointer(at: location),
-              let workspace = controller.workspaceManager.descriptor(for: workspaceId)
+              controller.workspaceManager.descriptor(for: workspaceId) != nil,
+              let engine = controller.niriEngine
         else {
             return nil
         }
 
-        switch controller.settings.workspaces.layoutType(for: workspace.name) {
-        case .niri,
-             .defaultLayout:
-            guard let engine = controller.niriEngine else { return nil }
-            if controller.settings.focus.followsMouseOnlyFullyVisible {
-                return fullyVisibleNiriHoverTarget(at: location, in: workspaceId, engine: engine)
-            }
-            guard let window = engine.hitTestFocusableWindow(point: location, in: workspaceId)
-            else {
-                return nil
-            }
-            return niriFocusFollowsMouseTarget(window, in: workspaceId, at: location)
-
-        case .dwindle:
-            guard let engine = controller.dwindleEngine else { return nil }
-            let presentationTime = controller.animationClock.now()
-            guard let token = engine.hitTestFocusableWindow(
-                point: location,
-                in: workspaceId,
-                at: presentationTime
-            ) else {
-                return nil
-            }
-            return .dwindle(workspaceId: workspaceId, token: token)
+        if controller.settings.focus.followsMouseOnlyFullyVisible {
+            return fullyVisibleNiriHoverTarget(at: location, in: workspaceId, engine: engine)
         }
+        guard let window = engine.hitTestFocusableWindow(point: location, in: workspaceId)
+        else {
+            return nil
+        }
+        return niriFocusFollowsMouseTarget(window, in: workspaceId, at: location)
     }
 
     private func routedFocusFollowsMouseTarget(
@@ -222,7 +205,7 @@ extension MouseEventHandler {
                   inVisibleWorkspaces: true
               ),
               controller.isManagedWindowDisplayable(entry.token),
-              let workspace = controller.workspaceManager.descriptor(for: entry.workspaceId)
+              controller.workspaceManager.descriptor(for: entry.workspaceId) != nil
         else {
             return nil
         }
@@ -232,29 +215,16 @@ extension MouseEventHandler {
             return .floating(token: entry.token)
 
         case .tiling:
-            switch controller.settings.workspaces.layoutType(for: workspace.name) {
-            case .niri,
-                 .defaultLayout:
-                guard let window = controller.niriEngine?.findNode(
-                    for: entry.token,
-                    in: entry.workspaceId
-                ), controller.niriEngine?.isProjectedFocusableWindow(
-                    window,
-                    in: entry.workspaceId
-                ) == true else {
-                    return nil
-                }
-                return niriFocusFollowsMouseTarget(window, in: entry.workspaceId, at: location)
-
-            case .dwindle:
-                guard controller.dwindleEngine?.findNode(
-                    for: entry.token,
-                    in: entry.workspaceId
-                ) != nil else {
-                    return nil
-                }
-                return .dwindle(workspaceId: entry.workspaceId, token: entry.token)
+            guard let window = controller.niriEngine?.findNode(
+                for: entry.token,
+                in: entry.workspaceId
+            ), controller.niriEngine?.isProjectedFocusableWindow(
+                window,
+                in: entry.workspaceId
+            ) == true else {
+                return nil
             }
+            return niriFocusFollowsMouseTarget(window, in: entry.workspaceId, at: location)
         }
     }
 
@@ -298,8 +268,6 @@ extension MouseEventHandler {
         switch target {
         case let .niri(_, window):
             window.token
-        case let .dwindle(_, token):
-            token
         case let .floating(token):
             token
         }
@@ -339,13 +307,6 @@ extension MouseEventHandler {
             controller.niriLayoutHandler.activatePointerHoveredWindow(
                 window,
                 in: workspaceId
-            )
-        case let .dwindle(workspaceId, token):
-            controller.dwindleLayoutHandler.activateWindow(
-                token,
-                in: workspaceId,
-                origin: .focusFollowsMouse,
-                layoutRefresh: false
             )
         case let .floating(token):
             controller.focusWindow(token, origin: .focusFollowsMouse)

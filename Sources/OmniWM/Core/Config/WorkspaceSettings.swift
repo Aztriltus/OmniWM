@@ -10,18 +10,9 @@ final class WorkspaceSettings {
     private nonisolated static let defaults = BuiltInSettingsDefaults.self
 
     let configurations = WorkspaceSettings.defaults.workspaceConfigurations
-    let defaultLayoutType = LayoutType.niri
 
     func configuredNames() -> [String] {
         configurations.map(\.name)
-    }
-
-    func layoutType(for _: String) -> LayoutType {
-        defaultLayoutType
-    }
-
-    func configScriptLayout(for _: String) -> ActiveLayoutKind {
-        .niri
     }
 
     func displayName(for workspaceName: String) -> String {

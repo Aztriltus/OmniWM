@@ -147,7 +147,6 @@ extension WMController {
     ) -> ExternalCommandResult {
         let manager = workspaceManager
         guard let handle = manager.handle(for: token), let entry = manager.entry(for: token) else { return .notFound }
-        guard manager.activeLayoutKind(for: entry.workspaceId) == .niri else { return .ignoredLayoutMismatch }
         guard entry.mode == .tiling,
               !manager.isWindowSuppressedByMacOS(token),
               let engine = niriEngine,

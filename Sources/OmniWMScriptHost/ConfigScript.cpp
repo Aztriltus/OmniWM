@@ -188,7 +188,6 @@ struct ConfigVM : ModuleRuntime {
     unsigned storeWrites = 0;
     bool storeUsed = false;
     std::vector<char> storeBytes;
-    bool dwindleStaged = false;
     unsigned logs = 0;
     unsigned actions = 0;
     unsigned bindings = 0;
@@ -322,27 +321,24 @@ void installCommands(lua_State *L) {
     lua_setfield(L, -2, "cmd");
 }
 
-constexpr std::string_view dwindleRead = "dwindle";
 constexpr std::string_view marksRead = "marks";
 constexpr std::string_view appsRead = "apps";
 constexpr std::string_view rulesRead = "rules";
 constexpr std::array readNames{
-    "workspaceWindows", "windows", "workspaces", "monitors", "placement", "focusTarget", dwindleRead.data(),
-    marksRead.data(), appsRead.data(), rulesRead.data()
+    "workspaceWindows", "windows", "workspaces", "monitors", "placement", "focusTarget", marksRead.data(),
+    appsRead.data(), rulesRead.data()
 };
 constexpr std::array readBits{
     OMNI_CONFIG_READ_WORKSPACE_WINDOWS, OMNI_CONFIG_READ_WINDOWS, OMNI_CONFIG_READ_WORKSPACES, OMNI_CONFIG_READ_MONITORS,
-    OMNI_CONFIG_READ_PLACEMENT, OMNI_CONFIG_READ_FOCUS_TARGET, OMNI_CONFIG_READ_DWINDLE, OMNI_CONFIG_READ_MARKS,
-    OMNI_CONFIG_READ_APPS, OMNI_CONFIG_READ_RULES
+    OMNI_CONFIG_READ_PLACEMENT, OMNI_CONFIG_READ_FOCUS_TARGET, OMNI_CONFIG_READ_MARKS, OMNI_CONFIG_READ_APPS,
+    OMNI_CONFIG_READ_RULES
 };
 static_assert(readNames.size() == readBits.size());
 constexpr std::string_view framesRead = "frames";
 constexpr std::string_view columnsRead = "columns";
 constexpr std::string_view detailsRead = "details";
-constexpr uint32_t snapshotSections = OMNI_CONFIG_READ_LISTS | OMNI_CONFIG_READ_DWINDLE |
-    OMNI_CONFIG_READ_MARKS | OMNI_CONFIG_READ_APPS | OMNI_CONFIG_READ_RULES;
-constexpr std::array dwindleDirections{"left", "right", "up", "down"};
-static_assert(OMNI_CONFIG_DWINDLE_DOWN == dwindleDirections.size());
+constexpr uint32_t snapshotSections = OMNI_CONFIG_READ_LISTS | OMNI_CONFIG_READ_MARKS |
+    OMNI_CONFIG_READ_APPS | OMNI_CONFIG_READ_RULES;
 constexpr uint16_t framedLists = OMNI_CONFIG_READ_WORKSPACE_WINDOWS | OMNI_CONFIG_READ_WINDOWS | OMNI_CONFIG_READ_MONITORS;
 constexpr uint16_t columnedLists = OMNI_CONFIG_READ_WORKSPACE_WINDOWS | OMNI_CONFIG_READ_WINDOWS;
 constexpr uint32_t detailedLists = OMNI_CONFIG_READ_WORKSPACE_WINDOWS | OMNI_CONFIG_READ_WINDOWS |
@@ -388,7 +384,7 @@ uint32_t readMask(lua_State *L, ConfigVM &vm, omni_config_location site) {
         const bool modifier = framesName || columnsName || detailsName;
         if (it == readNames.end() && !modifier) {
             reject(L, vm, site,
-                "unknown read; expected workspaceWindows, windows, workspaces, monitors, placement, focusTarget, dwindle, "
+                "unknown read; expected workspaceWindows, windows, workspaces, monitors, placement, focusTarget, "
                 "marks, apps, rules, frames, columns or details");
         }
         const uint32_t bit = modifier ? 0 : readBits[it - readNames.begin()];
@@ -1084,161 +1080,6 @@ bool stageGather(lua_State *L, ConfigVM &vm, omni_config_location site, int top)
         vm.failure, sizeof vm.failure);
 }
 
-constexpr size_t dwindleNodeLimit = 2 * OMNI_CONFIG_DWINDLE_MEMBER_LIMIT - 1;
-constexpr std::array dwindleOrientations{"horizontal", "vertical"};
-static_assert(OMNI_CONFIG_DWINDLE_VERTICAL + 1 == dwindleOrientations.size());
-
-void onlyFields(lua_State *L, ConfigVM &vm, omni_config_location site, int table,
-    std::initializer_list<std::string_view> names, const char *message) {
-    lua_pushnil(L);
-    while (lua_next(L, table)) {
-        size_t length = 0;
-        const char *key = lua_type(L, -2) == LUA_TSTRING ? lua_tolstring(L, -2, &length) : nullptr;
-        if (!key || std::find(names.begin(), names.end(), std::string_view(key, length)) == names.end()) {
-            reject(L, vm, site, message);
-        }
-        lua_pop(L, 1);
-    }
-}
-
-int arrayLength(lua_State *L, ConfigVM &vm, omni_config_location site, int table, size_t limit,
-    const char *limitMessage, const char *message) {
-    const int length = lua_objlen(L, table);
-    if (static_cast<size_t>(length) > limit) {
-        reject(L, vm, site, limitMessage);
-    }
-    int count = 0;
-    lua_pushnil(L);
-    while (lua_next(L, table)) {
-        const double key = lua_type(L, -2) == LUA_TNUMBER ? lua_tonumber(L, -2) : 0;
-        if (!(key >= 1 && key <= length && key == static_cast<int>(key))) {
-            reject(L, vm, site, message);
-        }
-        count++;
-        lua_pop(L, 1);
-    }
-    if (count != length) {
-        reject(L, vm, site, message);
-    }
-    return length;
-}
-
-template <size_t Size>
-uint8_t wordIndex(lua_State *L, ConfigVM &vm, omni_config_location site, const std::array<const char *, Size> &words,
-    const char *message) {
-    const auto word = token(L, vm, -1, site);
-    const auto match = std::find(words.begin(), words.end(), std::string_view(word.data, word.length));
-    if (match == words.end()) {
-        reject(L, vm, site, message);
-    }
-    return static_cast<uint8_t>(match - words.begin());
-}
-
-void readDwindleNode(lua_State *L, ConfigVM &vm, omni_config_location site, omni_config_dwindle_node &node,
-    omni_config_span *members, size_t &memberCount) {
-    const int table = lua_gettop(L);
-    if (!lua_istable(L, table)) {
-        reject(L, vm, site, "dwindle nodes must be tables");
-    }
-    lua_rawgetfield(L, table, "kind");
-    const bool split = wordIndex(L, vm, site, std::array{"split", "leaf"}, "a dwindle node is a split or a leaf") == 0;
-    lua_pop(L, 1);
-    node = omni_config_dwindle_node{};
-    if (split) {
-        onlyFields(L, vm, site, table, {"kind", "orientation", "ratio"}, "a split has kind, orientation and ratio");
-        node.kind = OMNI_CONFIG_DWINDLE_SPLIT;
-        lua_rawgetfield(L, table, "orientation");
-        node.orientation = wordIndex(L, vm, site, dwindleOrientations, "orientation is horizontal or vertical");
-        lua_pop(L, 1);
-        lua_rawgetfield(L, table, "ratio");
-        if (lua_type(L, -1) != LUA_TNUMBER) {
-            reject(L, vm, site, "a split's ratio is a number");
-        }
-        node.ratio = lua_tonumber(L, -1);
-        lua_pop(L, 1);
-        return;
-    }
-    onlyFields(L, vm, site, table, {"kind", "members", "active"}, "a leaf has kind, members and active");
-    node.kind = OMNI_CONFIG_DWINDLE_LEAF;
-    lua_rawgetfield(L, table, "members");
-    const int list = lua_gettop(L);
-    if (!lua_istable(L, list)) {
-        reject(L, vm, site, "a leaf's members are an array of window IDs");
-    }
-    constexpr const char *memberLimitMessage = "a dwindle tree has 1 to 256 windows per leaf and in all";
-    const int length = arrayLength(L, vm, site, list, OMNI_CONFIG_DWINDLE_MEMBER_LIMIT - memberCount,
-        memberLimitMessage, "a leaf's members are an array without holes");
-    if (length < 1) {
-        reject(L, vm, site, memberLimitMessage);
-    }
-    node.first_member = static_cast<uint16_t>(memberCount);
-    node.member_count = static_cast<uint16_t>(length);
-    for (int index = 1; index <= length; index++) {
-        lua_rawgeti(L, list, index);
-        members[memberCount++] = token(L, vm, -1, site);
-        lua_pop(L, 1);
-    }
-    lua_pop(L, 1);
-    lua_rawgetfield(L, table, "active");
-    const double active = lua_type(L, -1) == LUA_TNUMBER ? lua_tonumber(L, -1) : 0;
-    if (!(active >= 1 && active <= length && active == static_cast<int>(active))) {
-        reject(L, vm, site, "a leaf's active is the position of one of its members");
-    }
-    node.active = static_cast<uint16_t>(active);
-    lua_pop(L, 1);
-}
-
-bool stageDwindleReplace(lua_State *L, ConfigVM &vm, omni_config_location site, int top) {
-    static_assert(OMNI_CONFIG_DWINDLE_MEMBER_LIMIT == 256, "the dwindle messages name the limit");
-    if (!vm.callbacks.dwindle || top != 3 || lua_type(L, 2) != LUA_TSTRING || !lua_istable(L, 3)) {
-        reject(L, vm, site, "omniwm.dispatch expects 'dwindle', 'replace' and one tree");
-    }
-    const auto action = token(L, vm, 2, site);
-    if (std::string_view(action.data, action.length) != "replace") {
-        reject(L, vm, site, "omniwm.dispatch expects 'dwindle', 'replace' and one tree");
-    }
-    if (vm.dwindleStaged) {
-        reject(L, vm, site, "a callback replaces at most one dwindle tree");
-    }
-    onlyFields(L, vm, site, 3, {"workspaceId", "revision", "preselect", "nodes"},
-        "a dwindle tree has workspaceId, revision, preselect and nodes");
-    omni_config_dwindle_tree tree{};
-    lua_rawgetfield(L, 3, "workspaceId");
-    tree.workspace_id = token(L, vm, -1, site);
-    lua_pop(L, 1);
-    lua_rawgetfield(L, 3, "revision");
-    tree.revision = token(L, vm, -1, site);
-    lua_pop(L, 1);
-    lua_rawgetfield(L, 3, "preselect");
-    tree.preselect = lua_isnil(L, -1)
-        ? 0
-        : wordIndex(L, vm, site, dwindleDirections, "preselect is left, right, up or down") + 1;
-    lua_pop(L, 1);
-    lua_rawgetfield(L, 3, "nodes");
-    const int list = lua_gettop(L);
-    if (!lua_istable(L, list)) {
-        reject(L, vm, site, "a dwindle tree's nodes are an array");
-    }
-    const int length = arrayLength(L, vm, site, list, dwindleNodeLimit, "a dwindle tree has at most 511 nodes",
-        "a dwindle tree's nodes are an array without holes");
-    std::array<omni_config_dwindle_node, dwindleNodeLimit> nodes;
-    std::array<omni_config_span, OMNI_CONFIG_DWINDLE_MEMBER_LIMIT> members;
-    size_t memberCount = 0;
-    for (int index = 1; index <= length; index++) {
-        lua_rawgeti(L, list, index);
-        readDwindleNode(L, vm, site, nodes[index - 1], members.data(), memberCount);
-        lua_pop(L, 1);
-    }
-    tree.nodes = nodes.data();
-    tree.node_count = static_cast<size_t>(length);
-    tree.members = members.data();
-    tree.member_count = memberCount;
-    const bool staged = vm.callbacks.dwindle(vm.context, &tree, site, vm.failure, sizeof vm.failure);
-    lua_pop(L, 1);
-    vm.dwindleStaged = staged;
-    return staged;
-}
-
 constexpr size_t maximumWorkspaceOptions = 4;
 
 omni_config_field workspaceTarget(lua_State *L, ConfigVM &vm, omni_config_location site) {
@@ -1471,8 +1312,6 @@ int dispatchAction(lua_State *L) {
         staged = stageWorkspace(L, vm, site, top);
     } else if (named && kind == "rule") {
         staged = stageRuleApply(L, vm, site, top);
-    } else if (named && kind == "dwindle") {
-        staged = stageDwindleReplace(L, vm, site, top);
     } else if (named && top >= 3 && lua_istable(L, 3) && lua_type(L, 2) == LUA_TSTRING) {
         const auto action = token(L, vm, 2, site);
         if (!vm.callbacks.window || kind != "window" || std::string_view(action.data, action.length) != gatherAction) {
@@ -2212,7 +2051,7 @@ void pushWindowDetails(lua_State *L, std::string_view &row, uint8_t flags) {
 constexpr std::array columnViewports{"before", "intersecting", "after"};
 static_assert(OMNI_CONFIG_COLUMN_VIEWPORT_AFTER + 1 == columnViewports.size());
 constexpr uint8_t workspaceDetailFlags = OMNI_CONFIG_WORKSPACE_DETAIL_FOCUSED | OMNI_CONFIG_WORKSPACE_DETAIL_VISIBLE |
-    OMNI_CONFIG_WORKSPACE_DETAIL_CURRENT | OMNI_CONFIG_WORKSPACE_DETAIL_DWINDLE | OMNI_CONFIG_WORKSPACE_DETAIL_COLUMNS;
+    OMNI_CONFIG_WORKSPACE_DETAIL_CURRENT | OMNI_CONFIG_WORKSPACE_DETAIL_COLUMNS;
 constexpr uint8_t monitorDetailFlags = OMNI_CONFIG_MONITOR_DETAIL_MAIN | OMNI_CONFIG_MONITOR_DETAIL_CURRENT |
     OMNI_CONFIG_MONITOR_DETAIL_HAS_NOTCH | OMNI_CONFIG_MONITOR_DETAIL_NOTCH | OMNI_CONFIG_MONITOR_DETAIL_VERTICAL |
     OMNI_CONFIG_MONITOR_DETAIL_FULLSCREEN_OUTER_GAPS;
@@ -2248,12 +2087,11 @@ void pushWorkspaceDetails(lua_State *L, std::string_view &row) {
         pushNumberField(L, "number", static_cast<double>(number));
     }
     const auto flags = readUnsigned<uint8_t>(row);
-    const bool dwindle = flags & OMNI_CONFIG_WORKSPACE_DETAIL_DWINDLE;
     const bool columns = flags & OMNI_CONFIG_WORKSPACE_DETAIL_COLUMNS;
-    if ((flags & ~workspaceDetailFlags) || (dwindle && columns)) {
+    if (flags & ~workspaceDetailFlags) {
         throw InvalidSnapshot{};
     }
-    lua_pushstring(L, dwindle ? "dwindle" : "niri");
+    lua_pushstring(L, "niri");
     lua_rawsetfield(L, -2, "layout");
     pushDetailFlag(L, "focused", flags & OMNI_CONFIG_WORKSPACE_DETAIL_FOCUSED);
     pushDetailFlag(L, "visible", flags & OMNI_CONFIG_WORKSPACE_DETAIL_VISIBLE);
@@ -2265,9 +2103,6 @@ void pushWorkspaceDetails(lua_State *L, std::string_view &row) {
     lua_setreadonly(L, -1, true);
     lua_rawsetfield(L, -2, "windowCounts");
     readStringField(L, row, "focusedWindow");
-    if (dwindle) {
-        return;
-    }
     pushNumberField(L, "scrollOffset", readDouble(row));
     if (columns) {
         pushWorkspaceColumns(L, row);
@@ -2408,67 +2243,6 @@ void pushFocusTarget(lua_State *L, std::string_view &rows) {
     lua_setreadonly(L, -1, true);
 }
 
-void pushDwindleNode(lua_State *L, std::string_view &rows) {
-    const auto tag = readUnsigned<uint8_t>(rows);
-    lua_createtable(L, 0, 3);
-    if (tag == OMNI_CONFIG_DWINDLE_SPLIT) {
-        lua_pushstring(L, "split");
-        lua_rawsetfield(L, -2, "kind");
-        const auto orientation = readUnsigned<uint8_t>(rows);
-        if (orientation > OMNI_CONFIG_DWINDLE_VERTICAL) {
-            throw InvalidSnapshot{};
-        }
-        lua_pushstring(L, orientation == OMNI_CONFIG_DWINDLE_VERTICAL ? "vertical" : "horizontal");
-        lua_rawsetfield(L, -2, "orientation");
-        lua_pushnumber(L, readDouble(rows));
-        lua_rawsetfield(L, -2, "ratio");
-    } else if (tag == OMNI_CONFIG_DWINDLE_LEAF) {
-        lua_pushstring(L, "leaf");
-        lua_rawsetfield(L, -2, "kind");
-        const auto active = readUnsigned<uint16_t>(rows);
-        const auto members = readUnsigned<uint16_t>(rows);
-        if (active == 0 || active > members) {
-            throw InvalidSnapshot{};
-        }
-        lua_createtable(L, members, 0);
-        for (int member = 1; member <= members; ++member) {
-            const auto id = takeBytes(rows, readUnsigned<uint32_t>(rows));
-            lua_pushlstring(L, id.data(), id.size());
-            lua_rawseti(L, -2, member);
-        }
-        lua_setreadonly(L, -1, true);
-        lua_rawsetfield(L, -2, "members");
-        lua_pushnumber(L, active);
-        lua_rawsetfield(L, -2, "active");
-    } else {
-        throw InvalidSnapshot{};
-    }
-    lua_setreadonly(L, -1, true);
-}
-
-void pushDwindle(lua_State *L, std::string_view &rows) {
-    lua_createtable(L, 0, 4);
-    readStringField(L, rows, "workspaceId");
-    const auto count = readUnsigned<uint16_t>(rows);
-    lua_createtable(L, count, 0);
-    for (int node = 1; node <= count; ++node) {
-        pushDwindleNode(L, rows);
-        lua_rawseti(L, -2, node);
-    }
-    lua_setreadonly(L, -1, true);
-    lua_rawsetfield(L, -2, "nodes");
-    const auto preselect = readUnsigned<uint8_t>(rows);
-    if (preselect > dwindleDirections.size()) {
-        throw InvalidSnapshot{};
-    }
-    if (preselect != 0) {
-        lua_pushstring(L, dwindleDirections[preselect - 1]);
-        lua_rawsetfield(L, -2, "preselect");
-    }
-    readStringField(L, rows, "revision");
-    lua_setreadonly(L, -1, true);
-}
-
 void pushMarkRow(lua_State *L, std::string_view &row) {
     constexpr std::array fields{"name", "id", "workspaceId", "workspace", "appName", "bundleId", "title"};
     lua_createtable(L, 0, fields.size());
@@ -2587,25 +2361,6 @@ void pushLookups(lua_State *L, omni_config_span snapshot, uint32_t reads) {
         const auto count = readUnsigned<uint16_t>(input);
         const auto length = readUnsigned<uint32_t>(input);
         auto rows = takeBytes(input, length);
-        if (kind == OMNI_CONFIG_SECTION_DWINDLE) {
-            if (!(reads & OMNI_CONFIG_READ_DWINDLE)) {
-                continue;
-            }
-            reads &= ~OMNI_CONFIG_READ_DWINDLE;
-            if ((flags & ~OMNI_CONFIG_SECTION_TRUNCATED) || count > 1) {
-                throw InvalidSnapshot{};
-            }
-            lua_pushboolean(L, flags & OMNI_CONFIG_SECTION_TRUNCATED);
-            lua_rawsetfield(L, -2, dwindleRead.data());
-            if (count == 1) {
-                pushDwindle(L, rows);
-                lua_rawsetfield(L, context, dwindleRead.data());
-            }
-            if (!rows.empty()) {
-                throw InvalidSnapshot{};
-            }
-            continue;
-        }
         if (kind >= OMNI_CONFIG_SECTION_MARKS && kind < OMNI_CONFIG_SECTION_MARKS + wholeLists.size()) {
             const auto &list = wholeLists[kind - OMNI_CONFIG_SECTION_MARKS];
             if (!(reads & list.bit)) {
@@ -2949,7 +2704,6 @@ static omni_status invokeConfig(omni_config_vm *vm, uint32_t callback_id, omni_c
     vm->commands = 0;
     vm->storeWrites = 0;
     vm->storeUsed = false;
-    vm->dwindleStaged = false;
     vm->logs = 0;
     vm->actions = 0;
     vm->tokenBytes = 0;

@@ -114,7 +114,7 @@ extension AXEventHandler {
         controller: WMController
     ) -> ManagedActivationObservation {
         let monitorId = controller.workspaceManager.monitorId(for: entry.workspaceId)
-        let shouldActivateWorkspace = !isWorkspaceActive && !controller.isTransferringWindow
+        let shouldActivateWorkspace = !isWorkspaceActive
         let isRetriedAuthoritativeSystemModalFocus = request.source.isAuthoritative
             && request.origin == .retry
             && controller.workspaceManager.systemModalFocusToken == entry.token
@@ -227,21 +227,7 @@ extension AXEventHandler {
         _ observation: ManagedActivationObservation,
         controller: WMController
     ) -> CGRect? {
-        let entry = observation.entry
-        switch controller.workspaceManager.activeLayoutKind(for: entry.workspaceId) {
-        case .dwindle:
-            guard let engine = controller.dwindleEngine else { return nil }
-            _ = controller.dwindleLayoutHandler.activateWindow(
-                entry.token,
-                in: entry.workspaceId,
-                layoutRefresh: observation.isWorkspaceActive,
-                focusAfterLayout: false
-            )
-            return engine.contentFrame(for: entry.token, in: entry.workspaceId)
-                ?? engine.findNode(for: entry.token, in: entry.workspaceId)?.cachedFrame
-        case .niri:
-            return activateManagedNiriTarget(observation, controller: controller)
-        }
+        activateManagedNiriTarget(observation, controller: controller)
     }
 
     private func activateManagedNiriTarget(

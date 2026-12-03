@@ -43,85 +43,8 @@ extension IPCJSONWriter {
         end(125)
     }
 
-    mutating func value(_ value: borrowing IPCDwindleNodeKind) throws {
-        try self.value(value.rawValue)
-    }
-
-    mutating func value(_ value: borrowing IPCResizeAxis) throws {
-        try self.value(value.rawValue)
-    }
-
-    mutating func value(_ value: borrowing IPCDwindleNode) throws {
-        begin(123)
-        var first = true
-        if let fieldValue = value.active {
-            self.key("active", &first)
-            try self.value(fieldValue)
-        }
-        self.key("kind", &first)
-        try self.value(value.kind)
-        if let fieldValue = value.members {
-            self.key("members", &first)
-            try self.value(fieldValue)
-        }
-        if let fieldValue = value.orientation {
-            self.key("orientation", &first)
-            try self.value(fieldValue)
-        }
-        if let fieldValue = value.ratio {
-            self.key("ratio", &first)
-            try self.value(fieldValue)
-        }
-        end(125)
-    }
-
-    mutating func value(_ value: borrowing [IPCDwindleNode]) throws {
-        begin(91)
-        var first = true
-        let span = value.span
-        var index = 0
-        while index < span.count {
-            item(&first)
-            try self.value(span[index])
-            index += 1
-        }
-        end(93)
-    }
-
     mutating func value(_ value: borrowing IPCDirection) throws {
         try self.value(value.rawValue)
-    }
-
-    mutating func value(_ value: borrowing IPCDwindleTree) throws {
-        begin(123)
-        var first = true
-        self.key("nodes", &first)
-        try self.value(value.nodes)
-        if let fieldValue = value.preselect {
-            self.key("preselect", &first)
-            try self.value(fieldValue)
-        }
-        self.key("revision", &first)
-        try self.value(value.revision)
-        self.key("workspaceId", &first)
-        try self.value(value.workspaceId)
-        end(125)
-    }
-
-    mutating func value(_ value: borrowing IPCDwindleTreeQueryResult) throws {
-        begin(123)
-        var first = true
-        self.key("tooLarge", &first)
-        try self.value(value.tooLarge)
-        if let fieldValue = value.tree {
-            self.key("tree", &first)
-            try self.value(fieldValue)
-        }
-        if let fieldValue = value.workspace {
-            self.key("workspace", &first)
-            try self.value(fieldValue)
-        }
-        end(125)
     }
 
     mutating func value(_ value: borrowing IPCResult.Payload) throws {
@@ -165,8 +88,6 @@ extension IPCJSONWriter {
         case let .windowGather(payload):
             try self.value(payload)
         case let .metrics(payload):
-            try self.value(payload)
-        case let .dwindleTree(payload):
             try self.value(payload)
         }
     }

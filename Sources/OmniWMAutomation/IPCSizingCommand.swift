@@ -15,6 +15,7 @@ public enum IPCSizingCommandName: String, CaseIterable, Hashable, Sendable {
     case setWindowPrimarySpan = "set-window-primary-span"
     case setWindowSecondarySpan = "set-window-secondary-span"
     case setVisibleContainers = "set-visible-containers"
+    case balanceSizes = "balance-sizes"
 }
 
 public enum IPCSizingCommand: Equatable, Sendable {
@@ -31,6 +32,7 @@ public enum IPCSizingCommand: Equatable, Sendable {
     case setWindowPrimarySpan(change: IPCSizeChange)
     case setWindowSecondarySpan(change: IPCSizeChange)
     case setVisibleContainers(count: Int)
+    case balanceSizes
 
     public var name: IPCSizingCommandName {
         switch self {
@@ -60,6 +62,8 @@ public enum IPCSizingCommand: Equatable, Sendable {
             .setWindowSecondarySpan
         case .setVisibleContainers:
             .setVisibleContainers
+        case .balanceSizes:
+            .balanceSizes
         }
     }
 
@@ -97,6 +101,8 @@ public enum IPCSizingCommand: Equatable, Sendable {
                 throw IPCCommandRequestConstructionError.invalidArgumentType
             }
             self = .setVisibleContainers(count: count)
+        case .balanceSizes:
+            self = try arguments.requireNoArguments(.balanceSizes)
         }
     }
 }

@@ -116,8 +116,6 @@ extension AXEventHandler {
         {
             controller.cancelManagedFocusRequestAndRestoreSource(request)
         }
-        let focusTransactionIds = controller.dwindleLayoutHandler
-            .groupReveals.currentPendingGroupRevealFocusTransactionIds(for: oldToken)
         let rekeyedEntry: WindowState? = controller.withRuntimeFrameJobCancellationSuppressed {
             guard let entry = controller.workspaceManager.rekeyWindow(
                 from: oldToken,
@@ -143,12 +141,6 @@ extension AXEventHandler {
             controller.layoutRefreshController.rekeyNativeFullscreenRestoredFrameApply(
                 from: oldToken,
                 to: newToken
-            )
-            controller.dwindleLayoutHandler.groupReveals.rekeyPendingGroupRevealTransaction(
-                from: oldToken,
-                to: newToken,
-                entry: entry,
-                rebasingFocusTransactionIds: focusTransactionIds
             )
             return entry
         }

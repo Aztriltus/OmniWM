@@ -96,9 +96,9 @@ extension CommandHandler {
     func perform(_ action: SizingAction, controller: WMController) -> ExternalCommandResult {
         switch action {
         case .cycleSizeForward:
-            layoutHandler(as: LayoutSizable.self)?.cycleSize(forward: true)
+            controller.niriLayoutHandler.cycleSize(forward: true)
         case .cycleSizeBackward:
-            layoutHandler(as: LayoutSizable.self)?.cycleSize(forward: false)
+            controller.niriLayoutHandler.cycleSize(forward: false)
         case .cycleWindowPrimarySpanForward:
             controller.niriLayoutHandler.cycleWindowPrimarySpan(forward: true)
         case .cycleWindowPrimarySpanBackward:
@@ -132,7 +132,7 @@ extension CommandHandler {
         case let .setWindowSecondarySpan(change):
             controller.niriLayoutHandler.setWindowSecondarySpan(change)
         case .balanceSizes:
-            layoutHandler(as: LayoutSizable.self)?.balanceSizes()
+            controller.niriLayoutHandler.balanceSizes()
         case let .setVisibleContainers(count):
             return controller.setVisibleContainerCount(count) ? .executed : .noChange
         case .undo:
@@ -146,37 +146,11 @@ extension CommandHandler {
     private func stepLayoutHistory(undo: Bool, controller: WMController) {
         let niri = controller.niriLayoutHandler
         guard let workspaceId = niri.layoutHistoryWorkspaceId() else { return }
-        if controller.workspaceManager.activeLayoutKind(for: workspaceId) == .dwindle {
-            controller.dwindleLayoutHandler.stepLayoutHistory(undo ? .undo : .redo, in: workspaceId)
-        } else {
-            niri.stepLayoutHistory(undo ? .undo : .redo, in: workspaceId)
-        }
+        niri.stepLayoutHistory(undo ? .undo : .redo, in: workspaceId)
     }
 
     private func niriResizeChange(grow: Bool, controller: WMController) -> NiriSizeChange {
         .adjustProportion(CGFloat(controller.settings.niri.resizeStepPercent) * (grow ? 1 : -1))
-    }
-
-    func perform(_ action: DwindleAction, controller: WMController) -> ExternalCommandResult {
-        let changed = switch action {
-        case .moveToRoot:
-            controller.dwindleLayoutHandler.moveToRootInDwindle()
-        case .toggleSplit:
-            controller.dwindleLayoutHandler.toggleSplitInDwindle()
-        case .swapSplit:
-            controller.dwindleLayoutHandler.swapSplitInDwindle()
-        case let .resizeAlongAxis(orientation, grow):
-            controller.dwindleLayoutHandler.resizeAlongAxisInDwindle(orientation: orientation, grow: grow)
-        case let .resizeFocusedWindow(grow):
-            controller.dwindleLayoutHandler.resizeFocusedWindowInDwindle(grow: grow)
-        case let .resizeInDirection(direction):
-            controller.dwindleLayoutHandler.resizeInDirectionInDwindle(direction: direction)
-        case let .preselect(direction):
-            controller.dwindleLayoutHandler.preselectInDwindle(direction: direction)
-        case .preselectClear:
-            controller.dwindleLayoutHandler.clearPreselectInDwindle()
-        }
-        return changed ? .executed : .noChange
     }
 
     func perform(_ action: ScratchpadAction, controller: WMController) -> ExternalCommandResult {

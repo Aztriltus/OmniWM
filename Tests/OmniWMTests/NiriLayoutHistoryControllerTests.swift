@@ -70,12 +70,6 @@ final class NiriLayoutHistoryControllerTests: XCTestCase {
             controller.niriLayoutHandler.recordLayoutChange(since: start)
         }
 
-        func changeAcrossWorkspaces(_ body: () -> Void) {
-            let start = controller.niriLayoutHandler.layoutChangeStartCoveringEveryNiriWorkspace(in: workspaceId)
-            body()
-            controller.niriLayoutHandler.recordLayoutChange(since: start)
-        }
-
         func focus(_ index: Int) {
             _ = controller.workspaceManager.commitWorkspaceSelection(
                 nodeId: window(index).id,

@@ -63,13 +63,10 @@ struct MouseInputState {
         var pendingWriteStartFrame: CGRect?
         var lateResize = false
         var liveStartFrame: CGRect?
-        var dwindleResizeWorkspaceId: WorkspaceDescriptor.ID?
         var liveDrag = false
         var liveDragDeclined = false
         var liveDragHandedOver = false
         var canStartLiveNiriDrag = false
-        var canStartLiveDwindleDrag = false
-        var dwindleLiveDrag = false
         var pointerWasDragged = false
         var pressLocation: CGPoint?
         var releaseLocation: CGPoint?
@@ -110,7 +107,6 @@ struct MouseInputState {
         let token: WindowToken
         let anchorLocation: CGPoint
         let startFrame: CGRect
-        var layout: ActiveLayoutKind = .niri
     }
 
     struct LiveDropScroll {
@@ -169,8 +165,6 @@ struct MouseInputState {
     }
 
     var parkingEdgePressButton: MouseEventHandler.MouseButton?
-    var resizeLayout: LayoutType?
-    var moveLayout: LayoutType?
     var awaitsNativeTitleBarDragTarget = false
     var nativeTitleBarDragPressTimestamp: CGEventTimestamp?
     var nativeTitleBarDragFallbackToken: WindowToken?

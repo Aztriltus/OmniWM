@@ -17,8 +17,7 @@ enum BuiltInSettingsDefaults {
         WorkspaceConfiguration(
             id: uuid("AD36F001-C57E-41A5-AC1D-DF5249D007F0"),
             name: "1",
-            monitorAssignment: .main,
-            layoutType: .niri
+            monitorAssignment: .main
         )
     ]
 

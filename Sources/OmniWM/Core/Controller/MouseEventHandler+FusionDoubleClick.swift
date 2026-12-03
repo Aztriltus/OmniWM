@@ -57,16 +57,10 @@ extension MouseEventHandler {
     ) {
         var armed = false
         if clickCount == 1, Self.takesFusionDoubleClick(modifiers), let pressed = strip {
-            if pressed.layoutKind == .dwindle {
-                let hit = dwindlePressHit(at: location, in: pressed.workspaceId)
-                strip?.doubleClick = .dwindle(hit)
-                armed = hit?.zone != nil
-            } else {
-                let candidate = lookUpFusionDoubleClickCandidate(at: location, in: pressed)
-                armed = candidate != nil
-                if pressed.hasEdgePeeks {
-                    strip?.doubleClick = .done(candidate)
-                }
+            let candidate = lookUpFusionDoubleClickCandidate(at: location, in: pressed)
+            armed = candidate != nil
+            if pressed.hasEdgePeeks {
+                strip?.doubleClick = .done(candidate)
             }
         }
         let armedAt: CGPoint? = armed ? location : nil
@@ -83,9 +77,6 @@ extension MouseEventHandler {
               liveDragSession?.carriedWindow == nil,
               let strip = pressedStrip(at: location)
         else { return false }
-        if strip.layoutKind == .dwindle {
-            return handleDwindleDoubleClick(at: location, in: strip.workspaceId)
-        }
         guard let target = fusionDoubleClickTarget(at: location, in: strip) else { return false }
         clearNativeTitleBarDrag()
         controller?.noteUserAction()
@@ -119,8 +110,7 @@ extension MouseEventHandler {
         at location: CGPoint,
         in strip: PressedStrip
     ) -> FusionDoubleClickCandidate? {
-        guard strip.layoutKind == .niri,
-              let controller,
+        guard let controller,
               canHandleManagedMouseInteraction(controller: controller),
               let engine = controller.niriEngine,
               let monitor = controller.workspaceManager.monitor(for: strip.workspaceId)

@@ -67,7 +67,6 @@ struct OverviewLayoutCalculator {
         workspaces: [OverviewWorkspaceLayoutItem],
         windows: [WindowHandle: OverviewWindowLayoutData],
         niriSnapshotsByWorkspace: [WorkspaceDescriptor.ID: NiriOverviewWorkspaceSnapshot] = [:],
-        dwindleGroupsByWorkspace: [WorkspaceDescriptor.ID: [OverviewDwindleGroup]] = [:],
         searchQuery: String,
         stripPans: [WorkspaceDescriptor.ID: CGFloat] = [:],
         monitorId: Monitor.ID? = nil
@@ -104,12 +103,10 @@ struct OverviewLayoutCalculator {
             } else if let section = context.buildGenericWorkspaceSection(
                 workspace: workspace,
                 windows: workspaceWindows,
-                dwindleGroups: dwindleGroupsByWorkspace[workspace.id] ?? [],
                 searchQuery: searchQuery,
                 currentY: &currentY
             ) {
                 sections.append(section)
-                layout.dwindleGroupsByWorkspace[workspace.id] = dwindleGroupsByWorkspace[workspace.id]
             }
         }
 

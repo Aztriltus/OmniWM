@@ -30,7 +30,6 @@ extension ActionCatalog {
         case let .windowMovement(action): action.ipcCommandName()
         case let .column(action): action.ipcCommandName()
         case let .sizing(action): action.ipcCommandName()
-        case let .dwindle(action): action.ipcCommandName()
         case let .scratchpad(action): action.ipcCommandName()
         }
     }

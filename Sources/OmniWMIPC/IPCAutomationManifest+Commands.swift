@@ -9,8 +9,7 @@ extension IPCAutomationManifest {
             commandWords: form.commandWords,
             name: form.name,
             summary: commandSummary(for: form),
-            arguments: form.arguments.map { argumentDescriptor(for: $0, command: form.name) },
-            layoutCompatibility: form.layoutCompatibility
+            arguments: form.arguments.map { argumentDescriptor(for: $0, command: form.name) }
         )
     }
 
@@ -31,9 +30,6 @@ extension IPCAutomationManifest {
         case .windowIndex: .windowIndex
         case .scratchpadIndex: .scratchpadIndex
         case .visibleContainerCount: .visibleContainerCount
-        case .layout: .layout
-        case .resizeAxis: .resizeAxis
-        case .resizeOperation: .resizeOperation
         case .sizeChange: .sizeChange
         case .workspaceNumber:
             switch command {
@@ -45,15 +41,15 @@ extension IPCAutomationManifest {
     }
 
     private static let commandSummaries: [IPCCommandName: String] = [
-        .focus(.spatial): "Focus spatially; Dwindle Up/Down traverse grouped tabs before edge fallback.",
+        .focus(.spatial): "Focus spatially.",
         .focus(.previous): "Focus the previously focused window.",
         .focus(.downOrLeft): "Traverse backward through the active Niri workspace.",
         .focus(.upOrRight): "Traverse forward through the active Niri workspace.",
         .focus(.windowInColumn): "Focus a window in the focused Niri column by one-based index.",
         .focus(.windowTop): "Focus the top window in the focused Niri column.",
         .focus(.windowBottom): "Focus the bottom window in the focused Niri column.",
-        .focus(.windowDownOrTop): "Focus the next window in the active Niri column or Dwindle group, wrapping to the top.",
-        .focus(.windowUpOrBottom): "Focus the previous window in the active Niri column or Dwindle group, wrapping to the bottom.",
+        .focus(.windowDownOrTop): "Focus the next window in the active Niri column, wrapping to the top.",
+        .focus(.windowUpOrBottom): "Focus the previous window in the active Niri column, wrapping to the bottom.",
         .focus(.windowOrWorkspaceDown): "Focus down using the active Niri orientation; if no target exists, switch without wrapping to the workspace below.",
         .focus(.windowOrWorkspaceUp): "Focus up using the active Niri orientation; if no target exists, switch without wrapping to the workspace above.",
         .focus(.column): "Focus a Niri column by one-based index.",
@@ -61,9 +57,9 @@ extension IPCAutomationManifest {
         .focus(.columnLast): "Focus the last Niri column.",
         .focus(.centerColumn): "Center the focused Niri column without changing focus.",
         .focus(.centerVisibleColumns): "Center the current block of fully visible Niri columns in the viewport.",
-        .windowMovement(.spatial): "Move with layout-aware consume/expel or Dwindle join/extract behavior.",
-        .windowMovement(.down): "Reorder the focused window down by one without wrapping within its Niri column or Dwindle group.",
-        .windowMovement(.up): "Reorder the focused window up by one without wrapping within its Niri column or Dwindle group.",
+        .windowMovement(.spatial): "Move with consume/expel behavior.",
+        .windowMovement(.down): "Reorder the focused window down by one without wrapping within its Niri column.",
+        .windowMovement(.up): "Reorder the focused window up by one without wrapping within its Niri column.",
         .windowMovement(.downOrToWorkspaceDown): "Move the focused Niri window down, or to the workspace below at the column edge.",
         .windowMovement(.upOrToWorkspaceUp): "Move the focused Niri window up, or to the workspace above at the column edge.",
         .windowMovement(.consumeOrExpelLeft): "Consume the focused Niri window into the column to the left, or expel it left from its column.",
@@ -85,7 +81,7 @@ extension IPCAutomationManifest {
         .monitorFocus(.previous): "Move interaction focus to the previous monitor.",
         .monitorFocus(.next): "Move interaction focus to the next monitor.",
         .monitorFocus(.last): "Move interaction focus back to the previous monitor.",
-        .column(.move): "Move a Niri column horizontally or a complete Dwindle tile/group without monitor fallback.",
+        .column(.move): "Move a Niri column horizontally without monitor fallback.",
         .column(.moveToFirst): "Move the focused Niri column to the first position.",
         .column(.moveToLast): "Move the focused Niri column to the last position.",
         .column(.moveToIndex): "Move the focused Niri column to a one-based index.",
@@ -106,16 +102,8 @@ extension IPCAutomationManifest {
         .sizing(.setWindowPrimarySpan): "Set or adjust the focused Niri window primary span.",
         .sizing(.setWindowSecondarySpan): "Set or adjust the focused Niri window secondary span.",
         .sizing(.setVisibleContainers): "Set how many Niri columns fit on screen, or 0 for Off, as the Visible Containers setting does.",
+        .sizing(.balanceSizes): "Balance layout sizes in the active workspace.",
         .swapWorkspaceWithMonitor: "Swap the active workspace with the active workspace on an adjacent monitor.",
-        .dwindle(.balanceSizes): "Balance layout sizes in the active workspace.",
-        .dwindle(.moveToRoot): "Move the selected Dwindle window to the root split.",
-        .dwindle(.toggleSplit): "Toggle the active Dwindle split orientation.",
-        .dwindle(.swapSplit): "Swap the active Dwindle split.",
-        .dwindle(.resize): "Resize the selected Dwindle window.",
-        .dwindle(.resizeFocused): "Grow or shrink the focused Dwindle window.",
-        .dwindle(.resizeDirection): "Move the focused Dwindle window's right or bottom border toward a direction, or its opposite border when it has none.",
-        .dwindle(.preselect): "Set the Dwindle preselection direction.",
-        .dwindle(.preselectClear): "Clear the Dwindle preselection.",
         .raiseAllFloatingWindows: "Raise all visible floating windows.",
         .toggleFloatingFocus: "Toggle focus between the floating and tiled windows of the active workspace.",
         .rescueOffscreenWindows: "Clamp tracked floating windows back onto their visible monitors.",
@@ -124,8 +112,6 @@ extension IPCAutomationManifest {
         .scratchpad(.assign): "Assign the focused managed window to a scratchpad, or remove it when already there.",
         .scratchpad(.toggle): "Show or hide a scratchpad's windows.",
         .openSettings: "Open OmniWM Settings, or bring it forward if it's open.",
-        .workspaceLayout(.toggle): "Toggle the current workspace between Niri and Dwindle.",
-        .workspaceLayout(.set): "Set the current workspace layout explicitly.",
         .fullscreen(.managed): "Toggle OmniWM-managed fullscreen.",
         .fullscreen(.native): "Toggle native macOS fullscreen.",
         .presentation(.overview): "Toggle the overview surface.",

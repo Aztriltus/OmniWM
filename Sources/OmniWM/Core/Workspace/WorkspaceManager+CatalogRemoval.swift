@@ -59,7 +59,6 @@ extension WorkspaceManager {
         withEngineMutationScope(label: "workspace_removed_engine_cleanup", source: .workspaceManager) {
             for id in toRemove {
                 niriEngine?.removeWorkspaceState(id)
-                dwindleEngine?.removeLayout(for: id)
             }
         }
         removeWorkspaceRuntimeState(for: ids)

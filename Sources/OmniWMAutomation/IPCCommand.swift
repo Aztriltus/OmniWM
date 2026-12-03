@@ -9,11 +9,9 @@ public enum IPCCommand: Equatable, Sendable {
     case column(IPCColumnCommand)
     case sizing(IPCSizingCommand)
     case swapWorkspaceWithMonitor(direction: IPCDirection)
-    case dwindle(IPCDwindleCommand)
     case raiseAllFloatingWindows
     case toggleFloatingFocus
     case rescueOffscreenWindows
-    case workspaceLayout(IPCWorkspaceLayoutCommand)
     case fullscreen(IPCFullscreenCommand)
     case presentation(IPCPresentationCommand)
     case keyboardMode(IPCKeyboardModeCommand)
@@ -37,16 +35,12 @@ public enum IPCCommand: Equatable, Sendable {
             .sizing(command.name)
         case .swapWorkspaceWithMonitor:
             .swapWorkspaceWithMonitor
-        case let .dwindle(command):
-            .dwindle(command.name)
         case .raiseAllFloatingWindows:
             .raiseAllFloatingWindows
         case .toggleFloatingFocus:
             .toggleFloatingFocus
         case .rescueOffscreenWindows:
             .rescueOffscreenWindows
-        case let .workspaceLayout(command):
-            .workspaceLayout(command.name)
         case let .fullscreen(command):
             .fullscreen(command)
         case let .presentation(command):
@@ -82,13 +76,9 @@ public enum IPCCommand: Equatable, Sendable {
             self = try .sizing(IPCSizingCommand(name: name, arguments: arguments))
         case .swapWorkspaceWithMonitor:
             self = try .swapWorkspaceWithMonitor(direction: arguments.direction())
-        case let .dwindle(name):
-            self = try .dwindle(IPCDwindleCommand(name: name, arguments: arguments))
         case .raiseAllFloatingWindows: self = try arguments.requireNoArguments(.raiseAllFloatingWindows)
         case .toggleFloatingFocus: self = try arguments.requireNoArguments(.toggleFloatingFocus)
         case .rescueOffscreenWindows: self = try arguments.requireNoArguments(.rescueOffscreenWindows)
-        case let .workspaceLayout(name):
-            self = try .workspaceLayout(IPCWorkspaceLayoutCommand(name: name, arguments: arguments))
         case let .fullscreen(name):
             self = try .fullscreen(arguments.requireNoArguments(name))
         case let .presentation(name):

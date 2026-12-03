@@ -15,7 +15,6 @@ final class MonitorOverrideLuauTests: XCTestCase {
     private let overrides = [
         "monitorOrientationOverrides": "orientation = \"vertical\"",
         "monitorNiriOverrides": "visibleContainerCount = 2",
-        "monitorDwindleOverrides": "defaultSplitRatio = 0.6",
         "monitorGapOverrides": "outerGapTop = 4.0"
     ]
 
@@ -225,7 +224,7 @@ extension MonitorOverrideLuauTests {
             deferSaves: false,
             monitorProvider: { [] }
         )
-        let uuid = UUID(), gap = UUID(), niri = UUID(), dwindle = UUID(), sibling = UUID()
+        let uuid = UUID(), gap = UUID(), niri = UUID(), sibling = UUID()
         let source = """
         local function gap() return 9 end
         return {
@@ -234,7 +233,6 @@ extension MonitorOverrideLuauTests {
             { id = '\(sibling)', monitorName = 'Panel', outerGapTop = gap() }, -- other display
           },
           monitorNiriOverrides = {{ id = '\(niri)', monitorName = 'Panel', visibleContainerCount = 4 }},
-          monitorDwindleOverrides = {{ id = '\(dwindle)', monitorName = 'Panel', smartSplit = false, innerGap = 11 }},
         }
         """
         try Data(source.utf8).write(to: persistence.fileURL)
@@ -266,14 +264,6 @@ extension MonitorOverrideLuauTests {
         XCTAssertEqual(niriTarget.settings(in: settings.niri.monitorOverrides)?.visibleContainerCount, 4)
         niriTarget.store(nil, in: &settings.niri.monitorOverrides)
         expected.monitorNiriSettings = []
-        let dwindleTarget = try XCTUnwrap(MonitorOverrideTarget.choices(
-            monitors: [],
-            layers: [settings.dwindle.monitorOverrides]
-        ).first)
-        var dwindleRow = try XCTUnwrap(dwindleTarget.settings(in: settings.dwindle.monitorOverrides))
-        dwindleRow.smartSplit = nil
-        dwindleTarget.store(dwindleRow, in: &settings.dwindle.monitorOverrides)
-        expected.monitorDwindleSettings[0].smartSplit = nil
         let saved = try Data(contentsOf: persistence.fileURL)
         XCTAssertEqual(try SettingsLuauFixture.decode(saved), expected)
         XCTAssertTrue(String(decoding: saved, as: UTF8.self).contains("outerGapTop = gap() }, -- other display"))

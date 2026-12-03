@@ -8,7 +8,6 @@ struct SettingsFileModel: Codable, Equatable {
     var focus: SettingsExport.Focus
     var gaps: SettingsExport.Gaps
     var niri: SettingsExport.Niri
-    var dwindle: SettingsExport.Dwindle
     var borders: SettingsExport.Borders
     var overview: SettingsExport.Overview
     var keyboardModes: SettingsExport.KeyboardModes
@@ -21,7 +20,6 @@ struct SettingsFileModel: Codable, Equatable {
     var appRules: [AppRule]
     var monitorOrientationOverrides: [MonitorOrientationSettings]
     var monitorNiriOverrides: [MonitorNiriSettings]
-    var monitorDwindleOverrides: [MonitorDwindleSettings]
     var monitorGapOverrides: [MonitorGapSettings]
 
     struct General: Codable, Equatable {
@@ -72,7 +70,6 @@ extension SettingsFileModel {
         niri = try container.decode(SettingsExport.Niri.self, forKey: .niri)
         niri.edgeGaps = niri.edgeGaps ?? true
         niri.moveWindowStacksIntoColumn = niri.moveWindowStacksIntoColumn ?? true
-        dwindle = try container.decode(SettingsExport.Dwindle.self, forKey: .dwindle)
         borders = try container.decode(SettingsExport.Borders.self, forKey: .borders)
         overview = try container.decode(SettingsExport.Overview.self, forKey: .overview)
         keyboardModes = try Self.decodeOptionalTable(.keyboardModes, from: container) ?? .init()
@@ -89,10 +86,6 @@ extension SettingsFileModel {
         ) ?? []
         monitorNiriOverrides = try container
             .decodeIfPresent([MonitorNiriSettings].self, forKey: .monitorNiriOverrides) ?? []
-        monitorDwindleOverrides = try container.decodeIfPresent(
-            [MonitorDwindleSettings].self,
-            forKey: .monitorDwindleOverrides
-        ) ?? []
         monitorGapOverrides = try container
             .decodeIfPresent([MonitorGapSettings].self, forKey: .monitorGapOverrides) ?? []
     }
@@ -105,7 +98,6 @@ extension SettingsFileModel {
         focus.edgeNavigationInterval = FocusSettings.normalizedEdgeNavigationInterval(focus.edgeNavigationInterval)
         gaps = export.gaps
         niri = export.niri
-        dwindle = export.dwindle
         borders = export.borders
         overview = export.overview
         keyboardModes = export.keyboardModes
@@ -118,7 +110,6 @@ extension SettingsFileModel {
         appRules = export.appRules
         monitorOrientationOverrides = export.monitorOrientationSettings
         monitorNiriOverrides = export.monitorNiriSettings
-        monitorDwindleOverrides = export.monitorDwindleSettings
         monitorGapOverrides = export.monitorGapSettings
     }
 
@@ -138,8 +129,6 @@ extension SettingsFileModel {
             appRules: appRules,
             monitorOrientationSettings: monitorOrientationOverrides,
             monitorNiriSettings: monitorNiriOverrides,
-            dwindle: dwindle,
-            monitorDwindleSettings: monitorDwindleOverrides,
             monitorGapSettings: monitorGapOverrides,
             gestures: gesturesForExport(),
             statusBar: statusBarForExport(),

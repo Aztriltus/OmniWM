@@ -34,15 +34,6 @@ extension IPCCommandArgumentValue {
             let range = kind == .scratchpadIndex ? IPCScratchpadSlots.range : IPCVisibleContainerCounts.range
             guard let value = Int(token), range.contains(value) else { return nil }
             self = .integer(value)
-        case .layout:
-            guard let layout = IPCWorkspaceLayout(rawValue: token) else { return nil }
-            self = .layout(layout)
-        case .resizeAxis:
-            guard let axis = IPCResizeAxis(rawValue: token) else { return nil }
-            self = .resizeAxis(axis)
-        case .resizeOperation:
-            guard let operation = IPCResizeOperation(rawValue: token) else { return nil }
-            self = .resizeOperation(operation)
         case .sizeChange:
             guard let change = IPCSizeChange(token: token) else { return nil }
             self = .sizeChange(change)

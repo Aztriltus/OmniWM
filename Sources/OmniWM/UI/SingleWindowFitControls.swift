@@ -20,7 +20,7 @@ struct SingleWindowFitControls: View {
 
     @ViewBuilder
     private func marked(_ control: some View) -> some View {
-        if field == .monitorNiriOverrides || field == .monitorDwindleOverrides {
+        if field == .monitorNiriOverrides {
             control.settingsField(field, row: row, leaf: "singleWindowFit")
         } else {
             control.settingsField(field)

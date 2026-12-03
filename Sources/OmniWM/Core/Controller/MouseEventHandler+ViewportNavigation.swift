@@ -77,13 +77,7 @@ extension MouseEventHandler {
             return nil
         }
 
-        switch controller.settings.workspaces.layoutType(for: workspace.name) {
-        case .niri,
-             .defaultLayout:
-            return ScrollContext(engine: engine, wsId: workspace.id, monitor: monitor)
-        case .dwindle:
-            return nil
-        }
+        return ScrollContext(engine: engine, wsId: workspace.id, monitor: monitor)
     }
 
     func currentSelectionNode(

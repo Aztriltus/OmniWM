@@ -201,10 +201,9 @@ extension MouseEventHandler {
         guard let monitor = location.monitorApproximation(in: controller.workspaceManager.monitors),
               let workspace = controller.workspaceManager.activeWorkspaceOrFirst(on: monitor.id)
         else { return nil }
-        let layoutType = controller.settings.workspaces.layoutType(for: workspace.name)
-        let supportsColumnScroll = supportsColumnScroll(layoutType, in: controller)
+        let supportsColumnScroll = supportsColumnScroll(in: controller)
         let target = TrackpadGestureIntent.windowGestureMode(config, fingerCount: fingerCount) != nil
-            ? windowGestureTarget(at: location, wsId: workspace.id, layoutType: layoutType) : nil
+            ? windowGestureTarget(at: location, wsId: workspace.id) : nil
         guard TrackpadGestureIntent.hasCandidateMode(
             config,
             fingerCount: fingerCount,

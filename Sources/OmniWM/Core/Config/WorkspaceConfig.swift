@@ -5,24 +5,6 @@ import Foundation
 import OmniWMAutomation
 import OmniWMIPC
 
-enum LayoutType: String, Codable, CaseIterable, Identifiable {
-    case defaultLayout = "default"
-    case niri
-    case dwindle
-
-    var id: String {
-        rawValue
-    }
-
-    var displayName: String {
-        switch self {
-        case .defaultLayout: "Default"
-        case .niri: "Niri (Scrolling)"
-        case .dwindle: "Dwindle (BSP)"
-        }
-    }
-}
-
 enum MonitorAssignment: Equatable, Hashable {
     case main
     case secondary
@@ -91,7 +73,6 @@ struct WorkspaceConfiguration: Codable, Identifiable, Equatable {
     var name: String
     var displayName: String?
     var monitorAssignment: MonitorAssignment
-    var layoutType: LayoutType
 
     var effectiveDisplayName: String {
         displayName.flatMap { $0.isEmpty ? nil : $0 } ?? name
@@ -101,20 +82,12 @@ struct WorkspaceConfiguration: Codable, Identifiable, Equatable {
         id: UUID = UUID(),
         name: String,
         displayName: String? = nil,
-        monitorAssignment: MonitorAssignment = .main,
-        layoutType: LayoutType = .defaultLayout
+        monitorAssignment: MonitorAssignment = .main
     ) {
         self.id = id
         self.name = name
         self.displayName = displayName
         self.monitorAssignment = monitorAssignment
-        self.layoutType = layoutType
-    }
-
-    func with(layoutType: LayoutType) -> WorkspaceConfiguration {
-        var copy = self
-        copy.layoutType = layoutType
-        return copy
     }
 
     var sortOrder: Int {

@@ -1,56 +1,47 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
-public enum IPCAutomationLayoutCompatibility: String, Codable, CaseIterable, Equatable, Sendable {
-    case shared
-    case niri
-    case dwindle
-}
-
 package struct IPCCommandForm: Sendable {
     package let name: IPCCommandName
     package let commandWords: [String]
     package let arguments: [IPCCommandArgumentKind]
-    package let layoutCompatibility: IPCAutomationLayoutCompatibility
 
     private init(
         _ name: IPCCommandName,
         words: [String]? = nil,
-        arguments: [IPCCommandArgumentKind] = [],
-        layoutCompatibility: IPCAutomationLayoutCompatibility = .shared
+        arguments: [IPCCommandArgumentKind] = []
     ) {
         self.name = name
         commandWords = words ?? [name.rawValue]
         self.arguments = arguments
-        self.layoutCompatibility = layoutCompatibility
     }
 
     package static let all: [Self] = [
         .init(.focus(.spatial), arguments: [.direction]),
         .init(.focus(.previous), words: ["focus", "previous"]),
-        .init(.focus(.downOrLeft), words: ["focus", "down-or-left"], layoutCompatibility: .niri),
-        .init(.focus(.upOrRight), words: ["focus", "up-or-right"], layoutCompatibility: .niri),
-        .init(.focus(.windowInColumn), arguments: [.windowIndex], layoutCompatibility: .niri),
-        .init(.focus(.windowTop), words: ["focus-window", "top"], layoutCompatibility: .niri),
-        .init(.focus(.windowBottom), words: ["focus-window", "bottom"], layoutCompatibility: .niri),
+        .init(.focus(.downOrLeft), words: ["focus", "down-or-left"]),
+        .init(.focus(.upOrRight), words: ["focus", "up-or-right"]),
+        .init(.focus(.windowInColumn), arguments: [.windowIndex]),
+        .init(.focus(.windowTop), words: ["focus-window", "top"]),
+        .init(.focus(.windowBottom), words: ["focus-window", "bottom"]),
         .init(.focus(.windowDownOrTop), words: ["focus-window", "down-or-top"]),
         .init(.focus(.windowUpOrBottom), words: ["focus-window", "up-or-bottom"]),
-        .init(.focus(.windowOrWorkspaceDown), layoutCompatibility: .niri),
-        .init(.focus(.windowOrWorkspaceUp), layoutCompatibility: .niri),
-        .init(.focus(.column), arguments: [.columnIndex], layoutCompatibility: .niri),
-        .init(.focus(.columnFirst), words: ["focus-column", "first"], layoutCompatibility: .niri),
-        .init(.focus(.columnLast), words: ["focus-column", "last"], layoutCompatibility: .niri),
-        .init(.focus(.centerColumn), layoutCompatibility: .niri),
-        .init(.focus(.centerVisibleColumns), layoutCompatibility: .niri),
+        .init(.focus(.windowOrWorkspaceDown)),
+        .init(.focus(.windowOrWorkspaceUp)),
+        .init(.focus(.column), arguments: [.columnIndex]),
+        .init(.focus(.columnFirst), words: ["focus-column", "first"]),
+        .init(.focus(.columnLast), words: ["focus-column", "last"]),
+        .init(.focus(.centerColumn)),
+        .init(.focus(.centerVisibleColumns)),
         .init(.windowMovement(.spatial), arguments: [.direction]),
         .init(.windowMovement(.down)),
         .init(.windowMovement(.up)),
-        .init(.windowMovement(.downOrToWorkspaceDown), layoutCompatibility: .niri),
-        .init(.windowMovement(.upOrToWorkspaceUp), layoutCompatibility: .niri),
-        .init(.windowMovement(.consumeOrExpelLeft), layoutCompatibility: .niri),
-        .init(.windowMovement(.consumeOrExpelRight), layoutCompatibility: .niri),
-        .init(.windowMovement(.consumeIntoColumn), layoutCompatibility: .niri),
-        .init(.windowMovement(.expelFromColumn), layoutCompatibility: .niri),
+        .init(.windowMovement(.downOrToWorkspaceDown)),
+        .init(.windowMovement(.upOrToWorkspaceUp)),
+        .init(.windowMovement(.consumeOrExpelLeft)),
+        .init(.windowMovement(.consumeOrExpelRight)),
+        .init(.windowMovement(.consumeIntoColumn)),
+        .init(.windowMovement(.expelFromColumn)),
         .init(.workspace(.switchTo), arguments: [.workspaceNumber]),
         .init(.workspace(.next), words: ["switch-workspace", "next"]),
         .init(.workspace(.previous), words: ["switch-workspace", "prev"]),
@@ -71,52 +62,40 @@ package struct IPCCommandForm: Sendable {
         .init(.monitorFocus(.next), words: ["focus-monitor", "next"]),
         .init(.monitorFocus(.last), words: ["focus-monitor", "last"]),
         .init(.column(.move), arguments: [.direction]),
-        .init(.column(.moveToFirst), layoutCompatibility: .niri),
-        .init(.column(.moveToLast), layoutCompatibility: .niri),
-        .init(.column(.moveToIndex), arguments: [.columnIndex], layoutCompatibility: .niri),
-        .init(.column(.moveToWorkspace), arguments: [.workspaceNumber], layoutCompatibility: .niri),
-        .init(.column(.moveToWorkspaceUp), words: ["move-column-to-workspace", "up"], layoutCompatibility: .niri),
-        .init(.column(.moveToWorkspaceDown), words: ["move-column-to-workspace", "down"], layoutCompatibility: .niri),
-        .init(.column(.toggleTabbed), layoutCompatibility: .niri),
+        .init(.column(.moveToFirst)),
+        .init(.column(.moveToLast)),
+        .init(.column(.moveToIndex), arguments: [.columnIndex]),
+        .init(.column(.moveToWorkspace), arguments: [.workspaceNumber]),
+        .init(.column(.moveToWorkspaceUp), words: ["move-column-to-workspace", "up"]),
+        .init(.column(.moveToWorkspaceDown), words: ["move-column-to-workspace", "down"]),
+        .init(.column(.toggleTabbed)),
         .init(.sizing(.cycleSizeForward), words: ["cycle-size", "forward"]),
         .init(.sizing(.cycleSizeBackward), words: ["cycle-size", "backward"]),
         .init(
             .sizing(.cycleWindowPrimarySpanForward),
-            words: ["cycle-window-primary-span", "forward"],
-            layoutCompatibility: .niri
+            words: ["cycle-window-primary-span", "forward"]
         ),
         .init(
             .sizing(.cycleWindowPrimarySpanBackward),
-            words: ["cycle-window-primary-span", "backward"],
-            layoutCompatibility: .niri
+            words: ["cycle-window-primary-span", "backward"]
         ),
         .init(
             .sizing(.cycleWindowSecondarySpanForward),
-            words: ["cycle-window-secondary-span", "forward"],
-            layoutCompatibility: .niri
+            words: ["cycle-window-secondary-span", "forward"]
         ),
         .init(
             .sizing(.cycleWindowSecondarySpanBackward),
-            words: ["cycle-window-secondary-span", "backward"],
-            layoutCompatibility: .niri
+            words: ["cycle-window-secondary-span", "backward"]
         ),
-        .init(.sizing(.toggleContainerFullPrimarySpan), layoutCompatibility: .niri),
-        .init(.sizing(.expandContainerToAvailablePrimarySpan), layoutCompatibility: .niri),
-        .init(.sizing(.resetWindowSecondarySpan), layoutCompatibility: .niri),
-        .init(.sizing(.setContainerPrimarySpan), arguments: [.sizeChange], layoutCompatibility: .niri),
-        .init(.sizing(.setWindowPrimarySpan), arguments: [.sizeChange], layoutCompatibility: .niri),
-        .init(.sizing(.setWindowSecondarySpan), arguments: [.sizeChange], layoutCompatibility: .niri),
+        .init(.sizing(.toggleContainerFullPrimarySpan)),
+        .init(.sizing(.expandContainerToAvailablePrimarySpan)),
+        .init(.sizing(.resetWindowSecondarySpan)),
+        .init(.sizing(.setContainerPrimarySpan), arguments: [.sizeChange]),
+        .init(.sizing(.setWindowPrimarySpan), arguments: [.sizeChange]),
+        .init(.sizing(.setWindowSecondarySpan), arguments: [.sizeChange]),
         .init(.sizing(.setVisibleContainers), arguments: [.visibleContainerCount]),
+        .init(.sizing(.balanceSizes)),
         .init(.swapWorkspaceWithMonitor, arguments: [.direction]),
-        .init(.dwindle(.balanceSizes)),
-        .init(.dwindle(.moveToRoot), layoutCompatibility: .dwindle),
-        .init(.dwindle(.toggleSplit), layoutCompatibility: .dwindle),
-        .init(.dwindle(.swapSplit), layoutCompatibility: .dwindle),
-        .init(.dwindle(.resize), arguments: [.resizeAxis, .resizeOperation], layoutCompatibility: .dwindle),
-        .init(.dwindle(.resizeFocused), arguments: [.resizeOperation], layoutCompatibility: .dwindle),
-        .init(.dwindle(.resizeDirection), arguments: [.direction], layoutCompatibility: .dwindle),
-        .init(.dwindle(.preselect), arguments: [.direction], layoutCompatibility: .dwindle),
-        .init(.dwindle(.preselectClear), words: ["preselect", "clear"], layoutCompatibility: .dwindle),
         .init(.raiseAllFloatingWindows),
         .init(.toggleFloatingFocus),
         .init(.rescueOffscreenWindows),
@@ -125,8 +104,6 @@ package struct IPCCommandForm: Sendable {
         .init(.scratchpad(.assign), words: ["scratchpad", "assign"], arguments: [.scratchpadIndex]),
         .init(.scratchpad(.toggle), words: ["scratchpad", "toggle"], arguments: [.scratchpadIndex]),
         .init(.openSettings),
-        .init(.workspaceLayout(.toggle)),
-        .init(.workspaceLayout(.set), arguments: [.layout]),
         .init(.fullscreen(.managed)),
         .init(.fullscreen(.native)),
         .init(.presentation(.overview)),
