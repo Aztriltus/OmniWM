@@ -28,28 +28,12 @@ enum LaunchPermissionKind: CaseIterable, Identifiable {
         }
     }
 
-    var systemImage: String {
+    /// One line on what the permission is for.
+    var purpose: String {
         switch self {
-        case .accessibility: "macwindow"
-        case .inputMonitoring: "keyboard"
-        case .screenRecording: "rectangle.inset.filled"
-        }
-    }
-
-    var detail: String {
-        switch self {
-        case .accessibility:
-            String(
-                localized: "Lets ZmniWM inspect, focus, move, and resize windows. Window management cannot start without it."
-            )
-        case .inputMonitoring:
-            String(
-                localized: "Lets ZmniWM receive global keyboard, mouse, and trackpad input. Window management cannot start without it."
-            )
-        case .screenRecording:
-            String(
-                localized: "Enables Overview thumbnails and drag previews. These visuals are unavailable without it; a restart may be required after granting access."
-            )
+        case .accessibility: String(localized: "Move and resize windows")
+        case .inputMonitoring: String(localized: "Keyboard shortcuts")
+        case .screenRecording: String(localized: "Overview pictures, optional")
         }
     }
 
@@ -125,14 +109,12 @@ struct LaunchPermissionEnvironment {
 @MainActor @Observable
 final class LaunchPermissionsModel {
     private(set) var snapshot: LaunchPermissionSnapshot
-    var screenRecordingDeclined: Bool
     @ObservationIgnored private let environment: LaunchPermissionEnvironment
     @ObservationIgnored private let runtimeState: RuntimeStateStore
 
     init(environment: LaunchPermissionEnvironment = .live, runtimeState: RuntimeStateStore) {
         self.environment = environment
         self.runtimeState = runtimeState
-        screenRecordingDeclined = runtimeState.screenRecordingPromptDeclined
         snapshot = environment.snapshot()
     }
 
@@ -140,14 +122,9 @@ final class LaunchPermissionsModel {
         snapshot.needsPrompt(screenRecordingDeclined: runtimeState.screenRecordingPromptDeclined)
     }
 
-    var primaryActionTitle: String {
-        snapshot.screenRecordingGranted
-            ? String(localized: "Start ZmniWM")
-            : String(localized: "Continue Without Screen Recording")
-    }
-
     func refresh() {
-        snapshot = environment.snapshot()
+        let next = environment.snapshot()
+        if next != snapshot { snapshot = next }
     }
 
     func request(_ kind: LaunchPermissionKind) {
@@ -159,10 +136,14 @@ final class LaunchPermissionsModel {
         refresh()
     }
 
-    func confirmStart() -> Bool {
+    /// True when the required permissions are granted. With `declineScreenRecording`, an ungranted Screen
+    /// Recording is not asked about again.
+    func confirmStart(declineScreenRecording: Bool = false) -> Bool {
         refresh()
         guard snapshot.requiredGranted else { return false }
-        runtimeState.screenRecordingPromptDeclined = screenRecordingDeclined
+        if declineScreenRecording, !snapshot.screenRecordingGranted {
+            runtimeState.screenRecordingPromptDeclined = true
+        }
         return true
     }
 }
@@ -187,6 +168,8 @@ final class LaunchPermissionsWindowController {
         model.needsPrompt
     }
 
+    /// Closes itself once the permissions are granted. Closing it by hand starts the app when the required
+    /// ones are granted and quits it otherwise.
     func show(
         onStart: @escaping @MainActor () -> Void,
         onQuit: @escaping @MainActor () -> Void
@@ -195,22 +178,21 @@ final class LaunchPermissionsWindowController {
         quitAction = onQuit
         model.refresh()
         presenter.present(
-            title: String(localized: "ZmniWM Permissions"),
-            styleMask: [.titled, .resizable],
-            contentSize: NSSize(width: 640, height: 500),
-            minSize: NSSize(width: 640, height: 500),
+            title: String(localized: "ZmniWM permissions"),
+            styleMask: [.titled, .closable],
+            contentSize: NSSize(width: 460, height: 220),
+            minSize: NSSize(width: 460, height: 120),
             configure: { window in
                 window.collectionBehavior = [.moveToActiveSpace]
+                if let view = window.contentViewController?.view {
+                    window.setContentSize(view.fittingSize)
+                }
             },
             onWillClose: { [weak self] in
-                self?.clearActions()
+                self?.closedByUser()
             },
             content: {
-                LaunchPermissionsView(
-                    model: model,
-                    onStart: { [weak self] in self?.start() },
-                    onQuit: { [weak self] in self?.quit() }
-                )
+                LaunchPermissionsView(model: model, onFinish: { [weak self] in self?.start() })
             }
         )
     }
@@ -222,11 +204,14 @@ final class LaunchPermissionsWindowController {
         startAction()
     }
 
-    private func quit() {
-        guard let quitAction else { return }
+    private func closedByUser() {
+        guard let startAction, let quitAction else { return }
         clearActions()
-        presenter.close()
-        quitAction()
+        if model.confirmStart(declineScreenRecording: true) {
+            startAction()
+        } else {
+            quitAction()
+        }
     }
 
     private func clearActions() {
@@ -236,58 +221,36 @@ final class LaunchPermissionsWindowController {
 }
 
 struct LaunchPermissionsView: View {
-    @Bindable var model: LaunchPermissionsModel
-    let onStart: @MainActor () -> Void
-    let onQuit: @MainActor () -> Void
+    let model: LaunchPermissionsModel
+    let onFinish: @MainActor () -> Void
 
     var body: some View {
-        VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 8) {
-                Label("ZmniWM Permissions", systemImage: "checkmark.shield")
-                    .font(.title2.bold())
-                    .accessibilityHeading(.h1)
-                Text("Grant the required permissions to start ZmniWM. Screen Recording is optional.")
-                    .foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(24)
-
-            Divider()
-
-            ScrollView {
-                VStack(spacing: 12) {
-                    ForEach(LaunchPermissionKind.allCases) { kind in
-                        LaunchPermissionRow(
-                            kind: kind,
-                            granted: model.snapshot.isGranted(kind),
-                            onRequest: { model.request(kind) }
-                        )
+        VStack(spacing: 18) {
+            ForEach(LaunchPermissionKind.allCases) { kind in
+                LaunchPermissionRow(
+                    kind: kind,
+                    granted: model.snapshot.isGranted(kind),
+                    onOpen: {
+                        model.request(kind)
+                        if let url = kind.settingsURL { NSWorkspace.shared.open(url) }
                     }
-                    if !model.snapshot.screenRecordingGranted {
-                        Toggle("Don't ask about Screen Recording again", isOn: $model.screenRecordingDeclined)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
-                .padding(24)
+                )
             }
-
-            Divider()
-
-            HStack(spacing: 12) {
-                Button("Quit ZmniWM", action: onQuit)
-                Spacer()
-                Button("Check Again", action: model.refresh)
-                Button(model.primaryActionTitle, action: onStart)
-                    .buttonStyle(.borderedProminent)
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(!model.snapshot.requiredGranted)
-            }
-            .padding(20)
         }
-        .frame(minWidth: 640, minHeight: 500)
+        .padding(24)
+        .frame(width: 460)
         .background(.background)
         .onAppear(perform: model.refresh)
+        .onChange(of: model.snapshot.requiredGranted) { _, granted in
+            if granted { onFinish() }
+        }
+        .onChange(of: model.snapshot.allGranted) { _, granted in
+            if granted { onFinish() }
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            model.refresh()
+        }
+        .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
             model.refresh()
         }
     }
@@ -296,58 +259,34 @@ struct LaunchPermissionsView: View {
 private struct LaunchPermissionRow: View {
     let kind: LaunchPermissionKind
     let granted: Bool
-    let onRequest: () -> Void
+    let onOpen: () -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            Image(systemName: kind.systemImage)
+        HStack(spacing: 12) {
+            Image(systemName: granted ? "checkmark.circle.fill" : "circle")
                 .font(.title2)
-                .foregroundStyle(.tint)
+                .foregroundStyle(granted ? Color.green : Color.secondary)
                 .frame(width: 28)
+                .contentTransition(.symbolEffect(.replace))
                 .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 7) {
-                    Text(kind.title).font(.headline)
-                    Text(kind.isRequired ? String(localized: "Required") : String(localized: "Optional"))
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(kind.isRequired ? Color.orange : Color.secondary)
-                }
-                Text(kind.detail)
-                    .font(.caption)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(kind.title).font(.headline)
+                Text(kind.purpose)
+                    .font(.callout)
                     .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityValue(granted ? String(localized: "Allowed") : String(localized: "Not allowed"))
 
             Spacer(minLength: 12)
 
-            VStack(alignment: .trailing, spacing: 8) {
-                Label(
-                    granted ? String(localized: "Granted") : String(localized: "Not Granted"),
-                    systemImage: granted ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
-                )
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(granted ? Color.green : Color.orange)
-
-                if !granted {
-                    HStack(spacing: 6) {
-                        Button("Grant Access", action: onRequest)
-                            .accessibilityLabel("Grant \(kind.title) access")
-                        if let settingsURL = kind.settingsURL {
-                            Button("Open Settings") {
-                                NSWorkspace.shared.open(settingsURL)
-                            }
-                            .accessibilityLabel("Open \(kind.title) settings")
-                        }
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                }
+            if !granted {
+                Button("Open settings", action: onOpen)
+                    .accessibilityLabel("Open \(kind.title) settings")
+                    .transition(.opacity)
             }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
-        .accessibilityElement(children: .contain)
+        .animation(.smooth, value: granted)
     }
 }

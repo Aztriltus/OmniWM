@@ -73,20 +73,7 @@ final class LaunchPermissionsTests: XCTestCase {
         XCTAssertTrue(model.snapshot.inputMonitoringGranted)
     }
 
-    func testPrimaryActionDescribesOptionalDegradation() {
-        let state = State()
-        state.accessibilityGranted = true
-        state.inputMonitoringGranted = true
-        let model = LaunchPermissionsModel(environment: environment(state), runtimeState: runtimeState())
-
-        XCTAssertEqual(model.primaryActionTitle, "Continue Without Screen Recording")
-
-        state.screenRecordingGranted = true
-        model.refresh()
-        XCTAssertEqual(model.primaryActionTitle, "Start OmniWM")
-    }
-
-    func testConfirmStartPersistsDeclineOnlyOnceRequiredPermissionsAreGranted() {
+    func testStartNeedsTheRequiredPermissionsAndDeclinePersistsOnlyThen() {
         let state = State()
         state.accessibilityGranted = true
         let directory = temporaryDirectory()
@@ -94,16 +81,34 @@ final class LaunchPermissionsTests: XCTestCase {
             environment: environment(state),
             runtimeState: RuntimeStateStore(directory: directory, deferSaves: false)
         )
-        model.screenRecordingDeclined = true
 
-        XCTAssertFalse(model.confirmStart())
+        XCTAssertFalse(model.confirmStart(declineScreenRecording: true))
         XCTAssertFalse(RuntimeStateStore(directory: directory, deferSaves: false).screenRecordingPromptDeclined)
 
         state.inputMonitoringGranted = true
         XCTAssertTrue(model.confirmStart())
+        XCTAssertFalse(RuntimeStateStore(directory: directory, deferSaves: false).screenRecordingPromptDeclined)
+        XCTAssertTrue(model.needsPrompt)
+
+        XCTAssertTrue(model.confirmStart(declineScreenRecording: true))
         let reopened = RuntimeStateStore(directory: directory, deferSaves: false)
         XCTAssertTrue(reopened.screenRecordingPromptDeclined)
         XCTAssertFalse(LaunchPermissionsModel(environment: environment(state), runtimeState: reopened).needsPrompt)
+    }
+
+    func testGrantedScreenRecordingIsNeverMarkedDeclined() {
+        let state = State()
+        state.accessibilityGranted = true
+        state.inputMonitoringGranted = true
+        state.screenRecordingGranted = true
+        let directory = temporaryDirectory()
+        let model = LaunchPermissionsModel(
+            environment: environment(state),
+            runtimeState: RuntimeStateStore(directory: directory, deferSaves: false)
+        )
+
+        XCTAssertTrue(model.confirmStart(declineScreenRecording: true))
+        XCTAssertFalse(RuntimeStateStore(directory: directory, deferSaves: false).screenRecordingPromptDeclined)
     }
 
     private func temporaryDirectory() -> URL {

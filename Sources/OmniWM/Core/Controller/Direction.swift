@@ -6,15 +6,6 @@ import AppKit
 enum Direction: String, Codable {
     case left, right, up, down
 
-    var displayName: String {
-        switch self {
-        case .left: "Left"
-        case .right: "Right"
-        case .up: "Up"
-        case .down: "Down"
-        }
-    }
-
     func primaryStep(for orientation: Monitor.Orientation) -> Int? {
         switch orientation {
         case .horizontal:

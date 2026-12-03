@@ -71,6 +71,12 @@ struct DivisionIcon: View {
     }
 }
 
+/// The caption over the width toggles and the label of the opening-width control.
+enum ScreenOptionText {
+    static let columnWidths = String(localized: "Column widths")
+    static let newWindowWidth = String(localized: "New window width")
+}
+
 /// Halves, Thirds and Quarters as three toggle buttons. At least one stays on.
 struct DivisionToggles: View {
     let profile: ScreenProfile
@@ -98,6 +104,7 @@ struct DivisionToggles: View {
                     .padding(.vertical, 4)
                 }
                 .toggleStyle(.button)
+                .accessibilityLabel(option.title)
             }
         }
     }
@@ -110,7 +117,7 @@ struct OpeningWidthPicker: View {
 
     var body: some View {
         Picker(
-            String(localized: "New windows open at"),
+            ScreenOptionText.newWindowWidth,
             selection: Binding(
                 get: { profile.openingWidth },
                 set: { onChange(profile.opening(at: $0)) }

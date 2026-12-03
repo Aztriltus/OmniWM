@@ -13,14 +13,6 @@ struct SingleWindowFit: Equatable {
         var id: String {
             rawValue
         }
-
-        var displayName: String {
-            switch self {
-            case .fill: "Full Screen"
-            case .custom: "Custom (W:H)"
-            case .containerPrimarySpan: "Container Primary Span"
-            }
-        }
     }
 
     var mode: Mode
@@ -40,8 +32,6 @@ struct SingleWindowFit: Equatable {
     static let defaultWidth: Double = 1920
     static let defaultHeight: Double = 1080
     static let fullScreen = SingleWindowFit(mode: .fill)
-
-    static let niriModes: [Mode] = [.fill, .custom, .containerPrimarySpan]
 
     var hasValidCustomSize: Bool {
         width > 0 && height > 0 && width.isFinite && height.isFinite

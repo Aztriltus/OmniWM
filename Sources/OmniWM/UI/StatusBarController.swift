@@ -22,6 +22,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let model = StatusMenuModel()
     private var statusItem: NSStatusItem?
     private var pauseItem: NSMenuItem?
+    private var headerView: NSHostingView<StatusMenuHeader>?
 
     init(settings: SettingsStore, controller: WMController) {
         self.settings = settings
@@ -53,6 +54,11 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             OmniWMBrandMark.statusItemImage(pointSize: Self.statusIconPointSize)
         }
         button.appearsDisabled = controller?.isTilingPaused == true
+        button.setAccessibilityValue(
+            controller?.isTilingPaused == true
+                ? String(localized: "Paused")
+                : controller?.isSecureInputIndicated == true ? String(localized: "Shortcuts limited") : nil
+        )
     }
 
     private func makeMenu() -> NSMenu {
@@ -64,6 +70,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         let hostingView = NSHostingView(rootView: StatusMenuHeader(settings: settings, model: model))
         hostingView.frame.size = CGSize(width: Self.menuWidth, height: hostingView.fittingSize.height)
         header.view = hostingView
+        headerView = hostingView
         menu.addItem(header)
         menu.addItem(.separator())
 
@@ -95,6 +102,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     func menuNeedsUpdate(_: NSMenu) {
         model.screenKind = controller?.activeScreenKind ?? .laptop
+        if let headerView {
+            headerView.layoutSubtreeIfNeeded()
+            headerView.frame.size = CGSize(width: Self.menuWidth, height: headerView.fittingSize.height)
+        }
         pauseItem?.title = controller?.isTilingPaused == true
             ? String(localized: "Resume tiling")
             : String(localized: "Pause tiling")
@@ -117,18 +128,19 @@ private struct StatusMenuHeader: View {
     var body: some View {
         let profile = settings.profile(for: model.screenKind)
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            HStack(alignment: .firstTextBaseline) {
                 Text(verbatim: "ZmniWM")
                     .font(.headline)
                 Spacer()
                 Text(model.screenKind.screenTitle)
                     .foregroundStyle(.secondary)
             }
-            Text("Widths")
+            .accessibilityElement(children: .combine)
+            Text(ScreenOptionText.columnWidths)
                 .font(.caption)
                 .foregroundStyle(.secondary)
             DivisionToggles(profile: profile, onChange: settings.setProfile)
-            Text("New windows open at")
+            Text(ScreenOptionText.newWindowWidth)
                 .font(.caption)
                 .foregroundStyle(.secondary)
             OpeningWidthPicker(profile: profile, onChange: settings.setProfile)
@@ -136,5 +148,6 @@ private struct StatusMenuHeader: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .frame(width: StatusBarController.menuWidth, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }

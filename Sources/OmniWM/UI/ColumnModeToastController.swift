@@ -22,6 +22,13 @@ final class ColumnModeToastController {
             }
         }
 
+        var text: String {
+            switch self {
+            case let .columnMode(isTabbed): isTabbed ? String(localized: "Tabs on") : String(localized: "Tabs off")
+            case .overflowUndone: String(localized: "Not enough room")
+            }
+        }
+
         var followed: (columnId: NodeId, window: WindowToken?)? {
             switch self {
             case .columnMode: nil
@@ -82,6 +89,11 @@ final class ColumnModeToastController {
             panel.animator().alphaValue = 1
         }
         panel.orderFrontRegardless()
+        NSAccessibility.post(
+            element: NSApplication.shared,
+            notification: .announcementRequested,
+            userInfo: [.announcement: message.text]
+        )
 
         let shownGeneration = generation
         let sleep = sleep
@@ -187,18 +199,11 @@ final class ColumnModeToastController {
 struct ColumnModeToastView: View {
     let message: ColumnModeToastController.Message
 
-    private var text: LocalizedStringKey {
-        switch message {
-        case let .columnMode(isTabbed): isTabbed ? "Tabbed mode on" : "Tabbed mode off"
-        case .overflowUndone: "Not enough room for these windows, so the change was undone."
-        }
-    }
-
     var body: some View {
-        Text(text)
+        Text(verbatim: message.text)
             .font(.system(size: 13, weight: .semibold))
             .padding(.horizontal, 14)
-            .frame(height: 30)
+            .padding(.vertical, 7)
             .glassEffect(.regular, in: Capsule())
             .fixedSize()
     }

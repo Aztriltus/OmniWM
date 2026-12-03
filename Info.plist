@@ -29,6 +29,6 @@
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSScreenCaptureUsageDescription</key>
-	<string>ZmniWM uses screen capture for Overview thumbnails and window drag previews.</string>
+	<string>ZmniWM needs this to show your windows in Overview.</string>
 </dict>
 </plist>

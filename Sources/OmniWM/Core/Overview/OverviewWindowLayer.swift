@@ -26,7 +26,7 @@ final class OverviewWindowLayer {
     private var previewContentSize = CGSize.zero
     private var activeTransition: OverviewNativeTransition?
     private var emphasizedFullscreenCaption = ""
-    private static let fullScreenCaption = String(localized: "Full Screen")
+    private static let fullScreenCaption = String(localized: "Fullscreen")
 
     init() {
         root.backgroundColor = Colors.windowBackground
@@ -76,7 +76,7 @@ final class OverviewWindowLayer {
         let caption = window.isNativeFullscreen ? Self.fullScreenCaption : window.appName
         if appName.string as? String != caption { appName.string = caption }
         if window.isNativeFullscreen {
-            emphasizedFullscreenCaption = String(localized: "\(window.appName) · Full Screen")
+            emphasizedFullscreenCaption = String(localized: "\(window.appName) · Fullscreen")
         }
         if (icon.contents as AnyObject?) !== window.appIcon { icon.contents = window.appIcon }
         let fontSize = min(13, max(10, window.overviewFrame.height * 0.055))

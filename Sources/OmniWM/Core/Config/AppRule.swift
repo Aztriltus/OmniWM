@@ -11,14 +11,6 @@ enum WindowRuleLayoutAction: String, Codable, CaseIterable, Identifiable {
     var id: String {
         rawValue
     }
-
-    var displayName: String {
-        switch self {
-        case .auto: "Automatic"
-        case .tile: "Tile"
-        case .float: "Float"
-        }
-    }
 }
 
 struct AppRule: Codable, Identifiable, Equatable, Sendable {

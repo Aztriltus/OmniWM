@@ -9,15 +9,6 @@ enum MonitorAssignment: Equatable, Hashable {
     case tertiary
     case specificDisplay(OutputId)
 
-    var displayName: String {
-        switch self {
-        case .main: "Main"
-        case .secondary: "Secondary"
-        case .tertiary: "Tertiary"
-        case let .specificDisplay(output): output.name
-        }
-    }
-
     func toMonitorDescription() -> MonitorDescription {
         switch self {
         case .main: return .main

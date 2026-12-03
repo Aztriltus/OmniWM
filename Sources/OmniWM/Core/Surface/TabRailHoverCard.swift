@@ -98,7 +98,7 @@ final class TabRailHoverCardWindow: NSPanel {
         iconView.image = app?.icon ?? NSImage(named: NSImage.applicationIconName)
         titleLabel.stringValue = tab.title?.nilIfEmpty
             ?? tab.appName?.nilIfEmpty
-            ?? String(localized: "Untitled window")
+            ?? String(localized: "Untitled")
         let appName = tab.appName?.nilIfEmpty ?? app?.localizedName?.nilIfEmpty ?? String(localized: "Window")
         detailLabel.stringValue = String(localized: "\(appName) · Tab \(tab.visualIndex + 1) of \(tabCount)")
         setFrame(frame, display: false)

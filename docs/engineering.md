@@ -93,6 +93,31 @@ Settings: one window, one page, five rows (start at login, shortcut modifier, ha
 | Shortcuts | `Core/Input/ShortcutTable.swift` (the 13, used by registration and the settings list), `Core/Input/Hotkeys.swift`, `NiriLayoutEngine+ShortcutMoves.swift` |
 | Menu and settings window | `UI/StatusBarController.swift`, `UI/SettingsWindowController.swift`, `UI/ScreenOptionsViews.swift` |
 
+## What the app leans on in macOS
+
+Audited on 2026-12-03. Public APIs are used wherever one exists; the private ones below have no public equivalent for what they do.
+
+| Area | API | Why |
+| --- | --- | --- |
+| Moving and sizing other apps' windows | Accessibility (public), plus private `_AXUIElementGetWindow` | The only way to place another app's window; the private call maps an element to its window id |
+| Window and Space events, queries | SkyLight (`SLS*`) connection, notifications, window queries, Space queries | No public source of system-wide window created/destroyed and Space events |
+| Ordering the app's own overlay panels | SkyLight transactions; private `NSWMWindowCoordinator` with `NSWindow.order` as fallback | Flicker-free ordering of tab rails and edge pictures |
+| Focus without raising the app | `_SLPSSetFrontProcessWithOptions`, `SLPSPostEventRecordTo` | No public way to focus one window of an app |
+| Three-finger gestures | `MultitouchSupport.framework`, loaded at run time | Raw multi-finger touches are not public; pinch uses public `NSEvent` |
+| Overview pictures | ScreenCaptureKit (public) for stills and live streams; `SLSHWCaptureWindowList` for the wallpaper and edge pictures | |
+| Shortcuts | Carbon `RegisterEventHotKey` (public) | |
+| Start at login | `SMAppService` (public) | |
+
+Dead private code still present: the SkyLight window-surface functions and the layer-context and rim exports in `OmniWMLayerCorners` served the removed window borders and have no caller.
+
+Motion:
+
+- **The strip** (scroll, width changes, reorder, screen switch) is driven by one `CADisplayLink` per display. Each tick advances spring and deceleration animations in `Core/Animation` and writes window frames through Accessibility. Writes go to a per-app, latest-wins mailbox, so a slow app drops intermediate frames instead of queueing them. There is no fixed rate cap: the limit is each app's Accessibility round trip. This is inherent to tiling other apps' windows; there is no public or stable way to transform them on the render server. Edge-picture panels cover windows that are parked or at the screen edge.
+- **Overview** runs on Core Animation: `CASpringAnimation` and `CABasicAnimation` on layers, with a display link only while fingers are tracked. No window frames are written until a drop commits or Overview closes.
+- **Reduce Motion** is honoured through `MotionPolicy`.
+
+Custom-drawn where a native control would be possible: the Overview search field, tab control and close button (text and shape layers), the fullscreen placeholder button, and the tab rail. The menu, settings, permissions window and alerts are native.
+
 ## Strip-down: done
 
 Finished on 2026-12-03 in six commits (`0ee2a960` to `b73bd215`). Source went from about 334k to about 150k lines of Swift; there are no package dependencies. After the settings rebuild the targets are `OmniWM` (the app library), `OmniWMApp`, `OmniWMLayerCorners` and the tests; source is about 123k lines.

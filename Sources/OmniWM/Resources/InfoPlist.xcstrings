@@ -7,7 +7,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ZmniWM uses screen capture for Overview thumbnails and window drag previews."
+            "value" : "ZmniWM needs this to show your windows in Overview."
           }
         }
       }

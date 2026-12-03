@@ -76,10 +76,20 @@ final class OverviewView: NSView {
         selection: OverviewSelection? = nil,
         update: OverviewLayoutUpdate = .preserve
     ) {
+        let previouslySelected = self.selectedWindowHandle
         self.layout = layout
         camera.updateLayout(layout, state: state, animationsEnabled: animationsEnabled)
         self.searchQuery = searchQuery
         self.selection = selection ?? selectedWindowHandle.map(OverviewSelection.window)
+        if let handle = self.selectedWindowHandle, handle != previouslySelected, state.isOpen,
+           let item = layout.window(for: handle)
+        {
+            NSAccessibility.post(
+                element: self,
+                notification: .announcementRequested,
+                userInfo: [.announcement: item.title == item.appName ? item.title : "\(item.title), \(item.appName)"]
+            )
+        }
         if let tabPicker,
            !state.isOpen || state.isAnimating || layout.window(for: tabPicker.handle)?.isDisplayed != true
         {
@@ -154,6 +164,22 @@ final class OverviewView: NSView {
 
     override var wantsUpdateLayer: Bool {
         true
+    }
+
+    override func isAccessibilityElement() -> Bool {
+        true
+    }
+
+    override func accessibilityRole() -> NSAccessibility.Role? {
+        .group
+    }
+
+    override func accessibilityLabel() -> String? {
+        String(localized: "Overview")
+    }
+
+    override func accessibilityValue() -> Any? {
+        searchQuery.isEmpty ? nil : searchQuery
     }
 
     override func viewDidChangeBackingProperties() {

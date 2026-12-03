@@ -101,12 +101,15 @@ extension WMController {
         Task { @MainActor in
             let alert = NSAlert()
             alert.alertStyle = .warning
-            alert.messageText = String(localized: "Enable “Displays have separate Spaces”")
-            alert.informativeText = String(localized:
-                "ZmniWM requires the macOS setting “Displays have separate Spaces.” Turn it on in System Settings > Desktop & Dock > Mission Control, then log out and back in. Window management stays paused until it is enabled."
-            )
-            alert.addButton(withTitle: String(localized: "OK"))
-            _ = alert.runModal()
+            alert.messageText = String(localized: "Turn on “Displays have separate Spaces”")
+            alert.informativeText = String(localized: "It’s under Mission Control in Desktop & Dock. Then log out and back in.")
+            alert.addButton(withTitle: String(localized: "Open Desktop & Dock"))
+            alert.addButton(withTitle: String(localized: "Not now"))
+            if alert.runModal() == .alertFirstButtonReturn,
+               let url = URL(string: "x-apple.systempreferences:com.apple.Desktop-Settings.extension")
+            {
+                NSWorkspace.shared.open(url)
+            }
         }
     }
 }

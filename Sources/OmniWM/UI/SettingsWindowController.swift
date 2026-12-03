@@ -2,10 +2,11 @@
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
 import AppKit
+import ServiceManagement
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// One window, one page: start at login, the shortcut modifier with the shortcut list, the three
+/// One window, one page: start at login, the modifier keys with the shortcut list, the three
 /// kinds of screen, and the apps that float. Every change applies as it is made.
 @MainActor
 final class SettingsWindowController {
@@ -15,7 +16,7 @@ final class SettingsWindowController {
 
     func show(settings: SettingsStore, controller: WMController) {
         presenter.present(
-            title: String(localized: "ZmniWM Settings"),
+            title: String(localized: "ZmniWM settings"),
             styleMask: [.titled, .closable, .miniaturizable],
             contentSize: NSSize(width: 520, height: 680),
             minSize: NSSize(width: 520, height: 480),
@@ -42,12 +43,26 @@ struct SettingsView: View {
                     String(localized: "Start at login"),
                     isOn: Binding(get: { loginItems.isEnabled }, set: { loginItems.setEnabled($0) })
                 )
+                if loginItems.requiresApproval || loginItems.lastErrorDescription != nil {
+                    LabeledContent(
+                        loginItems.requiresApproval
+                            ? String(localized: "Needs approval")
+                            : String(localized: "Couldn’t change this")
+                    ) {
+                        Button(String(localized: "Open Login Items")) {
+                            SMAppService.openSystemSettingsLoginItems()
+                        }
+                    }
+                    .foregroundStyle(.secondary)
+                }
             }
-            Section(String(localized: "Shortcut modifier")) {
-                ModifierRecorder(modifier: Binding(
-                    get: { settings.shortcutModifier },
-                    set: { settings.shortcutModifier = $0 }
-                ))
+            Section(String(localized: "Shortcuts")) {
+                LabeledContent(String(localized: "Modifier keys")) {
+                    ModifierRecorder(modifier: Binding(
+                        get: { settings.shortcutModifier },
+                        set: { settings.shortcutModifier = $0 }
+                    ))
+                }
                 ShortcutList(modifier: settings.shortcutModifier)
             }
             Section(String(localized: "Screens")) {
@@ -80,13 +95,13 @@ private struct ScreenRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
                 Text(kind.title)
+                Spacer()
                 if isInUse {
-                    Circle()
-                        .fill(Color.accentColor)
-                        .frame(width: 6, height: 6)
-                        .accessibilityLabel(String(localized: "In use"))
+                    Text("In use")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
             DivisionToggles(profile: profile, onChange: onChange)
@@ -117,6 +132,7 @@ private struct ShortcutList: View {
                     Text(verbatim: shortcut.display(with: modifier))
                         .monospaced()
                         .foregroundStyle(.secondary)
+                        .accessibilityLabel(shortcut.spokenDisplay(with: modifier))
                     Text(shortcut.label)
                 }
             }
@@ -134,23 +150,25 @@ private struct ModifierRecorder: View {
     @State private var monitor: Any?
 
     var body: some View {
-        HStack {
-            Button(action: toggleRecording) {
+        Button(action: toggleRecording) {
+            if isRecording, held.isEmpty {
+                Text("Press keys")
+                    .frame(minWidth: 80)
+            } else {
                 Text(verbatim: label)
                     .monospaced()
                     .frame(minWidth: 80)
             }
-            .buttonStyle(.bordered)
-            .tint(isRecording ? .accentColor : nil)
-            Spacer()
         }
+        .buttonStyle(.bordered)
+        .tint(isRecording ? .accentColor : nil)
+        .accessibilityLabel(String(localized: "Modifier keys"))
+        .accessibilityValue(isRecording ? "" : modifier.spokenKeys)
         .onDisappear(perform: stopRecording)
     }
 
     private var label: String {
-        guard isRecording else { return modifier.symbols }
-        let symbols = Self.symbols(for: held)
-        return symbols.isEmpty ? "…" : symbols
+        isRecording ? Self.symbols(for: held) : modifier.symbols
     }
 
     private static func symbols(for flags: NSEvent.ModifierFlags) -> String {
@@ -243,6 +261,7 @@ private struct FloatingAppsList: View {
         panel.directoryURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
         panel.allowedContentTypes = [.application]
         panel.allowsMultipleSelection = true
+        panel.prompt = String(localized: "Add")
         panel.canChooseDirectories = false
         guard panel.runModal() == .OK else { return }
         let added = panel.urls.compactMap { Bundle(url: $0)?.bundleIdentifier }
@@ -267,6 +286,47 @@ private struct AppRow: View {
                 .resizable()
                 .frame(width: 20, height: 20)
             Text(verbatim: url.map { FileManager.default.displayName(atPath: $0.path) } ?? bundleId)
+        }
+    }
+}
+
+private extension ShortcutModifier {
+    /// "Control, Command", for VoiceOver.
+    var spokenKeys: String {
+        keys.map(\.spokenName).joined(separator: ", ")
+    }
+}
+
+private extension ShortcutModifier.Key {
+    var spokenName: String {
+        switch self {
+        case .control: "Control"
+        case .option: "Option"
+        case .shift: "Shift"
+        case .command: "Command"
+        }
+    }
+}
+
+private extension Shortcut {
+    /// The combination in words, for VoiceOver: "Control, Shift, Command, Left arrow".
+    func spokenDisplay(with modifier: ShortcutModifier) -> String {
+        let keys = ShortcutModifier.Key.allCases
+            .filter { modifier.contains($0) || ($0 == .shift && addsShift) }
+            .map(\.spokenName)
+        return (keys + [spokenKey]).joined(separator: ", ")
+    }
+
+    private var spokenKey: String {
+        switch keyLabel {
+        case "←": "Left arrow"
+        case "→": "Right arrow"
+        case "↑": "Up arrow"
+        case "↓": "Down arrow"
+        case "↩": "Return"
+        case "=": "Equals"
+        case "-": "Minus"
+        default: keyLabel
         }
     }
 }

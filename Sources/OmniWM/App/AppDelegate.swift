@@ -137,23 +137,14 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.alertStyle = .warning
         switch reason {
         case let .conflicts(conflicts):
-            alert.messageText = String(localized: "Conflicting Window Managers Detected")
+            alert.messageText = String(localized: "Another window manager is running")
             let conflictList = conflicts.map { "• \($0.displayName)" }.joined(separator: "\n")
-            alert.informativeText = String(localized:
-                "ZmniWM has not started. Quit these window managers or stop their background services. ZmniWM continues automatically once they are gone, or click Check Again:\n\n\(conflictList)"
-            )
-        case let .unidentifiedProcess(pid):
-            alert.messageText = String(localized: "Couldn’t Identify a Running Process")
-            alert.informativeText = String(localized:
-                "ZmniWM has not started because it could not identify process \(pid) (see `ps -p \(pid)`). It retries every second; click Check Again to retry now, or quit ZmniWM."
-            )
-        case .scanUnavailable:
-            alert.messageText = String(localized: "Couldn’t Check Running Processes")
-            alert.informativeText = String(localized:
-                "ZmniWM has not started because it could not safely inspect every running process. It retries every second; click Check Again to retry now, or quit ZmniWM."
-            )
+            alert.informativeText = String(localized: "ZmniWM starts when it quits:\n\n\(conflictList)")
+        case .unidentifiedProcess,
+             .scanUnavailable:
+            alert.messageText = String(localized: "Couldn’t check for other window managers")
         }
-        alert.addButton(withTitle: String(localized: "Check Again"))
+        alert.addButton(withTitle: String(localized: "Check again"))
         alert.addButton(withTitle: String(localized: "Quit ZmniWM"))
         alert.buttons.last?.keyEquivalent = "\u{1b}"
         NSApplication.shared.activate(ignoringOtherApps: true)

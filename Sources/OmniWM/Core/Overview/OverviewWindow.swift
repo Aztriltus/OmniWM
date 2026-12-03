@@ -62,6 +62,7 @@ final class OverviewWindow: NSPanel {
     }
 
     private func configurePanel() {
+        title = String(localized: "Overview")
         isFloatingPanel = true
         isOpaque = false
         backgroundColor = .clear

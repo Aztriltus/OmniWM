@@ -21,6 +21,9 @@ struct OmniWMApp: App {
             EmptyView()
         }
         .commands {
+            CommandGroup(replacing: .appInfo) {}
+            CommandGroup(replacing: .newItem) {}
+            CommandGroup(replacing: .help) {}
             CommandGroup(replacing: .appSettings) {
                 Button(String(localized: "Settings…")) { bootstrap.showSettings() }
                     .keyboardShortcut(",", modifiers: .command)

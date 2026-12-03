@@ -12,14 +12,6 @@ enum CenterFocusedColumn: String, CaseIterable, Codable, Identifiable {
     var id: String {
         rawValue
     }
-
-    var displayName: String {
-        switch self {
-        case .never: "Never"
-        case .always: "Always"
-        case .onOverflow: "On Overflow"
-        }
-    }
 }
 
 struct WorkingAreaContext {

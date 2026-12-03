@@ -35,6 +35,7 @@ class NiriEdgePictureWindow: NSPanel, NiriEdgePictureSurface {
         root.layer?.masksToBounds = true
         root.layer?.addSublayer(pictureLayer)
         button.title = ""
+        button.setAccessibilityLabel(String(localized: "Show window"))
         button.isBordered = false
         button.isTransparent = true
         button.setButtonType(.momentaryChange)
