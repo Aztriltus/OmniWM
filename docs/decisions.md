@@ -24,7 +24,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 | 2026-12-03 | **Opinionate instead of customising.** | Owner: "We should strip and opinionate rather than making it customisable". | Offering a setting wherever upstream had one. |
 | 2026-12-03 | **Design bar for everything built:** progressive disclosure, few words, ease of use first, smooth animation, and the lowest-level macOS primitives that are stable. | Owner's goal for the build: "progressive disclosure, no slop, less words prioritise ease of use, performant, smooth animations and low-level primitives as close to macOS as possible for stability". | Feature-rich screens; explanatory copy; private or fragile system calls where a stable one exists. |
 | 2026-12-03 | **The drop-down terminal and its embedded Ghostty build are removed first, ahead of the planned order.** | The app cannot be built without that binary, which needs nix, and nix is not installed. The feature was already decided out. | Installing nix to build a feature that is being deleted. |
-| 2026-12-03 | **Build the new behaviour before deleting anything.** *(default)* | The new behaviour is small and useful at once; deletion is the risky part and is easier to check against a working app. | Stripping first, then building on the smaller codebase. |
+| 2026-12-03 | **Superseded 2026-12-03: deletion went first.** Each later build and subagent is cheaper on the smaller codebase, and the test target could not compile until the shell tests were gone. Build the new behaviour before deleting anything. *(default)* | The new behaviour is small and useful at once; deletion is the risky part and is easier to check against a working app. | Stripping first, then building on the smaller codebase. |
 
 </details>
 
@@ -167,12 +167,15 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 **Replaced:** none
 
 <details>
-<summary>3 decisions</summary>
+<summary>6 decisions</summary>
 
 | Date | Decision | Why | Turned down |
 | --- | --- | --- | --- |
 | 2026-12-03 | **The fork is named ZmniWM.** | Owner's choice. | None discussed. |
 | 2026-12-03 | **Only the app's name, bundle id and storage folders change; internal module and type names stay OmniWM.** *(default)* | Renaming the module would touch about 2,000 files for nothing the user can see. Settings live in their own folder so the installed upstream app is untouched, and the two refuse to run together. | Renaming every target and type. |
+| 2026-12-03 | **Never run the whole test suite on the owner's Mac; build, then run quiet pure-logic suites by name.** | Owner: "are the test useful? It takes quite long and is very distracting on my computer". The suite took over 30 minutes and opened windows on screen. | A full run after every stage. |
+| 2026-12-03 | **Builds run at lowest priority on 4 cores, one at a time.** | The owner killed Xcode because compiling on all cores lagged the machine. | Unthrottled builds. |
+| 2026-12-03 | **Build on Xcode's released Swift, not upstream's nightly snapshot.** *(default)* | The snapshot is not installed; a released compiler fits the stability goal. Cost six small source tweaks. | Installing the snapshot toolchain. |
 | 2026-12-03 | **Remove the updater first and give the fork its own name and bundle id.** *(default)* | The updater installs upstream releases, which would overwrite the fork. A separate identity lets it sit beside the installed OmniWM. | Leaving the update check on. |
 
 </details>
@@ -189,5 +192,4 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 - **Rows.** Fixed at 2 on Large only. Should rows be a setting too?
 - **Two active screens.** Is tiling only the main one acceptable?
 - **Settings file.** Plain file, or keep the hand-editable scripted file?
-- **Order of work.** New behaviour first, then deletion?
 - **Hiding menu-bar icons and window borders.** Both are planned for removal; borders are already off in the owner's settings. Confirm.

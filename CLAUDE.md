@@ -26,26 +26,4 @@ A personal hard fork of OmniWM, a macOS tiling window manager, being cut down to
 - Widths are stored as shares of the screen, never pixels.
 - No workspaces in anything the user can see or reach. The single internal workspace is an implementation detail.
 
-Build:
-
-```bash
-make build
-```
-
-Test (full suite, serial):
-
-```bash
-swift test
-```
-
-Lint and format check:
-
-```bash
-make verify
-```
-
-Install and launch the dev copy:
-
-```bash
-make dev-install
-```
+- Throttle every build and never run the whole test suite; see "Build, test, release" in `docs/engineering.md`. Ask the owner before launching the app.

@@ -148,7 +148,7 @@ Removed on purpose. See the decision log before bringing any of these back.
 
 Workspaces of any kind · keyboard shortcuts for moving focus · more than one tiled screen at a time · the tree-splitting (BSP) layout · the desktop bar, island and widgets · command palette and app launcher · drop-down terminal · window switcher · clipboard history · hiding menu-bar icons · app colour theming · keep awake · scratchpads and window marks · keyboard modes · media keys · window borders · scripting, the command-line tool and outside control · automatic updates · settings for anything the product decides itself.
 
-Status: **Planned**. All of these still ship today.
+Status: **Built**. All removed on 2026-12-03.
 
 ## Privacy and data
 

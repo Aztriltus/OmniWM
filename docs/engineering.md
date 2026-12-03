@@ -98,59 +98,52 @@ Settings: one window, one page, five rows (start at login, shortcut modifier, ha
 - Settings file: `~/.config/omniwm/settings.luau`, a typed Luau table, hot-reloaded. An older `settings.toml` is converted once at launch and then ignored.
 - Runtime state: `~/.local/state/omniwm/runtime-state.json`.
 
-## Strip-down order
+## Strip-down: done
 
-Each stage ends with a building app and a green test run. Tests for a deleted feature are deleted with it.
+Finished on 2026-12-03 in six commits (`0ee2a960` to `b73bd215`). Source went from about 334k to about 150k lines of Swift; there are no package dependencies. What remains: `OmniWM` (the app library), `OmniWMApp`, `OmniWMLuau` and `OmniWMScriptHost` (only the settings file reader needs them now), `OmniWMLayerCorners`, and the model targets `OmniWMIPC` and `OmniWMAutomation`.
 
-1. **Fork hygiene.** New name and bundle id. Remove the updater (`App/UpdateCoordinator`, `GitHubReleaseService`, `AppSelfUpdater`). Baseline `swift test`.
-2. **New behaviour on the existing code.** Share-based drag resize with snapping; per-screen presets; screen profiles; automatic rows; per-screen arrangement memory; the desktop tile; the Overview trial and rebuild.
-3. **Standalone extras** (clean deletes): `QuakeTerminal/` with the GhosttyKit binary target and its linker flags; `Core/WindowSwitcher`; `Core/AppTheming`; `Core/Clipboard`; `Core/Sleep`; `IPC/` and the `OmniWMCtl` target; the `ScriptARC*.swift` audit files; Sponsors, Welcome, LaunchOverlay; repo-root `styles/` and `website/`.
-4. **Shell bundle** (remove together): `Core/Shell`, `ShellDefault/`, `ShellApps/`, targets `OmniWMShellCore`, `OmniWMMaterialColor`, `OmniWMWiFiSPI`, `OmniWMAudioTap`, `OmniWMNowPlaying`, `OmniWMMetadata`, `ShellRender.cpp`, `UI/Shell*`. This takes `UI/CommandPalette`, `Core/Launcher`, `OmniWMLauncherSPI`, `UI/HiddenBar`, `UI/MenuAnywhere` and `Core/Menu` with it. `UI/WorkspaceBar` hosts the shell runtime and goes here too.
-5. **Workspace and multi-screen surfaces** (including Overview's workspace sections and "new workspace" drop target). `Input/WorkspaceAction.swift`, `ActionCatalog+Workspace.swift`, `ActionCatalog+Monitor.swift`, `Controller/WorkspaceSwipePresentation*`, `UI/WorkspacesSettingsTab.swift`, monitor setup UI, mouse warp, cross-display drags. Default settings become one workspace on the main display. `WorkspaceDescriptor` stays.
-6. **Other entangled features.** Scratchpads (108 files reference them), window marks, keyboard modes and hyper key, media keys, `Core/Border`, config scripting (`Core/Config/ConfigScript*`), vertical strips, edge pictures.
-7. **Dwindle layout.** `Core/Layout/Dwindle`, `Controller/DwindleLayout*`, and the Dwindle cases in Reconcile, WorldStore, Config and Overview. 122 files outside its folder reference it.
-8. **New settings page and shortcut list.** Then move settings to a plain file and remove `OmniWMLuau` and `OmniWMScriptHost` if the owner agrees.
+Left behind on purpose, to remove when convenient:
 
-Things that stay although they look optional: `Core/Diagnostics` logging hooks (woven through 41 files; only the capture UI goes), `Core/Rules` (decides tile or float when a window appears), `Core/Multitouch` (trackpad scrolling), `Core/Spaces` and `Core/SkyLight` (native fullscreen and window ordering), `Core/LockScreen`, and the model targets `OmniWMAutomation` and `OmniWMIPC` until their imports are untangled.
+- `OmniWMIPC` / `OmniWMAutomation` still declare commands for removed features; core code imports their types widely.
+- Multi-workspace plumbing that is unreachable but woven in: `MonitorTopologyRestorePlanner`, `MonitorRestoreAssignments`, the disconnected-workspace cache, catalog removal and garbage collection in `WorkspaceManager`.
+- Steam updater window handling.
+- Strings for removed features in the `.xcstrings` catalogs, and about 216 in-app strings that still say "OmniWM".
+- Vertical strip orientation.
 
-`Core/Controller/WMController.swift` owns a lazy instance of nearly every feature controller, so every removal touches it.
+Known behaviour from the strip: with two active displays every window is tiled onto the main one. The settings window is a plain window and does not tile.
+
+Still to build: the settings page and shortcut list (then a plain settings file, which lets `OmniWMLuau` and `OmniWMScriptHost` go).
 
 ## Build, test, release
 
-Full build:
+Toolchain: Xcode's released Swift (6.4 at the time of the fork), not a snapshot. Warnings are errors.
+
+Builds are throttled so the owner's Mac stays usable. Never run two at once.
 
 ```bash
-make build
+nice -n 19 swift build --arch arm64 -j 4
 ```
-
-Install and launch the dev copy (`~/Applications/OmniWM Dev.app`):
 
 ```bash
-make dev-install
+nice -n 19 swift build --build-tests --arch arm64 -j 4
 ```
 
-Full test suite, serial (required for runtime changes):
+Tests: never run the whole suite (over 30 minutes, and some suites open windows on screen). Run pure-logic suites by name:
 
 ```bash
-swift test
+nice -n 19 swift test --arch arm64 -j 4 --filter NiriLayoutHistoryTests
 ```
 
-Sharded suite, for concurrency changes:
+Install and launch the dev copy as `~/Applications/ZmniWM Dev.app`. Sign with the owner's Apple Development certificate so macOS keeps the Accessibility grant across rebuilds. Quit the upstream OmniWM first; the two refuse to run together. Ask the owner before launching.
 
 ```bash
-make test-shards
+OMNIWM_SIGNING_IDENTITY="Apple Development: Zachery Ng (873NX9656J)" nice -n 19 ./Scripts/omniwm-dev.sh install
 ```
 
-Format check, lint, localization and build:
-
-```bash
-make verify
-```
-
-`make setup` builds GhosttyKit through nix and is needed until stage 3 removes the terminal. There is no `make test` target.
+Dev settings live in `~/.config/zmniwm-dev`, release settings in `~/.config/zmniwm`. `swiftformat` and `swiftlint` are not installed, so `make verify` does not run here.
 
 ## Code-level issues
 
-- `docs/ARCHITECTURE.md`, `docs/CONTRIBUTING.md` and `docs/IPC-CLI.md` are upstream redirect stubs pointing at the website.
-- `README.md` describes upstream OmniWM (845 of its 970 lines are sponsor avatars) and none of this fork.
-- The installed app on the owner's Mac reads `settings.toml` (schema 5), so it predates the switch to `settings.luau`. The first launch of a build from this repo converts that file once.
+- `README.md` and `CONTRIBUTING.md` still describe upstream OmniWM.
+- `docs/architecture-upstream.md` is upstream's architecture guide, kept as reference. It describes removed subsystems too.
+- Test coverage was cut hard during the strip: whole test files were deleted when they stopped compiling, including some for kept features (trackpad gestures, app rules, gaps, floating placement, focus admission). Nothing replaces them yet.
