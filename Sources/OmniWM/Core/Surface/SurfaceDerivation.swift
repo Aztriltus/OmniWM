@@ -13,18 +13,14 @@ enum SurfaceDerivation {
     @MainActor
     static func derive(world: WorldView) -> DesiredSurfaceScene {
         guard world.hasStartedServices else { return .empty }
-        let niriColumnsForIPC = world.publishesNiriColumnsToIPC
-        let niriColumnsAreFlexOnly = !niriColumnsForIPC && world.observesScriptLayout
+        let niriColumnsAreFlexOnly = world.observesScriptLayout
         return DesiredSurfaceScene(
             border: deriveBorder(world: world),
             tabRails: world.tabRailInfos(),
             tabRailStyle: world.tabRailStyle,
             placeholders: world.nativeFullscreenPlaceholders(),
-            bars: world.barSurfaces(),
-            islands: world.islandSurfaces(),
             parkingEdgeMasks: world.parkingEdgeMasks(),
-            niriColumns: niriColumnsForIPC || niriColumnsAreFlexOnly
-                ? world.niriColumnSummaries(usesLiveBackingScale: niriColumnsForIPC) : [:],
+            niriColumns: niriColumnsAreFlexOnly ? world.niriColumnSummaries() : [:],
             niriColumnsAreFlexOnly: niriColumnsAreFlexOnly
         )
     }

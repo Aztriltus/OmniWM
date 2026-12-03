@@ -27,7 +27,6 @@ struct ConfigScriptDispatch: Sendable {
         case mark(WindowMarkAction)
         case workspace(ConfigScriptWorkspaceRequest)
         case ruleApply(ConfigScriptRuleApplyTarget)
-        case shell(ShellRuntimeRequest)
         indirect case dwindleReplace(ConfigScriptDwindleReplace)
         case launchCapture(ConfigScriptLaunchCapture)
     }
@@ -38,11 +37,6 @@ struct ConfigScriptDispatch: Sendable {
 
     var displayName: String {
         switch operation {
-        case .native(.shellToggle),
-             .shell(.toggle): "shell toggle"
-        case .shell(.set): "shell set"
-        case .shell(.unset): "shell unset"
-        case .shell(.trigger): "shell trigger"
         case let .native(command): command.displayName
         case let .window(window): "window " + window.name.rawValue
         case .batch: "batch"
@@ -60,13 +54,7 @@ struct ConfigScriptDispatch: Sendable {
             return "Key mode: keys can't be captured now. A key mode needs Input Monitoring and doesn't start "
                 + "while shortcuts are paused or Secure Input is on."
         }
-        switch operation {
-        case .shell,
-             .native(.shellToggle):
-            return "\(displayName): \(shellRefusalReason(outcome))."
-        default:
-            return "\(displayName): \(outcome)."
-        }
+        return "\(displayName): \(outcome)."
     }
 }
 

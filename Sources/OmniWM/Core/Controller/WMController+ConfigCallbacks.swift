@@ -70,7 +70,7 @@ extension WMController {
     ) async throws -> ExternalCommandResult {
         guard target.sessionID == scriptSession.identity else { return .staleWindowId }
         if let automationRefusal { return automationRefusal }
-        try await LauncherProcess.start(arguments)
+        try await ConfigScriptProcess.start(arguments)
         return .executed
     }
 
@@ -116,8 +116,6 @@ extension WMController {
              .ruleApply,
              .launchCapture:
             return .invalidArguments
-        case let .shell(request):
-            return performConfigScriptShell(request, target: target)
         case let .gather(gather):
             return performConfigScriptGather(gather, target: target)
         case let .dwindleReplace(replace):
@@ -212,8 +210,7 @@ extension HotkeyCommand {
              .fullscreen(.managed): .layoutSelection
         case .focus,
              .focusNavigation,
-             .toggleFloatingFocus,
-             .openMenuAnywhere: .relative
+             .toggleFloatingFocus: .relative
         case .windowState,
              .fullscreen(.native),
              .windowMark,

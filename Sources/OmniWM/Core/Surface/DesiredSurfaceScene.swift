@@ -28,24 +28,6 @@ struct DesiredBorderSurface: Equatable {
     }
 }
 
-struct DesiredBarSurface: Equatable {
-    var monitor: Monitor
-    var visible: Bool
-    var snapshot: WorkspaceBarSnapshot
-    var retainWhileHidden = false
-
-    var isRetained: Bool {
-        visible || retainWhileHidden
-    }
-}
-
-struct DesiredIslandSurface: Equatable {
-    var monitor: Monitor
-    var fullscreen: Bool
-    var navigation: IslandNavigationSnapshot?
-    var reservedInsets = Struts.zero
-}
-
 struct ParkingEdgeMaskKey: Hashable {
     enum Side: String, Hashable {
         case left
@@ -94,8 +76,6 @@ struct DesiredSurfaceScene: Equatable {
     var tabRails: [TabRailInfo] = []
     var tabRailStyle: TabRailStyle = .compact
     var placeholders: [NativeFullscreenPlaceholderUpdate] = []
-    var bars: [DesiredBarSurface] = []
-    var islands: [DesiredIslandSurface] = []
     var parkingEdgeMasks: [DesiredParkingEdgeMask] = []
     var niriColumns: [WorkspaceDescriptor.ID: NiriColumnSummary] = [:]
     var niriColumnsAreFlexOnly = false

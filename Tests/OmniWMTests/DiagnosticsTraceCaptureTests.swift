@@ -19,7 +19,6 @@ final class DiagnosticsTraceCaptureTests: XCTestCase {
         }
         XCTAssertTrue(controller.isTraceCaptureActive)
         XCTAssertNotNil(controller.traceCaptureStatus.startedAt)
-        ShellNotificationTrace.record("test.capture.notification")
 
         guard case .noChange = await controller.toggleTraceCapture(desiredState: .active) else {
             return XCTFail("expected no change when already active")

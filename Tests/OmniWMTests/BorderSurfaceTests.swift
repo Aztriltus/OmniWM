@@ -267,7 +267,6 @@ final class BorderSurfaceTests: XCTestCase {
         monitorSize: CGSize = CGSize(width: 1600, height: 1000)
     ) throws -> (controller: WMController, entry: WindowState) {
         let controller = WindowAdmissionTestSupport.controller(prefix: "BorderMotionQueryTests")
-        controller.settings.workspaceBar.enabled = false
         controller.settings.borders.enabled = true
         let monitor = Monitor(
             id: .init(displayId: 814_101), displayId: 814_101,

@@ -119,8 +119,7 @@ enum SettingsTOMLImport {
             (
                 "niri",
                 ["macOSFusion", "macOSFusionModifier", "naturalWindowDrag", "naturalWindowDragModifier", "edgePeek"]
-            ),
-            ("commandPalette", ["modifier"])
+            )
         ]
         for (section, keys) in retiredFields {
             guard case var .table(fields) = settings[section] else { continue }
@@ -128,6 +127,20 @@ enum SettingsTOMLImport {
                 noteRetired(key, in: section, report: &report)
             }
             settings[section] = .table(fields)
+        }
+        for section in ["workspaceBar", "island", "hiddenBar", "launcher", "commandPalette", "shellPermissions"]
+            where settings.removeValue(forKey: section) != nil
+        {
+            report.retired.append("\(section) was retired and was left in the original file.")
+        }
+        if settings.removeValue(forKey: "monitorBarOverrides") != nil {
+            report.retired.append("monitorBarOverrides was retired and was left in the original file.")
+        }
+        if case var .table(general) = settings["general"],
+           general.removeValue(forKey: "pausePalettePasteDuringSecureInput") != nil
+        {
+            noteRetired("pausePalettePasteDuringSecureInput", in: "general", report: &report)
+            settings["general"] = .table(general)
         }
         if case var .array(overrides) = settings["monitorNiriOverrides"] {
             for index in overrides.indices {

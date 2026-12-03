@@ -26,14 +26,12 @@ extension IPCAutomationManifest {
         command: IPCCommandName
     ) -> IPCCommandArgumentDescriptor {
         switch kind {
-        case .appID: .appID
         case .direction: .direction
         case .columnIndex: .columnIndex
         case .windowIndex: .windowIndex
         case .scratchpadIndex: .scratchpadIndex
         case .visibleContainerCount: .visibleContainerCount
         case .layout: .layout
-        case .paletteMode: .paletteMode
         case .resizeAxis: .resizeAxis
         case .resizeOperation: .resizeOperation
         case .sizeChange: .sizeChange
@@ -118,8 +116,6 @@ extension IPCAutomationManifest {
         .dwindle(.resizeDirection): "Move the focused Dwindle window's right or bottom border toward a direction, or its opposite border when it has none.",
         .dwindle(.preselect): "Set the Dwindle preselection direction.",
         .dwindle(.preselectClear): "Clear the Dwindle preselection.",
-        .openCommandPalette: "Toggle the command palette.",
-        .openCommandPaletteMode: "Open the command palette in a mode; switch to it if open, close it if already there.",
         .raiseAllFloatingWindows: "Raise all visible floating windows.",
         .toggleFloatingFocus: "Toggle focus between the floating and tiled windows of the active workspace.",
         .rescueOffscreenWindows: "Clamp tracked floating windows back onto their visible monitors.",
@@ -127,27 +123,15 @@ extension IPCAutomationManifest {
         .windowState(.close): "Close the focused managed window through its close button.",
         .scratchpad(.assign): "Assign the focused managed window to a scratchpad, or remove it when already there.",
         .scratchpad(.toggle): "Show or hide a scratchpad's windows.",
-        .openMenuAnywhere: "Open the menu surface anywhere.",
         .openSettings: "Open OmniWM Settings, or bring it forward if it's open.",
-        .presentation(.workspaceBar): "Toggle runtime workspace bar visibility.",
-        .presentation(.hiddenBar): "Toggle the hidden-bar items panel.",
         .workspaceLayout(.toggle): "Toggle the current workspace between Niri and Dwindle.",
         .workspaceLayout(.set): "Set the current workspace layout explicitly.",
         .fullscreen(.managed): "Toggle OmniWM-managed fullscreen.",
         .fullscreen(.native): "Toggle native macOS fullscreen.",
         .presentation(.overview): "Toggle the overview surface.",
-        .presentation(.systemStats): "Toggle the system stats popup when a workspace-bar System Stats button is available.",
-        .media(.volumeUp): "Raise the output volume by one step.",
-        .media(.volumeDown): "Lower the output volume by one step.",
-        .media(.volumeMute): "Mute or unmute the output.",
-        .media(.playPause): "Play or pause what is playing.",
-        .media(.next): "Skip to the next track.",
-        .media(.previous): "Go back to the previous track.",
         .keyboardMode(.togglePause): "Pause or resume OmniWM shortcuts so their keys reach the focused app.",
         .keyboardMode(.beginPrefix): "Arm the prefix: the next mode key runs its OmniWM command.",
         .keyboardMode(.toggleWindowMode): "Enter or leave Window mode, where mode keys run OmniWM commands until Escape.",
-        .keyboardMode(.exit): "Leave Pause, Prefix, or Window mode.",
-        .shellAppOpen: "Open or focus a hosted OmniShell app window.",
-        .shellAppNewWindow: "Create a new hosted OmniShell app window."
+        .keyboardMode(.exit): "Leave Pause, Prefix, or Window mode."
     ]
 }

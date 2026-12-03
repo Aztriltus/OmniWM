@@ -111,7 +111,7 @@ extension WMController {
             return false
         }
         if workspaceManager.setScratchpadMembership(token, to: index) {
-            requestWorkspaceBarRefresh()
+            surfaceReconciler.noteWorldChanged()
         }
         guard let joinedEntry = workspaceManager.entry(for: token),
               presentJoinedScratchpadWindow(
@@ -184,9 +184,6 @@ extension WMController {
         if let axRef = entry.axRef {
             axManager.forceApplyNextFrame(for: entry.windowId)
             axManager.applyFramesParallel([.init(pid: entry.pid, window: axRef, frame: frame)])
-        } else {
-            shellAppWindowManager.setFrame(frame, for: token)
-            shellAppWindowManager.setHidden(false, for: token)
         }
     }
 
@@ -199,13 +196,13 @@ extension WMController {
     ) {
         if let previousIndex {
             if workspaceManager.setScratchpadMembership(token, to: previousIndex) {
-                requestWorkspaceBarRefresh()
+                surfaceReconciler.noteWorldChanged()
             }
         } else {
             cleanupScratchpadWindowResources(for: token)
         }
         if workspaceManager.setRevealedScratchpad(previousRevealedIndex) {
-            requestWorkspaceBarRefresh()
+            surfaceReconciler.noteWorldChanged()
         }
         workspaceManager.setManualLayoutOverride(previousOverride, for: token)
         guard restoresTiling,
@@ -233,7 +230,7 @@ extension WMController {
            workspaceManager.revealedScratchpadIndex() == nil,
            workspaceManager.setRevealedScratchpad(index)
         {
-            requestWorkspaceBarRefresh()
+            surfaceReconciler.noteWorldChanged()
             return true
         }
         return settleJoinedScratchpadWindow(entry, in: index, parkAdmission: parkAdmission, arrival: arrival)
@@ -281,7 +278,7 @@ extension WMController {
         guard parkScratchpadWindow(entry, monitor: monitor, captureGeometry: false, admission: parkAdmission) else {
             return false
         }
-        requestWorkspaceBarRefresh()
+        surfaceReconciler.noteWorldChanged()
         guard holdsFocus else { return true }
 
         workspaceManager.clearWorkspaceFocus(in: workspaceId)

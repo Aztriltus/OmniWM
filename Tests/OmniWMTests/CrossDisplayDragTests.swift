@@ -152,55 +152,6 @@ final class CrossDisplayDragTests: XCTestCase {
         XCTAssertEqual(fixture.niriNode(moved)?.constraints.minSize.height, 2_000)
     }
 
-    func testNiriSwapKeepsBothSlotsAndSelectsTheArrivals() throws {
-        let fixture = try makeFixture([.niri, .niri])
-        let moved = addWindow(1, to: fixture.source, fixture)
-        let sourceSibling = addWindow(2, to: fixture.source, fixture)
-        let partnerSibling = addWindow(3, to: fixture.target, fixture)
-        let partner = addWindow(4, to: fixture.target, fixture)
-        try stack(sourceSibling, onto: moved, in: fixture.source, fixture)
-        try stack(partnerSibling, onto: partner, in: fixture.target, fixture)
-        let movedNode = try XCTUnwrap(fixture.niriNode(moved))
-        let partnerNode = try XCTUnwrap(fixture.niriNode(partner))
-        movedNode.size = 1.4
-        partnerNode.size = 0.6
-        fixture.layout()
-
-        try fixture.drop(moved, to: XCTUnwrap(fixture.frame(partner)).center)
-
-        XCTAssertEqual(fixture.columns(fixture.source), [[partner, sourceSibling]])
-        XCTAssertEqual(fixture.columns(fixture.target), [[moved, partnerSibling]])
-        XCTAssertEqual(fixture.manager.workspace(for: moved), fixture.target)
-        XCTAssertEqual(fixture.manager.workspace(for: partner), fixture.source)
-        XCTAssertEqual(partnerNode.size, 1.4)
-        XCTAssertEqual(movedNode.size, 0.6)
-        XCTAssertEqual(fixture.manager.niriViewportState(for: fixture.source).selectedNodeId, partnerNode.id)
-        XCTAssertEqual(fixture.manager.niriViewportState(for: fixture.target).selectedNodeId, movedNode.id)
-        XCTAssertNil(fixture.niri.findNode(for: moved, in: fixture.source))
-        XCTAssertNil(fixture.niri.findNode(for: partner, in: fixture.target))
-    }
-
-    func testRefusedNiriSwapLeavesTheWorldUnchanged() throws {
-        let fixture = try makeFixture([.niri, .niri])
-        let moved = addWindow(1, to: fixture.source, fixture)
-        let sourceSibling = addWindow(2, to: fixture.source, fixture)
-        let partner = addWindow(3, to: fixture.target, fixture)
-        try stack(sourceSibling, onto: moved, in: fixture.source, fixture)
-        fixture.manager.setCachedConstraints(constraints(minWidth: 2_000, minHeight: 0), for: partner)
-        fixture.layout()
-        let partnerCenter = try XCTUnwrap(fixture.frame(partner)).center
-        fixture.layout()
-        let worldSeq = fixture.manager.worldSeq
-
-        try fixture.drop(moved, to: partnerCenter)
-
-        XCTAssertEqual(fixture.manager.worldSeq, worldSeq)
-        XCTAssertEqual(fixture.columns(fixture.source), [[moved, sourceSibling]])
-        XCTAssertEqual(fixture.columns(fixture.target), [[partner]])
-        XCTAssertEqual(fixture.manager.workspace(for: moved), fixture.source)
-        XCTAssertEqual(fixture.manager.workspace(for: partner), fixture.target)
-    }
-
     func testNiriDropBeyondTheColumnStripAppendsAColumn() throws {
         let fixture = try makeFixture([.niri, .niri])
         let moved = addWindow(1, to: fixture.source, fixture)
@@ -686,28 +637,6 @@ final class CrossDisplayDragTests: XCTestCase {
         XCTAssertEqual(dwindleFixture.frame(partnerSecond), movedSlot)
     }
 
-    func testGroupSwapIntoAColumnWithAnExcludedSiblingIsRefused() throws {
-        let fixture = try makeFixture([.dwindle, .niri])
-        let first = addWindow(1, to: fixture.source, fixture)
-        let second = addWindow(2, to: fixture.source, fixture)
-        group(second, into: first, in: fixture.source, fixture)
-        let partner = addWindow(3, to: fixture.target, fixture)
-        let hidden = addWindow(4, to: fixture.target, pid: 8_661, fixture)
-        try stack(hidden, onto: partner, in: fixture.target, fixture)
-        fixture.manager.setAppHidden(true, pid: 8_661, source: .ax)
-        XCTAssertTrue(fixture.niri.projectionExclusions(in: fixture.target).contains(hidden))
-        fixture.layout()
-        let partnerCenter = try XCTUnwrap(fixture.frame(partner)).center
-        fixture.layout()
-        let worldSeq = fixture.manager.worldSeq
-
-        try fixture.drop(second, to: partnerCenter)
-
-        XCTAssertEqual(fixture.manager.worldSeq, worldSeq)
-        XCTAssertEqual(fixture.columns(fixture.target), [[partner, hidden]])
-        XCTAssertEqual(fixture.dwindleTile(first), [first, second])
-    }
-
     func testExcludedGroupMembersTravelWithTheirExclusion() throws {
         for targetLayout in [LayoutType.dwindle, .niri] {
             let fixture = try makeFixture([.dwindle, targetLayout])
@@ -1103,33 +1032,6 @@ final class CrossDisplayDragTests: XCTestCase {
         }
     }
 
-    func testNativeMoveRefusesFullscreenTargetsAndSlotsThatCannotFit() throws {
-        for targetLayout in [LayoutType.niri, .dwindle] {
-            let fixture = try makeNativeFixture([.niri, targetLayout])
-            let moved = addWindow(1, to: fixture.source, fixture)
-            let resident = addWindow(2, to: fixture.target, fixture)
-            if targetLayout == .niri {
-                let sibling = addWindow(3, to: fixture.source, fixture)
-                try stack(sibling, onto: moved, in: fixture.source, fixture)
-                fixture.manager.setCachedConstraints(constraints(minHeight: 2_000), for: resident)
-            } else {
-                fixture.manager.withEngineMutationScope(in: fixture.target) {
-                    XCTAssertEqual(fixture.dwindle.toggleFullscreen(in: fixture.target), resident)
-                }
-            }
-            let start = try beginNativeDrag(moved, fixture)
-            fixture.handler.nativeWindowFrameProvider = { _ in start.offsetBy(dx: 1600, dy: 0) }
-            let before = fixture.manager.worldSeq
-
-            fixture.handler.dispatchMouseUp(at: try XCTUnwrap(fixture.frame(resident)).center)
-
-            XCTAssertEqual(fixture.manager.workspace(for: moved), fixture.source)
-            XCTAssertEqual(fixture.manager.worldSeq, before)
-            XCTAssertNil(fixture.handler.state.nativeCrossDisplayMove)
-            XCTAssertEqual(fixture.handler.state.nativeTitleBarDrag?.phase, .awaitingCorrection)
-        }
-    }
-
     func testNativeResizeWithACrossDisplayPointerStaysInItsWorkspace() throws {
         for layout in [LayoutType.niri, .dwindle] {
             let fixture = try makeNativeFixture([layout, .niri])
@@ -1433,22 +1335,6 @@ final class CrossDisplayDragTests: XCTestCase {
         fixture.manager.withEngineMutationScope(in: workspaceId) {
             XCTAssertTrue(fixture.dwindle.groupWindow(token, into: target, in: workspaceId))
         }
-    }
-
-    func stack(
-        _ token: WindowToken,
-        onto target: WindowToken,
-        in workspaceId: WorkspaceDescriptor.ID,
-        _ fixture: Fixture
-    ) throws {
-        XCTAssertTrue(fixture.controller.commitWorkspaceBarDrop(
-            .niriStack(workspaceId, target: target, position: .after),
-            source: .init(tokens: [token], workspaceId: workspaceId, isFloating: false)
-        ))
-        XCTAssertTrue(try XCTUnwrap(fixture.niri.findColumn(
-            containing: XCTUnwrap(fixture.niri.findNode(for: target, in: workspaceId)),
-            in: workspaceId
-        )).windowNodes.contains { $0.token == token })
     }
 
     func dropPoint(in frame: CGRect, _ direction: Direction) -> CGPoint {

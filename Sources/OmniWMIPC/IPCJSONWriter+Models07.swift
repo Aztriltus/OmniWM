@@ -25,8 +25,6 @@ extension IPCJSONWriter {
         try self.value(value.queries)
         self.key("ruleActions", &first)
         try self.value(value.ruleActions)
-        self.key("shellActions", &first)
-        try self.value(value.shellActions)
         self.key("subscriptions", &first)
         try self.value(value.subscriptions)
         self.key("windowActions", &first)

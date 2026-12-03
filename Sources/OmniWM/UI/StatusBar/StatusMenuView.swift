@@ -192,14 +192,6 @@ struct StatusMenuPrimaryView: View {
                 MenuDivider()
             }
             if model.hasVisiblePrimaryRows {
-                if model.canShowHiddenIcons, model.isMenuItemVisible(.hiddenIcons) {
-                    MenuActionRow(
-                        icon: StatusMenuItem.hiddenIcons.icon,
-                        label: StatusMenuItem.hiddenIcons.title
-                    ) {
-                        model.showHiddenIcons()
-                    }
-                }
                 if model.isMenuItemVisible(.settings) {
                     MenuActionRow(icon: StatusMenuItem.settings.icon, label: StatusMenuItem.settings.title) {
                         model.openSettings()
@@ -208,14 +200,6 @@ struct StatusMenuPrimaryView: View {
                 if model.isMenuItemVisible(.appRules) {
                     MenuActionRow(icon: StatusMenuItem.appRules.icon, label: StatusMenuItem.appRules.title) {
                         model.openAppRules()
-                    }
-                }
-                if model.isMenuItemVisible(.openShellFolder) {
-                    MenuActionRow(
-                        icon: StatusMenuItem.openShellFolder.icon,
-                        label: StatusMenuItem.openShellFolder.title
-                    ) {
-                        model.openShellFolder()
                     }
                 }
                 MenuDivider()

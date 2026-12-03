@@ -15,8 +15,7 @@ final class ContiguousSectionsSettingsExportTests: XCTestCase {
                 "fingerCount", "invertDirection", "trackpadScrollStyle",
                 "workspaceSwipeEnabled", "workspaceSwipeFingerCount", "workspaceSwipeAxis"
             ],
-            "statusBar": ["showWorkspaceName", "showAppNames", "useWorkspaceId"],
-            "hiddenBar": ["enabled", "hiddenBundleIDs", "rehideIntervalSeconds"]
+            "statusBar": ["showWorkspaceName", "showAppNames", "useWorkspaceId"]
         ]
         for (section, keys) in sections {
             try SettingsLuauFixture.assertRequiredFields(keys, in: section)

@@ -45,7 +45,6 @@ final class NiriResizeIncrementTests: XCTestCase {
         let fixture = try makeFixture()
         let controller = fixture.controller
         controller.settings.hotkeyBindings = []
-        controller.settings.workspaceBar.enabled = false
         let directory = controller.settings.settingsFileURL.deletingLastPathComponent()
         let fileURL = directory.appendingPathComponent("init.luau")
         let increments = [("Control+Option+J", 4), ("Control+Option+K", 12)]
@@ -136,22 +135,6 @@ final class NiriResizeIncrementTests: XCTestCase {
         }
     }
 
-    func testLiteralIPCResizeKeepsItsAmount() throws {
-        let requests: [(IPCSizingCommand, Bool)] = [
-            (.setContainerPrimarySpan(change: .adjustProportion(10)), true),
-            (.setWindowPrimarySpan(change: .adjustProportion(10)), true),
-            (.setWindowSecondarySpan(change: .adjustProportion(10)), false)
-        ]
-        for (request, primary) in requests {
-            let fixture = try makeFixture()
-            defer { fixture.controller.layoutRefreshController.resetState() }
-            fixture.controller.settings.niri.resizeStepPercent = 7
-            let router = IPCCommandRouter(controller: fixture.controller, sessionToken: "resize-test")
-            XCTAssertEqual(router.handle(.init(.sizing(request))), .executed)
-            assertSpan(fixture, primary: primary, expected: primary ? 0.6 : 300 + fixture.secondarySpan * 0.1)
-        }
-    }
-
     func testConfiguredAndLiteralSizingCommandsRejectDwindle() throws {
         let fixture = try makeFixture()
         defer { fixture.controller.layoutRefreshController.resetState() }
@@ -167,7 +150,6 @@ final class NiriResizeIncrementTests: XCTestCase {
             XCTAssertEqual(HotkeyCommand.sizing(action).layoutCompatibility, .niri)
             XCTAssertEqual(fixture.controller.commandHandler.performCommand(.sizing(action)), .ignoredLayoutMismatch)
         }
-        let router = IPCCommandRouter(controller: fixture.controller, sessionToken: "resize-test")
         for amount in [-10.0, 5.0, 10.0] {
             let requests: [IPCSizingCommand] = [
                 .setContainerPrimarySpan(change: .adjustProportion(amount)),
@@ -177,7 +159,6 @@ final class NiriResizeIncrementTests: XCTestCase {
             for request in requests {
                 let command = HotkeyCommand(ipc: request)
                 XCTAssertEqual(command.layoutCompatibility, .niri)
-                XCTAssertEqual(router.handle(.init(.sizing(request))), .ignoredLayoutMismatch)
             }
         }
     }

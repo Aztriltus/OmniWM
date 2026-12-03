@@ -1,4 +1,4 @@
-.PHONY: setup setup-tools doctor format format-check lint lint-fix build localization-check localization-sync run dev-install use-dev use-release test-dev-tools test-shards energy-profile test-skylight-live release-check verify check check-tool-versions check-swiftformat-version check-swiftlint-version check-pins luau-check hooks
+.PHONY: setup setup-tools doctor format format-check lint lint-fix build localization-check localization-sync run dev-install use-dev use-release test-dev-tools test-shards energy-profile test-skylight-live release-check verify check check-tool-versions check-swiftformat-version check-swiftlint-version check-pins hooks
 
 include Scripts/dev-tools.env
 
@@ -6,7 +6,6 @@ NIX_BUILD := nix --extra-experimental-features "nix-command flakes" build
 DEV_TOOLS := $(if $(OMNIWM_DEV_TOOLS),$(OMNIWM_DEV_TOOLS),$(CURDIR)/.cache/flake-tools)
 SWIFTFORMAT := $(DEV_TOOLS)/bin/swiftformat
 SWIFTLINT := $(DEV_TOOLS)/bin/swiftlint
-LUAU_CHECK := $(DEV_TOOLS)/bin/luau-check
 SWIFT := $(or $(SWIFTLY_HOME_DIR),$(HOME)/.swiftly)/bin/swift
 
 setup: setup-tools
@@ -19,9 +18,6 @@ doctor:
 
 check-pins:
 	python3 Scripts/check-pinned-downloads.py
-
-luau-check:
-	python3 Scripts/luau_check.py "$(LUAU_CHECK)"
 
 hooks:
 	git config core.hooksPath .githooks
@@ -81,7 +77,7 @@ energy-profile:
 test-skylight-live:
 	OMNIWM_LIVE_CHECKS=1 "$(SWIFT)" test --filter SkyLightNativeSpaceInventoryLiveTests/testLiveTransactionMoveIsObservedThroughWindowServerBounds
 
-release-check: localization-check luau-check
+release-check: localization-check
 
 verify: format-check lint localization-check
 

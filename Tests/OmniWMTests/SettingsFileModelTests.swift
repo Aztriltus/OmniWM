@@ -91,26 +91,6 @@ final class SettingsFileModelTests: XCTestCase {
         XCTAssertTrue(settings.workspaces.switchWrapAround)
     }
 
-    func testPausePalettePasteDuringSecureInputDefaultsOnAndRoundTrips() throws {
-        var export = SettingsExport.defaults()
-        XCTAssertTrue(export.pausePalettePasteDuringSecureInput)
-        for enabled in [false, true] {
-            export.pausePalettePasteDuringSecureInput = enabled
-            let data = try SettingsLuauDocument.initialSource(export)
-            XCTAssertEqual(try SettingsLuauFixture.decode(data), export)
-        }
-
-        let omitted = try canonicalDefaultLines { lines in
-            let index = try XCTUnwrap(lines
-                .firstIndex {
-                    $0.trimmingCharacters(in: .whitespaces).hasPrefix("pausePalettePasteDuringSecureInput = ")
-                })
-            lines.remove(at: index)
-        }
-        let result = try SettingsLuauDocument(omitted)
-        XCTAssertTrue(result.export.pausePalettePasteDuringSecureInput)
-    }
-
     @MainActor
     func testSecureInputExplanationDefaultsOnAndRoundTrips() throws {
         let settings = makeSettingsStore()
@@ -740,26 +720,6 @@ final class SettingsFileModelTests: XCTestCase {
             ),
             ("singleWindowFit = \"fill\"", "singleWindowFit = \"stretch\"", "singleWindowFit"),
             (
-                "windowLevel = \"\(WorkspaceBarWindowLevel.popup.rawValue)\"",
-                "windowLevel = \"basement\"",
-                "windowLevel"
-            ),
-            (
-                "position = \"\(WorkspaceBarPosition.overlappingMenuBar.rawValue)\"",
-                "position = \"sideways\"",
-                "workspaceBar.position"
-            ),
-            (
-                "notchMode = \"\(WorkspaceBarNotchMode.moveBelowMenuBar.rawValue)\"",
-                "notchMode = \"ignoreNotch\"",
-                "notchMode"
-            ),
-            (
-                "revealModifier = \"\(WorkspaceBarRevealModifier.off.rawValue)\"",
-                "revealModifier = \"fn\"",
-                "revealModifier"
-            ),
-            (
                 "scrollModifierKey = \"\(ScrollModifierKey.optionShift.rawValue)\"",
                 "scrollModifierKey = \"fn\"",
                 "scrollModifierKey"
@@ -789,8 +749,7 @@ final class SettingsFileModelTests: XCTestCase {
                 "workspaceSwipeFingerCount = 3,\n",
                 "workspaceSwipeFingerCount = 5,\n",
                 "gestures.workspaceSwipeFingerCount"
-            ),
-            ("revealModifier = \"off\"", "revealModifier = \"garbage\"", "workspaceBar.revealModifier")
+            )
         ]
         let defaults = String(decoding: try SettingsLuauDocument.initialSource(.defaults()), as: UTF8.self)
         XCTAssertNoThrow(try SettingsLuauFixture.decode(Data(defaults.utf8)))

@@ -9,10 +9,6 @@ extension IPCJSONWriter {
             self.key("activeWorkspace", &first)
             try self.value(fieldValue)
         }
-        if let fieldValue = value.barFrames {
-            self.key("barFrames", &first)
-            try self.value(fieldValue)
-        }
         if let fieldValue = value.frame {
             self.key("frame", &first)
             try self.value(fieldValue)
@@ -77,10 +73,6 @@ extension IPCJSONWriter {
         }
         if let fieldValue = value.outerGapTop {
             self.key("outerGapTop", &first)
-            try self.value(fieldValue)
-        }
-        if let fieldValue = value.reservedInsets {
-            self.key("reservedInsets", &first)
             try self.value(fieldValue)
         }
     }

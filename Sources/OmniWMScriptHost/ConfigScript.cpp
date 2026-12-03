@@ -326,24 +326,21 @@ constexpr std::string_view dwindleRead = "dwindle";
 constexpr std::string_view marksRead = "marks";
 constexpr std::string_view appsRead = "apps";
 constexpr std::string_view rulesRead = "rules";
-constexpr std::string_view workspaceBarRead = "workspaceBar";
-constexpr std::string_view shellRead = "shell";
 constexpr std::array readNames{
     "workspaceWindows", "windows", "workspaces", "monitors", "placement", "focusTarget", dwindleRead.data(),
-    marksRead.data(), appsRead.data(), rulesRead.data(), workspaceBarRead.data(), shellRead.data()
+    marksRead.data(), appsRead.data(), rulesRead.data()
 };
 constexpr std::array readBits{
     OMNI_CONFIG_READ_WORKSPACE_WINDOWS, OMNI_CONFIG_READ_WINDOWS, OMNI_CONFIG_READ_WORKSPACES, OMNI_CONFIG_READ_MONITORS,
     OMNI_CONFIG_READ_PLACEMENT, OMNI_CONFIG_READ_FOCUS_TARGET, OMNI_CONFIG_READ_DWINDLE, OMNI_CONFIG_READ_MARKS,
-    OMNI_CONFIG_READ_APPS, OMNI_CONFIG_READ_RULES, OMNI_CONFIG_READ_WORKSPACE_BAR, OMNI_CONFIG_READ_SHELL
+    OMNI_CONFIG_READ_APPS, OMNI_CONFIG_READ_RULES
 };
 static_assert(readNames.size() == readBits.size());
 constexpr std::string_view framesRead = "frames";
 constexpr std::string_view columnsRead = "columns";
 constexpr std::string_view detailsRead = "details";
 constexpr uint32_t snapshotSections = OMNI_CONFIG_READ_LISTS | OMNI_CONFIG_READ_DWINDLE |
-    OMNI_CONFIG_READ_MARKS | OMNI_CONFIG_READ_APPS | OMNI_CONFIG_READ_RULES | OMNI_CONFIG_READ_WORKSPACE_BAR |
-    OMNI_CONFIG_READ_SHELL;
+    OMNI_CONFIG_READ_MARKS | OMNI_CONFIG_READ_APPS | OMNI_CONFIG_READ_RULES;
 constexpr std::array dwindleDirections{"left", "right", "up", "down"};
 static_assert(OMNI_CONFIG_DWINDLE_DOWN == dwindleDirections.size());
 constexpr uint16_t framedLists = OMNI_CONFIG_READ_WORKSPACE_WINDOWS | OMNI_CONFIG_READ_WINDOWS | OMNI_CONFIG_READ_MONITORS;
@@ -506,7 +503,7 @@ void readEventFilter(lua_State *L, ConfigVM &vm, omni_config_location site, Even
 }
 
 omni_config_binding_options callbackOptions(lua_State *L, ConfigVM &vm, omni_config_location site,
-    bool binding, bool function, bool *fromWidgets = nullptr, EventFilterStorage *filter = nullptr) {
+    bool binding, bool function, EventFilterStorage *filter = nullptr) {
     omni_config_binding_options options{};
     if (lua_isnoneornil(L, 3)) {
         return options;
@@ -534,17 +531,11 @@ omni_config_binding_options callbackOptions(lua_State *L, ConfigVM &vm, omni_con
             options.on_release = lua_toboolean(L, -1) != 0;
         } else if (function && key == "reads") {
             options.reads = readMask(L, vm, site);
-        } else if (fromWidgets && key == "fromWidgets") {
-            if (lua_type(L, -1) != LUA_TBOOLEAN) {
-                reject(L, vm, site, "fromWidgets expects a boolean");
-            }
-            *fromWidgets = lua_toboolean(L, -1) != 0;
         } else if (filter && key == "filter") {
             readEventFilter(L, vm, site, *filter);
         } else {
             reject(L, vm, site, binding ?
                 "unknown keymap.set option; expected modeKey, mode, repeatWhileHeld, onRelease or reads on a function" :
-                fromWidgets ? "unknown command option; expected reads or fromWidgets" :
                 filter ? "unknown event option; expected reads or filter" : "unknown callback option; expected reads");
         }
         lua_pop(L, 1);
@@ -686,20 +677,15 @@ int namedFunction(lua_State *L) {
             "omniwm.command expects a name and a function");
     }
     auto name = token(L, vm, 1, site);
-    bool fromWidgets = false;
     EventFilterStorage filter;
-    const auto options = callbackOptions(L, vm, site, false, true, event ? nullptr : &fromWidgets,
-        event ? &filter : nullptr);
-    if (fromWidgets && !validFlexCommandName(name.data, name.length)) {
-        reject(L, vm, site, "a command exported to widgets needs a nonempty, single-line UTF-8 name");
-    }
+    const auto options = callbackOptions(L, vm, site, false, true, event ? &filter : nullptr);
     uint32_t id = registerFunction(L, vm, site, options.reads, event);
     const omni_config_event_filter fields{
         EventFilterStorage::view(filter.bundleId), EventFilterStorage::view(filter.workspace),
         EventFilterStorage::view(filter.monitor)
     };
     const bool filtered = fields.bundle_id.count || fields.workspace.count || fields.monitor.count;
-    if (!vm.callbacks.named_function(vm.context, event, name, id, {options.reads, fromWidgets, filtered ? &fields : nullptr},
+    if (!vm.callbacks.named_function(vm.context, event, name, id, {options.reads, filtered ? &fields : nullptr},
         site, vm.failure, sizeof vm.failure)) {
         reject(L, vm, site, vm.failure[0] ? vm.failure : "invalid named function");
     }
@@ -1342,22 +1328,6 @@ bool stageRuleApply(lua_State *L, ConfigVM &vm, omni_config_location site, int t
     return vm.callbacks.rule_apply(vm.context, &target, site, vm.failure, sizeof vm.failure);
 }
 
-bool stageShellControl(lua_State *L, ConfigVM &vm, omni_config_location site, int top) {
-    if (!vm.callbacks.shell_control || top < 3 || top > 5) {
-        reject(L, vm, site, "omniwm.dispatch expects 'shell', an action and its arguments");
-    }
-    std::array<omni_config_span, 4> words;
-    words[0] = token(L, vm, 2, site);
-    if (top == 5 && lua_isnil(L, top)
-        && std::string_view(words[0].data, words[0].length) == "trigger") {
-        --top;
-    }
-    for (int index = 3; index <= top; ++index) {
-        words[index - 2] = token(L, vm, index, site);
-    }
-    return vm.callbacks.shell_control(vm.context, words.data(), top - 1, site, vm.failure, sizeof vm.failure);
-}
-
 [[noreturn]] void rejectBatchRow(lua_State *L, ConfigVM &vm, omni_config_location site, int index,
     const char *reason) {
     char message[OMNI_CONFIG_ERROR_CAPACITY];
@@ -1501,8 +1471,6 @@ int dispatchAction(lua_State *L) {
         staged = stageWorkspace(L, vm, site, top);
     } else if (named && kind == "rule") {
         staged = stageRuleApply(L, vm, site, top);
-    } else if (named && kind == "shell") {
-        staged = stageShellControl(L, vm, site, top);
     } else if (named && kind == "dwindle") {
         staged = stageDwindleReplace(L, vm, site, top);
     } else if (named && top >= 3 && lua_istable(L, 3) && lua_type(L, 2) == LUA_TSTRING) {
@@ -2337,18 +2305,6 @@ void pushMonitorDetails(lua_State *L, std::string_view &row) {
     pushNumberField(L, "innerGap", readDouble(row));
     pushEdges(L, row, "outerGaps");
     pushNumberField(L, "menuBarHeight", readDouble(row));
-    pushEdges(L, row, "reservedInsets");
-    const auto bars = readUnsigned<uint8_t>(row);
-    if (bars > OMNI_CONFIG_MONITOR_BAR_FRAME_LIMIT) {
-        throw InvalidSnapshot{};
-    }
-    lua_createtable(L, bars, 0);
-    for (int bar = 1; bar <= bars; ++bar) {
-        pushRect(L, readRect(row));
-        lua_rawseti(L, -2, bar);
-    }
-    lua_setreadonly(L, -1, true);
-    lua_rawsetfield(L, -2, "barFrames");
 }
 
 template<typename Push> void pushRowDetails(std::string_view &rows, RowLayout layout, Push push) {
@@ -2587,176 +2543,6 @@ void pushRuleRow(lua_State *L, std::string_view &row) {
     }
 }
 
-void sealSlot(lua_State *L, int slot) {
-    if (!lua_isnil(L, slot)) {
-        lua_setreadonly(L, slot, true);
-    }
-}
-
-void pushBarFlag(
-    lua_State *L, std::string_view &row, uint32_t allowed, std::initializer_list<std::pair<uint32_t, const char *>> fields
-) {
-    const auto flags = readUnsigned<uint8_t>(row);
-    if (flags & ~allowed) {
-        throw InvalidSnapshot{};
-    }
-    for (const auto &[bit, name] : fields) {
-        pushDetailFlag(L, name, flags & bit);
-    }
-}
-
-void pushBarPill(lua_State *L, std::string_view &row) {
-    lua_createtable(L, 0, 6);
-    readStringField(L, row, "id");
-    readStringField(L, row, "bundleId");
-    readStringField(L, row, "name");
-    pushBarFlag(L, row, OMNI_CONFIG_BAR_FOCUSED, {{OMNI_CONFIG_BAR_FOCUSED, "focused"}});
-    const auto count = readUnsigned<uint16_t>(row);
-    if (count == 0) {
-        throw InvalidSnapshot{};
-    }
-    pushNumberField(L, "windowCount", count);
-    lua_createtable(L, count, 0);
-    for (int window = 1; window <= count; ++window) {
-        lua_createtable(L, 0, 3);
-        readStringField(L, row, "id");
-        readStringField(L, row, "title");
-        pushBarFlag(L, row, OMNI_CONFIG_BAR_FOCUSED, {{OMNI_CONFIG_BAR_FOCUSED, "focused"}});
-        lua_setreadonly(L, -1, true);
-        lua_rawseti(L, -2, window);
-    }
-    lua_setreadonly(L, -1, true);
-    lua_rawsetfield(L, -2, "windows");
-    lua_setreadonly(L, -1, true);
-}
-
-void pushBarDisplay(lua_State *L, std::string_view &row) {
-    lua_createtable(L, 0, 9);
-    readStringField(L, row, "id");
-    readStringField(L, row, "name");
-    constexpr uint32_t allowed = OMNI_CONFIG_BAR_ENABLED | OMNI_CONFIG_BAR_VISIBLE | OMNI_CONFIG_BAR_LABELS;
-    pushBarFlag(L, row, allowed, {
-        {OMNI_CONFIG_BAR_ENABLED, "enabled"}, {OMNI_CONFIG_BAR_VISIBLE, "visible"},
-        {OMNI_CONFIG_BAR_LABELS, "showLabels"}
-    });
-    pushNumberField(L, "backgroundOpacity", readDouble(row));
-    pushNumberField(L, "barHeight", readDouble(row));
-}
-
-void pushBarContainer(lua_State *L, std::string_view &row, uint8_t kind) {
-    lua_createtable(L, 0, 6);
-    if (kind == OMNI_CONFIG_BAR_ROW_WORKSPACE) {
-        readStringField(L, row, "id");
-        readStringField(L, row, "rawName");
-        readStringField(L, row, "displayName");
-        if (const auto number = readUnsigned<uint64_t>(row)) {
-            if (number > OMNI_CONFIG_MAX_SAFE_INTEGER) {
-                throw InvalidSnapshot{};
-            }
-            pushNumberField(L, "number", static_cast<double>(number));
-        }
-        pushBarFlag(L, row, OMNI_CONFIG_BAR_FOCUSED, {{OMNI_CONFIG_BAR_FOCUSED, "focused"}});
-    } else {
-        pushNumberField(L, "index", readUnsigned<uint16_t>(row));
-        readStringField(L, row, "label");
-        pushBarFlag(L, row, OMNI_CONFIG_BAR_VISIBLE, {{OMNI_CONFIG_BAR_VISIBLE, "visible"}});
-    }
-}
-
-void pushWorkspaceBar(lua_State *L, std::string_view &rows, uint16_t count) {
-    if (count == 0) {
-        lua_pushnil(L);
-        return;
-    }
-    if (readUnsigned<uint8_t>(rows) != OMNI_CONFIG_BAR_ROW_HEADER) {
-        throw InvalidSnapshot{};
-    }
-    lua_createtable(L, 0, 2);
-    const int result = lua_gettop(L);
-    readStringField(L, rows, "interactionDisplay");
-    lua_createtable(L, 0, 0);
-    lua_pushvalue(L, -1);
-    lua_rawsetfield(L, result, "displays");
-    const int displays = lua_gettop(L);
-    const int display = displays + 1;
-    const int workspaces = displays + 2;
-    const int scratchpads = displays + 3;
-    const int container = displays + 4;
-    const int pills = displays + 5;
-    for (int slot = display; slot <= pills; ++slot) {
-        lua_pushnil(L);
-    }
-    int displayCount = 0;
-    int workspaceCount = 0;
-    int scratchpadCount = 0;
-    int pillCount = 0;
-    const auto closeContainer = [&] {
-        sealSlot(L, pills);
-        sealSlot(L, container);
-        lua_pushnil(L);
-        lua_replace(L, pills);
-        lua_pushnil(L);
-        lua_replace(L, container);
-    };
-    const auto openArray = [&](const char *name, int slot) {
-        lua_createtable(L, 0, 0);
-        lua_pushvalue(L, -1);
-        lua_rawsetfield(L, -3, name);
-        lua_replace(L, slot);
-    };
-    for (uint16_t index = 1; index < count; ++index) {
-        const auto kind = readUnsigned<uint8_t>(rows);
-        switch (kind) {
-        case OMNI_CONFIG_BAR_ROW_DISPLAY:
-            closeContainer();
-            sealSlot(L, workspaces);
-            sealSlot(L, scratchpads);
-            sealSlot(L, display);
-            pushBarDisplay(L, rows);
-            openArray("scratchpads", scratchpads);
-            openArray("workspaces", workspaces);
-            lua_pushvalue(L, -1);
-            lua_rawseti(L, displays, ++displayCount);
-            lua_replace(L, display);
-            workspaceCount = 0;
-            scratchpadCount = 0;
-            break;
-        case OMNI_CONFIG_BAR_ROW_SCRATCHPAD:
-        case OMNI_CONFIG_BAR_ROW_WORKSPACE: {
-            if (lua_isnil(L, display)) {
-                throw InvalidSnapshot{};
-            }
-            closeContainer();
-            pushBarContainer(L, rows, kind);
-            openArray("windows", pills);
-            lua_pushvalue(L, -1);
-            const bool workspace = kind == OMNI_CONFIG_BAR_ROW_WORKSPACE;
-            lua_rawseti(L, workspace ? workspaces : scratchpads, workspace ? ++workspaceCount : ++scratchpadCount);
-            lua_replace(L, container);
-            pillCount = 0;
-            break;
-        }
-        case OMNI_CONFIG_BAR_ROW_PILL:
-            if (lua_isnil(L, pills)) {
-                throw InvalidSnapshot{};
-            }
-            pushBarPill(L, rows);
-            lua_rawseti(L, pills, ++pillCount);
-            break;
-        default:
-            throw InvalidSnapshot{};
-        }
-    }
-    closeContainer();
-    sealSlot(L, workspaces);
-    sealSlot(L, scratchpads);
-    sealSlot(L, display);
-    lua_settop(L, displays);
-    lua_setreadonly(L, displays, true);
-    lua_pop(L, 1);
-    lua_setreadonly(L, result, true);
-}
-
 template <auto PushRow>
 void pushWholeList(lua_State *L, std::string_view &rows, uint16_t count) {
     lua_createtable(L, count, 0);
@@ -2765,52 +2551,6 @@ void pushWholeList(lua_State *L, std::string_view &rows, uint16_t count) {
         lua_setreadonly(L, -1, true);
         lua_rawseti(L, -2, row);
     }
-    lua_setreadonly(L, -1, true);
-}
-
-void pushShellStrings(lua_State *L, std::string_view &rows, int count) {
-    lua_createtable(L, count, 0);
-    for (int index = 1; index <= count; ++index) {
-        const auto text = takeBytes(rows, readUnsigned<uint32_t>(rows));
-        lua_pushlstring(L, text.data(), text.size());
-        lua_rawseti(L, -2, index);
-    }
-    lua_setreadonly(L, -1, true);
-}
-
-void pushShellWidget(lua_State *L, std::string_view &rows) {
-    lua_createtable(L, 0, 5);
-    readStringField(L, rows, "name");
-    constexpr std::array states{"loading", "loaded", "failed", "fallback"};
-    static_assert(OMNI_CONFIG_SHELL_STATE_LOADING == 0 && OMNI_CONFIG_SHELL_STATE_LOADED == 1 &&
-        OMNI_CONFIG_SHELL_STATE_FAILED == 2 && OMNI_CONFIG_SHELL_STATE_FALLBACK == states.size() - 1);
-    const auto state = readUnsigned<uint8_t>(rows);
-    if (state >= states.size()) {
-        throw InvalidSnapshot{};
-    }
-    lua_pushstring(L, states[state]);
-    lua_rawsetfield(L, -2, "state");
-    readStringField(L, rows, "source");
-    readStringField(L, rows, "error");
-    pushShellStrings(L, rows, readUnsigned<uint16_t>(rows));
-    lua_rawsetfield(L, -2, "placements");
-}
-
-void pushShellReport(lua_State *L, std::string_view &rows, uint16_t count) {
-    if (count == 0) {
-        lua_pushnil(L);
-        return;
-    }
-    const auto widgetCount = readUnsigned<uint16_t>(rows);
-    if (widgetCount >= count) {
-        throw InvalidSnapshot{};
-    }
-    lua_createtable(L, 0, 3);
-    readStringField(L, rows, "profile");
-    pushWholeList<pushShellWidget>(L, rows, widgetCount);
-    lua_rawsetfield(L, -2, "widgets");
-    pushShellStrings(L, rows, count - 1 - widgetCount);
-    lua_rawsetfield(L, -2, "problems");
     lua_setreadonly(L, -1, true);
 }
 
@@ -2823,14 +2563,10 @@ struct WholeList {
 constexpr std::array wholeLists{
     WholeList{OMNI_CONFIG_READ_MARKS, marksRead, pushWholeList<pushMarkRow>},
     WholeList{OMNI_CONFIG_READ_APPS, appsRead, pushWholeList<pushAppRow>},
-    WholeList{OMNI_CONFIG_READ_RULES, rulesRead, pushWholeList<pushRuleRow>},
-    WholeList{OMNI_CONFIG_READ_WORKSPACE_BAR, workspaceBarRead, pushWorkspaceBar},
-    WholeList{OMNI_CONFIG_READ_SHELL, shellRead, pushShellReport}
+    WholeList{OMNI_CONFIG_READ_RULES, rulesRead, pushWholeList<pushRuleRow>}
 };
 static_assert(OMNI_CONFIG_SECTION_APPS == OMNI_CONFIG_SECTION_MARKS + 1 &&
-    OMNI_CONFIG_SECTION_RULES == OMNI_CONFIG_SECTION_MARKS + 2 &&
-    OMNI_CONFIG_SECTION_WORKSPACE_BAR == OMNI_CONFIG_SECTION_MARKS + 3 &&
-    OMNI_CONFIG_SECTION_SHELL == OMNI_CONFIG_SECTION_MARKS + 4);
+    OMNI_CONFIG_SECTION_RULES == OMNI_CONFIG_SECTION_MARKS + 2);
 
 void pushLookups(lua_State *L, omni_config_span snapshot, uint32_t reads) {
     if (!snapshot.data) {

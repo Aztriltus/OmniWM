@@ -7,26 +7,22 @@ import SwiftUI
 
 enum StatusMenuControlPreview: Equatable {
     case focusedWindow
-    case workspaceBar
     case focusMouse
     case focusEdge
     case mouseToFocused
     case followMonitor
     case moveEdge
     case mouseWarp
-    case hiddenMenuIcons
 }
 
 enum StatusMenuControl: String, CaseIterable, Identifiable {
     case bordersEnabled
-    case workspaceBarEnabled
     case focusFollowsMouse
     case focusCrossesMonitorAtEdge
     case moveMouseToFocusedWindow
     case focusFollowsWindowToMonitor
     case moveCrossesMonitorAtEdge
     case mouseWarpEnabled
-    case hiddenBarEnabled
 
     var id: String {
         rawValue
@@ -36,8 +32,6 @@ enum StatusMenuControl: String, CaseIterable, Identifiable {
         switch self {
         case .bordersEnabled:
             "square.dashed"
-        case .workspaceBarEnabled:
-            "menubar.rectangle"
         case .focusFollowsMouse:
             "cursorarrow.motionlines"
         case .focusCrossesMonitorAtEdge:
@@ -50,8 +44,6 @@ enum StatusMenuControl: String, CaseIterable, Identifiable {
             "macwindow.on.rectangle"
         case .mouseWarpEnabled:
             "arrow.left.arrow.right"
-        case .hiddenBarEnabled:
-            "eye.slash"
         }
     }
 
@@ -59,8 +51,6 @@ enum StatusMenuControl: String, CaseIterable, Identifiable {
         switch self {
         case .bordersEnabled:
             String(localized: "Borders")
-        case .workspaceBarEnabled:
-            String(localized: "Workspace Bar")
         case .focusFollowsMouse:
             String(localized: "Focus Mouse")
         case .focusCrossesMonitorAtEdge:
@@ -73,8 +63,6 @@ enum StatusMenuControl: String, CaseIterable, Identifiable {
             String(localized: "Move Edge")
         case .mouseWarpEnabled:
             String(localized: "Mouse Warp")
-        case .hiddenBarEnabled:
-            String(localized: "Hide Menu Icons")
         }
     }
 
@@ -82,8 +70,6 @@ enum StatusMenuControl: String, CaseIterable, Identifiable {
         switch self {
         case .bordersEnabled:
             String(localized: "Window Borders")
-        case .workspaceBarEnabled:
-            String(localized: "Workspace Bar")
         case .focusFollowsMouse:
             String(localized: "Focus Follows Mouse")
         case .focusCrossesMonitorAtEdge:
@@ -96,8 +82,6 @@ enum StatusMenuControl: String, CaseIterable, Identifiable {
             String(localized: "Move Window Across Monitor at Edge")
         case .mouseWarpEnabled:
             String(localized: "Mouse Warp")
-        case .hiddenBarEnabled:
-            String(localized: "Hide Menu Bar Icons")
         }
     }
 
@@ -109,8 +93,6 @@ enum StatusMenuControl: String, CaseIterable, Identifiable {
         switch self {
         case .bordersEnabled:
             "Shows a colored outline around the currently focused managed window. Customize its appearance in Settings."
-        case .workspaceBarEnabled:
-            "Shows workspaces and their windows in a clickable bar on each display. Per-display overrides can change an individual bar."
         case .focusFollowsMouse:
             "Focuses a managed window when the pointer enters it—no click needed. Choose whether OmniWM explicitly raises it in Settings, or hold Focus Lock to cross windows without changing focus."
         case .focusCrossesMonitorAtEdge:
@@ -123,8 +105,6 @@ enum StatusMenuControl: String, CaseIterable, Identifiable {
             "At a workspace edge, Move Window sends the focused window left, right, up, or down to the adjacent routed display and follows it."
         case .mouseWarpEnabled:
             "Moves the pointer across matching display edges using OmniWM’s Routing Arrangement. Available only with multiple displays."
-        case .hiddenBarEnabled:
-            "Hides the menu-bar items selected in Settings. Right-click or Option-click OmniWM’s icon to reveal the hidden-icons bar."
         }
     }
 
@@ -132,8 +112,6 @@ enum StatusMenuControl: String, CaseIterable, Identifiable {
         switch self {
         case .bordersEnabled:
             .focusedWindow
-        case .workspaceBarEnabled:
-            .workspaceBar
         case .focusFollowsMouse:
             .focusMouse
         case .focusCrossesMonitorAtEdge:
@@ -146,8 +124,6 @@ enum StatusMenuControl: String, CaseIterable, Identifiable {
             .moveEdge
         case .mouseWarpEnabled:
             .mouseWarp
-        case .hiddenBarEnabled:
-            .hiddenMenuIcons
         }
     }
 }

@@ -95,11 +95,7 @@ extension LayoutRefreshController {
     private func externalPositionPlans(_ plans: [WindowPositionPlan], hidingNative: Bool) -> [WindowPositionPlan] {
         guard let controller else { return [] }
         return plans.filter { plan in
-            guard plan.entry.axRef != nil else {
-                if !hidingNative { controller.shellAppWindowManager.setFrame(plan.frame, for: plan.entry.token) }
-                controller.shellAppWindowManager.setHidden(hidingNative, for: plan.entry.token)
-                return false
-            }
+            guard plan.entry.axRef != nil else { return false }
             return !controller.workspaceManager.isWindowSuppressedByMacOS(plan.entry.token)
         }
     }

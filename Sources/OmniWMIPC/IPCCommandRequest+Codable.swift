@@ -14,9 +14,6 @@ extension IPCCommandRequest: Codable {
     public func encode(to encoder: Encoder) throws {
         var writer = try IPCCommandArgumentWriter(encoder: encoder, name: name.rawValue)
         switch command {
-        case let .shellAppOpen(appID),
-             let .shellAppNewWindow(appID):
-            try writer.encode(appID: appID)
         case let .focus(command):
             try command.encodeArguments(to: &writer)
         case let .windowMovement(command):
@@ -31,23 +28,18 @@ extension IPCCommandRequest: Codable {
             try writer.encode(direction: direction)
         case let .dwindle(command):
             try command.encodeArguments(to: &writer)
-        case let .openCommandPaletteMode(mode):
-            try writer.encode(paletteMode: mode)
         case let .workspaceLayout(command):
             try command.encodeArguments(to: &writer)
         case let .scratchpad(command):
             try command.encodeArguments(to: &writer)
         case .monitorFocus,
-             .openCommandPalette,
              .raiseAllFloatingWindows,
              .toggleFloatingFocus,
              .rescueOffscreenWindows,
              .fullscreen,
              .presentation,
-             .media,
              .keyboardMode,
              .windowState,
-             .openMenuAnywhere,
              .openSettings:
             break
         }

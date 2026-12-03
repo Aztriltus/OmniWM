@@ -51,7 +51,6 @@ extension WMController {
         }
         motionPolicy.onAnimationsEnabledChange = { [weak self] in
             self?.layoutRefreshController.workspaceSwipe.syncAvailability()
-            self?.workspaceBarManager.refreshShellShaders()
         }
     }
 
@@ -158,22 +157,6 @@ extension WMController {
             )
             self?.surfaceReconciler.reapplyParkingEdgeMasks()
         }
-        MenuAnywhereController.shared.onMenuTrackingChanged = { [weak self] isTracking in
-            guard let self else { return }
-            if isTracking {
-                self.focusPolicyEngine.beginLease(
-                    owner: .nativeMenu,
-                    reason: "menu_anywhere",
-                    suppressesFocusFollowsMouse: true,
-                    duration: nil
-                )
-            } else {
-                self.focusPolicyEngine.endLease(owner: .nativeMenu)
-            }
-        }
-        self.hiddenBarController.onCursorWarp = { [weak self] point in
-            self?.mouseWarpHandler.noteProgrammaticCursorMove(to: point)
-        }
         ownedWindowRegistry.onWindowWillClose = { [weak self] in
             self?.releaseStaleOwnedSurfaceFocus()
         }
@@ -264,9 +247,6 @@ extension WMController {
     }
 
     private func refreshOpenPresentationShortcuts() {
-        if focusPolicyEngine.hasLease(owner: .commandPalette) {
-            commandPaletteController.refreshPaletteShortcutsIfVisible()
-        }
         windowActionHandlerStorage?.refreshOverviewShortcutsIfActive()
     }
 

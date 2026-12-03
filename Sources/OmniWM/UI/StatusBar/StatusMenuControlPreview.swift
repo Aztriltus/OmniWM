@@ -32,9 +32,7 @@ struct StatusMenuControlPreviewView: View {
              .moveEdge,
              .mouseWarp:
             true
-        case .focusedWindow,
-             .workspaceBar,
-             .hiddenMenuIcons:
+        case .focusedWindow:
             false
         }
     }
@@ -60,8 +58,6 @@ private struct StatusMenuControlPreviewCanvas: View {
             switch preview {
             case .focusedWindow:
                 drawFocusedWindow(in: &context)
-            case .workspaceBar:
-                drawWorkspaceBar(in: &context)
             case .focusMouse:
                 drawFocusMouse(in: &context)
             case .focusEdge:
@@ -74,8 +70,6 @@ private struct StatusMenuControlPreviewCanvas: View {
                 drawMoveEdge(in: &context)
             case .mouseWarp:
                 drawMouseWarp(in: &context)
-            case .hiddenMenuIcons:
-                drawHiddenMenuIcons(in: &context)
             }
         }
     }
@@ -86,23 +80,6 @@ extension StatusMenuControlPreviewCanvas {
         let rect = CGRect(x: 8, y: 11, width: 56, height: 47)
         drawWindow(rect, focused: true, in: &context)
         drawContent(in: rect.insetBy(dx: 8, dy: 13), in: &context)
-    }
-
-    private func drawWorkspaceBar(in context: inout GraphicsContext) {
-        let rect = CGRect(x: 6, y: 10, width: 60, height: 51)
-        drawWindow(rect, focused: false, in: &context)
-        let bar = CGRect(x: 10, y: 44, width: 52, height: 12)
-        context.fill(
-            Path(roundedRect: bar, cornerRadius: 3),
-            with: .color(secondary.opacity(0.16))
-        )
-        for index in 0 ..< 3 {
-            let item = CGRect(x: 13 + CGFloat(index) * 16, y: 47, width: 12, height: 6)
-            context.fill(
-                Path(roundedRect: item, cornerRadius: 2),
-                with: .color(index == 1 ? accent : tertiary.opacity(0.45))
-            )
-        }
     }
 
     private func drawFocusMouse(in context: inout GraphicsContext) {
@@ -192,22 +169,6 @@ extension StatusMenuControlPreviewCanvas {
             : 41 + 12 * ((progress - 0.5) / 0.5)
         drawCursor(at: CGPoint(x: cursorX, y: 34), in: &context)
         drawArrow(from: CGPoint(x: 31, y: 47), to: CGPoint(x: 42, y: 47), in: &context)
-    }
-
-    private func drawHiddenMenuIcons(in context: inout GraphicsContext) {
-        let bar = CGRect(x: 5, y: 13, width: 62, height: 17)
-        context.fill(
-            Path(roundedRect: bar, cornerRadius: 4),
-            with: .color(secondary.opacity(0.16))
-        )
-        for index in 0 ..< 5 {
-            context.fill(
-                Path(ellipseIn: CGRect(x: 11 + CGFloat(index) * 10, y: 19, width: 5, height: 5)),
-                with: .color(index < 2 ? secondary.opacity(0.65) : tertiary.opacity(0.22))
-            )
-        }
-        let symbol = context.resolve(Image(systemName: "eye.slash.fill"))
-        context.draw(symbol, at: CGPoint(x: 36, y: 48))
     }
 
     private func drawRoutedDisplays(

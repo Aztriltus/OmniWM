@@ -309,40 +309,6 @@ final class KeyboardModeTests: XCTestCase {
         XCTAssertEqual(center.keyboardModeKind, .normal)
     }
 
-    func testModeKeyRoundTripsThroughPersistedRowsAndRebuilds() throws {
-        let decoded = try JSONDecoder().decode(
-            [PersistedHotkeyBinding].self,
-            from: Data(#"[{"id":"focus.left","binding":"Unassigned","modeKey":"H"}]"#.utf8)
-        )
-        let resolved = try HotkeyBindingRegistry.resolve(decoded)
-        let focusLeft = try XCTUnwrap(resolved.first { $0.id == "focus.left" })
-        let modeKey = KeyBinding(keyCode: UInt32(kVK_ANSI_H), modifiers: 0)
-        XCTAssertEqual(focusLeft.modeKey, modeKey)
-        XCTAssertNil(resolved.first { $0.id == "focus.right" }?.modeKey)
-
-        let encoded = try String(decoding: JSONEncoder().encode([focusLeft]), as: UTF8.self)
-        XCTAssertTrue(encoded.contains(#""modeKey":"H""#), encoded)
-        let plain = try XCTUnwrap(resolved.first { $0.id == "focus.right" })
-        XCTAssertFalse(try String(decoding: JSONEncoder().encode(plain), as: UTF8.self).contains("modeKey"))
-
-        let retargeted = HotkeyBindingRegistry.retargetingHyperChords(
-            [HotkeyBinding(id: "focus.left", command: .focus(.left), trigger: .unassigned, modeKey: modeKey)],
-            to: HyperKeyModifiers.default
-        )
-        XCTAssertEqual(retargeted.first?.modeKey, modeKey)
-
-        let shellRow = HotkeyBinding(
-            id: "toggleShellWidget.clock",
-            command: .shellToggle("clock"),
-            trigger: .unassigned,
-            modeKey: modeKey
-        )
-        XCTAssertEqual(
-            HotkeyBindingRegistry.reconcilingShellToggleBindings([shellRow], names: []).map(\.id),
-            ["toggleShellWidget.clock"]
-        )
-    }
-
     func testKeyboardModeCommandsAreNotBlockedByOverview() {
         XCTAssertFalse(CommandHandler.shouldIgnoreCommand(.keyboardMode(.togglePause), isOverviewOpen: true))
         XCTAssertTrue(CommandHandler.shouldIgnoreCommand(.workspace(.next), isOverviewOpen: true))

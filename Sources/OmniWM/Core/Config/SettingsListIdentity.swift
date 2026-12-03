@@ -27,7 +27,6 @@ enum SettingsListIdentity {
         let namespace: UInt8
         switch path {
         case ["appRules"]: namespace = 1
-        case ["launcher", "entries"]: namespace = 2
         default: return rows
         }
         guard rows.contains(where: { $0["id"] == nil }) else { return rows }
@@ -86,8 +85,7 @@ enum SettingsListIdentity {
 
     private static func usesEditablePositions(_ path: [String]) -> Bool {
         path == ["niri", "containerPrimarySpanPresets"] ||
-            path == ["launcher", "appFolders"] || path == ["launcher", "cliFolders"] ||
-            (path.starts(with: ["launcher", "entries"]) && path.last == "arguments")
+            false
     }
 
     static func key(for row: SettingsLuauValue, in path: [String]) -> SettingsLuauValue {
@@ -102,14 +100,9 @@ enum SettingsListIdentity {
         case ["monitors", "ranking"]:
             if let uuid = displayUUID(row["displayUUID"]) { return uuid }
             return .list([row["displayId"], row["name"]].compactMap { $0 })
-        case ["shellPermissions", "widgets"]:
-            return .list([row["role"], row["name"], row["source"]].compactMap { $0 })
-        case ["shellPermissions", "programs"]:
-            return .list([row["name"], row["source"], row["command"]].compactMap { $0 })
         default:
             guard case let .string(text) = row else { return row }
-            if path.first == "statusMenu" || path == ["workspaceBar", "excludedBundleIDs"] ||
-                path == ["hiddenBar", "hiddenBundleIDs"] || path.starts(with: ["shellPermissions", "widgets"])
+            if path.first == "statusMenu"
             { return .string(SettingsLuauDocument.rowKey(text, in: path)) }
             return row
         }

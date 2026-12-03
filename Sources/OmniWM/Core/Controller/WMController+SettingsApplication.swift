@@ -6,10 +6,6 @@ import Foundation
 import OmniWMIPC
 
 extension WMController {
-    var isHiddenBarHidingAvailable: Bool {
-        hiddenBarController.isHidingAvailable
-    }
-
     func observeConfirmedSettingsEdits() {
         settings.onConfirmedSettingsEdit = { [weak self] in
             guard let self else { return }
@@ -18,7 +14,6 @@ extension WMController {
     }
 
     func applyPersistedSettings(_ settings: SettingsStore, startServices: Bool = true) {
-        workspaceBarManager.updateShellPermissions(settings, reloadingManagedPolicy: true)
         setAnimationsEnabled(settings.animationsEnabled, persist: false)
         setAnimationSpeed(settings.animationSpeed, persist: false)
         applyCurrentAppearance()
@@ -46,10 +41,7 @@ extension WMController {
         setFocusFollowsMouse(settings.focus.followsMouse)
         setMoveMouseToFocusedWindow(settings.focus.moveMouseToFocusedWindow)
 
-        setWorkspaceBarEnabled(settings.workspaceBar.enabled)
 
-        updateWorkspaceBarSettings()
-        updateHiddenBarSettings()
         _ = syncMouseWarpPolicy()
 
         if startServices {
@@ -102,7 +94,6 @@ extension WMController {
 
     func applyCurrentAppearance() {
         borderUsesDarkAppearance = Self.effectiveAppearanceUsesDarkAqua
-        workspaceBarManager.updateAppearance()
         surfaceReconciler.noteWorldChanged()
     }
 
@@ -129,7 +120,6 @@ extension WMController {
 
     func refreshEffectiveAppearance(dark: Bool) {
         refreshBorderAppearance(dark: dark)
-        workspaceBarManager.refreshShellAppearance()
         statusBarController?.updateMenuBarAppearance()
         noteConfigScriptAppearance(dark: dark)
     }

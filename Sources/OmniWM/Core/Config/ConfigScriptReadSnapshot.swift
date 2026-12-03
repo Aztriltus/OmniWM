@@ -88,8 +88,6 @@ struct ConfigScriptMonitorFrames {
         let session: ConfigScriptSession
         let monitors: UInt64
         let layout: UInt64
-        let barVisibility: UInt64
-        let islandEnabled: Bool
     }
 
     private var key: Key?
@@ -100,9 +98,7 @@ struct ConfigScriptMonitorFrames {
         let key = Key(
             session: controller.scriptSession.identity,
             monitors: monitorRevision,
-            layout: controller.settings.layoutConfigurationRevision,
-            barVisibility: controller.workspaceBarVisibilityRevision,
-            islandEnabled: controller.settings.island.enabled
+            layout: controller.settings.layoutConfigurationRevision
         )
         guard self.key != key else { return }
         self.key = key
@@ -370,16 +366,6 @@ extension WMController {
         if reads.contains(.rules) {
             output.start(tag: UInt8(OMNI_CONFIG_SECTION_RULES))
             appendScriptRules(to: &output)
-            finishScriptList(&output)
-        }
-        if reads.contains(.workspaceBar) {
-            output.start(tag: UInt8(OMNI_CONFIG_SECTION_WORKSPACE_BAR))
-            appendScriptWorkspaceBar(session: origin.session, to: &output, scratch: &scratch.bar)
-            finishScriptList(&output)
-        }
-        if reads.contains(.shell) {
-            output.start(tag: UInt8(OMNI_CONFIG_SECTION_SHELL))
-            appendScriptShell(workspaceBarManager.shellHost?.widgetReport ?? .empty, to: &output)
             finishScriptList(&output)
         }
     }

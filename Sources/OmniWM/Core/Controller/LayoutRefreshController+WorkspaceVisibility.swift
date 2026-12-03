@@ -71,11 +71,7 @@ extension LayoutRefreshController {
                 guard let frame = workspaceInactiveFloatingRestoreFrame(for: entry, monitor: monitor) else { continue }
                 controller.workspaceManager.setHiddenState(nil, for: entry.token)
                 restoredCount += 1
-                guard let axRef = entry.axRef else {
-                    controller.shellAppWindowManager.setFrame(frame, for: entry.token)
-                    controller.shellAppWindowManager.setHidden(false, for: entry.token)
-                    continue
-                }
+                guard let axRef = entry.axRef else { continue }
                 visibleJobs.append((entry.pid, entry.windowId))
                 controller.axManager.markWindowActive(entry.windowId)
                 controller.axManager.forceApplyNextFrame(for: entry.windowId)

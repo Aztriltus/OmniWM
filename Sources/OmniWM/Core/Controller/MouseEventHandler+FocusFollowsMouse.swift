@@ -43,7 +43,6 @@ extension MouseEventHandler {
             return
         }
 
-        controller.workspaceBarManager.handleAutoHideMouseMoved(at: location)
 
         guard controller.focusFollowsMouseEnabled || state.isResizing else {
             resetHoveredEdgesIfNeeded()
@@ -109,11 +108,8 @@ extension MouseEventHandler {
     }
 
     private func shouldBlockOwnWindowHover(at location: CGPoint, windowIdUnderPointer: Int?) -> Bool {
-        let hostedWindow = windowIdUnderPointer.flatMap {
-            controller?.shellAppWindowManager.window(withWindowNumber: $0)
-        }
-        return shouldBlockOwnWindowInput(
-            at: location, windowIdUnderPointer: windowIdUnderPointer, excludingWindow: hostedWindow
+        shouldBlockOwnWindowInput(
+            at: location, windowIdUnderPointer: windowIdUnderPointer, excludingWindow: nil
         )
     }
 
@@ -271,8 +267,7 @@ extension MouseEventHandler {
         if controller.settings.focus.followsMouseOnlyFullyVisible {
             guard let monitor = controller.workspaceManager.monitor(for: workspaceId),
                   let entry = controller.workspaceManager.entry(for: window.token),
-                  let frame = entry.axRef.flatMap(nativeWindowFrameProvider)
-                  ?? controller.shellAppWindowManager.frame(for: entry.token),
+                  let frame = entry.axRef.flatMap(nativeWindowFrameProvider),
                   !frame.isEmpty,
                   monitor.frame.contains(frame),
                   frame.contains(location)

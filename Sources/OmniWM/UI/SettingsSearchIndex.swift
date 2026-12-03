@@ -19,17 +19,6 @@ struct SettingsSearchEntry: Identifiable {
 
 enum SettingsSearchIndex {
     private static let settings: [SettingsSearchEntry] = [
-        setting("Saved Entries", section: .launcher),
-        setting("App Folders", section: .launcher, anchor: "launcher-discovery"),
-        setting("Extra CLI Folders", section: .launcher, anchor: "launcher-discovery"),
-        setting("Custom Shell Executable", section: .launcher, anchor: "launcher-discovery"),
-        setting("Execution Defaults", section: .launcher, anchor: "launcher-execution"),
-        setting("Shell", section: .launcher, anchor: "launcher-execution"),
-        setting("Terminal", section: .launcher, anchor: "launcher-execution"),
-        setting("Show Results on Open", section: .commandPalette),
-        setting("Enable Unified Search", section: .commandPalette),
-        setting("Searched Modes", section: .commandPalette),
-        setting("Clear Pick History", section: .commandPalette),
         setting("Language", section: .general, anchor: "Language"),
         setting("App Language", section: .general, anchor: "App Language"),
         setting("Startup", section: .general, anchor: "Startup"),
@@ -62,18 +51,11 @@ enum SettingsSearchIndex {
         setting("Use Workspace Number", section: .menuBar, tab: "status", anchor: "Use Workspace Number"),
         setting("Show Focused App", section: .menuBar, tab: "status", anchor: "Show Focused App"),
         setting("Show Menu Bar Icon", section: .menuBar, tab: "status", anchor: "Show Menu Bar Icon"),
-        setting("Hidden Bar", section: .menuBar, tab: "hidden", anchor: "Hidden Bar"),
-        setting("Reset to Style Defaults", section: .menuBar, tab: "hidden", anchor: "Hidden Bar"),
-        setting("Enable Hidden Bar", section: .menuBar, tab: "hidden", anchor: "Enable Hidden Bar"),
         setting(
             "Open Full Disk Access Settings",
             section: .menuBar,
-            tab: "hidden",
             anchor: "Open Full Disk Access Settings"
         ),
-        setting("Apps to Hide", section: .menuBar, tab: "hidden", anchor: "Apps to Hide"),
-        setting("Hidden Icons Bar", section: .menuBar, tab: "hidden", anchor: "Hidden Icons Bar"),
-        setting("Rehide Delay", section: .menuBar, tab: "hidden", anchor: "Rehide Delay"),
         setting("Status Menu", section: .menuBar, tab: "statusMenu", anchor: "Show Controls"),
         setting("Show Controls", section: .menuBar, tab: "statusMenu", anchor: "Show Controls"),
         setting("Show Control Help", section: .menuBar, tab: "statusMenu", anchor: "Show Control Help"),
@@ -238,11 +220,6 @@ enum SettingsSearchIndex {
         setting("System Hyper Trigger", section: .hotkeys, anchor: "System Hyper Trigger"),
         setting("Request Permission", section: .hotkeys, anchor: "Request Permission"),
         setting(
-            "Pause Palette Paste During Secure Input",
-            section: .hotkeys,
-            anchor: "Pause Palette Paste During Secure Input"
-        ),
-        setting(
             "Automatically Show Secure Input Explanation",
             section: .hotkeys,
             anchor: "Automatically Show Secure Input Explanation"
@@ -282,7 +259,7 @@ extension SettingsSearchIndex {
             route: SettingsRoute(section: section),
             keywords: aliases(for: section)
         )
-    } + settings + styleSettings + advancedSettings + networkSettings
+    } + settings + advancedSettings
 
     private static func setting(
         _ title: LocalizedStringResource,
@@ -297,59 +274,16 @@ extension SettingsSearchIndex {
         )
     }
 
-    private static let styleSettings: [SettingsSearchEntry] = [
-        setting("Custom Bar", section: .styles, tab: "lanes"),
-        setting("Bar Widgets", section: .styles, tab: "lanes"),
-        setting("Position", section: .styles, tab: "placement"),
-        setting("Notch Mode", section: .styles, tab: "placement"),
-        setting("Bar Thickness", section: .styles, tab: "appearance"),
-        setting("Background Opacity", section: .styles, tab: "appearance"),
-        setting("Notification Badges", section: .styles, tab: "behavior"),
-        setting("Auto-Hide", section: .styles, tab: "behavior"),
-        setting("Excluded Apps", section: .styles, tab: "apps"),
-        setting("Icon Overrides", section: .styles, tab: "apps"),
-        setting("Show Dynamic Island", section: .styles, tab: "island", anchor: "placement"),
-        setting("Island Widgets", section: .styles, tab: "island"),
-        setting("Component Regions", section: .styles, tab: "island"),
-        setting("Island Appearance", section: .styles, tab: "island", anchor: "appearance"),
-        setting("Island Interaction", section: .styles, tab: "island", anchor: "interaction"),
-        setting("Island Motion", section: .styles, tab: "island", anchor: "interaction"),
-        setting("Style Profile", section: .styles),
-        setting("Color Palette", section: .styles),
-        setting("Wallpaper Colors", section: .styles),
-        setting("Clock", section: .styles, itemID: "clock"),
-        setting("Weather", section: .styles, itemID: "weather"),
-        setting("World Clock", section: .styles, itemID: "world-clock"),
-        setting("Volume", section: .styles, itemID: "volume"),
-        setting("Drawer", section: .styles, tab: "drawers")
-    ]
-
     private static let advancedSettings: [SettingsSearchEntry] = [
         setting("Settings File", section: .advanced, anchor: "Configuration Files"),
-        setting("Shell Folder", section: .advanced, anchor: "Shell Development"),
         setting("IPC", section: .advanced, anchor: "Automation"),
         setting("Command-Line Tools", section: .advanced, anchor: "Command-Line Tools")
     ]
 
-    private static let networkSettings: [SettingsSearchEntry] = [
-        setting("Widget Network Access", section: .network, anchor: NetworkPermissionsPage.widgetsAnchor),
-        setting("Programs", section: .network, anchor: NetworkPermissionsPage.programsAnchor),
-        setting("Built-in Services", section: .network, anchor: NetworkPermissionsPage.servicesAnchor),
-        setting("Lyrics", section: .network, anchor: NetworkPermissionsPage.servicesAnchor)
-    ]
-
     static func tabTitle(_ tab: String) -> String {
         switch tab {
-        case "lanes": String(localized: "Bar Widgets")
-        case "island": String(localized: "Dynamic Island")
-        case "drawers": String(localized: "Drawers")
-        case "placement": String(localized: "Placement")
-        case "appearance": String(localized: "Appearance")
-        case "behavior": String(localized: "Behavior")
-        case "apps": String(localized: "Apps")
         case "status": String(localized: "macOS Status Item")
         case "statusMenu": String(localized: "Status Menu")
-        case "hidden": String(localized: "Hidden Bar")
         default: tab.capitalized
         }
     }
@@ -358,48 +292,10 @@ extension SettingsSearchIndex {
         switch section {
         case .general: ["language", "startup", "login", "updates"]
         case .appearance: ["theme", "dark", "light", "animations", "corners", "borders", "glow"]
-        case .styles: [
-                "shell",
-                "profile",
-                "preset",
-                "palette",
-                "theme",
-                "wallpaper",
-                "custom bar",
-                "workspace bar",
-                "widgets",
-                "widget",
-                "clock",
-                "calendar",
-                "weather",
-                "media",
-                "volume",
-                "drawer",
-                "dynamic island",
-                "focus ribbon",
-                "components"
-            ]
-        case .menuBar: ["status bar", "hidden bar", "menu bar", "icons", "status menu", "controls"]
-        case .network: [
-                "permissions",
-                "network",
-                "internet",
-                "privacy",
-                "hosts",
-                "servers",
-                "consent",
-                "trust",
-                "providers",
-                "programs",
-                "weather",
-                "lyrics",
-                "organization",
-                "mdm"
-            ]
+        case .menuBar: ["status bar", "menu bar", "icons", "status menu", "controls"]
         case .layouts: ["spacing", "gaps", "margins", "niri", "dwindle", "columns", "tiling"]
         case .monitors: ["monitors", "displays", "screens", "routing"]
         case .appRules: ["app rules", "float", "tile", "bundle", "match"]
-        case .commandPalette: ["palette", "unified search", "top hits", "spotlight", "alfred"]
         case .hotkeys: ["hotkeys", "keyboard", "shortcuts", "hyper", "commands", "pause", "prefix", "mode key"]
         case .advanced: ["config", "luau", "luau", "ipc", "cli", "terminal"]
         default: [section.rawValue]

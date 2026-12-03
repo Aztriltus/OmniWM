@@ -49,7 +49,7 @@ extension AXEventHandler {
         AXWindowService.invalidateCachedTitles(windowIds: [UInt32(oldWindow.token.windowId), windowId])
         scheduleWindowRuleReevaluationIfNeeded(targets: [.window(entry.token)])
         traceManagedWindowIdentityRebind(rebind, entry: entry)
-        controller.requestWorkspaceBarRefresh()
+        controller.surfaceReconciler.noteWorldChanged()
         controller.surfaceReconciler.noteRestackOccurred()
         if completesPendingManagedReplacement,
            let closeProbe

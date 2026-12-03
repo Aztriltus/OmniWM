@@ -40,14 +40,6 @@ final class WorkspaceSwipeEdgeBehaviorTests: XCTestCase {
         XCTAssertNil(fixture.target(next: false, from: "1", create: true))
     }
 
-    func testOnePastReusesAnExistingEmptyWorkspaceWhenEmptiesAreHidden() throws {
-        let fixture = try makeFixture(.onePast, occupied: ["1", "2"], hideEmpty: true)
-
-        XCTAssertEqual(fixture.target(next: true, from: "2"), fixture.ids["3"])
-        XCTAssertNil(fixture.target(next: true, from: "3", create: true))
-        XCTAssertNil(fixture.controller.workspaceManager.workspaceId(named: "4"))
-    }
-
     func testOnePastSwipeFallbackSwitchesToTheCreatedWorkspace() throws {
         let fixture = try makeFixture(.onePast, occupied: ["1", "2", "3"])
         let manager = fixture.controller.workspaceManager
@@ -106,8 +98,7 @@ final class WorkspaceSwipeEdgeBehaviorTests: XCTestCase {
 
     private func makeFixture(
         _ behavior: WorkspaceSwipeEdgeBehavior,
-        occupied: Set<String>,
-        hideEmpty: Bool = false
+        occupied: Set<String>
     ) throws -> Fixture {
         let controller = WindowAdmissionTestSupport.controller()
         let frame = CGRect(x: 0, y: 0, width: 1600, height: 900)
@@ -115,7 +106,6 @@ final class WorkspaceSwipeEdgeBehaviorTests: XCTestCase {
             id: .init(displayId: 1), displayId: 1, frame: frame, visibleFrame: frame, hasNotch: false, name: "Edge"
         )
         controller.settings.workspaces.configurations = ["1", "2", "3"].map { WorkspaceConfiguration(name: $0) }
-        controller.settings.workspaceBar.hideEmptyWorkspaces = hideEmpty
         controller.settings.gestures.workspaceSwipeEdgeBehavior = behavior
         let manager = controller.workspaceManager
         manager.applyMonitorConfigurationChange([monitor])

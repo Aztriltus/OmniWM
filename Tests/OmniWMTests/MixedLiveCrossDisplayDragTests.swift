@@ -323,36 +323,6 @@ extension CrossDisplayDragTests {
         }
     }
 
-    func testWholeTabbedNiriColumnCrossesIntoDwindleAsOneGroupAndCancelsHome() throws {
-        let fixture = try makeMixedLiveCrossDisplayFixture(sourceNiri: true, orientation: .vertical)
-        let peer = addWindow(4, to: fixture.base.source, fixture.base)
-        try stack(fixture.dragged, onto: peer, in: fixture.base.source, fixture.base)
-        let column = try XCTUnwrap(fixture.base.niri.columns(in: fixture.base.source).last)
-        fixture.manager.withEngineMutationScope(in: fixture.base.source) {
-            XCTAssertTrue(fixture.base.niri.setColumnDisplay(
-                .tabbed, for: column, in: fixture.base.source, motion: fixture.controller.motionPolicy.snapshot(),
-                orientation: .vertical, gaps: fixture.controller.innerGap(for: fixture.base.monitors[0])
-            ))
-        }
-        fixture.completeLayout()
-        fixture.clearHistory()
-        fixture.assertGroups([[fixture.tokens[0]], [peer, fixture.dragged]], index: 0)
-        let point = try XCTUnwrap(fixture.base.frame(fixture.tokens[2])).center
-        let start = try fixture.begin()
-        fixture.move(to: point, from: start)
-        fixture.assertGroups([[fixture.tokens[0]]], index: 0)
-        fixture.assertGroups([[fixture.tokens[2]], [fixture.dragged, peer]], index: 1)
-        XCTAssertEqual(
-            fixture.base.dwindle.tile(containing: fixture.dragged, in: fixture.base.target)?.activeToken,
-            fixture.dragged
-        )
-        try fixture.cancel(at: point)
-        fixture.assertGroups([[fixture.tokens[0]], [peer, fixture.dragged]], index: 0)
-        fixture.assertGroups([[fixture.tokens[2]]], index: 1)
-        XCTAssertEqual(fixture.base.niri.columns(in: fixture.base.source).last?.displayMode, .tabbed)
-        for index in fixture.base.workspaces.indices { fixture.assertHistory(index: index, undo: 0, redo: 0) }
-    }
-
     func testDwindleNativeCrossingHonorsMemberAndWholeGroupSettings() throws {
         for wholeGroup in [false, true] {
             let fixture = try makeMixedLiveCrossDisplayFixture(sourceNiri: false, orientation: .horizontal)

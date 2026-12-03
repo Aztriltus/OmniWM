@@ -15,7 +15,6 @@ private struct PerformanceOwnerSnapshots {
     let topology: NativeSpaceInventoryController.PerformanceSnapshot?
     let intake: EventIntake.PerformanceSnapshot?
     let input: MouseEventHandler.PerformanceSnapshot?
-    let hiddenBar: HiddenBarController.PerformanceSnapshot?
     let ax: AppAXContextRuntimeSnapshot
     let pidBuffer: AXManagerPIDBufferRuntimeSnapshot
     let focus: ManagedFocusRetryRuntimeSnapshot
@@ -27,7 +26,6 @@ private struct PerformanceOwnerSnapshots {
         appendTopology(to: &lines)
         appendIntake(to: &lines)
         appendInput(to: &lines)
-        appendHiddenBar(to: &lines)
         appendAX(to: &lines)
         lines.append(
             "pidScratch current=\(pidBuffer.currentSize) highWater=\(pidBuffer.highWater)"
@@ -133,19 +131,6 @@ private struct PerformanceOwnerSnapshots {
         }
     }
 
-    private func appendHiddenBar(to lines: inout [String]) {
-        if let hiddenBar {
-            lines.append(
-                "hiddenBar refreshEvents=\(hiddenBar.refreshEvents) menuQueries=\(hiddenBar.menuGuardQueries)"
-                    + " tasksStarted=\(hiddenBar.reconcealTasksStarted)"
-                    + " tasksCancelled=\(hiddenBar.reconcealTasksCancelled)"
-                    + " deferrals=\(hiddenBar.menuGuardDeferrals)"
-                    + " maxDeferrals=\(hiddenBar.maximumConsecutiveDeferrals)"
-                    + " terminal=\(hiddenBar.terminalReason.map { String(describing: $0) } ?? "none")"
-            )
-        }
-    }
-
     private func appendAX(to lines: inout [String]) {
         lines.append(
             "ax submitted=\(ax.submitted) started=\(ax.started) completed=\(ax.completed)"
@@ -230,14 +215,6 @@ extension WMController {
                 guard profile == .performance else { return }
                 performanceSnapshots.finalOwnerSnapshots = self?.endPerformanceMetricsCapture()
             },
-            traceMetricsBegin: { [weak self] in
-                await self?.workspaceBarManager.shellHost?.beginTraceCapture()
-            },
-            traceMetricsEnd: { [weak self] in
-                ShellWidgetHost.sealTraceCapture()
-                await self?.workspaceBarManager.shellHost?.endTraceCapture()
-                await ShellWidgetHost.finishTraceRetirements()
-            },
             automaticEvidenceProvider: { [weak self] in
                 await self?.automaticTraceEvidence() ?? "status=controller_unavailable"
             }
@@ -269,8 +246,6 @@ extension WMController {
             "windowResizeEnabled=\(settings.gestures.windowResizeEnabled)",
             "mouseWarpEnabled=\(settings.pointer.enabled)",
             "bordersEnabled=\(settings.borders.enabled)",
-            "workspaceBarEnabled=\(settings.workspaceBar.enabled)",
-            "hiddenBarEnabled=\(settings.hiddenBar.enabled)",
             "worldSeq=\(workspaceManager.worldSeq)",
             "monitors=\(workspaceManager.monitors.count)",
             "workspaces=\(workspaceManager.workspaces.count)",
@@ -303,7 +278,6 @@ extension WMController {
         serviceLifecycleManager.topologyInventory.beginPerformanceCapture()
         eventIntake.beginPerformanceCapture()
         mouseEventHandler.beginPerformanceCapture()
-        hiddenBarController.performance.begin()
         AppAXContextRuntimeMetrics.shared.beginCapture(
             initialDepths: AppAXContextRegistry.aggregateRuntimeMailboxDepths()
         )
@@ -319,7 +293,6 @@ extension WMController {
             topology: serviceLifecycleManager.topologyInventory.performanceSnapshot(),
             intake: eventIntake.performanceSnapshot(),
             input: mouseEventHandler.performanceSnapshot(),
-            hiddenBar: hiddenBarController.performance.snapshot(),
             ax: AppAXContextRuntimeMetrics.shared.snapshot(),
             pidBuffer: axManager.pidBufferRuntimeSnapshot(),
             focus: intentLedger.managedFocusRetryRuntimeSnapshot(),
@@ -333,7 +306,6 @@ extension WMController {
             topology: serviceLifecycleManager.topologyInventory.endPerformanceCapture(),
             intake: eventIntake.endPerformanceCapture(),
             input: mouseEventHandler.endPerformanceCapture(),
-            hiddenBar: hiddenBarController.performance.end(),
             ax: endAXRuntimeCapture(),
             pidBuffer: endPIDBufferRuntimeCapture(),
             focus: endFocusRuntimeCapture(),

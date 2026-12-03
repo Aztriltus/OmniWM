@@ -7,11 +7,6 @@ extension IPCAutomationManifest {
     public static let subscriptionDescriptors: [IPCSubscriptionDescriptor] = [
         .init(channel: .focus, summary: "Focused window snapshot updates.", resultKind: .focusedWindow),
         .init(
-            channel: .workspaceBar,
-            summary: "Workspace bar projection updates.",
-            resultKind: .workspaceBar
-        ),
-        .init(
             channel: .activeWorkspace,
             summary: "Interaction monitor and active workspace updates.",
             resultKind: .activeWorkspace
@@ -35,11 +30,6 @@ extension IPCAutomationManifest {
             channel: .layoutChanged,
             summary: "Workspace layout updates.",
             resultKind: .workspaces
-        ),
-        .init(
-            channel: .shellWidgets,
-            summary: "Luau shell widget load and failure updates.",
-            resultKind: .shellWidgets
         )
     ]
 

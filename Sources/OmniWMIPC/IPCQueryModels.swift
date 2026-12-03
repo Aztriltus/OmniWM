@@ -5,7 +5,6 @@ import Foundation
 import OmniWMAutomation
 
 public enum IPCQueryName: String, Codable, CaseIterable, Equatable, Sendable {
-    case workspaceBar = "workspace-bar"
     case activeWorkspace = "active-workspace"
     case focusedMonitor = "focused-monitor"
     case apps
@@ -20,7 +19,6 @@ public enum IPCQueryName: String, Codable, CaseIterable, Equatable, Sendable {
     case subscriptions
     case capabilities
     case metrics
-    case shellWidgets = "shell-widgets"
     case dwindleTree = "dwindle-tree"
 }
 
@@ -370,8 +368,6 @@ public struct IPCDisplayQuerySnapshot: Codable, Equatable, Sendable {
     public let uuid: String?
     public let notch: IPCSpan?
     public let menuBarHeight: Double?
-    public let barFrames: [IPCRect]?
-    public let reservedInsets: IPCInsets?
 
     public init(
         id: String? = nil,
@@ -391,9 +387,7 @@ public struct IPCDisplayQuerySnapshot: Codable, Equatable, Sendable {
         activeWorkspace: IPCWorkspaceRef? = nil,
         uuid: String? = nil,
         notch: IPCSpan? = nil,
-        menuBarHeight: Double? = nil,
-        barFrames: [IPCRect]? = nil,
-        reservedInsets: IPCInsets? = nil
+        menuBarHeight: Double? = nil
     ) {
         self.id = id
         self.name = name
@@ -413,8 +407,6 @@ public struct IPCDisplayQuerySnapshot: Codable, Equatable, Sendable {
         self.uuid = uuid
         self.notch = notch
         self.menuBarHeight = menuBarHeight
-        self.barFrames = barFrames
-        self.reservedInsets = reservedInsets
     }
 }
 

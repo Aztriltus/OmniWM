@@ -44,7 +44,7 @@ extension WMController {
 
         axEventHandler.downgradeExplicitRuleApplyRetry(windowId: token.windowId)
         if workspaceManager.setScratchpadMembership(token, to: index) {
-            requestWorkspaceBarRefresh()
+            surfaceReconciler.noteWorldChanged()
         }
 
         guard let updatedEntry = workspaceManager.entry(for: token),

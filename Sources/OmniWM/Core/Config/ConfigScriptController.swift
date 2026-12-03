@@ -56,13 +56,11 @@ final class ConfigScriptController {
     @ObservationIgnored private var requested: Input?
     @ObservationIgnored private var job: Task<Void, Never>?
     @ObservationIgnored var launchJobs = ConfigScriptLaunchJobs()
-    @ObservationIgnored var launchExpiry: (@MainActor () -> LauncherExpiry)?
     @ObservationIgnored var launchBurstNow: ConfigScriptTimerNow?
     private(set) var acceptedBindings: [ConfigScriptBinding] = []
     @ObservationIgnored private(set) var acceptedNamedModes: [ConfigScriptNamedMode] = []
     private(set) var acceptedRules: [ConfigScriptRule] = []
     private(set) var acceptedCommands: [ConfigScriptNamedCommand] = []
-    @ObservationIgnored private var widgetCommandFunctions: [String: Int] = [:]
     private(set) var maskedBindingChords: Set<KeyBinding> = []
     @ObservationIgnored private var acceptedFiles: Set<URL> = []
     @ObservationIgnored private var bindingConflict: String?
@@ -356,28 +354,12 @@ final class ConfigScriptController {
 }
 
 extension ConfigScriptController {
-    fileprivate func enqueueWidgetCommand(
-        _ name: borrowing String, controller: WMController
-    ) -> ConfigScriptWidgetCommandAdmission {
-        guard let function = widgetCommandFunctions[copy name] else {
-            return callbackQueue == nil ? .unavailable : .notExported
-        }
-        switch ConfigScriptCallbackQueue.enqueue(function, in: &callbackQueue, controller: controller) {
-        case .executed: return .accepted
-        case .windowActionFailed: return .queueFull
-        default: return .unavailable
-        }
-    }
-
     private func replaceCallbackQueue(
         _ evaluation: ConfigScriptEvaluation?, bindings: [ConfigScriptBinding], commands: [ConfigScriptNamedCommand]
     ) {
         let controller = wmController
         controller?.hotkeys.retireHeldBindings()
         retireCallbacks()
-        for command in commands where command.fromWidgets {
-            widgetCommandFunctions[command.name] = command.function
-        }
         callbackQueue = evaluation?.generation.map { ConfigScriptCallbackQueue(
             generation: $0, bindings: bindings, commands: commands, events: evaluation?.events ?? [],
             fullQueueDiagnostic: { source, line in
@@ -400,7 +382,6 @@ extension ConfigScriptController {
         eventObservers = nil
         callbackQueue?.retire()
         callbackQueue = nil
-        widgetCommandFunctions.removeAll()
     }
 
     private func installTimers(_ timers: [ConfigScriptTimer]) -> Task<Void, Never>? {
@@ -454,37 +435,5 @@ extension ConfigScriptController {
             ConfigScriptLatencyTrace.eventPayloadBuilt()
         #endif
         ConfigScriptCallbackQueue.publish(.configReloaded, .init(), in: &callbackQueue, controller: controller)
-    }
-}
-
-enum ConfigScriptWidgetCommandAdmission: Equatable {
-    case accepted
-    case disabled
-    case overview
-    case unavailable
-    case notExported
-    case queueFull
-
-    var refusalReason: String? {
-        switch self {
-        case .accepted: nil
-        case .disabled: "OmniWM is disabled"
-        case .overview: "Overview is open"
-        case .unavailable: "Flex is unavailable"
-        case .notExported: "the command is not exported to widgets"
-        case .queueFull: "the Flex callback queue is full"
-        }
-    }
-}
-
-extension WMController {
-    func enqueueWidgetFlexCommand(_ name: borrowing String) -> ConfigScriptWidgetCommandAdmission {
-        switch automationRefusal {
-        case .ignoredDisabled: return .disabled
-        case .ignoredOverview: return .overview
-        default: break
-        }
-        guard let script = configScript else { return .unavailable }
-        return script.enqueueWidgetCommand(name, controller: self)
     }
 }

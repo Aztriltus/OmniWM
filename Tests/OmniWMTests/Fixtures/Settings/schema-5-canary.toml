@@ -27,9 +27,6 @@ monitorName = "Left Display"
 edgePeek = false
 edgePeekPercent = 12.0
 
-[commandPalette]
-modifier = "option"
-
 [gaps.outer]
 "future.layout" = true
 

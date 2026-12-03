@@ -4,12 +4,6 @@
 import Foundation
 import OmniWMIPC
 
-extension SettingsExport.Island {
-    static func defaults() -> Self {
-        Self(enabled: false)
-    }
-}
-
 extension SettingsExport {
     static func defaults() -> SettingsExport {
         SettingsExport(
@@ -27,10 +21,7 @@ extension SettingsExport {
             hotkeyBindings: HotkeyBindingRegistry.defaults(),
             systemHyperTrigger: .default,
             hyperKeyModifiers: .default,
-            workspaceBar: WorkspaceBar.defaults(),
-            island: Island.defaults(),
             scratchpads: Scratchpads(labels: [:]),
-            monitorBarSettings: [],
             appRules: BuiltInSettingsDefaults.appRules,
             monitorOrientationSettings: [],
             monitorNiriSettings: [],
@@ -40,7 +31,6 @@ extension SettingsExport {
             gestures: Gestures.defaults(),
             statusBar: StatusBar.defaults(),
             statusMenu: StatusMenu.defaults(),
-            hiddenBar: HiddenBar.defaults(),
             animationsEnabled: true,
             animationSpeed: 1,
             language: nil,
@@ -193,16 +183,6 @@ extension SettingsExport.StatusBar {
             showWorkspaceName: false,
             showAppNames: false,
             useWorkspaceId: false
-        )
-    }
-}
-
-extension SettingsExport.HiddenBar {
-    static func defaults() -> Self {
-        Self(
-            enabled: true,
-            hiddenBundleIDs: [],
-            rehideIntervalSeconds: 5
         )
     }
 }

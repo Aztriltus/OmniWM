@@ -894,20 +894,16 @@ OmniWM is a free, open-source, Developer ID-signed and Apple-notarized tiling wi
 - Local IPC and `omniwmctl` automation
 - Scratchpads and sticky windows for any app
 - Overview
-- Unified command palette for windows, app menus, clipboard history, OmniWM commands, applications, and files
-- Menu Anywhere
 - Niri-style tabbed containers and Dwindle tile groups
 - Niri-style scrolling and Hyprland-style Dwindle BSP layouts
-- Status-bar icon concealment (similar to Ice)
 - Keep Awake (similar to Caffeine)
-- Interactive workspace and app-icon bar
 
 ## Requirements
 
 - macOS 26+ (Tahoe) on Apple Silicon, SIP stays on
 - Accessibility and Input Monitoring
 - `Displays have separate Spaces` turned on in System Settings > Desktop & Dock > Mission Control
-- Optional: Screen Recording (Overview thumbnails, drag previews) and Full Disk Access (Hidden Bar, Notifications widget)
+- Optional: Screen Recording (Overview thumbnails, drag previews)
 
 Details and known limitations: [Compatibility, Requirements & Limitations](https://omniwm.app/help/known-limitations/).
 
@@ -937,7 +933,7 @@ Everything lives at [omniwm.app](https://omniwm.app) and follows current `main`.
 
 - [Layout Modes](https://omniwm.app/guides/layouts/) · [Keyboard Shortcuts](https://omniwm.app/guides/keyboard-shortcuts/) · [Multi-Monitor](https://omniwm.app/guides/multi-monitor/) · [Tips](https://omniwm.app/guides/tips/)
 - [Configuration](https://omniwm.app/config/configuration/) · [Settings Reference](https://omniwm.app/config/settings-reference/) · [App Rules](https://omniwm.app/features/app-rules/) · [Scratchpads](https://omniwm.app/features/scratchpads/)
-- [Command Palette](https://omniwm.app/features/command-palette/) · [Overview](https://omniwm.app/features/overview/) · [Workspace Bar](https://omniwm.app/features/workspace-bar/) · [Hidden Bar](https://omniwm.app/features/hidden-bar/) · [OmniShell](https://omniwm.app/features/luau-shell/) · [App Theming](https://omniwm.app/features/app-theming/)
+- [Overview](https://omniwm.app/features/overview/)
 - [IPC & CLI Reference](https://omniwm.app/reference/cli/overview/) (`omniwmctl`, IPC is off until you enable it) · [Architecture Guide](https://omniwm.app/developers/architecture/)
 
 ## Community

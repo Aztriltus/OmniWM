@@ -46,12 +46,8 @@ struct SettingsDetailView: View {
                 controller: controller,
                 windowCornerPreferences: windowCornerPreferences
             )
-        case .styles:
-            ShellDesktopEditorPage(settings: settings, controller: controller)
         case .menuBar:
             MenuBarSettingsPage(settings: settings, controller: controller)
-        case .network:
-            NetworkPermissionsSettingsPage(settings: settings, controller: controller)
         case .workspaces:
             WorkspacesSettingsTab(settings: settings, controller: controller)
         case .layouts:
@@ -66,10 +62,6 @@ struct SettingsDetailView: View {
             HotkeySettingsView(settings: settings, controller: controller)
         case .mouseTrackpad:
             MouseTrackpadSettingsTab(settings: settings, controller: controller)
-        case .commandPalette:
-            CommandPaletteSettingsTab(settings: settings)
-        case .launcher:
-            LauncherSettingsPage(settings: settings, controller: controller, navigation: navigation)
         case .diagnostics:
             DiagnosticsSettingsTab(controller: controller)
         case .advanced:

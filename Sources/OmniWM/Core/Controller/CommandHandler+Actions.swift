@@ -304,34 +304,11 @@ extension CommandHandler {
         }
     }
 
-    func perform(_ action: IPCMediaCommand, controller: WMController) {
-        switch action {
-        case .volumeUp:
-            ShellAudio.perform(.change(percent: ShellVolumeCommand.step), appVolumes: controller.appVolumeMixer)
-        case .volumeDown:
-            ShellAudio.perform(.change(percent: -ShellVolumeCommand.step), appVolumes: controller.appVolumeMixer)
-        case .volumeMute:
-            ShellAudio.perform(.toggleMute, appVolumes: controller.appVolumeMixer)
-        case .playPause:
-            controller.mediaController.perform(.toggle)
-        case .next:
-            controller.mediaController.perform(.next)
-        case .previous:
-            controller.mediaController.perform(.previous)
-        }
-    }
-
     func perform(_ action: IPCPresentationCommand, controller: WMController) -> ExternalCommandResult {
         switch action {
-        case .workspaceBar:
-            controller.toggleWorkspaceBarVisibility()
-        case .hiddenBar:
-            controller.toggleHiddenBarPanel()
         case .overview:
             guard controller.settings.overview.enabled else { return .ignoredDisabled }
             controller.toggleOverview()
-        case .systemStats:
-            controller.toggleSystemStats()
         }
         return .executed
     }

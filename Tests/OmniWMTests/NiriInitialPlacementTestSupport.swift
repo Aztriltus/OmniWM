@@ -93,7 +93,6 @@ final class NiriInitialPlacementFixture {
 
     private func configureLayout(_ orientation: Monitor.Orientation) {
         controller.settings.borders.enabled = false
-        controller.settings.island.enabled = false
         controller.settings.niri.centerFocusedColumn = .never
         controller.settings.niri.defaultContainerPrimarySpan = 1.0 / 3
         controller.settings.niri.fitToVisibleContainerCount = false

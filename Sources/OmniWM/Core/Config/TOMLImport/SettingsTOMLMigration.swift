@@ -61,7 +61,6 @@ enum SettingsTOMLMigration {
     private static func applyVersionZeroDefaults(to raw: inout [String: TOMLNode]) {
         defaultValue(.boolean(true), for: "raiseOnMouseFocus", in: "focus", raw: &raw)
         defaultValue(.boolean(false), for: "fullscreenUsesOuterGaps", in: "gaps", raw: &raw)
-        defaultValue(.boolean(false), for: "hideInNativeFullscreen", in: "workspaceBar", raw: &raw)
         if raw["scratchpads"] == nil {
             raw["scratchpads"] = .table([:])
         }

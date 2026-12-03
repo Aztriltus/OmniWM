@@ -438,7 +438,6 @@ enum HotkeyCategory: String, CaseIterable {
     case layout = "Layout"
     case column = "Container and Column"
     case script = "Script Commands"
-    case commandPalette = "Command Palette"
     case overview = "Overview"
 
     var localizedDisplayName: String {
@@ -470,7 +469,6 @@ enum HotkeyCategory: String, CaseIterable {
             bundle: .omniWM
         )),
         .script: String(localized: "Script Commands"),
-        .commandPalette: String(localized: "Command Palette"),
         .overview: String(localized: "Overview")
     ]
 }

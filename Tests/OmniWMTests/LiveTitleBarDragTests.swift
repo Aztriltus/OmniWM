@@ -2051,10 +2051,7 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
                 fixture.controller.eventInterpreter.handleIntakeEvent(StampedIntakeEvent(
                     seq: 1,
                     event: .ipcCommand(IPCCommandIntake(
-                        perform: {
-                            IPCCommandRouter(controller: $0, sessionToken: "test")
-                                .handle(.init(.raiseAllFloatingWindows))
-                        },
+                        perform: { $0.commandHandler.performCommand(.raiseAllFloatingWindows, source: .ipc) },
                         completion: { _ in }
                     ))
                 ))

@@ -28,27 +28,6 @@ final class SettingsListIdentityTests: XCTestCase {
         XCTAssertEqual(Set(ids).intersection(scriptIDs), [explicit])
     }
 
-    func testEntriesWithoutIDsCanBeLocatedByTheirNativeIDsAfterAnotherLoad() throws {
-        let source = #"""
-        return {
-            launcher = { entries = { { name = string.upper("Editor") } } },
-        }
-        """#
-        let bytes = Data(source.utf8)
-        let first = try SettingsLuauDocument(bytes)
-        let second = try SettingsLuauDocument(bytes)
-        let launcherID = try XCTUnwrap(first.export.launcher.entries.first?.id)
-        XCTAssertEqual(second.export.launcher.entries.first?.id, launcherID)
-        let fields = SettingsFieldSources()
-        fields.document = second
-        for (id, key, expression) in [
-            (launcherID.uuidString, SettingsFieldID.launcherEntries, #"string.upper("Editor")"#)
-        ] {
-            let site = try XCTUnwrap(fields.sites(for: [key], member: .row(id), leaves: ["name"]).first)
-            XCTAssertEqual((source as NSString).substring(with: site.selection(in: bytes)), expression)
-        }
-    }
-
     func testNativeIDsMatchReorderedAndEditedRowsAndNeverClaimNewKeys() {
         let original = SettingsLuauValue.record(["id": .string("undo"), "binding": .string("Control+Z")])
         let changed = SettingsLuauValue.record(["id": .string("undo"), "binding": .string("Option+Z")])
@@ -66,39 +45,5 @@ final class SettingsListIdentityTests: XCTestCase {
             "monitorName": .string("Office")
         ])
         XCTAssertEqual(SettingsListIdentity.match(path: path, old: [monitor], new: [renamed]), [0])
-
-        let principal: [String: SettingsLuauValue] = [
-            "role": .string("component"),
-            "name": .string("Weather"),
-            "source": .string("local")
-        ]
-        var allowed = principal
-        allowed["allowed"] = .list([.string("example.org")])
-        XCTAssertEqual(SettingsListIdentity.match(
-            path: ["shellPermissions", "widgets"],
-            old: [.record(principal)],
-            new: [.record(allowed)]
-        ), [0])
-    }
-
-    func testEqualUnkeyedOccurrencesMoveSeparatelyAndEditedArgumentKeepsItsPosition() {
-        let argument = SettingsLuauValue.string("repeat")
-        let changed = SettingsLuauValue.string("changed")
-        let marker = SettingsLuauValue.string("marker")
-        let path = ["launcher", "entries", "0", "arguments"]
-        XCTAssertEqual(
-            SettingsListIdentity.match(path: path, old: [argument, argument], new: [changed, argument]),
-            [0, 1]
-        )
-        XCTAssertEqual(SettingsListIdentity.match(
-            path: path,
-            old: [argument, marker, argument],
-            new: [marker, argument, argument]
-        ), [1, 0, 2])
-        XCTAssertEqual(SettingsListIdentity.match(
-            path: path,
-            old: [argument, marker, argument],
-            new: [argument, argument]
-        ), [0, 2])
     }
 }

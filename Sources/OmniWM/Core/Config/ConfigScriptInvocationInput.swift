@@ -77,7 +77,7 @@ private func withSpan<R>(_ string: String?, _ body: (omni_config_span) -> R) -> 
     return string.withCString { body(omni_config_span(data: $0, length: count)) }
 }
 
-extension LauncherCaptureResult {
+extension ConfigScriptCaptureResult {
     fileprivate func withConfigResult<R>(_ body: (UnsafePointer<omni_config_launch_result>) -> R) -> R {
         withSpan(status.rawValue) { status in
             withSpan(error) { error in
@@ -108,7 +108,7 @@ extension LauncherCaptureResult {
 
 extension ConfigScriptGeneration {
     func invokeLaunchResult(
-        reference: UInt32, result: borrowing LauncherCaptureResult, target: borrowing ConfigScriptTarget,
+        reference: UInt32, result: borrowing ConfigScriptCaptureResult, target: borrowing ConfigScriptTarget,
         snapshot: ConfigScriptSnapshot?
     ) throws(ConfigScriptError) -> ConfigScriptInvocation {
         defer { releaseLaunch(reference: reference) }

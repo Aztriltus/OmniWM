@@ -13,14 +13,6 @@ struct IPCCommandArgumentSource {
         return value
     }
 
-    func appID() throws(IPCCommandRequestConstructionError) -> String {
-        guard values.count == 1, case let .appID(appID) = values[0] else {
-            throw .invalidArgumentType
-        }
-        guard !appID.isEmpty else { throw .invalidArgumentType }
-        return appID
-    }
-
     func direction() throws(IPCCommandRequestConstructionError) -> IPCDirection {
         guard values.count == 1, case let .direction(value) = values[0] else {
             throw .invalidArgumentType
@@ -30,13 +22,6 @@ struct IPCCommandArgumentSource {
 
     func layout() throws(IPCCommandRequestConstructionError) -> IPCWorkspaceLayout {
         guard values.count == 1, case let .layout(value) = values[0] else {
-            throw .invalidArgumentType
-        }
-        return value
-    }
-
-    func paletteMode() throws(IPCCommandRequestConstructionError) -> IPCCommandPaletteMode {
-        guard values.count == 1, case let .paletteMode(value) = values[0] else {
             throw .invalidArgumentType
         }
         return value

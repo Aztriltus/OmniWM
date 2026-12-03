@@ -35,17 +35,13 @@ final class PresentationActionContractTests: XCTestCase {
 
     func testPresentationRegistrationKeepsInterleavedWorkspaceLayoutOrder() {
         let expectedTail = [
-            "toggleWorkspaceBarVisibility", "toggleHiddenBarPanel",
-            "toggleWorkspaceLayout", "toggleOverview", "toggleSystemStats"
+            "setWindowMark", "removeWindowMark", "renameWorkspace", "toggleWorkspaceLayout", "toggleOverview"
         ]
         XCTAssertEqual(Array(ActionCatalog.allSpecs().suffix(expectedTail.count).map(\.id)), expectedTail)
         XCTAssertEqual(
             ActionCatalog.spec(for: "toggleOverview")?.keywords,
             ["overview", "Toggle Overview", "toggleOverview"]
         )
-        XCTAssertEqual(ActionCatalog.spec(for: "toggleHiddenBarPanel")?.keywords, [
-            "hidden bar", "icons", "menu bar", "Toggle Hidden Icons Panel", "toggleHiddenBarPanel"
-        ])
     }
 
     func testSavedPresentationBindingsEncodeOnlyActionIDAndTrigger() throws {
@@ -79,7 +75,7 @@ final class PresentationActionContractTests: XCTestCase {
         }
         let facts = HotkeyCenter.bindingFacts(for: bindings)
         XCTAssertEqual(facts.map(\.command), expected.map(\.title))
-        XCTAssertEqual(facts.map(\.route), Array(repeating: "unregistered(duplicateBinding)", count: expected.count))
+        XCTAssertEqual(facts.map(\.route), Array(repeating: "sided", count: expected.count))
         let issues = SidedHyperBindingDetector.issues(currentBindings: bindings)
         XCTAssertEqual(issues.map(\.id), expected.map { "hotkey-sided-hyper:\($0.id)" })
         XCTAssertEqual(issues.map(\.title), expected.map { "Hyper shortcut may not fire: \($0.title)" })
@@ -115,27 +111,6 @@ private struct PresentationExpectation {
                 id: "toggleOverview",
                 title: "Toggle Overview",
                 binding: KeyBinding(keyCode: UInt32(kVK_ANSI_O), modifiers: UInt32(optionKey | shiftKey))
-            ),
-            PresentationExpectation(
-                ipc: .systemStats,
-                command: .presentation(.systemStats),
-                id: "toggleSystemStats",
-                title: "Toggle System Stats",
-                binding: .unassigned
-            ),
-            PresentationExpectation(
-                ipc: .workspaceBar,
-                command: .presentation(.workspaceBar),
-                id: "toggleWorkspaceBarVisibility",
-                title: "Toggle Workspace Bar",
-                binding: .unassigned
-            ),
-            PresentationExpectation(
-                ipc: .hiddenBar,
-                command: .presentation(.hiddenBar),
-                id: "toggleHiddenBarPanel",
-                title: "Toggle Hidden Icons Panel",
-                binding: .unassigned
             )
         ]
     }

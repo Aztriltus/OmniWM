@@ -23,16 +23,30 @@ struct SettingsLuauDecoder: Decoder, SingleValueDecodingContainer {
             expected: "a table"
         ) }
         if let reportUnknown {
-            for key in fields.keys.sorted() where Key(stringValue: key) == nil {
+            for key in fields.keys.sorted() where Key(stringValue: key) == nil && !isRetiredSetting(key) {
                 reportUnknown(codingPath + [DynamicCodingKey(key)])
             }
-        } else if validatesSettings, let unknown = fields.keys.first(where: { Key(stringValue: $0) == nil }) {
+        } else if validatesSettings,
+                  let unknown = fields.keys.first(where: { Key(stringValue: $0) == nil && !isRetiredSetting($0) })
+        {
             throw DecodingError.dataCorrupted(.init(
                 codingPath: codingPath + [DynamicCodingKey(unknown)],
                 debugDescription: "Unknown setting."
             ))
         }
         return KeyedDecodingContainer(Fields<Key>(decoder: self, fields: fields))
+    }
+
+    private static let retiredTopLevelSettings: Set<String> = [
+        "workspaceBar", "island", "hiddenBar", "launcher", "commandPalette", "shellPermissions", "monitorBarOverrides"
+    ]
+
+    private func isRetiredSetting(_ key: String) -> Bool {
+        switch codingPath.map(\.stringValue) {
+        case []: Self.retiredTopLevelSettings.contains(key)
+        case ["general"]: key == "pausePalettePasteDuringSecureInput"
+        default: false
+        }
     }
 
     func unkeyedContainer() throws -> any UnkeyedDecodingContainer {

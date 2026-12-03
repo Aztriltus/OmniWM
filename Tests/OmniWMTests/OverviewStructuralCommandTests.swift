@@ -156,29 +156,6 @@ final class OverviewStructuralCommandTests: XCTestCase {
         while let task = fixture.controller.layoutRefreshController.layoutState.activeRefreshTask { await task.value }
     }
 
-    func testPerformCommandToggleOverviewClosesOpenOverview() throws {
-        let fixture = try makeFixture(layouts: [.niri])
-        _ = try addManagedWindow(pid: 461_030, windowId: 30, to: fixture.workspaceIds[0], fixture: fixture)
-        fixture.controller.toggleOverview()
-        defer {
-            if fixture.controller.isOverviewOpen() {
-                fixture.controller.toggleOverview()
-            }
-        }
-        XCTAssertTrue(fixture.controller.isOverviewOpen())
-
-        XCTAssertEqual(fixture.controller.commandHandler.performCommand(.column(.moveToFirst)), .ignoredOverview)
-        XCTAssertEqual(fixture.controller.commandHandler.performCommand(.presentation(.overview)), .executed)
-        XCTAssertFalse(fixture.controller.isOverviewOpen())
-
-        let router = IPCCommandRouter(controller: fixture.controller, sessionToken: "test")
-        XCTAssertEqual(router.handle(IPCCommandRequest(.presentation(.overview))), .executed)
-        XCTAssertTrue(fixture.controller.isOverviewOpen())
-        XCTAssertEqual(router.handle(IPCCommandRequest(.column(.moveToFirst))), .ignoredOverview)
-        XCTAssertEqual(router.handle(IPCCommandRequest(.presentation(.overview))), .executed)
-        XCTAssertFalse(fixture.controller.isOverviewOpen())
-    }
-
     private final class FocusRecorder {
         var activatedPIDs: [pid_t] = []
         var focusedTokens: [WindowToken] = []

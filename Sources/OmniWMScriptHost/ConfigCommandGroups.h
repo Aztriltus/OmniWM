@@ -4,8 +4,6 @@
 #pragma once
 
 constexpr std::array commandGroups{
-    CommandGroup{"appNewWindow", 14},
-    CommandGroup{"appOpen", 8},
     CommandGroup{"balanceSizes", 13},
     CommandGroup{"beginPrefix", 12},
     CommandGroup{"centerColumn", 13},
@@ -27,10 +25,6 @@ constexpr std::array commandGroups{
     CommandGroup{"focusWindowInColumn", 22},
     CommandGroup{"focusWindowOrWorkspaceDown", 30},
     CommandGroup{"focusWindowOrWorkspaceUp", 28},
-    CommandGroup{"hiddenBar", 10},
-    CommandGroup{"mediaNext", 10},
-    CommandGroup{"mediaPlayPause", 16},
-    CommandGroup{"mediaPrevious", 14},
     CommandGroup{"move", 4},
     CommandGroup{"moveColumn", 11},
     CommandGroup{"moveColumnToFirst", 20},
@@ -44,8 +38,6 @@ constexpr std::array commandGroups{
     CommandGroup{"moveWindowDownOrToWorkspaceDown", 37},
     CommandGroup{"moveWindowUp", 14},
     CommandGroup{"moveWindowUpOrToWorkspaceUp", 33},
-    CommandGroup{"openCommandPalette", 20},
-    CommandGroup{"openMenuAnywhere", 18},
     CommandGroup{"openSettings", 13},
     CommandGroup{"preselect", 9},
     CommandGroup{"raiseAllFloatingWindows", 26},
@@ -72,11 +64,6 @@ constexpr std::array commandGroups{
     CommandGroup{"toggleOverview", 15},
     CommandGroup{"toggleShortcutPause", 21},
     CommandGroup{"toggleSplit", 12},
-    CommandGroup{"toggleSystemStats", 19},
     CommandGroup{"toggleWindowMode", 18},
-    CommandGroup{"toggleWorkspaceBar", 20},
     CommandGroup{"toggleWorkspaceLayout", 23},
-    CommandGroup{"volumeDown", 11},
-    CommandGroup{"volumeMute", 11},
-    CommandGroup{"volumeUp", 9},
 };

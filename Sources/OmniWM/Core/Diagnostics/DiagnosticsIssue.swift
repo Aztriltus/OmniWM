@@ -134,8 +134,8 @@ struct DiagnosticsIssue: Identifiable, Equatable {
         case .settingsPersistenceBlocked: "Settings writes blocked"
         case .settingsInvalidRejected: "Invalid settings left untouched"
         case .settingsTOMLImportFailed: "settings.toml couldn't be converted"
-        case let .tomlImported(notice):
-            notice.shellFailed ? "shell.toml couldn't be converted" : "TOML settings converted to Luau"
+        case .tomlImported:
+            "TOML settings converted to Luau"
         case .configScriptFailed: "init.luau error"
         case .configScriptShortcutConflict: "Shortcuts overridden by init.luau"
         }
@@ -200,10 +200,9 @@ struct DiagnosticsIssue: Identifiable, Equatable {
             "Resolve the reported file problem at \(configPath), then reload or restart OmniWM."
         case .settingsInvalidRejected:
             "Correct the reported value in \(configPath) and save the file to apply your settings."
-        case let .tomlImported(notice) where !notice.shellFailed:
+        case .tomlImported:
             "Check the converted files. The TOML files stay where they were."
-        case .settingsTOMLImportFailed,
-             .tomlImported:
+        case .settingsTOMLImportFailed:
             "Fix \(configPath), or remove it to start from defaults, then relaunch OmniWM."
         case .configScriptFailed:
             "Fix the reported problem and save the file."
@@ -268,12 +267,8 @@ struct DiagnosticsIssue: Identifiable, Equatable {
         case .settingsPersistenceBlocked: String(localized: "Settings writes blocked")
         case .settingsInvalidRejected: String(localized: "Invalid settings left untouched")
         case .settingsTOMLImportFailed: String(localized: "settings.toml couldn't be converted")
-        case let .tomlImported(notice):
-            if notice.shellFailed {
-                String(localized: "shell.toml couldn't be converted")
-            } else {
-                String(localized: "TOML settings converted to Luau")
-            }
+        case .tomlImported:
+            String(localized: "TOML settings converted to Luau")
         case .configScriptFailed: String(localized: "init.luau error")
         case .configScriptShortcutConflict: String(localized: "Shortcuts overridden by init.luau")
         }
@@ -292,14 +287,8 @@ struct DiagnosticsIssue: Identifiable, Equatable {
             case .requiresInputMonitoring:
                 return String(localized: "This shortcut needs Input Monitoring permission.")
             }
-        case let .hotkeyCoFireAdvisory(actionID, _, _, advisory):
-            if actionID == "openCommandPalette" {
-                return String(
-                    localized: "The Command Palette shortcut (Control+Option+Space) matches an enabled macOS system shortcut. macOS documents this chord for “Select next source in Input menu,” so both can fire together. Reassign this hotkey or clear the matching macOS shortcut in System Settings → Keyboard → Keyboard Shortcuts → Input Sources."
-                )
-            } else {
-                return advisory
-            }
+        case let .hotkeyCoFireAdvisory(_, _, _, advisory):
+            return advisory
         case let .hotkeySidedHyper(actionID, command, chord, side):
             let localizedSide = side == "Left"
                 ? String(localized: LocalizedStringResource(
@@ -385,10 +374,9 @@ extension DiagnosticsIssue {
             String(
                 localized: "Correct the reported value in \(configPath) and save the file to apply your settings."
             )
-        case let .tomlImported(notice) where !notice.shellFailed:
+        case .tomlImported:
             String(localized: "Check the converted files. The TOML files stay where they were.")
-        case .settingsTOMLImportFailed,
-             .tomlImported:
+        case .settingsTOMLImportFailed:
             String(localized: "Fix \(configPath), or remove it to start from defaults, then relaunch OmniWM.")
         case .configScriptFailed:
             String(localized: "Fix the reported problem and save the file.")

@@ -380,14 +380,6 @@ final class MonitorSettingsIdentityTests: XCTestCase {
                     gridRow: 0
                 )
             ])]
-            export.monitorBarSettings = [
-                MonitorBarSettings(
-                    monitorName: "Display",
-                    monitorDisplayUUID: uuid,
-                    monitorDisplayId: 7,
-                    enabled: true
-                )
-            ]
             export.monitorOrientationSettings = [
                 MonitorOrientationSettings(
                     monitorName: "Display",
@@ -425,16 +417,14 @@ final class MonitorSettingsIdentityTests: XCTestCase {
             let source = String(decoding: data, as: UTF8.self)
             let decoded = try SettingsLuauFixture.decode(data)
 
-            XCTAssertEqual(source.components(separatedBy: persistedKey).count - 1, 6)
+            XCTAssertEqual(source.components(separatedBy: persistedKey).count - 1, 5)
             XCTAssertFalse(source.contains(absentKey))
             XCTAssertEqual(decoded.routing.arrangements.first?.monitors.first?.monitorDisplayUUID, uuid)
-            XCTAssertEqual(decoded.monitorBarSettings.first?.monitorDisplayUUID, uuid)
             XCTAssertEqual(decoded.monitorOrientationSettings.first?.monitorDisplayUUID, uuid)
             XCTAssertEqual(decoded.monitorNiriSettings.first?.monitorDisplayUUID, uuid)
             XCTAssertEqual(decoded.monitorDwindleSettings.first?.monitorDisplayUUID, uuid)
             XCTAssertEqual(decoded.monitorGapSettings.first?.monitorDisplayUUID, uuid)
             XCTAssertEqual(decoded.routing.arrangements.first?.monitors.first?.monitorDisplayId, expectedRuntimeId)
-            XCTAssertEqual(decoded.monitorBarSettings.first?.monitorDisplayId, expectedRuntimeId)
             XCTAssertEqual(decoded.monitorOrientationSettings.first?.monitorDisplayId, expectedRuntimeId)
             XCTAssertEqual(decoded.monitorNiriSettings.first?.monitorDisplayId, expectedRuntimeId)
             XCTAssertEqual(decoded.monitorDwindleSettings.first?.monitorDisplayId, expectedRuntimeId)
@@ -447,15 +437,6 @@ final class MonitorSettingsIdentityTests: XCTestCase {
         let monitor = makeMonitor(displayId: 42, name: "Selected", displayUUID: displayUUIDA)
         let settings = makeSettingsStore()
 
-        settings.workspaceBar.update(
-            MonitorBarSettings(
-                monitorName: "Wrong",
-                monitorDisplayUUID: displayUUIDB,
-                monitorDisplayId: 7,
-                enabled: false
-            ),
-            for: monitor
-        )
         settings.monitors.updateOrientationSettings(
             MonitorOrientationSettings(
                 monitorName: "Wrong",
@@ -494,7 +475,6 @@ final class MonitorSettingsIdentityTests: XCTestCase {
             for: monitor
         )
 
-        assertIdentity(try XCTUnwrap(settings.workspaceBar.monitorOverrides.first), monitor: monitor)
         assertIdentity(try XCTUnwrap(settings.monitors.orientationOverrides.first), monitor: monitor)
         assertIdentity(try XCTUnwrap(settings.niri.monitorOverrides.first), monitor: monitor)
         assertIdentity(try XCTUnwrap(settings.dwindle.monitorOverrides.first), monitor: monitor)

@@ -155,7 +155,7 @@ extension LayoutRefreshController {
                 postLayoutAction.runIfCurrent(using: controller.workspaceManager)
             }
             if shouldRequestWorkspaceBarRefresh {
-                controller.requestWorkspaceBarRefresh()
+                controller.surfaceReconciler.noteWorldChanged()
             }
         }
         if let followUpRefresh = completedRefresh.followUpRefresh {

@@ -67,12 +67,10 @@ final class WMController {
     var isLockScreenActive: Bool = false {
         didSet {
             guard oldValue != isLockScreenActive else { return }
-            workspaceBarManager.setShellLocked(isLockScreenActive)
             publishPointerEdgeTopology()
             if isLockScreenActive {
                 hotkeys.cancelArmedKeyboardMode()
                 layoutRefreshController.suspendForLockScreen()
-                resetWorkspaceBarReveal()
                 mouseEventHandler.handleInputSuppressionBegan()
             } else {
                 layoutRefreshController.awaitPostUnlockTopologySample()
@@ -81,20 +79,11 @@ final class WMController {
     }
 
     let axManager = AXManager()
-    @ObservationIgnored
-    private(set) lazy var shellAppWindowManager = ShellAppWindowManager(controller: self)
-    @ObservationIgnored
-    private(set) lazy var shellAppCatalog = ShellAppCatalog(
-        configDirectory: settings.settingsFileURL.deletingLastPathComponent()
-    )
     let traceCaptureCoordinator: RuntimeTraceCaptureCoordinator
     let appInfoCache = AppInfoCache()
     @ObservationIgnored
     lazy var niriEdgePictures = makeEdgePictures()
 
-    @ObservationIgnored
-    let workspaceBarIconResolver: WorkspaceBarIconResolver
-    var workspaceBarIconResolutionRevision: UInt64 = 0
     let eventIntake = EventIntake()
     let factResolver = FactResolver()
     let intentLedger = IntentLedger()
@@ -129,41 +118,9 @@ final class WMController {
     @ObservationIgnored
     private(set) lazy var surfaceReconciler = SurfaceReconciler(controller: self)
     @ObservationIgnored
-    private(set) lazy var workspaceBarManager: WorkspaceBarManager = .init(
-        configDirectory: settings.settingsFileURL.deletingLastPathComponent(),
-        motionPolicy: motionPolicy
-    )
-    @ObservationIgnored
     private var runtimeFrameJobCancellationSuppressionDepth: Int = 0
     @ObservationIgnored
     let floatDemotionTracker = FloatDemotionTracker()
-    @ObservationIgnored
-    var hiddenWorkspaceBarMonitorIds: Set<Monitor.ID> = [] {
-        didSet { workspaceBarVisibilityRevision &+= 1 }
-    }
-
-    @ObservationIgnored private(set) var workspaceBarVisibilityRevision: UInt64 = 0
-    @ObservationIgnored var isWorkspaceBarRevealHeld = false
-    @ObservationIgnored var barWindowLayoutDemanded = false
-    @ObservationIgnored
-    lazy var workspaceBarRevealMonitor: WorkspaceBarRevealMonitor = {
-        let monitor = WorkspaceBarRevealMonitor()
-        monitor.onRevealChanged = { [weak self] revealed in
-            self?.setWorkspaceBarRevealHeld(revealed)
-        }
-        return monitor
-    }()
-
-    @ObservationIgnored
-    let hiddenBarController: HiddenBarController
-    @ObservationIgnored
-    let appVolumeMixer: AppVolumeMixer
-    @ObservationIgnored
-    let mediaController = MediaController()
-    @ObservationIgnored
-    let calendarController = CalendarController()
-    @ObservationIgnored
-    lazy var commandPaletteController: CommandPaletteController = .init(motionPolicy: motionPolicy)
     @ObservationIgnored
     lazy var settingsWindowController = SettingsWindowController.shared
 
@@ -240,11 +197,9 @@ final class WMController {
 
     init(
         settings: SettingsStore,
-        hiddenBarController: HiddenBarController? = nil,
         diagnosticsDirectory: URL = OmniWMStoragePaths.live.diagnosticsDirectory,
         windowFocusOperations: WindowFocusOperations = .live,
-        ownedWindowRegistry: OwnedWindowRegistry = .shared,
-        workspaceBarIconResolver: WorkspaceBarIconResolver? = nil
+        ownedWindowRegistry: OwnedWindowRegistry = .shared
     ) {
         self.settings = settings
         presentationShortcutCache = PresentationShortcutCache(bindings: settings.hotkeyBindings)
@@ -252,14 +207,10 @@ final class WMController {
             enabled: settings.borders.enabled,
             width: CGFloat(settings.borders.width)
         )
-        self.workspaceBarIconResolver = workspaceBarIconResolver
-            ?? WorkspaceBarIconResolver(settingsFileURL: settings.settingsFileURL)
         motionPolicy = MotionPolicy(
             animationsEnabled: settings.animationsEnabled,
             animationSpeed: settings.animationSpeed
         )
-        self.hiddenBarController = hiddenBarController ?? HiddenBarController(settings: settings)
-        appVolumeMixer = AppVolumeMixer(settings: settings)
         self.diagnosticsDirectory = diagnosticsDirectory
         traceCaptureCoordinator = RuntimeTraceCaptureCoordinator(diagnosticsDirectory: diagnosticsDirectory)
         self.windowFocusOperations = windowFocusOperations
@@ -268,11 +219,6 @@ final class WMController {
         keyboardModeIndicator = KeyboardModeIndicatorController(ownedWindowRegistry: ownedWindowRegistry)
         workspaceManager = WorkspaceManager(settings: settings)
         focusPolicyEngine = FocusPolicyEngine()
-        if self.workspaceBarIconResolver.synchronize(
-            overrides: settings.workspaceBar.iconOverrides
-        ) {
-            workspaceBarIconResolutionRevision = 1
-        }
         configureInputRouting()
         configureMotionCallbacks()
         configureSurfaceCallbacks()

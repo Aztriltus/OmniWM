@@ -43,49 +43,6 @@ extension IPCJSONWriter {
         end(125)
     }
 
-    mutating func value(_ value: borrowing IPCShellWidget) throws {
-        begin(123)
-        var first = true
-        if let fieldValue = value.error {
-            self.key("error", &first)
-            try self.value(fieldValue)
-        }
-        self.key("name", &first)
-        try self.value(value.name)
-        self.key("placements", &first)
-        try self.value(value.placements)
-        self.key("source", &first)
-        try self.value(value.source)
-        self.key("state", &first)
-        try self.value(value.state)
-        end(125)
-    }
-
-    mutating func value(_ value: borrowing [IPCShellWidget]) throws {
-        begin(91)
-        var first = true
-        let span = value.span
-        var index = 0
-        while index < span.count {
-            item(&first)
-            try self.value(span[index])
-            index += 1
-        }
-        end(93)
-    }
-
-    mutating func value(_ value: borrowing IPCShellWidgetsQueryResult) throws {
-        begin(123)
-        var first = true
-        self.key("problems", &first)
-        try self.value(value.problems)
-        self.key("profile", &first)
-        try self.value(value.profile)
-        self.key("widgets", &first)
-        try self.value(value.widgets)
-        end(125)
-    }
-
     mutating func value(_ value: borrowing IPCDwindleNodeKind) throws {
         try self.value(value.rawValue)
     }
@@ -175,8 +132,6 @@ extension IPCJSONWriter {
             try self.value(payload)
         case let .capture(payload):
             try self.value(payload)
-        case let .workspaceBar(payload):
-            try self.value(payload)
         case let .activeWorkspace(payload):
             try self.value(payload)
         case let .focusedMonitor(payload):
@@ -210,8 +165,6 @@ extension IPCJSONWriter {
         case let .windowGather(payload):
             try self.value(payload)
         case let .metrics(payload):
-            try self.value(payload)
-        case let .shellWidgets(payload):
             try self.value(payload)
         case let .dwindleTree(payload):
             try self.value(payload)

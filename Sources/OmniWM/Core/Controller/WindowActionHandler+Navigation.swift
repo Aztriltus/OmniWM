@@ -105,12 +105,7 @@ extension WindowActionHandler {
     }
 
     private func navigationRoot(for entry: WindowState, controller: WMController) -> WindowToken? {
-        guard entry.target.hostedMetadata != nil else { return entry.token }
-        guard let root = controller.workspaceManager.hostedFamilyRoot(for: entry.token),
-              controller.workspaceManager.entry(for: root)?.workspaceId == entry.workspaceId,
-              controller.shellAppWindowManager.restoreFamilyIfMinimized(for: entry.token)
-        else { return nil }
-        return root
+        entry.token
     }
 
     private func prepareNiriNavigationTarget(

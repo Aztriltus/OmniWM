@@ -97,9 +97,7 @@ struct Encoder {
     std::vector<uint8_t> &output;
     size_t limit;
     std::string &error;
-    bool wire;
     NativeBudget budget;
-    bool shellNumbers = false;
     std::array<const void *, valueDepth + 1> parents{};
 
     bool fail(const char *message) {
@@ -116,10 +114,8 @@ struct Encoder {
     }
 
     bool byte(uint8_t value) { return append(&value, 1); }
-    bool count(uint32_t value) { return append(&value, sizeof value); }
 
     bool string(const char *value, size_t length) {
-        if (wire) { return count(static_cast<uint32_t>(length)) && append(value, length); }
         if (!byte('"')) { return false; }
         for (size_t index = 0; index < length;) {
             unsigned char character = static_cast<unsigned char>(value[index]);
@@ -148,21 +144,15 @@ struct Encoder {
         budget.check();
         int type = lua_type(L, index);
         if (type == LUA_TNIL || omni_detail::isJSONNull(L, index)) {
-            return wire ? byte(OMNI_VALUE_NIL) : append("null", 4);
+            return append("null", 4);
         }
         if (type == LUA_TBOOLEAN) {
             bool boolean = lua_toboolean(L, index);
-            return wire ? byte(boolean ? OMNI_VALUE_TRUE : OMNI_VALUE_FALSE)
-                : append(boolean ? "true" : "false", boolean ? 4 : 5);
+            return append(boolean ? "true" : "false", boolean ? 4 : 5);
         }
         if (type == LUA_TNUMBER) {
             double number = lua_tonumber(L, index);
-            if (!std::isfinite(number)) {
-                if (!shellNumbers) { return fail("values require finite numbers"); }
-                const char *tag = std::isnan(number) ? R"([null,"nan"])" : number < 0 ? R"([null,"-inf"])" : R"([null,"inf"])";
-                return append(tag, std::strlen(tag));
-            }
-            if (wire) { return byte(OMNI_VALUE_NUMBER) && append(&number, sizeof number); }
+            if (!std::isfinite(number)) { return fail("values require finite numbers"); }
             char buffer[64];
             auto converted = std::to_chars(buffer, buffer + sizeof buffer, number);
             return converted.ec == std::errc() ? append(buffer, static_cast<size_t>(converted.ptr - buffer))
@@ -172,7 +162,7 @@ struct Encoder {
             size_t length = 0;
             const char *bytes = lua_tolstring(L, index, &length);
             if (length > limit) { return fail("encoded value exceeds byte limit"); }
-            return (!wire || byte(OMNI_VALUE_STRING)) && string(bytes, length);
+            return string(bytes, length);
         }
         if (type != LUA_TTABLE) { return fail("values require nil, booleans, numbers, strings, arrays or records"); }
         const void *identity = lua_topointer(L, index);
@@ -201,12 +191,10 @@ struct Encoder {
         }
         if (arrays != 0 && arrays != static_cast<uint32_t>(length)) { return fail("values require dense arrays"); }
         bool array = arrays != 0 || (records == 0 && markedArray(L, index));
-        if (wire) {
-            if (!byte(array ? OMNI_VALUE_ARRAY : OMNI_VALUE_MAP) || !count(array ? arrays : records)) { return false; }
-        } else if (!byte(array ? '[' : '{')) { return false; }
+        if (!byte(array ? '[' : '{')) { return false; }
         if (array) {
             for (uint32_t element = 1; element <= arrays; element++) {
-                if (!wire && element != 1 && !byte(',')) { return false; }
+                if (element != 1 && !byte(',')) { return false; }
                 lua_rawgeti(L, index, static_cast<int>(element));
                 if (!value(-1, depth + 1)) { return false; }
                 lua_pop(L, 1);
@@ -215,15 +203,15 @@ struct Encoder {
             iterator = 0;
             bool first = true;
             while ((iterator = lua_rawiter(L, index, iterator)) >= 0) {
-                if (!wire && !first && !byte(',')) { return false; }
+                if (!first && !byte(',')) { return false; }
                 first = false;
                 size_t size = 0;
                 const char *key = lua_tolstring(L, -2, &size);
-                if (!string(key, size) || (!wire && !byte(':')) || !value(-1, depth + 1)) { return false; }
+                if (!string(key, size) || !byte(':') || !value(-1, depth + 1)) { return false; }
                 lua_pop(L, 2);
             }
         }
-        return wire || byte(array ? ']' : '}');
+        return byte(array ? ']' : '}');
     }
 };
 
@@ -403,7 +391,7 @@ int encodeJSON(lua_State *L) {
     lua_settop(L, 1);
     std::vector<uint8_t> output;
     std::string error;
-    Encoder encoder{L, output, jsonLimit, error, false, {L}};
+    Encoder encoder{L, output, jsonLimit, error, {L}};
     if (!encoder.value(1, 0)) {
         lua_settop(L, 0);
         lua_pushnil(L);
@@ -429,7 +417,6 @@ int decodeJSON(lua_State *L) {
         return 2;
     }
     lua_settop(L, 1);
-    omni_detail::captureCount(L, &omni_capture_stats::json_decodes);
     Parser parser{L, bytes, bytes + length, {}, {L}};
     bool parsed = parser.value(0);
     parser.whitespace();
@@ -440,7 +427,6 @@ int decodeJSON(lua_State *L) {
         lua_pushlstring(L, message.data(), message.size());
         return 2;
     }
-    omni_detail::captureCount(L, &omni_capture_stats::json_decode_successes);
     return 1;
 }
 
@@ -448,23 +434,12 @@ int decodeJSON(lua_State *L) {
 
 namespace omni_detail {
 
-bool encodeValue(lua_State *L, int index, std::vector<uint8_t> &output, size_t byteLimit, std::string &error) {
-    int top = lua_gettop(L);
-    output.clear();
-    error.clear();
-    Encoder encoder{L, output, byteLimit, error, true, {L}};
-    bool result = encoder.value(index, 0);
-    lua_settop(L, top);
-    if (!result) { output.clear(); }
-    return result;
-}
-
-bool encodeJSONValue(lua_State *L, int index, std::vector<uint8_t> &output, size_t byteLimit, std::string &error, bool shellNumbers,
+bool encodeJSONValue(lua_State *L, int index, std::vector<uint8_t> &output, size_t byteLimit, std::string &error,
     BudgetTrip trip) {
     int top = lua_gettop(L);
     output.clear();
     error.clear();
-    Encoder encoder{L, output, byteLimit, error, false, {L, trip}, shellNumbers};
+    Encoder encoder{L, output, byteLimit, error, {L, trip}};
     bool result = encoder.value(index, 0);
     lua_settop(L, top);
     if (!result) { output.clear(); }

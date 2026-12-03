@@ -5,13 +5,11 @@ import Foundation
 
 public enum IPCSubscriptionChannel: String, Codable, CaseIterable, Equatable, Hashable, Sendable {
     case focus
-    case workspaceBar = "workspace-bar"
     case activeWorkspace = "active-workspace"
     case focusedMonitor = "focused-monitor"
     case windowsChanged = "windows-changed"
     case displayChanged = "display-changed"
     case layoutChanged = "layout-changed"
-    case shellWidgets = "shell-widgets"
 }
 
 public enum IPCEventKind: String, Codable, Equatable, Sendable {

@@ -128,20 +128,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             configDirectory: storagePaths.configDirectory,
             runtimeState: runtimeState
         )
-        let menuBarHold = MenuBarAutohideHold(runtimeState: runtimeState)
-        let hiddenBarController = HiddenBarController.live(
-            settings: settings,
-            menuBarHold: menuBarHold,
-            stateDirectory: storagePaths.stateDirectory
-        )
-        let controller = WMController(
-            settings: settings,
-            hiddenBarController: hiddenBarController
-        )
-        controller.workspaceBarManager.menuBarHold = menuBarHold
-        controller.workspaceBarManager.menuBarOverflow = NativeMenuBarOverflowWatcher()
+        let controller = WMController(settings: settings)
         controller.applyPersistedSettings(settings)
-        controller.shellAppCatalog.startObserving()
         startSystemPreferenceObservation(controller)
 
         AppDelegate.sharedBootstrap?.settings = settings
@@ -152,8 +140,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
         statusBarController = StatusBarController(
             settings: settings,
-            controller: controller,
-            hiddenBarController: hiddenBarController
+            controller: controller
         )
         controller.statusBarController = statusBarController
         settingsConfigNoticeController = SettingsConfigNoticeController(
@@ -172,7 +159,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         settings.onExternalSettingsReloaded = { [weak controller] in
             guard let controller else { return }
             controller.applyPersistedSettings(settings)
-            controller.shellAppCatalog.requestRefresh()
         }
         controller.observeConfirmedSettingsEdits()
         observeConfigNotices(settings, controller: controller)
@@ -322,20 +308,6 @@ extension AppDelegate {
                 controller?.motionPolicy.systemReducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             }
         }
-        for name in [
-            Notification.Name("NSWorkspaceIconAppearanceConfigurationDidChangeNotification"),
-            Notification.Name("NSWorkspaceMenuBarAppearanceDidChangeNotification")
-        ] {
-            _ = NSWorkspace.shared.notificationCenter.addObserver(
-                forName: name, object: nil, queue: .main
-            ) { [weak controller] _ in
-                Task { @MainActor [weak controller] in
-                    guard let controller else { return }
-                    LauncherIconStore.shared.clear()
-                    controller.workspaceBarManager.refreshShellIcons()
-                }
-            }
-        }
     }
 
     public func applicationShouldTerminate(_ application: NSApplication) -> NSApplication.TerminateReply {
@@ -343,11 +315,6 @@ extension AppDelegate {
         return deferTermination(
             stop: { completion in
                 Task { @MainActor in
-                    guard await self.prepareShellForQuit(controller: controller) else {
-                        self.terminationPending = false
-                        application.reply(toApplicationShouldTerminate: false)
-                        return
-                    }
                     await controller.stopConfigScriptForQuit()
                     controller.serviceLifecycleManager.stopRestoringWindows(forQuit: true, completion: completion)
                 }

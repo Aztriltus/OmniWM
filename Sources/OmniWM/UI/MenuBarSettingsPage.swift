@@ -18,13 +18,10 @@ struct MenuBarSettingsPage: View {
             selection: selection,
             tabs: [
                 ("macOS Status Item", "status"),
-                ("Status Menu", "statusMenu"),
-                ("Hidden Bar", "hidden")
+                ("Status Menu", "statusMenu")
             ]
         ) { tab in
-            if tab == "hidden" {
-                HiddenBarSettingsTab(settings: settings, controller: controller)
-            } else if tab == "statusMenu" {
+            if tab == "statusMenu" {
                 StatusMenuSettingsTab(settings: settings)
             } else {
                 Form {
@@ -33,7 +30,7 @@ struct MenuBarSettingsPage: View {
                             .id("Show OmniWM in Menu Bar")
                             .settingsField(.statusBarEnabled)
                             .help(
-                                "When off, open Settings from the command palette, with its shortcut or omniwmctl, or by opening OmniWM again"
+                                "When off, open Settings with its shortcut or by opening OmniWM again"
                             )
                             .onChange(of: settings.statusBar.enabled) { _, _ in
                                 controller.statusBarController?.applyStatusItemVisibility()
@@ -43,7 +40,6 @@ struct MenuBarSettingsPage: View {
                             .settingsField(.statusBarShowLayout)
                             .onChange(of: settings.statusBar.showLayout) { _, _ in
                                 controller.refreshStatusBar()
-                                controller.requestWorkspaceBarRefresh()
                             }
                         Toggle("Show Workspace", isOn: Bindable(settings.statusBar).showWorkspaceName)
                             .id("Show Workspace")

@@ -85,11 +85,6 @@ final class WindowActionHandler {
         appReveal.completeAppRevealFocus(intentId: intentId)
     }
 
-    func openMenuAnywhere() {
-        guard controller != nil else { return }
-        MenuAnywhereController.shared.showNativeMenu()
-    }
-
     func toggleOverview() {
         guard controller?.settings.overview.enabled == true else { return }
         controller?.layoutRefreshController.workspaceSwipe.cancelAll(reason: "overview")
@@ -195,9 +190,7 @@ final class WindowActionHandler {
         guard let controller else { return false }
         guard let entry = controller.workspaceManager.entry(for: handle) else { return false }
 
-        guard let axRef = entry.axRef else {
-            return controller.shellAppWindowManager.close(entry.token)
-        }
+        guard let axRef = entry.axRef else { return false }
         let element = axRef.element
         return MainThreadAXSpanTrace.measure(.closeButtonPress, pid: entry.pid, windowId: entry.windowId) {
             var closeButton: CFTypeRef?
@@ -340,7 +333,7 @@ extension WindowActionHandler {
         return groups.order.map { index in
             let app = groups.apps[index]
             let frame = windows.entry(for: app.token)?.axRef.flatMap(AXWindowService.framePreferFast)
-                ?? controller.shellAppWindowManager.frame(for: app.token) ?? .zero
+                ?? .zero
             return RunningAppInfo(
                 id: TrackedAppGroups.key(bundleId: app.bundleId, pid: app.token.pid),
                 pid: app.token.pid,
@@ -356,9 +349,6 @@ extension WindowActionHandler {
         guard let controller,
               let entry = controller.workspaceManager.entry(for: handle)
         else { return true }
-        if entry.target.hostedMetadata != nil {
-            return controller.shellAppWindowManager.restoreFamilyIfMinimized(for: entry.token)
-        }
         guard entry.observedState.isMinimized, let axRef = entry.axRef else { return true }
         guard unminimizeWindow(axRef) else { return false }
         controller.axEventHandler.updateWindowMinimizedState(false, token: entry.token)

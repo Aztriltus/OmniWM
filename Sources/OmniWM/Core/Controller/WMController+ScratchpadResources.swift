@@ -122,7 +122,7 @@ extension WMController {
         axManager.unsuppressFrameWrites(frameEntry)
         AXWindowService.unpinAXElement(for: UInt32(token.windowId))
         if workspaceManager.clearScratchpadIfMatches(token) {
-            requestWorkspaceBarRefresh()
+            surfaceReconciler.noteWorldChanged()
         }
     }
 

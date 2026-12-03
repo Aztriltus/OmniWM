@@ -113,13 +113,6 @@ struct HotkeySettingsView: View {
                     }
                 }
 
-                Toggle("Pause Palette Paste During Secure Input", isOn: $settings.pausePalettePasteDuringSecureInput)
-                    .id("Pause Palette Paste During Secure Input")
-                    .settingsField(.generalPausePalettePasteDuringSecureInput)
-                SettingsCaption(localized:
-                    "While macOS Secure Input is on, the command palette doesn’t paste clipboard entries. Turn off if an app holds Secure Input in the background. Keyboard modes and shortcuts marked “Paused during Secure Input” stay paused either way."
-                )
-
                 Toggle("Automatically Show Secure Input Explanation", isOn: $settings.showSecureInputExplanation)
                     .id("Automatically Show Secure Input Explanation")
                     .settingsField(.generalShowSecureInputExplanation)

@@ -14,12 +14,6 @@ let package = Package(
         .executable(
             name: "OmniWM",
             targets: ["OmniWMApp"]
-        ),
-        .executable(name: "omniwm-metadata", targets: ["OmniWMMetadataTool"]),
-        .library(
-            name: "OmniWMNowPlaying",
-            type: .dynamic,
-            targets: ["OmniWMNowPlaying"]
         )
     ],
     dependencies: [
@@ -47,40 +41,6 @@ let package = Package(
             path: "Sources/OmniWMLayerCorners",
             cSettings: [
                 .treatAllWarnings(as: .error)
-            ]
-        ),
-        .target(
-            name: "OmniWMAudioTap",
-            path: "Sources/OmniWMAudioTap",
-            cSettings: [
-                .treatAllWarnings(as: .error)
-            ]
-        ),
-        .target(
-            name: "OmniWMNowPlaying",
-            path: "Sources/OmniWMNowPlaying",
-            cSettings: [
-                .treatAllWarnings(as: .error)
-            ],
-            linkerSettings: [
-                .linkedFramework("Foundation")
-            ]
-        ),
-        .target(
-            name: "OmniWMLauncherSPI",
-            path: "Sources/OmniWMLauncherSPI",
-            cSettings: [
-                .treatAllWarnings(as: .error)
-            ]
-        ),
-        .target(
-            name: "OmniWMWiFiSPI",
-            path: "Sources/OmniWMWiFiSPI",
-            cSettings: [
-                .treatAllWarnings(as: .error)
-            ],
-            linkerSettings: [
-                .linkedFramework("CoreWLAN")
             ]
         ),
         .target(
@@ -112,51 +72,17 @@ let package = Package(
             ] + (liveChecks ? [.define("OMNIWM_LIVE_CHECKS")] : [])
         ),
         .target(
-            name: "OmniWMMetadata",
-            dependencies: ["OmniWMScriptHost"]
-        ),
-        .executableTarget(
-            name: "OmniWMMetadataTool",
-            dependencies: ["OmniWMMetadata"],
-            path: "Scripts/OmniWMMetadataTool"
-        ),
-        .target(
-            name: "OmniWMMaterialColor",
-            path: "Sources/OmniWMMaterialColor",
-            cxxSettings: [
-                .headerSearchPath("."),
-                .treatAllWarnings(as: .error),
-                .treatWarning("unused-command-line-argument", as: .warning)
-            ]
-        ),
-        .target(
-            name: "OmniWMShellCore",
-            path: "Sources/OmniWMShellCore",
-            swiftSettings: [
-                .swiftLanguageMode(.v6),
-                .treatAllWarnings(as: .error)
-            ]
-        ),
-        .target(
             name: "OmniWM",
             dependencies: [
                 "OmniWMAutomation",
                 "OmniWMIPC",
-                "OmniWMAudioTap",
                 "OmniWMLayerCorners",
-                "OmniWMLauncherSPI",
-                "OmniWMWiFiSPI",
-                "OmniWMMaterialColor",
-                "OmniWMMetadata",
                 "OmniWMScriptHost",
-                "OmniWMShellCore",
                 .product(name: "TOML", package: "swift-toml")
             ],
             path: "Sources/OmniWM",
             resources: [
-                .process("Resources"),
-                .copy("ShellDefault"),
-                .copy("ShellApps")
+                .process("Resources")
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
@@ -187,21 +113,11 @@ let package = Package(
                 .treatAllWarnings(as: .error)
             ]
         ),
-        .executableTarget(
-            name: "LauncherCaptureFixture",
-            path: "Tests/LauncherCaptureFixture",
-            swiftSettings: [
-                .swiftLanguageMode(.v6),
-                .treatAllWarnings(as: .error)
-            ]
-        ),
         .testTarget(
             name: "OmniWMTests",
             dependencies: [
-                "OmniWM", "OmniWMAudioTap", "OmniWMAutomation", "OmniWMLayerCorners",
-                "OmniWMMaterialColor",
-                "OmniWMScriptHost",
-                "OmniWMShellCore", "LauncherCaptureFixture"
+                "OmniWM", "OmniWMAutomation", "OmniWMLayerCorners",
+                "OmniWMScriptHost"
             ],
             path: "Tests/OmniWMTests",
             resources: [

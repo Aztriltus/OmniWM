@@ -10,7 +10,6 @@ final class StatusBarController: NSObject {
     private var menuHost: StatusMenuHost?
     private var menuBarAppearanceObservation: NSKeyValueObservation?
 
-    private let hiddenBarController: HiddenBarController
     private let settings: SettingsStore
     private let statusItemDefaults: UserDefaults
     private let recordingPulseKey = "omniwm.recordingPulse"
@@ -27,10 +26,8 @@ final class StatusBarController: NSObject {
     init(
         settings: SettingsStore,
         controller: WMController,
-        hiddenBarController: HiddenBarController,
         statusItemDefaults: UserDefaults = .standard
     ) {
-        self.hiddenBarController = hiddenBarController
         self.settings = settings
         self.statusItemDefaults = statusItemDefaults
         self.controller = controller
@@ -54,24 +51,10 @@ final class StatusBarController: NSObject {
 
         let model = StatusMenuModel(settings: settings, controller: controller)
         let host = StatusMenuHost(model: model, controller: controller)
-        host.isExemptWindow = { [weak hiddenBarController] in
-            hiddenBarController?.statusItems.ownsStatusItemWindow($0) == true
-                || WorkspaceBarMenuButton.contains(NSApp.currentEvent, in: $0)
-        }
         menuHost = host
 
-        hiddenBarController.setup()
         if settings.statusBar.enabled { installStatusItem() }
         updateMenuBarAppearance()
-    }
-
-    enum StatusItemClickRoute {
-        case hiddenIconsBar
-        case menu
-    }
-
-    nonisolated static func clickRoute(isRightClick: Bool, optionHeld: Bool) -> StatusItemClickRoute {
-        isRightClick || optionHeld ? .hiddenIconsBar : .menu
     }
 
     nonisolated static func labeledImagePosition(
@@ -83,45 +66,16 @@ final class StatusBarController: NSObject {
     }
 
     @objc private func handleClick(_ button: NSStatusBarButton) {
-        routeClick(event: NSApp.currentEvent, anchor: button)
+        routeClick(anchor: button)
     }
 
-    func routeClick(
-        event: NSEvent?,
-        anchor: NSView,
-        edge: PopupAttachment.Edge = .below,
-        monitorId: Monitor.ID? = nil
-    ) {
+    func routeClick(anchor: NSView, edge: PopupAttachment.Edge = .below) {
         guard let window = anchor.window else { return }
-        routeClick(
-            route: Self.clickRoute(
-                isRightClick: event?.type == .rightMouseUp,
-                optionHeld: event?.modifierFlags.contains(.option) == true
-            ),
+        menuHost?.toggle(
             anchorFrame: window.convertToScreen(anchor.convert(anchor.bounds, to: nil)),
             screen: window.screen,
-            edge: edge,
-            monitorId: monitorId
+            edge: edge
         )
-    }
-
-    func routeClick(
-        route: StatusItemClickRoute,
-        anchorFrame: CGRect,
-        screen: NSScreen?,
-        edge: PopupAttachment.Edge,
-        monitorId: Monitor.ID?
-    ) {
-        switch route {
-        case .hiddenIconsBar:
-            controller?.toggleHiddenBarPanel(
-                on: monitorId,
-                attachment: PopupAttachment(sourceFrame: anchorFrame, edge: edge)
-            )
-        case .menu:
-            hiddenBarController.dismissPanel()
-            menuHost?.toggle(anchorFrame: anchorFrame, screen: screen, edge: edge)
-        }
     }
 
     func dismissPanel() {
@@ -285,8 +239,6 @@ final class StatusBarController: NSObject {
     private func cleanupOwnedStatusItems() {
         dismissPanel()
         menuHost = nil
-        hiddenBarController.cleanup()
-        controller?.workspaceBarManager.menuBarIsDark = false
         removeStatusItem()
     }
 }
@@ -313,7 +265,6 @@ extension StatusBarController {
         menuBarAppearanceObservation = button.observe(\.effectiveAppearance) { [weak self] _, _ in
             Task { @MainActor in self?.updateMenuBarAppearance() }
         }
-        hiddenBarController.statusItems.bind(omniButton: button)
         refreshWorkspaces()
     }
 
@@ -324,10 +275,5 @@ extension StatusBarController {
         statusItem = nil
     }
 
-    func updateMenuBarAppearance() {
-        guard let manager = controller?.workspaceBarManager else { return }
-        manager.menuBarIsDark = statusButton.map { WorkspaceBarManager.isDark($0.effectiveAppearance) }
-            ?? WMController.effectiveAppearanceUsesDarkAqua
-        manager.refreshMenuBarAppearance()
-    }
+    func updateMenuBarAppearance() {}
 }

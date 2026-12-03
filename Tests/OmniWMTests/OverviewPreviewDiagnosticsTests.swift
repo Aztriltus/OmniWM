@@ -14,7 +14,7 @@ final class OverviewPreviewDiagnosticsTests: XCTestCase {
         let handle = makeHandle(1)
         var cacheIds = Set<String>()
         for consumer: OverviewFrameTrace
-            .PreviewConsumer in [.overview, .workspaceSwipe, .workspaceBarHover, .overview]
+            .PreviewConsumer in [.overview, .workspaceSwipe, .overview]
         {
             let driver = OverviewPreviewTestDriver()
             let capture = driver.makeCapture(consumer: consumer, traceRecorder: trace)

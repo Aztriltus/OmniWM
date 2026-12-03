@@ -190,7 +190,7 @@ void installLibraries(lua_State *L) {
 }
 }
 
-omni_status omni_settings_evaluate(const char *filename, omni_config_span source, size_t heap_limit, uint64_t budget, bool shellNumbers,
+omni_status omni_settings_evaluate(const char *filename, omni_config_span source, size_t heap_limit, uint64_t budget,
     void *context, omni_settings_field field, omni_settings_formula formula, omni_settings_constructor constructor,
     omni_settings_comment comment, omni_settings_return_site returnSite,
     omni_settings_table table, omni_read_module readModule, omni_config_location *site, char *error, size_t capacity) noexcept {
@@ -268,7 +268,7 @@ omni_status omni_settings_evaluate(const char *filename, omni_config_span source
             if (status == OMNI_OK) {
                 std::string reason;
                 if (lua_gettop(L) != 1 || !lua_istable(L, 1)) reason = "return exactly one settings table";
-                else encodeJSONValue(L, 1, json, OMNI_CONFIG_BYTE_LIMIT, reason, shellNumbers, BudgetTrip::throwNative);
+                else encodeJSONValue(L, 1, json, OMNI_CONFIG_BYTE_LIMIT, reason, BudgetTrip::throwNative);
                 if (!reason.empty()) {
                     copyMessage(reason.c_str(), error, capacity);
                     status = OMNI_ERR_RUNTIME;

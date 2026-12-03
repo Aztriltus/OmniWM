@@ -15,25 +15,18 @@ struct SettingsFileModel: Codable, Equatable {
     var borders: SettingsExport.Borders
     var overview: SettingsExport.Overview
     var keyboardModes: SettingsExport.KeyboardModes
-    var workspaceBar: SettingsExport.WorkspaceBar
-    var island: SettingsExport.Island
     var gestures: SettingsExport.Gestures
     var statusBar: SettingsExport.StatusBar
     var statusMenu: SettingsExport.StatusMenu
-    var hiddenBar: SettingsExport.HiddenBar
-    var launcher: LauncherConfiguration
-    var commandPalette: SettingsExport.CommandPalette
     var scratchpads: SettingsExport.Scratchpads
     var appearance: Appearance
     var hotkeys: [HotkeyBinding]
     var workspaces: [WorkspaceConfiguration]
     var appRules: [AppRule]
-    var monitorBarOverrides: [MonitorBarSettings]
     var monitorOrientationOverrides: [MonitorOrientationSettings]
     var monitorNiriOverrides: [MonitorNiriSettings]
     var monitorDwindleOverrides: [MonitorDwindleSettings]
     var monitorGapOverrides: [MonitorGapSettings]
-    var shellPermissions: ShellPermissionDecisions
 
     struct General: Codable, Equatable {
         var hotkeysEnabled: Bool
@@ -43,7 +36,6 @@ struct SettingsFileModel: Codable, Equatable {
         var animationsEnabled: Bool
         var animationSpeed: Double?
         var slideWorkspaceSwitches: Bool?
-        var pausePalettePasteDuringSecureInput: Bool?
         var showSecureInputExplanation: Bool?
         var language: String?
         var workspaceAutoBackAndForth: Bool?
@@ -69,7 +61,6 @@ extension SettingsFileModel.General {
             animationsEnabled: export.animationsEnabled,
             animationSpeed: AnimationSpeed.normalized(export.animationSpeed),
             slideWorkspaceSwitches: export.slideWorkspaceSwitches,
-            pausePalettePasteDuringSecureInput: export.pausePalettePasteDuringSecureInput,
             showSecureInputExplanation: export.showSecureInputExplanation,
             language: export.language,
             workspaceAutoBackAndForth: export.workspaceAutoBackAndForth,
@@ -104,21 +95,14 @@ extension SettingsFileModel {
         borders = try container.decode(SettingsExport.Borders.self, forKey: .borders)
         overview = try container.decode(SettingsExport.Overview.self, forKey: .overview)
         keyboardModes = try Self.decodeOptionalTable(.keyboardModes, from: container) ?? .init()
-        workspaceBar = try container.decode(SettingsExport.WorkspaceBar.self, forKey: .workspaceBar)
-        island = try container.decodeIfPresent(SettingsExport.Island.self, forKey: .island) ?? .defaults()
         gestures = try container.decode(SettingsExport.Gestures.self, forKey: .gestures)
         statusBar = try container.decode(SettingsExport.StatusBar.self, forKey: .statusBar)
         statusMenu = try Self.decodeStatusMenu(from: container)
-        hiddenBar = try container.decode(SettingsExport.HiddenBar.self, forKey: .hiddenBar)
-        launcher = try container.decodeIfPresent(LauncherConfiguration.self, forKey: .launcher) ?? .init()
-        commandPalette = try Self.decodeOptionalTable(.commandPalette, from: container) ?? .init()
         scratchpads = try container.decode(SettingsExport.Scratchpads.self, forKey: .scratchpads)
         appearance = try container.decode(Appearance.self, forKey: .appearance)
         hotkeys = try Self.decodeHotkeys(from: container)
         workspaces = try container.decode([WorkspaceConfiguration].self, forKey: .workspaces)
         appRules = try container.decode([AppRule].self, forKey: .appRules)
-        monitorBarOverrides = try container
-            .decodeIfPresent([MonitorBarSettings].self, forKey: .monitorBarOverrides) ?? []
         monitorOrientationOverrides = try container.decodeIfPresent(
             [MonitorOrientationSettings].self,
             forKey: .monitorOrientationOverrides
@@ -131,8 +115,6 @@ extension SettingsFileModel {
         ) ?? []
         monitorGapOverrides = try container
             .decodeIfPresent([MonitorGapSettings].self, forKey: .monitorGapOverrides) ?? []
-        shellPermissions = try container
-            .decodeIfPresent(ShellPermissionDecisions.self, forKey: .shellPermissions) ?? ShellPermissionDecisions()
     }
 }
 
@@ -150,25 +132,18 @@ extension SettingsFileModel {
         borders = export.borders
         overview = export.overview
         keyboardModes = export.keyboardModes
-        workspaceBar = export.workspaceBar
-        island = export.island
         gestures = export.gestures
         statusBar = export.statusBar
         statusMenu = export.statusMenu
-        hiddenBar = export.hiddenBar
-        launcher = export.launcher
-        commandPalette = export.commandPalette
         scratchpads = export.scratchpads
         appearance = Appearance(tabRailAppIcons: export.tabRailAppIcons)
         hotkeys = export.hotkeyBindings
         workspaces = export.workspaceConfigurations
         appRules = export.appRules
-        monitorBarOverrides = export.monitorBarSettings
         monitorOrientationOverrides = export.monitorOrientationSettings
         monitorNiriOverrides = export.monitorNiriSettings
         monitorDwindleOverrides = export.monitorDwindleSettings
         monitorGapOverrides = export.monitorGapSettings
-        shellPermissions = export.shellPermissions
     }
 
     func toSettingsExport() -> SettingsExport {
@@ -190,10 +165,7 @@ extension SettingsFileModel {
             hotkeyBindings: hotkeys,
             systemHyperTrigger: general.systemHyperTrigger,
             hyperKeyModifiers: general.hyperKeyModifiers,
-            workspaceBar: workspaceBar,
-            island: island,
             scratchpads: scratchpads,
-            monitorBarSettings: monitorBarOverrides,
             appRules: appRules,
             monitorOrientationSettings: monitorOrientationOverrides,
             monitorNiriSettings: monitorNiriOverrides,
@@ -203,17 +175,12 @@ extension SettingsFileModel {
             gestures: gesturesForExport(),
             statusBar: statusBarForExport(),
             statusMenu: statusMenuForExport(),
-            hiddenBar: hiddenBar,
             animationsEnabled: general.animationsEnabled,
             animationSpeed: AnimationSpeed.normalized(general.animationSpeed ?? 1),
             slideWorkspaceSwitches: general.slideWorkspaceSwitches ?? false,
-            pausePalettePasteDuringSecureInput: general.pausePalettePasteDuringSecureInput ?? true,
             showSecureInputExplanation: general.showSecureInputExplanation ?? true,
             language: general.language,
-            launcher: launcher,
-            commandPalette: commandPalette,
             tabRailAppIcons: appearance.tabRailAppIcons,
-            shellPermissions: shellPermissions
         )
     }
 

@@ -60,46 +60,4 @@ final class OmniWMStoragePathsTests: XCTestCase {
         }
     }
 
-    @MainActor
-    func testReleaseAndDevPersistSettingsAndStateIndependently() throws {
-        let home = FileManager.default.temporaryDirectory
-            .appendingPathComponent("OmniWMStoragePathsTests-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: home) }
-        let releasePaths = OmniWMStoragePaths.resolve(environment: [:], homeDirectory: home)
-        let devPaths = OmniWMStoragePaths.resolve(
-            environment: [:],
-            homeDirectory: home,
-            bundleIdentifier: "com.zacheryng.ZmniWM.dev"
-        )
-        let releaseSettings = SettingsFilePersistence(
-            directory: releasePaths.configDirectory, startWatching: false, deferSaves: false
-        )
-        let devSettings = SettingsFilePersistence(
-            directory: devPaths.configDirectory, startWatching: false, deferSaves: false
-        )
-        var releaseExport = releaseSettings.load()
-        releaseExport.gaps.size = 12
-        try releaseSettings.saveImmediately(releaseExport)
-        var devExport = devSettings.load()
-        devExport.gaps.size = 24
-        try devSettings.saveImmediately(devExport)
-
-        XCTAssertEqual(releaseSettings.load().gaps.size, 12)
-        XCTAssertEqual(devSettings.load().gaps.size, 24)
-
-        let releaseState = RuntimeStateStore(directory: releasePaths.stateDirectory, deferSaves: false)
-        releaseState.commandPaletteLastMode = .menu
-        let devState = RuntimeStateStore(directory: devPaths.stateDirectory, deferSaves: false)
-        XCTAssertEqual(devState.commandPaletteLastMode, .windows)
-        devState.commandPaletteLastMode = .files
-
-        XCTAssertEqual(
-            RuntimeStateStore(directory: releasePaths.stateDirectory, deferSaves: false).commandPaletteLastMode,
-            .menu
-        )
-        XCTAssertEqual(
-            RuntimeStateStore(directory: devPaths.stateDirectory, deferSaves: false).commandPaletteLastMode,
-            .files
-        )
-    }
 }

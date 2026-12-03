@@ -85,7 +85,7 @@ extension WMController {
                 captureGeometry: captureGeometry
             )
         }
-        requestWorkspaceBarRefresh()
+        surfaceReconciler.noteWorldChanged()
         if let focusedEntry {
             recoverFocusAfterScratchpadHide(
                 in: workspaceManager.workspace(for: focusedEntry.token) ?? focusedEntry.workspaceId,
@@ -131,9 +131,6 @@ extension WMController {
             if let axRef = entry.axRef {
                 axManager.forceApplyNextFrame(for: entry.windowId)
                 axManager.applyFramesParallel([.init(pid: entry.pid, window: axRef, frame: frame)])
-            } else {
-                shellAppWindowManager.setFrame(frame, for: entry.token)
-                shellAppWindowManager.setHidden(false, for: entry.token)
             }
         }
 
@@ -213,7 +210,7 @@ extension WMController {
             return false
         }
         layoutRefreshController.revealGroups.seal(groupId)
-        requestWorkspaceBarRefresh()
+        surfaceReconciler.noteWorldChanged()
         return true
     }
 

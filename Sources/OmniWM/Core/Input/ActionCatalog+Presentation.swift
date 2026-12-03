@@ -9,16 +9,6 @@ extension ActionCatalog {
     static func appendPresentationBindings(_ specs: inout [ActionSpec]) {
         specs.append(contentsOf: [
             action(
-                id: "openCommandPalette",
-                command: .openCommandPalette,
-                category: .focus,
-                binding: KeyBinding(keyCode: UInt32(kVK_Space), modifiers: UInt32(controlKey | optionKey)),
-                keywords: ["palette", "search", "commands", "menu"]
-            )
-        ])
-        specs.append(contentsOf: IPCCommandPaletteMode.allCases.map { $0.actionSpec() })
-        specs.append(contentsOf: [
-            action(
                 id: "raiseAllFloatingWindows",
                 command: .raiseAllFloatingWindows,
                 category: .layout,
@@ -35,13 +25,10 @@ extension ActionCatalog {
             ),
             IPCWindowStateCommand.toggleFloating.actionSpec(),
             IPCWindowStateCommand.close.actionSpec(),
-            openMenuAnywhereActionSpec,
             openSettingsActionSpec,
             setWindowMarkActionSpec,
             removeWindowMarkActionSpec,
             renameWorkspaceActionSpec,
-            IPCPresentationCommand.workspaceBar.actionSpec(),
-            IPCPresentationCommand.hiddenBar.actionSpec(),
             action(
                 id: "toggleWorkspaceLayout",
                 command: .workspace(.toggleLayout),
@@ -49,8 +36,7 @@ extension ActionCatalog {
                 binding: KeyBinding(keyCode: UInt32(kVK_ANSI_L), modifiers: UInt32(optionKey | shiftKey)),
                 keywords: ["layout", "niri", "dwindle"]
             ),
-            IPCPresentationCommand.overview.actionSpec(),
-            IPCPresentationCommand.systemStats.actionSpec()
+            IPCPresentationCommand.overview.actionSpec()
         ])
     }
 
@@ -61,22 +47,6 @@ extension ActionCatalog {
             category: .focus,
             binding: .unassigned,
             keywords: ["float", "floating", "tiled", "focus", "toggle"]
-        )
-    }
-
-    private static var openMenuAnywhereActionSpec: ActionSpec {
-        action(
-            id: "openMenuAnywhere",
-            command: .openMenuAnywhere,
-            category: .focus,
-            binding: KeyBinding(keyCode: UInt32(kVK_ANSI_M), modifiers: UInt32(controlKey | optionKey)),
-            keywords: ["menu", "anywhere"]
-        )
-    }
-
-    static var openMenuAnywhereTitle: LocalizedStringResource {
-        LocalizedStringResource(
-            "command.menu.openAnywhere", defaultValue: "Open Menu Anywhere", table: "Commands", bundle: .omniWM
         )
     }
 

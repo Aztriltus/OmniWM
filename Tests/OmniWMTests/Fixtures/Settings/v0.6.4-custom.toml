@@ -73,11 +73,6 @@ workspaceSwipeAxis = "vertical"
 workspaceSwipeEnabled = false
 workspaceSwipeFingerCount = 3
 
-[hiddenBar]
-enabled = true
-hiddenBundleIDs = []
-rehideIntervalSeconds = 5.0
-
 [mouseWarp]
 constrainToArrangement = false
 enabled = true
@@ -131,29 +126,6 @@ mode = "macOS"
 showAppNames = false
 showWorkspaceName = false
 useWorkspaceId = false
-
-[workspaceBar]
-backgroundOpacity = 0.1
-deduplicateAppIcons = false
-enabled = true
-excludedBundleIDs = ["com.example.Hidden"]
-height = 24.0
-hideEmptyWorkspaces = false
-hideInNativeFullscreen = false
-notchActiveZoneWidth = 180.0
-notchMode = "moveBelowMenuBar"
-position = "overlappingMenuBar"
-reserveLayoutSpace = false
-revealHoldMilliseconds = 200.0
-revealModifier = "off"
-showFloatingWindows = false
-showLabels = true
-systemStatsButton = false
-windowLevel = "popup"
-xOffset = 0.0
-yOffset = 0.0
-
-[workspaceBar.iconOverrides]
 
 [[appRules]]
 assignToWorkspace = "dev"
@@ -799,10 +771,6 @@ binding = "Unassigned"
 id = "preselectClear"
 
 [[hotkeys]]
-binding = "Control+Option+Space"
-id = "openCommandPalette"
-
-[[hotkeys]]
 binding = "Option+Shift+R"
 id = "raiseAllFloatingWindows"
 
@@ -815,28 +783,12 @@ binding = "Unassigned"
 id = "toggleFocusedWindowFloating"
 
 [[hotkeys]]
-binding = "Control+Option+M"
-id = "openMenuAnywhere"
-
-[[hotkeys]]
-binding = "Unassigned"
-id = "toggleWorkspaceBarVisibility"
-
-[[hotkeys]]
-binding = "Unassigned"
-id = "toggleHiddenBarPanel"
-
-[[hotkeys]]
 binding = "Option+Shift+L"
 id = "toggleWorkspaceLayout"
 
 [[hotkeys]]
 binding = "Option+Shift+O"
 id = "toggleOverview"
-
-[[hotkeys]]
-binding = "Unassigned"
-id = "toggleSystemStats"
 
 [[workspaces]]
 displayName = "Development"

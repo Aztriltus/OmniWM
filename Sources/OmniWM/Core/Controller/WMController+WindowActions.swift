@@ -167,8 +167,6 @@ extension WMController {
             }
             guard let axRef = entry.axRef else {
                 workspaceManager.setHiddenState(nil, for: operation.token)
-                _ = shellAppWindowManager.setFrame(operation.targetFrame, for: operation.token)
-                _ = shellAppWindowManager.orderFront(operation.token)
                 continue
             }
             if wasWorkspaceInactiveHidden {

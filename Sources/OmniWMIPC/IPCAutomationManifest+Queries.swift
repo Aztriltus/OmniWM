@@ -60,16 +60,10 @@ extension IPCAutomationManifest {
         "active-workspace",
         "uuid",
         "notch",
-        "menu-bar-height",
-        "bar-frames",
-        "reserved-insets"
+        "menu-bar-height"
     ]
 
     public static let queryDescriptors: [IPCQueryDescriptor] = [
-        IPCQueryDescriptor(
-            name: .workspaceBar,
-            summary: "Return the workspace bar projection for every monitor."
-        ),
         IPCQueryDescriptor(
             name: .activeWorkspace,
             summary: "Return the current interaction monitor and active workspace snapshot."
@@ -158,10 +152,6 @@ extension IPCAutomationManifest {
         IPCQueryDescriptor(
             name: .capabilities,
             summary: "Return protocol, command, query, selector, and subscription capabilities."
-        ),
-        IPCQueryDescriptor(
-            name: .shellWidgets,
-            summary: "Return the Luau shell's widgets with their state, placement and any error."
         )
     ]
 

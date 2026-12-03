@@ -34,7 +34,7 @@ struct ConfigScriptLaunchCallback {
 struct ConfigScriptLaunchDelivery {
     let id: UInt64
     let callback: ConfigScriptLaunchCallback
-    let result: LauncherCaptureResult
+    let result: ConfigScriptCaptureResult
 }
 
 @MainActor
@@ -173,10 +173,10 @@ extension ConfigScriptController {
             generation: queue.ruleApplyGeneration,
             callback: ConfigScriptLaunchCallback(reference: request.reference, reads: request.reads, origin: origin)
         )
-        let expiry = launchExpiry?()
-        let deadline = DispatchTime.now() + LauncherProcess.captureDeadline
+        let expiry: ConfigScriptProcess.Expiry? = nil
+        let deadline = DispatchTime.now() + ConfigScriptProcess.captureDeadline
         let task = Task { [weak self, argv = request.argv] in
-            let emitted = await LauncherProcess.capture(
+            let emitted = await ConfigScriptProcess.capture(
                 argv, expiry: expiry, deadline: deadline,
                 onCancellation: { [weak self] in
                     Task { @MainActor in self?.launchJobs.cancellationRequested(id) }
@@ -190,7 +190,7 @@ extension ConfigScriptController {
         launchJobs.attach(task, to: id)
     }
 
-    private func completeLaunch(_ id: UInt64, with result: consuming LauncherCaptureResult) {
+    private func completeLaunch(_ id: UInt64, with result: consuming ConfigScriptCaptureResult) {
         let queue = callbackQueue
         guard let callback = launchJobs.handoff(id, generation: queue?.ruleApplyGeneration), let queue else {
             launchJobs.delivered(id)

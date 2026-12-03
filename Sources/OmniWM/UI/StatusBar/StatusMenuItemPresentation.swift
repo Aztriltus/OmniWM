@@ -6,10 +6,8 @@ import SwiftUI
 extension StatusMenuItem {
     var title: String {
         switch self {
-        case .hiddenIcons: String(localized: "Show Hidden Icons")
         case .settings: String(localized: "Settings")
         case .appRules: String(localized: "App Rules")
-        case .openShellFolder: String(localized: "Open Shell Folder")
         case .advanced: String(localized: "Advanced")
         case .diagnostics: String(localized: "Diagnostics")
         case .helpLinks: String(localized: "Help & Links")
@@ -18,10 +16,8 @@ extension StatusMenuItem {
 
     var icon: String {
         switch self {
-        case .hiddenIcons: "eye"
         case .settings: "gearshape"
         case .appRules: "slider.horizontal.3"
-        case .openShellFolder: "folder"
         case .advanced: "slider.horizontal.3"
         case .diagnostics: "stethoscope"
         case .helpLinks: "questionmark.circle"

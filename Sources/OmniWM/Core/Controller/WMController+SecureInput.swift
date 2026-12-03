@@ -14,7 +14,7 @@ extension WMController {
     func refreshSecureInputPresentation() {
         guard secureInputIndicator.setIndicated(isSecureInputIndicated) else { return }
         refreshStatusBar()
-        requestWorkspaceBarRefresh()
+        surfaceReconciler.noteWorldChanged()
     }
 
     func showSecureInputExplanation() {

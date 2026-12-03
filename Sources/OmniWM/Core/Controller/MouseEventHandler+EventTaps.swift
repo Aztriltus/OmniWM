@@ -31,8 +31,6 @@ extension MouseEventHandler {
     var mouseMovesNeeded: Bool {
         guard let controller else { return true }
         return controller.focusFollowsMouseEnabled
-            || controller.workspaceBarManager.needsAutoHideMouseMoves
-            || controller.workspaceBarManager.needsShellEdgeMouseMoves
             || (controller.settings.pointer.enabled && controller.workspaceManager.monitors.count > 1
                 && !controller.pointerEdgeBarrier.ownsCrossings)
     }
@@ -265,9 +263,6 @@ extension MouseEventHandler {
         case .otherMouseDown,
              .otherMouseDragged,
              .otherMouseUp:
-            if type == .otherMouseDragged, !isInputSuppressed {
-                controller?.workspaceBarManager.handleAutoHideMouseMoved(at: location)
-            }
             return receiveTapOtherMouseButton(type: type, button: buttonNumber, modifiers: modifiers)
         case .scrollWheel:
             guard let scrollPayload else { return false }

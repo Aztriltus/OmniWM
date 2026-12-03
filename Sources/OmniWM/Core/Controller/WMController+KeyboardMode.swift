@@ -16,7 +16,6 @@ extension WMController {
     func keyboardModeDidChange(_ kind: KeyboardModeKind) {
         if keyboardModeKind != kind {
             keyboardModeKind = kind
-            surfaceReconciler.noteBordersAndBarsChanged()
         }
         refreshStatusBar()
         refreshKeyboardModeIndicator()

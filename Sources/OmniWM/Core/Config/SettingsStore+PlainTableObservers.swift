@@ -6,7 +6,5 @@ extension SettingsStore {
         statusBar.onChange = { [weak self] in self?.scheduleSave() }
         statusMenu.onChange = { [weak self] in self?.scheduleSave() }
         keyboardModes.onChange = { [weak self] in self?.scheduleSave() }
-        commandPalette.onChange = { [weak self] in self?.scheduleSave() }
-        hiddenBar.onChange = { [weak self] in self?.scheduleSave() }
     }
 }

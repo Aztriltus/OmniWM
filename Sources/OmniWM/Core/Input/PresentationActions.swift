@@ -12,18 +12,6 @@ extension IPCPresentationCommand {
         case .overview: LocalizedStringResource(
                 "command.presentation.overview", defaultValue: "Toggle Overview", table: "Commands", bundle: .omniWM
             )
-        case .systemStats: LocalizedStringResource(
-                "command.presentation.systemStats", defaultValue: "Toggle System Stats", table: "Commands",
-                bundle: .omniWM
-            )
-        case .workspaceBar: LocalizedStringResource(
-                "command.presentation.workspaceBar", defaultValue: "Toggle Workspace Bar", table: "Commands",
-                bundle: .omniWM
-            )
-        case .hiddenBar: LocalizedStringResource(
-                "command.presentation.hiddenBar", defaultValue: "Toggle Hidden Icons Panel", table: "Commands",
-                bundle: .omniWM
-            )
         }
     }
 
@@ -36,18 +24,6 @@ extension IPCPresentationCommand {
             id = "toggleOverview"
             keywords = ["overview"]
             binding = KeyBinding(keyCode: UInt32(kVK_ANSI_O), modifiers: UInt32(optionKey | shiftKey))
-        case .systemStats:
-            id = "toggleSystemStats"
-            keywords = ["stats", "system", "cpu", "memory", "gpu", "disk", "fetch"]
-            binding = .unassigned
-        case .workspaceBar:
-            id = "toggleWorkspaceBarVisibility"
-            keywords = ["workspace bar", "bar"]
-            binding = .unassigned
-        case .hiddenBar:
-            id = "toggleHiddenBarPanel"
-            keywords = ["hidden bar", "icons", "menu bar"]
-            binding = .unassigned
         }
         return ActionCatalog.action(
             id: id,

@@ -125,18 +125,6 @@ final class ConfigScriptDefinitionsTests: XCTestCase {
         overloads.append(
             "{ read dispatch: (kind: \"rule\", action: \"apply\", target: ConfigRuleApplyTarget?) -> () }"
         )
-        overloads.append(
-            "{ read dispatch: (kind: \"shell\", action: \"set\", key: string, value: string) -> () }"
-        )
-        overloads.append(
-            "{ read dispatch: (kind: \"shell\", action: \"unset\", key: string) -> () }"
-        )
-        overloads.append(
-            "{ read dispatch: (kind: \"shell\", action: \"toggle\", widgetOrDrawer: string) -> () }"
-        )
-        overloads.append(
-            "{ read dispatch: (kind: \"shell\", action: \"trigger\", widget: string, name: string, value: string?) -> () }"
-        )
         overloads.append("ConfigBatchDispatch")
         return overloads.joined(separator: "\n    & ")
     }
@@ -366,7 +354,6 @@ final class ConfigScriptDefinitionsTests: XCTestCase {
               case let .record(gaps) = root["gaps"]?.shape,
               case let .list(.record(hotkey)) = root["hotkeys"]?.shape,
               case let .alternatives(binding) = hotkey["binding"]?.shape,
-              case let .record(palette) = root["commandPalette"]?.shape,
               case let .record(niri) = root["niri"]?.shape,
               case let .alternatives(span) = niri["defaultContainerPrimarySpan"]?.shape
         else {
@@ -382,7 +369,6 @@ final class ConfigScriptDefinitionsTests: XCTestCase {
             guard case let .record(fields) = form else { return false }
             return fields["keyCode"]?.shape == .scalar("number")
         })
-        XCTAssertEqual(palette["searchedModes"]?.shape, .list(.names(CommandPaletteMode.allCases.map(\.rawValue))))
         XCTAssertTrue(span.contains(.scalar("number")))
         XCTAssertTrue(span.contains(.names(["auto"])))
         XCTAssertTrue(span.contains(.names(["app"])))
@@ -416,9 +402,6 @@ final class ConfigScriptDefinitionsTests: XCTestCase {
         XCTAssertTrue(focus.contains(#"(word2: "previous") -> ConfigAction"#))
         let directions = union(IPCDirection.allCases.map(\.rawValue))
         XCTAssertTrue(focus.contains("(direction: \(directions)) -> ConfigAction"))
-        let palette = try member("openCommandPalette")
-        XCTAssertTrue(palette.contains("(() -> ConfigAction)"))
-        XCTAssertTrue(palette.contains("& ((palette_mode: "))
         XCTAssertEqual(try member("rescueOffscreenWindows"), "rescueOffscreenWindows: () -> ConfigAction,")
         let keyOptions = "read modeKey: string?, read mode: string?, read repeatWhileHeld: boolean?, read onRelease: boolean?"
         XCTAssertTrue(definitions.contains("action: ConfigAction, options: { \(keyOptions), read reads: nil }?"))
@@ -444,9 +427,9 @@ final class ConfigScriptDefinitionsTests: XCTestCase {
 }
 
 private let lookupDefinitions = """
-export type ConfigRead = "workspaceWindows" | "windows" | "workspaces" | "monitors" | "placement" | "focusTarget" | "dwindle" | "marks" | "apps" | "rules" | "workspaceBar" | "shell" | "frames" | "columns" | "details"
+export type ConfigRead = "workspaceWindows" | "windows" | "workspaces" | "monitors" | "placement" | "focusTarget" | "dwindle" | "marks" | "apps" | "rules" | "frames" | "columns" | "details"
 export type ConfigReadOptions = { reads: { ConfigRead } }
-export type ConfigCommandOptions = { read reads: { read [number]: ConfigRead }?, read fromWidgets: boolean? }
+export type ConfigCommandOptions = { read reads: { read [number]: ConfigRead }? }
 export type ConfigRect = { read x: number, read y: number, read width: number, read height: number }
 export type ConfigWindowRow = {
     read id: string, read bundleId: string?, read title: string?, read workspace: string,
@@ -475,7 +458,6 @@ export type ConfigMonitorRow = {
     read hasNotch: boolean?, read notch: { read left: number, read right: number }?,
     read orientation: ("horizontal" | "vertical")?, read innerGap: number?, read outerGaps: ConfigEdges?,
     read fullscreenUsesOuterGaps: boolean?, read menuBarHeight: number?,
-    read barFrames: { read [number]: ConfigRect }?, read reservedInsets: ConfigEdges?,
 }
 export type ConfigPlacement = { read workspace: string, read display: string?, read column: nil }
     | {
@@ -506,31 +488,6 @@ export type ConfigRuleRow = {
     read specificity: number, read isValid: boolean, read invalidRegexMessage: string?,
     read validationMessages: { read [number]: string },
 }
-export type ConfigBarWindow = { read id: string, read title: string?, read focused: boolean }
-export type ConfigBarApp = {
-    read id: string, read bundleId: string?, read name: string?, read focused: boolean, read windowCount: number,
-    read windows: { read [number]: ConfigBarWindow },
-}
-export type ConfigBarWorkspace = {
-    read id: string, read rawName: string, read displayName: string, read number: number?, read focused: boolean,
-    read windows: { read [number]: ConfigBarApp },
-}
-export type ConfigBarScratchpad = {
-    read index: number, read label: string?, read visible: boolean, read windows: { read [number]: ConfigBarApp },
-}
-export type ConfigBarDisplay = {
-    read id: string, read name: string, read enabled: boolean, read visible: boolean, read showLabels: boolean,
-    read backgroundOpacity: number, read barHeight: number,
-    read scratchpads: { read [number]: ConfigBarScratchpad }, read workspaces: { read [number]: ConfigBarWorkspace },
-}
-export type ConfigWorkspaceBar = { read interactionDisplay: string?, read displays: { read [number]: ConfigBarDisplay } }
-export type ConfigShellWidget = {
-    read name: string, read state: "loading" | "loaded" | "failed" | "fallback",
-    read placements: { read [number]: string }, read source: string, read error: string?,
-}
-export type ConfigShellReport = {
-    read profile: string, read widgets: { read [number]: ConfigShellWidget }, read problems: { read [number]: string },
-}
 export type ConfigLookups = {
     read workspaceWindows: { read [number]: ConfigWindowRow }?,
     read windows: { read [number]: ConfigWindowRow }?,
@@ -542,12 +499,10 @@ export type ConfigLookups = {
     read marks: { read [number]: ConfigMarkRow }?,
     read apps: { read [number]: ConfigAppRow }?,
     read rules: { read [number]: ConfigRuleRow }?,
-    read workspaceBar: ConfigWorkspaceBar?,
-    read shell: ConfigShellReport?,
     read truncated: {
         read workspaceWindows: boolean?, read windows: boolean?, read workspaces: boolean?, read monitors: boolean?,
         read placement: boolean?, read focusTarget: boolean?, read dwindle: boolean?, read marks: boolean?,
-        read apps: boolean?, read rules: boolean?, read workspaceBar: boolean?, read shell: boolean?,
+        read apps: boolean?, read rules: boolean?,
         read details: {
             read workspaceWindows: boolean?, read windows: boolean?, read workspaces: boolean?, read monitors: boolean?,
         }?,

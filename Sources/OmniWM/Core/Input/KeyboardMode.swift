@@ -79,7 +79,6 @@ struct KeyboardModeTable: Equatable {
     static func isEligible(_ command: HotkeyCommand) -> Bool {
         switch command {
         case .keyboardMode,
-             .paletteShortcut,
              .overviewShortcut: false
         default: true
         }

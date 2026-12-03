@@ -22,15 +22,6 @@ final class SettingsFormulaConfirmation {
         question = Question(message: message, fileURL: nil)
     }
 
-    func confirm(_ request: ShellLuauConfirmation) async throws -> Bool {
-        guard canPresent?() == true else { throw request }
-        discard()
-        return await withCheckedContinuation { continuation in
-            respond = { continuation.resume(returning: $0) }
-            question = Question(message: request.message, fileURL: request.url)
-        }
-    }
-
     func answer(_ id: UUID, replace shouldReplace: Bool) {
         guard question?.id == id else { return }
         let action = respond

@@ -401,40 +401,6 @@ final class PerformanceCaptureTests: XCTestCase {
     }
 
     @MainActor
-    func testControllerPerformanceArtifactOmitsConfiguredIdentifiersAndDetailedSections() async throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("OmniWMPerformanceCapture-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let settings = makeSettingsStore()
-        let privateIdentifier = "com.omniwm.private-performance-sentinel"
-        settings.hiddenBar.hiddenBundleIDs = [privateIdentifier]
-        let controller = WMController(settings: settings, diagnosticsDirectory: directory)
-
-        guard case .started = await controller.toggleTraceCapture(
-            desiredState: .active,
-            profile: .performance
-        ) else {
-            return XCTFail("expected controller performance capture to start")
-        }
-        guard case let .stopped(artifact) = await controller.toggleTraceCapture(
-            desiredState: .inactive,
-            profile: .performance
-        ) else {
-            return XCTFail("expected controller performance capture to stop")
-        }
-
-        let content = try String(contentsOf: artifact.url, encoding: .utf8)
-        XCTAssertFalse(content.contains(privateIdentifier))
-        XCTAssertFalse(content.contains("Settings (Luau)"))
-        XCTAssertFalse(content.contains("Verbose Window Events"))
-        XCTAssertTrue(content.contains("axPark submitted="))
-        XCTAssertEqual(content.components(separatedBy: "== Owner Metrics Start ==").count - 1, 1)
-        XCTAssertEqual(content.components(separatedBy: "== Owner Metrics End ==").count - 1, 1)
-        XCTAssertLessThanOrEqual(try Data(contentsOf: artifact.url).count, RuntimeTraceLimits.captureBytes)
-    }
-
-    @MainActor
     private func makeSettingsStore() -> SettingsStore {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("OmniWMPerformanceCaptureTests-\(UUID().uuidString)", isDirectory: true)

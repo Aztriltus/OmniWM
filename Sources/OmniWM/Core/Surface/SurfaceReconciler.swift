@@ -16,7 +16,6 @@ final class SurfaceReconciler {
 
     enum ReconcileScope: Int {
         case borderOnly
-        case bordersAndBars
         case fullScene
     }
 
@@ -107,9 +106,6 @@ final class SurfaceReconciler {
         switch scope {
         case .borderOnly:
             runBorderReconcile(forceOrdering: forceOrdering)
-        case .bordersAndBars:
-            runBorderReconcile(forceOrdering: forceOrdering)
-            runBarsReconcile()
         case .fullScene:
             runFullReconcile(forceOrdering: forceOrdering)
         }
@@ -297,14 +293,11 @@ final class SurfaceReconciler {
         forceOrdering: Bool,
         refreshCornerRadii: Bool
     ) -> BorderSurfaceApplyResult {
-        controller.workspaceBarManager.apply(desired.bars)
-        controller.workspaceBarManager.applyIslands(desired.islands)
         if controller.scriptLayoutObserver != nil {
             ConfigScriptEventObservers.publishLayoutChange(
                 from: appliedScene.niriColumns, to: desired.niriColumns, controller: controller
             )
         }
-        controller.publishWorkspaceDataChanges(from: appliedScene, to: desired)
         let borderOutcome = borderApplier.apply(
             desired.border,
             forceOrdering: forceOrdering,
@@ -337,20 +330,6 @@ extension SurfaceReconciler.ReconcileScope: Comparable {
 extension SurfaceReconciler {
     func noteWorldChanged() {
         scheduleReconcile(.fullScene)
-    }
-
-    func noteBordersAndBarsChanged() {
-        scheduleReconcile(.bordersAndBars)
-    }
-
-    fileprivate func runBarsReconcile() {
-        guard let controller else { return }
-        let world = WorldView(controller: controller)
-        var desired = appliedScene
-        desired.bars = world.hasStartedServices ? world.barSurfaces() : []
-        controller.workspaceBarManager.apply(desired.bars)
-        controller.publishWorkspaceDataChanges(from: appliedScene, to: desired)
-        appliedScene.bars = desired.bars
     }
 }
 

@@ -229,7 +229,6 @@ final class NiriStationarySwapTests: XCTestCase {
         ), for: monitor)
         controller.motionPolicy.animationsEnabled = true
         controller.settings.borders.enabled = false
-        controller.settings.workspaceBar.enabled = false
         controller.settings.niri.edgeGaps = true
         controller.settings.niri.edgePeekPercent = 0
         controller.settings.niri.shrinkToFit = false

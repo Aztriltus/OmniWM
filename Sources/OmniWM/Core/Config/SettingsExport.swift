@@ -28,10 +28,7 @@ struct SettingsExport: Equatable {
     var systemHyperTrigger: SystemHyperTrigger
     var hyperKeyModifiers: HyperKeyModifiers
 
-    var workspaceBar: WorkspaceBar
-    var island: Island
     var scratchpads: Scratchpads
-    var monitorBarSettings: [MonitorBarSettings]
 
     var appRules: [AppRule]
     var monitorOrientationSettings: [MonitorOrientationSettings]
@@ -45,25 +42,16 @@ struct SettingsExport: Equatable {
     var gestures: Gestures
     var statusBar: StatusBar
     var statusMenu = StatusMenu.defaults()
-    var hiddenBar: HiddenBar
     var animationsEnabled: Bool
     var animationSpeed: Double
     var slideWorkspaceSwitches = false
-    var pausePalettePasteDuringSecureInput = true
     var showSecureInputExplanation = true
     var language: String?
 
-    var launcher = LauncherConfiguration()
-    var commandPalette = CommandPalette()
 
 
 
     var tabRailAppIcons: Bool
-    var shellPermissions = ShellPermissionDecisions()
-
-    struct Island: Codable, Equatable {
-        var enabled: Bool
-    }
 
     struct Focus: Codable, Equatable {
         var followsMouse: Bool
@@ -213,12 +201,6 @@ struct SettingsExport: Equatable {
                 hiddenMenuItems: []
             )
         }
-    }
-
-    struct HiddenBar: Codable, Equatable {
-        var enabled: Bool
-        var hiddenBundleIDs: [String]
-        var rehideIntervalSeconds: Double
     }
 
     struct Scratchpads: Codable, Equatable {

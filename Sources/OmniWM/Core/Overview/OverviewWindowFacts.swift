@@ -17,7 +17,7 @@ final class OverviewWindowFacts {
     }
 
     func windowFrame(_ entry: WindowState) -> CGRect? {
-        guard entry.axRef != nil else { return wmController?.shellAppWindowManager.frame(for: entry.token) }
+        guard entry.axRef != nil else { return nil }
         return environment.windowFrame(entry)
     }
 
@@ -42,9 +42,7 @@ final class OverviewWindowFacts {
 
     func presentationTitle(for entry: WindowState, fallback: String) -> String {
         guard let metadata = entry.target.hostedMetadata else { return fallback }
-        guard metadata.role == .main,
-              wmController?.shellAppWindowManager.activeSheet(for: entry.token) != nil else { return metadata.title }
-        return metadata.title + " — " + String(localized: "Dialog open")
+        return metadata.title
     }
 
     func floatingPreviewFrame(for entry: WindowState) -> CGRect? {

@@ -4,9 +4,9 @@
 import SwiftUI
 
 enum SettingsSection: String, CaseIterable, Identifiable {
-    case general, appearance, styles, menuBar, network
+    case general, appearance, menuBar
     case workspaces, layouts, monitors, appRules, overview
-    case hotkeys, mouseTrackpad, commandPalette, launcher, diagnostics, advanced
+    case hotkeys, mouseTrackpad, diagnostics, advanced
 
     var id: String {
         rawValue
@@ -50,23 +50,11 @@ enum SettingsSection: String, CaseIterable, Identifiable {
                 "paintpalette",
                 String(localized: "Choose how OmniWM looks and moves.")
             )
-        case .styles:
-            Presentation(
-                String(localized: "Styles & Widgets"),
-                "square.grid.2x2",
-                String(localized: "Choose a style, then arrange its bar, island and drawers, and adjust its look.")
-            )
         case .menuBar:
             Presentation(
                 String(localized: "Menu Bar"),
                 "menubar.arrow.up.rectangle",
-                String(localized: "Manage OmniWM’s status item and hidden menu-bar apps.")
-            )
-        case .network:
-            Presentation(
-                String(localized: "Network & Permissions"),
-                "network.badge.shield.half.filled",
-                String(localized: "Review what OmniShell widgets, native programs, and built-in services can reach.")
+                String(localized: "Manage OmniWM’s status item and its menu.")
             )
         case .workspaces:
             Presentation(
@@ -110,17 +98,6 @@ enum SettingsSection: String, CaseIterable, Identifiable {
                 "computermouse",
                 String(localized: "Configure gestures, window manipulation, and pointer focus.")
             )
-        case .commandPalette:
-            Presentation(
-                String(localized: "Command Palette"),
-                "magnifyingglass",
-                String(localized: "Choose how the palette searches windows, apps, commands, and files.")
-            )
-        case .launcher:
-            Presentation(
-                String(localized: "Launcher"), "square.grid.2x2",
-                String(localized: "Launch apps, CLI tools, saved commands, and scripts.")
-            )
         case .diagnostics:
             Presentation(
                 String(localized: "Troubleshooting"),
@@ -138,7 +115,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 }
 
 enum SettingsSectionGroup: String, CaseIterable, Identifiable {
-    case app, desktop, windows, input, tools, support
+    case app, desktop, windows, input, support
     var id: String {
         rawValue
     }
@@ -149,7 +126,6 @@ enum SettingsSectionGroup: String, CaseIterable, Identifiable {
         case .desktop: String(localized: "Desktop")
         case .windows: String(localized: "Windows")
         case .input: String(localized: "Input")
-        case .tools: String(localized: "Tools")
         case .support: String(localized: "Support")
         }
     }
@@ -157,10 +133,9 @@ enum SettingsSectionGroup: String, CaseIterable, Identifiable {
     var sections: [SettingsSection] {
         switch self {
         case .app: [.general, .appearance]
-        case .desktop: [.styles, .menuBar, .network]
+        case .desktop: [.menuBar]
         case .windows: [.workspaces, .layouts, .monitors, .appRules, .overview]
         case .input: [.hotkeys, .mouseTrackpad]
-        case .tools: [.commandPalette, .launcher]
         case .support: [.diagnostics, .advanced]
         }
     }

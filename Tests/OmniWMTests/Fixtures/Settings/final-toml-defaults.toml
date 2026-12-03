@@ -13,10 +13,6 @@ blue = 0.979300037944676
 green = 1.0
 red = 0.08458520228437894
 
-[commandPalette]
-searchedModes = ["windows", "applications", "commands", "files"]
-unifiedSearch = false
-
 [dwindle]
 defaultSplitRatio = 1.0
 moveToRootStable = true
@@ -53,7 +49,6 @@ animationsEnabled = true
 defaultLayoutType = "niri"
 hotkeysEnabled = true
 hyperKeyModifiers = "Control+Option+Shift+Command"
-pausePalettePasteDuringSecureInput = true
 slideWorkspaceSwitches = false
 systemHyperTrigger = "None"
 workspaceAutoBackAndForth = false
@@ -80,23 +75,7 @@ workspaceSwipeEdgeBehavior = "cycle"
 workspaceSwipeEnabled = false
 workspaceSwipeFingerCount = 3
 
-[hiddenBar]
-enabled = true
-hiddenBundleIDs = []
-rehideIntervalSeconds = 5.0
-
-[island]
-enabled = false
-
 [keyboardModes]
-
-[launcher]
-appFolders = []
-cliFolders = []
-entries = []
-shell = "system"
-shellExecutable = ""
-terminal = "terminal"
 
 [mouseWarp]
 constrainToArrangement = false
@@ -166,14 +145,6 @@ mode = "macOS"
 
 [scratchpads.labels]
 
-[shellPermissions]
-programs = []
-widgets = []
-
-[shellPermissions.services]
-lyrics = true
-weather = true
-
 [statusBar]
 showAppNames = false
 showIcon = true
@@ -187,41 +158,6 @@ hiddenMenuItems = []
 showControlHelp = true
 showControls = true
 showMenuItems = true
-
-[workspaceBar]
-autoHide = false
-autoHideHideDelayMilliseconds = 0.0
-autoHideRevealDelayMilliseconds = 0.0
-backgroundOpacity = 0.1
-deduplicateAppIcons = false
-enabled = true
-excludedBundleIDs = []
-fullWidth = false
-fullWidthNotchMode = "rightOfNotch"
-height = 24.0
-hideEmptyWorkspaces = false
-hideInNativeFullscreen = false
-hoverPreviewsEnabled = true
-notchActiveZoneWidth = 180.0
-notchMode = "moveBelowMenuBar"
-notificationBadgeRefreshIntervalSeconds = 5.0
-notificationBadges = "off"
-position = "overlappingMenuBar"
-reserveLayoutSpace = false
-revealHoldMilliseconds = 200.0
-revealModifier = "off"
-showAccentHighlights = true
-showFloatingWindows = false
-showItemBackgrounds = true
-showLabels = true
-solidBlackBackground = false
-systemStatsButton = false
-transparentBackground = false
-windowLevel = "popup"
-xOffset = 0.0
-yOffset = 0.0
-
-[workspaceBar.iconOverrides]
 
 [[appRules]]
 bundleId = "com.openai.codex"
@@ -1007,30 +943,6 @@ id = "preselectClear"
 
 [[hotkeys]]
 binding = "Unassigned"
-id = "volumeUp"
-
-[[hotkeys]]
-binding = "Unassigned"
-id = "volumeDown"
-
-[[hotkeys]]
-binding = "Unassigned"
-id = "volumeMute"
-
-[[hotkeys]]
-binding = "Unassigned"
-id = "mediaPlayPause"
-
-[[hotkeys]]
-binding = "Unassigned"
-id = "mediaNext"
-
-[[hotkeys]]
-binding = "Unassigned"
-id = "mediaPrevious"
-
-[[hotkeys]]
-binding = "Unassigned"
 id = "toggleShortcutPause"
 
 [[hotkeys]]
@@ -1046,44 +958,12 @@ binding = "Unassigned"
 id = "exitKeyboardMode"
 
 [[hotkeys]]
-binding = "Unassigned"
-id = "openShellApp.example"
-
-[[hotkeys]]
-binding = "Unassigned"
-id = "newShellAppWindow.example"
-
-[[hotkeys]]
 binding = "Option+Command+Z"
 id = "undo"
 
 [[hotkeys]]
 binding = "Option+Shift+Command+Z"
 id = "redo"
-
-[[hotkeys]]
-binding = "Control+Option+Space"
-id = "openCommandPalette"
-
-[[hotkeys]]
-binding = "Unassigned"
-id = "openCommandPalette.windows"
-
-[[hotkeys]]
-binding = "Unassigned"
-id = "openCommandPalette.menu"
-
-[[hotkeys]]
-binding = "Unassigned"
-id = "openCommandPalette.commands"
-
-[[hotkeys]]
-binding = "Unassigned"
-id = "openCommandPalette.applications"
-
-[[hotkeys]]
-binding = "Unassigned"
-id = "openCommandPalette.files"
 
 [[hotkeys]]
 binding = "Option+Shift+R"
@@ -1106,10 +986,6 @@ binding = "Unassigned"
 id = "closeFocusedWindow"
 
 [[hotkeys]]
-binding = "Control+Option+M"
-id = "openMenuAnywhere"
-
-[[hotkeys]]
 binding = "Unassigned"
 id = "setWindowMark"
 
@@ -1118,24 +994,12 @@ binding = "Unassigned"
 id = "removeWindowMark"
 
 [[hotkeys]]
-binding = "Unassigned"
-id = "toggleWorkspaceBarVisibility"
-
-[[hotkeys]]
-binding = "Unassigned"
-id = "toggleHiddenBarPanel"
-
-[[hotkeys]]
 binding = "Option+Shift+L"
 id = "toggleWorkspaceLayout"
 
 [[hotkeys]]
 binding = "Option+Shift+O"
 id = "toggleOverview"
-
-[[hotkeys]]
-binding = "Unassigned"
-id = "toggleSystemStats"
 
 [[workspaces]]
 id = "AD36F001-C57E-41A5-AC1D-DF5249D007F0"

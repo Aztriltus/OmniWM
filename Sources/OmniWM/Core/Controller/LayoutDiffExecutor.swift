@@ -59,11 +59,6 @@ final class LayoutDiffExecutor {
                 continue
             }
             guard let axRef else {
-                controller.shellAppWindowManager.setFrame(
-                    change.frame,
-                    for: change.token,
-                    components: change.components
-                )
                 continue
             }
             let forceNativeFullscreenRestoreApply = refreshController

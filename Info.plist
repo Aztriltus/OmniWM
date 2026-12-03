@@ -24,25 +24,11 @@
 	<string>26.0</string>
 	<key>LSUIElement</key>
 	<true/>
-	<key>NSAppleEventsUsageDescription</key>
-	<string>ZmniWM opens command sessions in your chosen terminal and shows the macOS log out, restart and shut down confirmations from shell widgets.</string>
-	<key>NSAudioCaptureUsageDescription</key>
-	<string>ZmniWM uses system audio recording to set the volume of individual apps and to show audio visualizers in shell widgets.</string>
-	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>ZmniWM shows your Bluetooth devices and their battery levels in shell widgets.</string>
-	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>ZmniWM shows your upcoming events in shell widgets.</string>
-	<key>NSRemindersFullAccessUsageDescription</key>
-	<string>ZmniWM shows your reminders in shell widgets and completes reminders you choose.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
-	<key>NSLocationUsageDescription</key>
-	<string>ZmniWM shows the name of your Wi-Fi network in shell widgets.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>ZmniWM shows the name of your Wi-Fi network in shell widgets.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSScreenCaptureUsageDescription</key>
-	<string>ZmniWM uses screen capture for Overview thumbnails, window drag previews, and Hidden Bar icons.</string>
+	<string>ZmniWM uses screen capture for Overview thumbnails and window drag previews.</string>
 </dict>
 </plist>

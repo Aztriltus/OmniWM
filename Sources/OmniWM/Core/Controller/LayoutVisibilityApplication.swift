@@ -273,10 +273,7 @@ extension LayoutVisibilityApplication {
                 continue
             }
             guard entry.layoutReason != .nativeFullscreen else { continue }
-            guard let axRef = entry.axRef else {
-                applyHostedFrame(change, entry: entry)
-                continue
-            }
+            guard let axRef = entry.axRef else { continue }
             if deferredVisibleAXTokens.contains(change.token) {
                 controller.axManager.markWindowActive(entry.windowId)
                 controller.axManager.forceApplyNextFrame(for: entry.windowId)
@@ -305,20 +302,6 @@ extension LayoutVisibilityApplication {
                 prepareOrdinaryFrame(change, entry: entry)
             }
         }
-    }
-
-    private func applyHostedFrame(_ change: LayoutFrameChange, entry: WindowState) {
-        guard controller.shellAppWindowManager.setFrame(change.frame, for: entry.token, components: change.components)
-        else { return }
-        controller.shellAppWindowManager.setHidden(false, for: entry.token)
-        guard isDeferredReveal(entry.token) else { return }
-        let hides = diff.deferredHides.filter { $0.revealToken == entry.token }.compactMap { hide in
-            controller.workspaceManager.entry(for: hide.token).map { ($0, hide.side) }
-        }
-        refreshController.applyLayoutTransientHides(
-            hides, monitor: monitor, isAnimationTick: plan.isAnimationTick,
-            preserveWorkspaceInactive: !plan.isActiveWorkspace
-        )
     }
 
     private mutating func prepareOrdinaryFrame(_ change: LayoutFrameChange, entry: WindowState) {

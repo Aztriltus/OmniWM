@@ -65,10 +65,6 @@ final class StatusMenuModel {
         controller?.traceCaptureStatus.profile
     }
 
-    var canShowHiddenIcons: Bool {
-        settings.effectiveHiddenBarEnabled && controller?.isHiddenBarHidingAvailable == true
-    }
-
     func menuWillOpen() {
         menuPresentationGeneration += 1
         controller?.refreshDiagnosticsIssues()
@@ -83,8 +79,7 @@ final class StatusMenuModel {
     }
 
     var hasVisiblePrimaryRows: Bool {
-        if canShowHiddenIcons, isMenuItemVisible(.hiddenIcons) { return true }
-        return [StatusMenuItem.settings, .appRules, .openShellFolder]
+        [StatusMenuItem.settings, .appRules]
             .contains { isMenuItemVisible($0) }
     }
 
@@ -99,7 +94,7 @@ final class StatusMenuModel {
     var toggleTiles: [ToggleTileSpec] {
         let settings = settings
         weak let controller = controller
-        var tiles: [ToggleTileSpec] = [
+        let tiles: [ToggleTileSpec] = [
             ToggleTileSpec(
                 control: .bordersEnabled,
                 isOn: Binding(
@@ -107,16 +102,6 @@ final class StatusMenuModel {
                     set: {
                         settings.borders.enabled = $0
                         controller?.borderSettingsChanged()
-                    }
-                )
-            ),
-            ToggleTileSpec(
-                control: .workspaceBarEnabled,
-                isOn: Binding(
-                    get: { settings.workspaceBar.enabled },
-                    set: {
-                        settings.workspaceBar.enabled = $0
-                        controller?.setWorkspaceBarEnabled($0)
                     }
                 )
             ),
@@ -169,35 +154,6 @@ final class StatusMenuModel {
                 )
             )
         ]
-        if controller?.isHiddenBarHidingAvailable == true {
-            tiles.append(
-                ToggleTileSpec(
-                    control: .hiddenBarEnabled,
-                    isOn: Binding(
-                        get: { settings.hiddenBar.resolvedEnabled },
-                        set: { [weak self] enabled in
-                            guard let self, let controller else { return }
-                            Task {
-                                do {
-                                    try await ShellSettingsEdits.set(
-                                        enabled,
-                                        key: "enabled",
-                                        table: "hiddenBar",
-                                        settings: settings,
-                                        controller: controller
-                                    )
-                                } catch {
-                                    infoAlertPresenter(
-                                        String(localized: "Unable to Save Shell Settings"),
-                                        error.localizedDescription
-                                    )
-                                }
-                            }
-                        }
-                    )
-                )
-            )
-        }
         return tiles
     }
 
@@ -210,19 +166,9 @@ final class StatusMenuModel {
         )
     }
 
-    func showHiddenIcons() {
-        guard canShowHiddenIcons else { return }
-        controller?.toggleHiddenBarPanel()
-    }
-
     func openAppRules() {
         guard let controller else { return }
         AppRulesWindowController.shared.show(settings: settings, controller: controller)
-    }
-
-    func openShellFolder() {
-        ShellProfiles
-            .openFolder(ShellWidgetHost.shellDirectory(in: settings.settingsFileURL.deletingLastPathComponent()))
     }
 
     func quit(terminate: @escaping @MainActor () -> Void = { NSApplication.shared.terminate(nil) }) {

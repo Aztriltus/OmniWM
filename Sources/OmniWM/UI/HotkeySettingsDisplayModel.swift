@@ -46,7 +46,7 @@ enum HotkeyCaptureResult {
            !PresentationShortcuts.isValidLocalTrigger(newTrigger, for: command)
         {
             return .rejected(String(localized:
-                "This shortcut is unavailable in the Command Palette and Overview. Choose another key combination."
+                "This shortcut is unavailable in Overview. Choose another key combination."
             ))
         }
         do {
@@ -75,7 +75,7 @@ enum HotkeyCaptureResult {
         settings: SettingsStore
     ) -> HotkeyCaptureResult {
         if ActionCatalog.spec(for: actionId)?.command.isPresentationLocal == true {
-            return .rejected(String(localized: "Command Palette and Overview shortcuts cannot be used as mode keys."))
+            return .rejected(String(localized: "Overview shortcuts cannot be used as mode keys."))
         }
         guard let key = trigger.chordBinding, KeyboardModeTable.isSupported(key) else {
             return .rejected(

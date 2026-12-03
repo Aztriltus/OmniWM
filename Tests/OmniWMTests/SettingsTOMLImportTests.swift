@@ -24,7 +24,6 @@ final class SettingsTOMLImportTests: XCTestCase {
         XCTAssertEqual(result.export.gaps.size, try number(gaps["size"], "gaps.size"))
         XCTAssertEqual(result.export.statusBar.enabled, defaults.statusBar.enabled)
         XCTAssertEqual(result.export.focus.clickFocusWithoutScrolling, defaults.focus.clickFocusWithoutScrolling)
-        XCTAssertEqual(result.export.workspaceBar.fullWidthIgnoresDock, defaults.workspaceBar.fullWidthIgnoresDock)
         XCTAssertEqual(result.export.gestures.windowMoveSensitivity, defaults.gestures.windowMoveSensitivity)
         XCTAssertTrue(result.report.unknown.isEmpty, result.report.unknown.joined(separator: "\n"))
         XCTAssertTrue(result.report.unresolved.isEmpty)
@@ -283,7 +282,7 @@ final class SettingsTOMLImportTests: XCTestCase {
     }
 
     private func hotkeys(in source: [String: TOMLNode]) throws -> [String: HotkeyTrigger] {
-        let entries = try rows(source["hotkeys"], "hotkeys").map { row in
+        let entries = try rows(source["hotkeys"], "hotkeys").compactMap { row -> (String, HotkeyTrigger)? in
             let id = try string(row["id"])
             let spelling = try string(row["binding"])
             let binding = try XCTUnwrap(HotkeyTrigger.fromHumanReadable(spelling), id)
@@ -334,8 +333,7 @@ extension SettingsTOMLImportTests {
             "mouseMoveModifierKey", "mouseResizeModifierKey", "resizePreviewStyle",
             "adoptNativeResize", "adoptNativeMoveAcrossDisplays"
         ]),
-        ("niri", ["macOSFusion", "macOSFusionModifier", "naturalWindowDrag", "naturalWindowDragModifier", "edgePeek"]),
-        ("commandPalette", ["modifier"])
+        ("niri", ["macOSFusion", "macOSFusionModifier", "naturalWindowDrag", "naturalWindowDragModifier", "edgePeek"])
     ]
 
     private static func removeRetiredTableFields(from authored: inout [String: TOMLNode]) -> [String] {

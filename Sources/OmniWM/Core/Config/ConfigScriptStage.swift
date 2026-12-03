@@ -209,7 +209,7 @@ extension ConfigScriptStage {
                     () throws(ConfigScriptError) in try .workspace(ConfigScriptWorkspaceRequest(request.pointee))
                 }
             },
-            rule_apply: ruleApplyCallback, shell_control: shellControlCallback,
+            rule_apply: ruleApplyCallback,
             dwindle: { context, tree, location, error, capacity in
                 guard let tree else { return false }
                 return Self.dispatch(into: context, at: location, error: error, capacity: capacity) {
@@ -361,7 +361,7 @@ extension ConfigScriptStage {
     ) throws(ConfigScriptError) {
         let name = try Self.string(span).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name.rangeOfCharacter(from: .controlCharacters) == nil else {
-            throw ConfigScriptError(line: nil, message: "A palette command needs a nonempty, single-line name.")
+            throw ConfigScriptError(line: nil, message: "A command needs a nonempty, single-line name.")
         }
         if let index = commandNames[name] {
             let prior = namedCommands[index]
@@ -374,7 +374,7 @@ extension ConfigScriptStage {
         commandNames[name] = namedCommands.count
         namedCommands.append(ConfigScriptNamedCommand(
             name: name, function: id, source: sources.name(of: location.source_id), line: Int(location.line),
-            reads: ConfigScriptReads(rawValue: options.reads), fromWidgets: options.from_widgets
+            reads: ConfigScriptReads(rawValue: options.reads)
         ))
     }
 

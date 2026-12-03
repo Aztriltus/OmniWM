@@ -17,8 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TESTS = Path("Tests/OmniWMTests")
 SHARDS = 4
 SHELL_SUITES = {
-    "CLICompletionSelectorTests", "CLICompletionTemplateTests", "LauncherExecutionTests", "LauncherTerminalLiveTests",
-    "NuCompletionTests", "WorkspaceMoveIPCContractTests",
+    "CLICompletionSelectorTests", "CLICompletionTemplateTests", "NuCompletionTests", "WorkspaceMoveIPCContractTests",
 }
 SECONDS = json.loads((ROOT / "Scripts/ci-suite-seconds.json").read_text())
 DEFAULT_SECONDS = 0.1

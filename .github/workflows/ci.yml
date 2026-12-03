@@ -159,8 +159,6 @@ jobs:
         run: make format-check
       - name: Lint
         run: make lint
-      - name: Check init.luau recipes against the generated definitions
-        run: make luau-check
       - name: Test development tooling
         run: make test-dev-tools
   verify:
@@ -244,8 +242,6 @@ jobs:
         with:
           ref: ${{ needs.changes.outputs.source-sha }}
           persist-credentials: false
-      - uses: ./.github/actions/setup-audio
-        if: vars.OMNIWM_CI_RUNNER_PROVIDER == 'blacksmith'
       - uses: ./.github/actions/setup-swift
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:

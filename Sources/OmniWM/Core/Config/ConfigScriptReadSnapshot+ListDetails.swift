@@ -178,14 +178,11 @@ extension WMController {
         if let notch = monitor.notchRange {
             guard row.detailNumber(notch.lowerBound), row.detailNumber(notch.upperBound) else { return false }
         }
-        let insets = workspaceBarReservedInsets(for: monitor)
-        let bars = workspaceBarManager.shownBarFrames[monitor.id] ?? WorkspaceBarShownFrames()
         guard row.detailNumber(gaps.innerGap),
               row.detailEdges(gaps.outerGapLeft, gaps.outerGapRight, gaps.outerGapTop, gaps.outerGapBottom),
-              row.detailNumber(max(0, monitor.frame.maxY - monitor.visibleFrame.maxY)),
-              row.detailEdges(insets.left, insets.right, insets.top, insets.bottom), row.flag(UInt8(bars.count))
+              row.detailNumber(max(0, monitor.frame.maxY - monitor.visibleFrame.maxY))
         else { return false }
-        return (bars.primary.map { row.detailRect($0) } ?? true) && (bars.secondary.map { row.detailRect($0) } ?? true)
+        return true
     }
 
     private func scriptMonitorDetailFlags(

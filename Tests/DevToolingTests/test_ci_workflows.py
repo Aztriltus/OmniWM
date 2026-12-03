@@ -210,7 +210,7 @@ class CIWorkflowTests(unittest.TestCase):
         for value in ("./.github/actions/setup-swift", "./.github/actions/setup-lix", "Archive the test runtime",
                       "actions/upload-artifact@", "Compile the live checks", "OMNIWM_LIVE_CHECKS=1"):
             self.assertIn(value, self.jobs["verify"])
-        for value in ("./.github/actions/setup-audio", "./.github/actions/setup-swift", "./.github/actions/setup-lix",
+        for value in ("./.github/actions/setup-swift", "./.github/actions/setup-lix",
                       "actions/download-artifact@", "Restore the test runtime", "swift test --skip-build"):
             self.assertIn(value, self.jobs["test-group"])
 

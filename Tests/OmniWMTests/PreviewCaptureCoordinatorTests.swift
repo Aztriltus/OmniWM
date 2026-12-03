@@ -10,7 +10,7 @@ final class PreviewCaptureCoordinatorTests: XCTestCase {
         let driver = OverviewPreviewTestDriver()
         let overview = driver.makeCapture()
         let swipe = driver.makeCapture(consumer: .workspaceSwipe, adoptsProvisionalPreviews: false)
-        let hover = driver.makeCapture(consumer: .workspaceBarHover)
+        let hover = driver.makeCapture(consumer: .workspaceSwipe)
         defer {
             overview.clear()
             swipe.clear()
@@ -119,7 +119,7 @@ final class PreviewCaptureCoordinatorTests: XCTestCase {
         let budget = frames[0].surface.allocationSize * 2
         let driver = OverviewPreviewTestDriver()
         let active = driver.makeCapture(maximumRetainedBytes: budget)
-        let idle = driver.makeCapture(consumer: .workspaceBarHover, maximumRetainedBytes: budget)
+        let idle = driver.makeCapture(consumer: .workspaceSwipe, maximumRetainedBytes: budget)
         defer {
             active.clear()
             idle.clear()
@@ -157,7 +157,7 @@ final class PreviewCaptureCoordinatorTests: XCTestCase {
         let driver = OverviewPreviewTestDriver()
         let owner = driver.makeCapture(maximumRetainedBytes: frame.surface.allocationSize)
         let adopter = driver.makeCapture(
-            consumer: .workspaceBarHover,
+            consumer: .workspaceSwipe,
             maximumRetainedBytes: frame.surface.allocationSize
         )
         defer {
@@ -324,7 +324,7 @@ final class PreviewCaptureCoordinatorTests: XCTestCase {
         let frame = try makeOverviewPreviewFrame()
         let driver = OverviewPreviewTestDriver()
         let owner = driver.makeCapture()
-        let adopter = driver.makeCapture(consumer: .workspaceBarHover)
+        let adopter = driver.makeCapture(consumer: .workspaceSwipe)
         defer {
             owner.clear()
             adopter.clear()

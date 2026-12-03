@@ -5,19 +5,6 @@ import Foundation
 import OmniWMAutomation
 
 extension IPCJSONWriter {
-    mutating func value(_ value: borrowing [IPCShellActionDescriptor]) throws {
-        begin(91)
-        var first = true
-        let span = value.span
-        var index = 0
-        while index < span.count {
-            item(&first)
-            try self.value(span[index])
-            index += 1
-        }
-        end(93)
-    }
-
     mutating func value(_ value: borrowing IPCWindowActionName) throws {
         try self.value(value.rawValue)
     }
@@ -147,8 +134,6 @@ extension IPCJSONWriter {
         try self.value(value.commands)
         self.key("dwindleActions", &first)
         try self.value(value.dwindleActions)
-        self.key("shellActions", &first)
-        try self.value(value.shellActions)
         self.key("windowActions", &first)
         try self.value(value.windowActions)
         self.key("windowGatherActions", &first)

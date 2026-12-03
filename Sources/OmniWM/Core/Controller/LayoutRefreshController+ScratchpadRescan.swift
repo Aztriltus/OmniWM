@@ -120,6 +120,6 @@ extension LayoutRefreshController {
             return
         }
         controller.workspaceManager.setRevealedScratchpad(nil)
-        controller.requestWorkspaceBarRefresh()
+        controller.surfaceReconciler.noteWorldChanged()
     }
 }

@@ -123,9 +123,6 @@ extension LayoutRefreshController {
             if isVertical { controller.niriEdgePictures.updatePendingCapture(for: enforced, in: workspaceId) }
             let prepared = diffExecutor.prepareFrameOnlyUpdates([enforced], controller: controller)
             LayoutDiffExecutor.applyFrameUpdates(prepared.frameUpdates, isAnimationTick: false, controller: controller)
-            if !controller.shellAppWindowManager.windows.isEmpty {
-                controller.shellAppWindowManager.reconcileAttachedGeometry(in: workspaceId)
-            }
         }
         niriHandler.followOverflowMessage(in: workspaceId)
         niriHandler.scheduleOverflowCheck()

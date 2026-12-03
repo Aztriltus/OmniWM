@@ -147,7 +147,6 @@ final class NiriCommandNavigationTests: XCTestCase {
         }
         controller.setAnimationsEnabled(false)
         controller.settings.niri.infiniteLoop = false
-        controller.settings.workspaceBar.hideEmptyWorkspaces = false
         let monitor = Monitor(
             id: .init(displayId: 991_401),
             displayId: 991_401,

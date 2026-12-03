@@ -13,7 +13,6 @@ import XCTest
 
 final class MonitorOverrideLuauTests: XCTestCase {
     private let overrides = [
-        "monitorBarOverrides": "enabled = false",
         "monitorOrientationOverrides": "orientation = \"vertical\"",
         "monitorNiriOverrides": "visibleContainerCount = 2",
         "monitorDwindleOverrides": "defaultSplitRatio = 0.6",
@@ -77,113 +76,6 @@ final class MonitorOverrideLuauTests: XCTestCase {
 #if OMNIWM_LIVE_CHECKS
     @MainActor
     extension MonitorOverrideLuauTests {
-        func testNativeDisplayPickersReadAndClearDisconnectedLuauOverrides() async throws {
-            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            defer { try? FileManager.default.removeItem(at: directory) }
-            let persistence = SettingsFilePersistence(directory: directory, startWatching: false, deferSaves: false)
-            let uuid = UUID()
-            try Data("""
-            return {
-                workspaceBar = { enabled = false },
-                monitorGapOverrides = { { \(displayFields(uuid)), innerGap = 17 } },
-                monitorNiriOverrides = { { \(displayFields(uuid)), visibleContainerCount = 4, fitToVisibleContainerCount = false } },
-                monitorDwindleOverrides = { { \(displayFields(uuid)), defaultSplitRatio = 1.3 } },
-                monitorBarOverrides = { { \(displayFields(uuid)), xOffset = 47 } },
-            }
-            """.utf8).write(to: persistence.fileURL)
-            let settings = SettingsStore(
-                persistence: persistence,
-                runtimeState: RuntimeStateStore(directory: directory)
-            )
-            let controller = WMController(
-                settings: settings, diagnosticsDirectory: directory.appendingPathComponent("diagnostics"),
-                ownedWindowRegistry: OwnedWindowRegistry()
-            )
-            let panel = OverridePickerPanel()
-            defer { panel.close() }
-            var expected = settings.toExport()
-            let pages: [(String, AnyView, String)] = [
-                ("spacing", AnyView(SpacingSettingsPage(settings: settings, controller: controller)), "17 px"),
-                (
-                    "niri",
-                    AnyView(NiriSettingsTab(settings: settings, controller: controller)),
-                    "Saved Visible Container Count"
-                ),
-                ("dwindle", AnyView(DwindleSettingsTab(settings: settings, controller: controller)), "1.3")
-            ]
-            for (name, page, value) in pages {
-                await panel.present(page)
-                try await panel.selectSavedDisplay(from: "All Displays")
-                try panel.observe(["Offline Test Panel (Disconnected)", "Custom", value], snapshot: name)
-                try panel.click("Reset Display Overrides")
-                await panel.draw()
-                switch name {
-                case "spacing": expected.monitorGapSettings = []
-                case "niri": expected.monitorNiriSettings = []
-                default: expected.monitorDwindleSettings = []
-                }
-                XCTAssertEqual(try SettingsLuauFixture.decode(Data(contentsOf: persistence.fileURL)), expected)
-                try panel.observe(["All Displays"], snapshot: "\(name)-reset")
-            }
-
-            let shell = directory.appendingPathComponent("shell")
-            try ShellStyleFixture.installAll(into: shell)
-            let profileFile = shell.appendingPathComponent("shell.luau")
-            try Data("""
-            return { profile = "default", profiles = {
-                lake = { monitorBarOverrides = { { \(displayFields(uuid)), height = 63 } } }
-            } }
-            """.utf8).write(to: profileFile)
-            let configuration = ShellConfigurationCoordinator(shellDirectory: shell)
-            try await configuration.ensureLoaded()
-            let editor = ShellDesktopEditor(configuration: configuration, settings: settings, controller: controller)
-            _ = await editor.selectStyle("lake")
-            let navigation = SettingsNavigationModel()
-            navigation.proceed(to: SettingsRoute(section: .styles))
-            let ready = expectation(description: "Bar editor loaded")
-            await panel.present(ShellDesktopEditorPage(editor: editor)
-                .environment(navigation)
-                .environment(\.shellDesktopEditorReady, ShellDesktopEditorObserver { _ in ready.fulfill() }))
-            await fulfillment(of: [ready], timeout: failureBound)
-            await panel.draw()
-            try panel.observe(["Display"], snapshot: "bar-initial")
-            try await panel.selectSavedDisplay(from: "All Displays (sample preview)")
-            try panel.click("Widget Lanes", disclosure: true)
-            await panel.draw()
-            try panel.click("Priority", disclosure: true)
-            await panel.draw()
-            try panel.observe(
-                ["Offline Test Panel (Disconnected)", "Lake", "Bar Thickness", "63"],
-                snapshot: "bar-style"
-            )
-
-            let sharedBeforeReset = try Data(contentsOf: persistence.fileURL)
-            let saved = expectation(description: "Selected style reset is saved")
-            configuration.onSave = { _ in saved.fulfill() }
-            try panel.click("Reset Display Overrides")
-            guard await XCTWaiter.fulfillment(of: [saved], timeout: failureBound) == .completed else {
-                return XCTFail("Selected style reset was not saved. \(editor.problem ?? "")")
-            }
-            await editor.reload()
-            await panel.draw()
-            XCTAssertNil(try ShellLuauFixture.table(at: profileFile)["profiles"]?["lake"]?["monitorBarOverrides"])
-            XCTAssertEqual(try Data(contentsOf: persistence.fileURL), sharedBeforeReset)
-            let resetProfile = try Data(contentsOf: profileFile)
-
-            try panel.observe(
-                ["Offline Test Panel (Disconnected)", "All styles", "Offset", "47"],
-                snapshot: "bar-shared"
-            )
-            try panel.click("Reset Display Overrides")
-            await panel.draw()
-            expected.monitorBarSettings = []
-            XCTAssertEqual(try SettingsLuauFixture.decode(Data(contentsOf: persistence.fileURL)), expected)
-            XCTAssertEqual(try Data(contentsOf: profileFile), resetProfile)
-            XCTAssertEqual(configuration.config.profile, "default")
-            try panel.observe(["All Displays (sample preview)"], snapshot: "bar-reset")
-        }
-
         private func displayFields(_ uuid: UUID) -> String {
             "id = '\(UUID())', monitorName = 'Offline Test Panel', monitorDisplayUUID = '\(uuid)'"
         }
@@ -333,7 +225,7 @@ extension MonitorOverrideLuauTests {
             deferSaves: false,
             monitorProvider: { [] }
         )
-        let uuid = UUID(), gap = UUID(), niri = UUID(), dwindle = UUID(), bar = UUID(), sibling = UUID()
+        let uuid = UUID(), gap = UUID(), niri = UUID(), dwindle = UUID(), sibling = UUID()
         let source = """
         local function gap() return 9 end
         return {
@@ -343,7 +235,6 @@ extension MonitorOverrideLuauTests {
           },
           monitorNiriOverrides = {{ id = '\(niri)', monitorName = 'Panel', visibleContainerCount = 4 }},
           monitorDwindleOverrides = {{ id = '\(dwindle)', monitorName = 'Panel', smartSplit = false, innerGap = 11 }},
-          monitorBarOverrides = {{ id = '\(bar)', monitorName = 'Panel', yOffset = 7 }},
         }
         """
         try Data(source.utf8).write(to: persistence.fileURL)

@@ -27,9 +27,7 @@ struct ConfigScriptReads: OptionSet, Sendable {
     static let marks = Self(rawValue: UInt32(OMNI_CONFIG_READ_MARKS))
     static let apps = Self(rawValue: UInt32(OMNI_CONFIG_READ_APPS))
     static let rules = Self(rawValue: UInt32(OMNI_CONFIG_READ_RULES))
-    static let workspaceBar = Self(rawValue: UInt32(OMNI_CONFIG_READ_WORKSPACE_BAR))
-    static let shell = Self(rawValue: UInt32(OMNI_CONFIG_READ_SHELL))
-    static let sections = lists.union([dwindle, marks, apps, rules, workspaceBar, shell])
+    static let sections = lists.union([dwindle, marks, apps, rules])
 
     var frameByteLimit: Int {
         let windowSections = intersection([.workspaceWindowFrames, .windowFrames]).rawValue.nonzeroBitCount

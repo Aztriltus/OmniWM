@@ -27,26 +27,6 @@ final class LayoutConfigurationCacheTests: XCTestCase {
         XCTAssertEqual(controller.layoutFrames(for: monitor, scale: 2).fullscreenLayoutFrame.minX, 0)
     }
 
-    func testLayoutTracksWorkspaceBarSettingsAndRuntimeVisibilityToggle() {
-        let controller = makeController()
-        let monitor = makeMonitor()
-        controller.workspaceManager.applyMonitorConfigurationChange([monitor])
-        controller.settings.workspaceBar.enabled = true
-        controller.settings.workspaceBar.reserveLayoutSpace = true
-        controller.settings.workspaceBar.position = .left
-        controller.settings.workspaceBar.height = 30
-        controller.settings.workspaceBar.revealModifier = .off
-        XCTAssertEqual(controller.layoutFrames(for: monitor, scale: 2).workingFrame.minX, 30)
-        XCTAssertTrue(controller.toggleWorkspaceBarVisibility())
-        XCTAssertEqual(controller.layoutFrames(for: monitor, scale: 2).workingFrame.minX, 0)
-        XCTAssertTrue(controller.toggleWorkspaceBarVisibility())
-        XCTAssertEqual(controller.layoutFrames(for: monitor, scale: 2).workingFrame.minX, 30)
-        controller.settings.workspaceBar.height = 40
-        XCTAssertEqual(controller.layoutFrames(for: monitor, scale: 2).workingFrame.minX, 40)
-        controller.settings.workspaceBar.reserveLayoutSpace = false
-        XCTAssertEqual(controller.layoutFrames(for: monitor, scale: 2).workingFrame.minX, 0)
-    }
-
     func testMonitorOverridesRemainDistinctAndUpdateWithoutAutosave() {
         let controller = makeController()
         let monitor = makeMonitor()
@@ -59,14 +39,7 @@ final class LayoutConfigurationCacheTests: XCTestCase {
             MonitorGapSettings(monitorName: monitor.name, outerGapLeft: 11), for: monitor
         )
         XCTAssertEqual(controller.layoutFrames(for: monitor, scale: 2).workingFrame.minX, 11)
-        controller.settings.workspaceBar.enabled = true
-        controller.settings.workspaceBar.update(
-            MonitorBarSettings(
-                monitorName: monitor.name, enabled: true, reserveLayoutSpace: true, position: .left, height: 30
-            ),
-            for: monitor
-        )
-        XCTAssertEqual(controller.layoutFrames(for: monitor, scale: 2).workingFrame.minX, 41)
+        XCTAssertEqual(controller.layoutFrames(for: monitor, scale: 2).workingFrame.minX, 11)
         XCTAssertEqual(controller.layoutFrames(for: other, scale: 2).workingFrame.minX, 0)
         XCTAssertEqual(controller.layoutFrames(for: monitor, scale: 2).workingFrame.minX, 41)
     }
@@ -182,7 +155,6 @@ final class LayoutConfigurationCacheTests: XCTestCase {
             autosaveEnabled: false
         )
         settings.borders.enabled = false
-        settings.workspaceBar.enabled = false
         settings.gaps.outerGapLeft = 0
         settings.gaps.outerGapRight = 0
         settings.gaps.outerGapTop = 0

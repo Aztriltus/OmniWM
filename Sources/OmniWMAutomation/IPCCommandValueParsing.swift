@@ -21,9 +21,6 @@ extension IPCSizeChange {
 extension IPCCommandArgumentValue {
     public init?(token: String, kind: IPCCommandArgumentKind) {
         switch kind {
-        case .appID:
-            guard !token.isEmpty else { return nil }
-            self = .appID(token)
         case .direction:
             guard let direction = IPCDirection(rawValue: token) else { return nil }
             self = .direction(direction)
@@ -40,9 +37,6 @@ extension IPCCommandArgumentValue {
         case .layout:
             guard let layout = IPCWorkspaceLayout(rawValue: token) else { return nil }
             self = .layout(layout)
-        case .paletteMode:
-            guard let mode = IPCCommandPaletteMode(rawValue: token) else { return nil }
-            self = .paletteMode(mode)
         case .resizeAxis:
             guard let axis = IPCResizeAxis(rawValue: token) else { return nil }
             self = .resizeAxis(axis)

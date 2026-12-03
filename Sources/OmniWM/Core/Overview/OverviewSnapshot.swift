@@ -226,11 +226,8 @@ final class OverviewSnapshot {
         activeWorkspaceId: WorkspaceDescriptor.ID?,
         workspaceManager: WorkspaceManager
     ) -> [WorkspaceDescriptor] {
-        let workspaces = workspaceManager.workspaces(on: monitor.id)
-        guard wmController?.settings.workspaceBar.resolved(for: monitor).hideEmptyWorkspaces == true else {
-            return workspaces
-        }
-        return workspaces.filter { $0.id == activeWorkspaceId || workspaceManager.isOccupied($0.id) }
+        _ = activeWorkspaceId
+        return workspaceManager.workspaces(on: monitor.id)
     }
 }
 

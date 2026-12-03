@@ -48,7 +48,7 @@ enum LaunchPermissionKind: CaseIterable, Identifiable {
             )
         case .screenRecording:
             String(
-                localized: "Enables Overview thumbnails, drag previews, and captured Hidden Bar glyphs. These visuals are unavailable without it; a restart may be required after granting access."
+                localized: "Enables Overview thumbnails and drag previews. These visuals are unavailable without it; a restart may be required after granting access."
             )
         }
     }

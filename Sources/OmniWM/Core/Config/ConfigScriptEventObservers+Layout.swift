@@ -13,7 +13,7 @@ extension ConfigScriptEventObservers {
     func installLayoutObserver(on controller: WMController) {
         if controller.hasStartedServices {
             let world = WorldView(controller: controller)
-            layoutBaseline = .initial(world.niriColumnSummaries(usesLiveBackingScale: world.publishesNiriColumnsToIPC))
+            layoutBaseline = .initial(world.niriColumnSummaries())
         }
         controller.scriptLayoutObserver = self
     }

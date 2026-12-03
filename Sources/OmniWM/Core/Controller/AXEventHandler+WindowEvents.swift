@@ -74,7 +74,7 @@ extension AXEventHandler {
             windowServerTitle = windowInfo.title
         }
         AXWindowService.invalidateCachedTitle(windowId: windowId)
-        controller.requestWorkspaceBarRefresh()
+        controller.surfaceReconciler.noteWorldChanged()
         if let title = windowServerTitle ?? windowTitleProvider(windowId) {
             let changed = controller.workspaceManager.updateManagedReplacementTitle(title, for: token)
             func publish(_ observer: ConfigScriptEventObservers) {
