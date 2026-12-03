@@ -3,140 +3,88 @@
 
 import AppKit
 import Foundation
-import OmniWMIPC
 
 extension WMController {
-    func observeConfirmedSettingsEdits() {
-        settings.onConfirmedSettingsEdit = { [weak self] in
-            guard let self else { return }
-            applyPersistedSettings(settings, startServices: false)
+    /// Applies the fixed behaviour and the user's settings, then starts tiling.
+    func applySettings(startServices: Bool = true) {
+        motionPolicy.userAnimationsEnabled = FixedSettings.animationsEnabled
+        motionPolicy.animationSpeed = AnimationSpeed.normalized(FixedSettings.animationSpeed)
+        workspaceManager.setGaps(to: Double(FixedSettings.innerGap))
+        if niriEngine == nil {
+            enableNiriLayout(
+                centerFocusedColumn: FixedSettings.centerFocusedColumn,
+                alwaysCenterSingleColumn: FixedSettings.alwaysCenterSingleColumn
+            )
         }
-    }
-
-    func applyPersistedSettings(_ settings: SettingsStore, startServices: Bool = true) {
-        setAnimationsEnabled(settings.animationsEnabled, persist: false)
-        setAnimationSpeed(settings.animationSpeed, persist: false)
-
-        updateAppRules()
-        updateHotkeyBindings(settings.hotkeyBindings)
-        setHotkeysEnabled(settings.hotkeysEnabled)
-
-        setGapSize(settings.gaps.size, publishChange: false)
-
-        applyPersistedLayoutSettings(settings)
-        setTabRailAppIcons(settings.tabRailAppIcons, persist: false)
-
+        updateNiriConfig(
+            infiniteLoop: FixedSettings.infiniteLoop,
+            centerFocusedColumn: FixedSettings.centerFocusedColumn,
+            alwaysCenterSingleColumn: FixedSettings.alwaysCenterSingleColumn,
+            singleWindowFit: FixedSettings.singleWindowFit,
+            edgeOverscroll: FixedSettings.edgeOverscroll,
+            shrinkToFit: FixedSettings.shrinkToFit,
+            edgePeekShare: FixedSettings.edgePeekShare
+        )
+        niriLayoutHandler.updateNiriStripPolicies(FixedSettings.stripPolicies)
         updateWorkspaceConfig()
-        updateMonitorOrientations()
-        updateMonitorNiriSettings()
-        updateMonitorGapSettings()
-
-        setOverviewEnabled(settings.overview.enabled)
-        updateOverviewSettings()
-
-        setFocusFollowsMouse(settings.focus.followsMouse)
-        setMoveMouseToFocusedWindow(settings.focus.moveMouseToFocusedWindow)
-
-
+        updateAppRules()
+        hotkeys.setModifier(settings.shortcutModifier)
+        settings.onChange = { [weak self] change in
+            self?.settingsDidChange(change)
+        }
         if startServices {
             setEnabled(true)
         }
-        statusBarController?.applyStatusItemVisibility()
         refreshStatusBar()
     }
 
-    func setAnimationsEnabled(_ enabled: Bool, persist: Bool = true) {
-        if persist, settings.animationsEnabled != enabled {
-            settings.animationsEnabled = enabled
-            guard settings.animationsEnabled == enabled else { return }
+    private func settingsDidChange(_ change: SettingsStore.Change) {
+        switch change {
+        case .shortcutModifier:
+            hotkeys.setModifier(settings.shortcutModifier)
+        case .screens:
+            applyScreenProfiles()
+        case .floatingApps:
+            updateAppRules()
         }
-
-        guard motionPolicy.userAnimationsEnabled != enabled else { return }
-
-        motionPolicy.userAnimationsEnabled = enabled
+        refreshStatusBar()
     }
 
-    func setAnimationSpeed(_ speed: Double, persist: Bool = true) {
-        let speed = AnimationSpeed.normalized(speed)
-        if persist, settings.animationSpeed != speed {
-            settings.animationSpeed = speed
-            guard settings.animationSpeed == speed else { return }
-        }
-        if motionPolicy.animationSpeed != speed {
-            motionPolicy.animationSpeed = speed
-        }
+    /// Pushes each screen's divisions and opening width to the engine and settles every column
+    /// on a width its screen still allows.
+    func applyScreenProfiles() {
+        guard niriEngine != nil else { return }
+        niriLayoutHandler.refreshResolvedMonitorSettings()
+        niriLayoutHandler.snapColumnsToScreenWidths()
+        layoutRefreshController.requestRelayout(reason: .monitorSettingsChanged)
     }
 
     var tabRailStyle: TabRailStyle {
-        TabRailStyle(appIcons: settings.tabRailAppIcons)
-    }
-
-    func setTabRailAppIcons(_ enabled: Bool, persist: Bool = true) {
-        if persist, settings.tabRailAppIcons != enabled {
-            settings.tabRailAppIcons = enabled
-            guard settings.tabRailAppIcons == enabled else { return }
-        }
-
-        let width = TabRailStyle(appIcons: enabled).reservedWidth
-        workspaceManager.withEngineMutationScope {
-            niriEngine?.updateTabIndicatorWidth(width, motion: motionPolicy.snapshot())
-        }
-        workspaceManager.invalidateAllLayouts()
-        layoutRefreshController.requestRelayout(reason: .layoutConfigChanged)
+        TabRailStyle(appIcons: FixedSettings.tabRailAppIcons)
     }
 
     static var effectiveAppearanceUsesDarkAqua: Bool {
         NSApplication.shared.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
     }
 
-    func installEffectiveAppearanceObserver() {
-        guard effectiveAppearanceObserver == nil else { return }
-        effectiveAppearanceObserver = NSApplication.shared.observe(
-            \.effectiveAppearance,
-            options: [.new]
-        ) { [weak self] _, _ in
-            Task { @MainActor [weak self] in
-                self?.statusBarController?.updateMenuBarAppearance()
-            }
-        }
-    }
-
-    func setGapSize(_ size: Double, publishChange: Bool = true) {
-        workspaceManager.setGaps(to: size)
-    }
-
     var edgePeekShare: CGFloat? {
-        guard settings.niri.edgePeekPercent > 0 else { return nil }
-        return CGFloat(settings.niri.edgePeekPercent / 100)
+        FixedSettings.edgePeekShare
     }
 
     var niriStripPolicies: NiriStripPolicies {
-        NiriStripPolicies(
-            keepsSizeOnUnstack: settings.niri.keepSizeOnUnstack,
-            keepsStripEndsOnScreen: settings.niri.keepStripEndsOnScreen
-        )
+        FixedSettings.stripPolicies
     }
 
-    func applyNiriStripPolicies() {
-        niriLayoutHandler.updateNiriStripPolicies(niriStripPolicies)
+    /// Tiling is on: windows are managed and shortcuts and gestures work.
+    var isTilingPaused: Bool {
+        !desiredEnabled
     }
 
-    private func applyPersistedLayoutSettings(_ settings: SettingsStore) {
-        if niriEngine == nil {
-            enableNiriLayout(
-                centerFocusedColumn: settings.niri.centerFocusedColumn,
-                alwaysCenterSingleColumn: settings.niri.alwaysCenterSingleColumn
-            )
-        }
-        updateNiriConfig(
-            infiniteLoop: settings.niri.infiniteLoop,
-            centerFocusedColumn: settings.niri.centerFocusedColumn,
-            alwaysCenterSingleColumn: settings.niri.alwaysCenterSingleColumn,
-            singleWindowFit: settings.niri.singleWindowFit,
-            edgeOverscroll: settings.niri.edgeOverscroll,
-            shrinkToFit: settings.niri.shrinkToFit,
-            edgePeekShare: edgePeekShare
-        )
-        applyNiriStripPolicies()
+    /// Pausing leaves every window where it is and turns shortcuts and gestures off; resuming
+    /// takes the windows back and tiles them again.
+    func setTilingPaused(_ paused: Bool) {
+        guard paused != isTilingPaused else { return }
+        setEnabled(!paused)
+        refreshStatusBar()
     }
 }

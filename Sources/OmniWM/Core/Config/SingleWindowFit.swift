@@ -128,8 +128,3 @@ extension SingleWindowFit: Codable {
     }
 }
 
-extension SingleWindowFit: SettingsWireVariants {
-    static var settingsWireVariants: [SettingsWireVariant] {
-        [.sample(.string(fullScreen.serialized))]
-    }
-}

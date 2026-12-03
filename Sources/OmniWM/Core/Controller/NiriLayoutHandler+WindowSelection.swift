@@ -236,7 +236,7 @@ extension NiriLayoutHandler {
             && !removal.removedColumn && removal.removalResult.removedTokens.isEmpty
         let keepsClickedSelectionOffscreen = state.clickFocusedNodeId != nil
             && state.clickFocusedNodeId == state.selectedNodeId
-            && controller?.settings.focus.clickFocusWithoutScrolling == true
+            && false == true
         if !usesSingleWindowFit,
            !preservesGesture,
            !isGestureOrAnimation,

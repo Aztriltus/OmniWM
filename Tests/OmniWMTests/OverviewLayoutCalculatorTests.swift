@@ -38,13 +38,7 @@ final class OverviewLayoutCalculatorTests: XCTestCase {
     func testProjectionUsesEachMonitorsNotchHeightForSearchPosition() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
-        let settings = SettingsStore(
-            persistence: SettingsFilePersistence(
-                directory: directory.appendingPathComponent("config"), startWatching: false, deferSaves: false
-            ),
-            runtimeState: RuntimeStateStore(directory: directory.appendingPathComponent("state"), deferSaves: false),
-            autosaveEnabled: false
-        )
+        let settings = SettingsStore(runtimeState: RuntimeStateStore(directory: directory.appendingPathComponent("state"), deferSaves: false))
         let controller = WMController(settings: settings)
         let monitors = [CGFloat(0), 32].enumerated().map { index, notchHeight in
             let displayId = CGDirectDisplayID(93_001 + index)

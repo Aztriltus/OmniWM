@@ -97,8 +97,8 @@ print_paths() {
   case "$config_base" in /*) ;; *) config_base="$HOME/.config" ;; esac
   case "$state_base" in /*) ;; *) state_base="$HOME/.local/state" ;; esac
   echo "Development tools: $BIN_DIR"
-  echo "Release settings: $config_base/zmniwm/settings.luau"
-  echo "Dev settings: $config_base/zmniwm-dev/settings.luau"
+  echo "Release settings: $config_base/zmniwm/settings.json"
+  echo "Dev settings: $config_base/zmniwm-dev/settings.json"
   echo "Dev state: $state_base/zmniwm-dev"
   for app in "$dev_app" "$release_app"; do
     if [ -d "$app" ]; then

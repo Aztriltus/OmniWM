@@ -96,17 +96,10 @@ final class NiriPictureCoverageTests: NiriInteractionTestCase {
     func testPermissionChangesUpdateEngineEvenWithNoActiveVerticalWorkspace() throws {
         let controller = WindowAdmissionTestSupport.controller(prefix: "OmniWMNiriPictureCoverageTests")
         let monitor = nativeMonitor(id: 100, frame: sourceFrame)
-        controller.settings.monitors.updateOrientationSettings(
-            .init(monitorName: monitor.name, monitorDisplayId: monitor.displayId, orientation: .horizontal),
-            for: monitor
-        )
         controller.workspaceManager.applyMonitorConfigurationChange([monitor])
         controller.enableNiriLayout()
         let engine = try XCTUnwrap(controller.niriEngine)
         XCTAssertEqual(engine.edgePicturesAvailable, ScreenCapturePermissionMonitor.shared.isGranted)
-        XCTAssertEqual(controller.workspaceManager.monitors.map {
-            controller.settings.monitors.effectiveOrientation(for: $0)
-        }, [.horizontal])
         let permissionState = PermissionState()
         let permission = ScreenCapturePermissionMonitor(
             preflight: { permissionState.granted }, notificationCenter: NotificationCenter()

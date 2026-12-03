@@ -11,10 +11,10 @@ final class NiriSingleWindowRemovalTests: XCTestCase {
 
     func testColumnWidthRemovalRestartsPendingViewportAnimation() throws {
         let controller = makeController()
-        controller.settings.niri.singleWindowFit = SingleWindowFit(mode: .containerPrimarySpan)
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
         _ = controller.workspaceManager.focusWorkspace(named: "1")
         controller.niriLayoutHandler.enableNiriLayout()
+        controller.updateNiriConfig(singleWindowFit: SingleWindowFit(mode: .containerPrimarySpan))
 
         let firstToken = addWindow(pid: 891_011, windowId: 891_111, to: workspaceId, controller: controller)
         let closingToken = addWindow(pid: 891_012, windowId: 891_112, to: workspaceId, controller: controller)
@@ -108,18 +108,10 @@ final class NiriSingleWindowRemovalTests: XCTestCase {
     private func makeController() -> WMController {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("OmniWMNiriSingleWindowRemovalTests-\(UUID().uuidString)", isDirectory: true)
-        let settings = SettingsStore(
-            persistence: SettingsFilePersistence(
-                directory: root.appendingPathComponent("config", isDirectory: true),
-                startWatching: false,
-                deferSaves: false
-            ),
-            runtimeState: RuntimeStateStore(
+        let settings = SettingsStore(runtimeState: RuntimeStateStore(
                 directory: root.appendingPathComponent("state", isDirectory: true),
                 deferSaves: false
-            ),
-            autosaveEnabled: false
-        )
+            ))
         return WMController(
             settings: settings,
             windowFocusOperations: WindowFocusOperations(

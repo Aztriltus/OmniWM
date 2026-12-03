@@ -30,12 +30,7 @@ final class OverviewStripAutoScrollTests: XCTestCase {
     ) throws -> Fixture {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("OmniWMOverviewStripAutoScrollTests-\(UUID().uuidString)", isDirectory: true)
-        let settings = SettingsStore(
-            persistence: SettingsFilePersistence(directory: directory, startWatching: false, deferSaves: false),
-            runtimeState: RuntimeStateStore(directory: directory.appendingPathComponent("state"), deferSaves: false),
-            autosaveEnabled: false
-        )
-        settings.animationsEnabled = false
+        let settings = SettingsStore(runtimeState: RuntimeStateStore(directory: directory.appendingPathComponent("state"), deferSaves: false))
         let displayId: CGDirectDisplayID = try XCTUnwrap(NSScreen.screens.first?.displayId)
         let monitor = Monitor(
             id: .init(displayId: displayId), displayId: displayId, frame: frame, visibleFrame: frame,
@@ -47,6 +42,7 @@ final class OverviewStripAutoScrollTests: XCTestCase {
                 activateApp: { _ in }, focusSpecificWindow: { _, _, _ in }, raiseWindow: { _ in }
             )
         )
+        controller.motionPolicy.userAnimationsEnabled = false
         let engine = NiriLayoutEngine()
         controller.niriEngine = engine
         let manager = controller.workspaceManager

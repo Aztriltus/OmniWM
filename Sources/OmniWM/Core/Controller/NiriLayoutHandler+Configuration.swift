@@ -31,7 +31,7 @@ extension NiriLayoutHandler {
         var orientations: [Monitor.ID: Monitor.Orientation] = [:]
         orientations.reserveCapacity(currentMonitors.count)
         for monitor in currentMonitors {
-            orientations[monitor.id] = controller.settings.monitors.effectiveOrientation(for: monitor)
+            orientations[monitor.id] = FixedSettings.orientation
         }
         let workspaceAssignments: [(workspaceId: WorkspaceDescriptor.ID, monitor: Monitor)] =
             controller.workspaceManager.workspaces.compactMap { workspace in
@@ -52,13 +52,8 @@ extension NiriLayoutHandler {
 
         controller.workspaceManager.withEngineMutationScope {
             for monitor in controller.workspaceManager.monitors {
-                var resolved = controller.settings.niri.resolved(for: monitor)
-                resolved.screenProfile = controller.settings.screens.profile(for: monitor)
-                _ = engine.ensureMonitor(
-                    for: monitor.id,
-                    monitor: monitor,
-                    orientation: controller.settings.monitors.effectiveOrientation(for: monitor)
-                )
+                let resolved = ResolvedNiriSettings.fixed(profile: controller.settings.profile(for: monitor))
+                _ = engine.ensureMonitor(for: monitor.id, monitor: monitor, orientation: FixedSettings.orientation)
                 engine.updateMonitorSettings(resolved, for: monitor.id)
             }
         }
@@ -96,5 +91,25 @@ extension NiriLayoutHandler {
         }
         refreshResolvedMonitorSettings()
         controller.layoutRefreshController.requestRelayout(reason: .layoutConfigChanged)
+    }
+}
+
+extension NiriLayoutHandler {
+    /// Settles every column on a width its screen still offers, animating the ones that move.
+    func snapColumnsToScreenWidths() {
+        guard let controller else { return }
+        for workspace in controller.workspaceManager.workspaces {
+            var snapped = false
+            withNiriWorkspaceContext(for: workspace.id) {
+                engine, workspaceId, motion, state, _, workingFrame, gaps, orientation in
+                let context = NiriInteractionContext(
+                    workspaceId: workspaceId, motion: motion, workingFrame: workingFrame,
+                    gaps: gaps, orientation: orientation
+                )
+                snapped = engine.snapColumnsToProfileWidths(context: context, state: &state)
+                if snapped { startScrollAnimationIfNeeded(for: workspaceId, state: state, engine: engine) }
+            }
+            if snapped { requestLayoutCommandRelayout(in: workspace.id) }
+        }
     }
 }

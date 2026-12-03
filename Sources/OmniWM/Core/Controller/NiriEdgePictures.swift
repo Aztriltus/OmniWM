@@ -331,7 +331,7 @@ extension WMController {
         niriEdgePictures.retainCurrentContexts { token, workspaceId, displayId, displayFrame in
             guard let monitor = workspaceManager.monitor(for: workspaceId),
                   monitor.displayId == displayId, monitor.frame == displayFrame,
-                  settings.monitors.effectiveOrientation(for: monitor) == .vertical,
+                  FixedSettings.orientation == .vertical,
                   workspaceManager.activeWorkspaceOrFirst(on: monitor.id)?.id == workspaceId,
                   workspaceManager.entry(for: token)?.workspaceId == workspaceId,
                   workspaceManager.layoutReason(for: token) != .nativeFullscreen

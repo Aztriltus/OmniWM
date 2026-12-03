@@ -7,7 +7,7 @@ import Foundation
 extension WMController {
     func shouldRaiseManagedFocus(origin: ManagedFocusOrigin, entry: borrowing WindowState) -> Bool {
         guard origin == .focusFollowsMouse else { return true }
-        guard settings.focus.raiseOnMouseFocus else { return false }
+        guard false else { return false }
         guard entry.mode == .tiling, let windowId = UInt32(exactly: entry.windowId) else { return true }
         var candidates: Set<UInt32> = []
         for workspaceId in workspaceManager.visibleWorkspaceIds() {
@@ -101,8 +101,7 @@ extension WMController {
         else {
             return
         }
-        guard focusFollowsMouseEnabled,
-              focusFollowsMouseAllowsFocus(on: liveRequest.token, validatesPointer: true),
+        guard liveRequest.origin != .focusFollowsMouse,
               canFocusWindow(pid: entry.pid, windowId: entry.windowId)
         else {
             cancelManagedFocusRequestAndRestoreSource(
@@ -135,20 +134,8 @@ extension WMController {
 
     private func validateMouseFocusRequest(_ liveRequest: ManagedFocusRequest, validatesPointer: Bool) -> Bool {
         guard liveRequest.origin == .focusFollowsMouse else { return true }
-        guard focusFollowsMouseEnabled,
-              focusFollowsMouseAllowsFocus(on: liveRequest.token, validatesPointer: validatesPointer)
-        else {
-            cancelManagedFocusRequestAndRestoreSource(liveRequest)
-            return false
-        }
-        return true
-    }
-
-    private func focusFollowsMouseAllowsFocus(on token: WindowToken, validatesPointer: Bool) -> Bool {
-        guard validatesPointer, mouseEventHandler.hasLatestFocusFollowsMouseSample else {
-            return focusPolicyEngine.evaluate(.focusFollowsMouse).allowsFocusChange
-        }
-        return mouseEventHandler.latestFocusFollowsMouseToken() == token
+        cancelManagedFocusRequestAndRestoreSource(liveRequest)
+        return false
     }
 
     private func frontManagedFocusRequest(

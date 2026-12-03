@@ -148,13 +148,7 @@ final class OverviewDragCaptureIntegrationTests: XCTestCase {
     private func makeFixture() throws -> Fixture {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("OmniWMOverviewDragCaptureTests-\(UUID().uuidString)", isDirectory: true)
-        let settings = SettingsStore(
-            persistence: SettingsFilePersistence(
-                directory: directory.appendingPathComponent("config"), startWatching: false, deferSaves: false
-            ),
-            runtimeState: RuntimeStateStore(directory: directory.appendingPathComponent("state"), deferSaves: false),
-            autosaveEnabled: false
-        )
+        let settings = SettingsStore(runtimeState: RuntimeStateStore(directory: directory.appendingPathComponent("state"), deferSaves: false))
         let controller = WMController(
             settings: settings,
             windowFocusOperations: WindowFocusOperations(

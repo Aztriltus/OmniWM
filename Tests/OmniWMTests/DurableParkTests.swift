@@ -2177,18 +2177,10 @@ final class DurableParkTests: XCTestCase {
     private static func controller() -> WMController {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("OmniWMDurableParkTests-\(UUID().uuidString)", isDirectory: true)
-        let settings = SettingsStore(
-            persistence: SettingsFilePersistence(
-                directory: root.appendingPathComponent("config", isDirectory: true),
-                startWatching: false,
-                deferSaves: false
-            ),
-            runtimeState: RuntimeStateStore(
+        let settings = SettingsStore(runtimeState: RuntimeStateStore(
                 directory: root.appendingPathComponent("state", isDirectory: true),
                 deferSaves: false
-            ),
-            autosaveEnabled: false
-        )
+            ))
         let controller = WMController(
             settings: settings,
             windowFocusOperations: WindowFocusOperations(

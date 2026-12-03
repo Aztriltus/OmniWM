@@ -11,14 +11,6 @@ final class NiriPictureTabRailTests: XCTestCase {
     private let firstToken = WindowToken(pid: 91_203, windowId: 1001)
     private let secondToken = WindowToken(pid: 91_203, windowId: 1002)
 
-    private struct RailFixture {
-        let controller: WMController
-        let engine: NiriLayoutEngine
-        let column: NiriContainer
-        let workspaceId: WorkspaceDescriptor.ID
-        let monitor: Monitor
-    }
-
     private final class PictureSurface: NiriEdgePictureSurface {
         let windowId: UInt32?
         let isVisibleForCapture = true
@@ -90,79 +82,6 @@ final class NiriPictureTabRailTests: XCTestCase {
         XCTAssertNil(column.edgeHiddenFrame)
     }
 
-    func testBothRailPassesUseMountedPictureAndPreserveRealTabIdentities() throws {
-        let fixture = try railFixture()
-        let controller = fixture.controller
-        defer { controller.niriEdgePictures.reset() }
-        let monitor = controller.layoutRefreshController.buildMonitorSnapshot(
-            for: fixture.monitor, orientation: controller.settings.monitors.effectiveOrientation(for: fixture.monitor)
-        )
-        let liveFrame = display.offsetBy(dx: 0, dy: display.height / 2)
-        fixture.column.edgeHiddenFrame = liveFrame
-        fixture.column.renderedFrame = liveFrame.offsetBy(dx: -display.width, dy: 0)
-        let active = try XCTUnwrap(fixture.engine.projectedActiveWindow(
-            in: fixture.column, workspaceId: fixture.workspaceId
-        ))
-        let geometry = try XCTUnwrap(NiriEdgePictureGeometry(frame: liveFrame, displayFrame: display))
-        let picture = NiriEdgePictures.Picture(
-            workspaceId: fixture.workspaceId, monitor: monitor, geometry: geometry
-        )
-        controller.niriEdgePictures.pictures[active.token] = picture
-        let pending = try XCTUnwrap(controller.niriLayoutHandler.desiredTabRailInfos().first)
-        XCTAssertTrue(pending.visibleTileFrame.isNull)
-        XCTAssertNil(pending.orderingWindowId)
-
-        let pictureWindowId = UInt32(secondToken.windowId + 1)
-        picture.surface = PictureSurface(windowId: pictureWindowId)
-        let info = try XCTUnwrap(controller.niriLayoutHandler.desiredTabRailInfos().first)
-        let command = try XCTUnwrap(controller.niriLayoutHandler.niriTabRailGeometryCommands(
-            engine: fixture.engine, workspaceId: fixture.workspaceId, monitor: monitor
-        ).first)
-        for frame in [info.tileFrame, command.tileFrame] { XCTAssertEqual(frame, liveFrame) }
-        for frame in [info.visibleTileFrame, command.visibleTileFrame] {
-            XCTAssertEqual(frame, liveFrame.intersection(display))
-        }
-        XCTAssertEqual(info.orderingWindowId, Int(pictureWindowId))
-        XCTAssertEqual(command.orderingWindowId, Int(pictureWindowId))
-        XCTAssertEqual(info.displayFrame, display)
-        XCTAssertEqual(command.displayFrame, display)
-        XCTAssertEqual(info.activeWindowId, active.token.windowId)
-        XCTAssertEqual(Set(info.tabs.compactMap(\.token)), [firstToken, secondToken])
-        XCTAssertEqual(Set(info.tabs.compactMap(\.windowId)), [firstToken.windowId, secondToken.windowId])
-    }
-
-    func testRevealingRailKeepsPictureOrderingUntilRetirement() throws {
-        let fixture = try railFixture()
-        let controller = fixture.controller
-        let active = try XCTUnwrap(fixture.engine.projectedActiveWindow(
-            in: fixture.column, workspaceId: fixture.workspaceId
-        ))
-        let pictureWindowId = UInt32(secondToken.windowId + 1)
-        let picture = NiriEdgePictures.Picture(
-            workspaceId: fixture.workspaceId,
-            monitor: controller.layoutRefreshController.buildMonitorSnapshot(
-                for: fixture.monitor,
-                orientation: controller.settings.monitors.effectiveOrientation(for: fixture.monitor)
-            ),
-            geometry: try XCTUnwrap(NiriEdgePictureGeometry(frame: display, displayFrame: display))
-        )
-        picture.surface = PictureSurface(windowId: pictureWindowId)
-        controller.niriEdgePictures.pictures[active.token] = picture
-        defer { controller.niriEdgePictures.reset() }
-        fixture.column.edgeHiddenFrame = nil
-        fixture.column.renderedFrame = display
-        picture.geometry = try XCTUnwrap(NiriEdgePictureGeometry(frame: display, displayFrame: display))
-        picture.revealFrame = display
-        let landing = try XCTUnwrap(controller.niriLayoutHandler.desiredTabRailInfos().first)
-        XCTAssertEqual(landing.tileFrame, display)
-        XCTAssertEqual(landing.orderingWindowId, Int(pictureWindowId))
-        controller.niriEdgePictures.pictures.removeValue(forKey: active.token)
-        let native = try XCTUnwrap(controller.niriLayoutHandler.desiredTabRailInfos().first)
-        XCTAssertEqual(native.tileFrame, display)
-        XCTAssertNil(native.orderingWindowId)
-        XCTAssertNil(native.displayFrame)
-    }
-
     func testPictureRailPanelClipsToItsDisplayForBothStyles() {
         let tabCount = [firstToken, secondToken].count
         for style in [TabRailStyle.compact, .appIcons] {
@@ -205,41 +124,6 @@ final class NiriPictureTabRailTests: XCTestCase {
             isSettled: true, excludedTokens: excludedTokens,
             edgePictures: NiriEdgePictureState(isAvailable: true),
             recordsPresentationGeometry: recordsPresentationGeometry
-        )
-    }
-
-    private func railFixture() throws -> RailFixture {
-        let controller = WindowAdmissionTestSupport.controller(prefix: "OmniWMNiriPictureTabRailTests")
-        let monitor = Monitor(
-            id: .init(displayId: 20_012), displayId: 20_012, frame: display, visibleFrame: display,
-            hasNotch: false, name: "Pictured Rail"
-        )
-        controller.settings.monitors.updateOrientationSettings(
-            .init(monitorName: monitor.name, monitorDisplayId: monitor.displayId, orientation: .vertical), for: monitor
-        )
-        controller.workspaceManager.applyMonitorConfigurationChange([monitor])
-        controller.enableNiriLayout()
-        let engine = try XCTUnwrap(controller.niriEngine)
-        let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
-        for token in [firstToken, secondToken] {
-            _ = WindowAdmissionTestSupport.track(token, in: workspaceId, controller: controller)
-        }
-        let nodes = controller.workspaceManager.withEngineMutationScope {
-            let first = engine.addWindow(token: firstToken, to: workspaceId, afterSelection: nil)
-            let second = engine.addWindow(token: secondToken, to: workspaceId, afterSelection: first.id)
-            return (first, second)
-        }
-        let column = try XCTUnwrap(engine.findColumn(containing: nodes.0, in: workspaceId))
-        let source = try XCTUnwrap(engine.findColumn(containing: nodes.1, in: workspaceId))
-        controller.workspaceManager.withEngineMutationScope {
-            engine.moveWindowToColumn(nodes.1, from: source, to: column, in: workspaceId)
-            source.remove()
-            column.displayMode = .tabbed
-            engine.updateTabbedColumnVisibility(column: column)
-        }
-        XCTAssertTrue(controller.workspaceManager.setActiveWorkspace(workspaceId, on: monitor.id))
-        return RailFixture(
-            controller: controller, engine: engine, column: column, workspaceId: workspaceId, monitor: monitor
         )
     }
 }

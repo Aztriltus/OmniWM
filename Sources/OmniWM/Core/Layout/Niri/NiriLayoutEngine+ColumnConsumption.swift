@@ -99,6 +99,7 @@ extension NiriLayoutEngine {
         _ window: NiriWindow,
         into targetColumn: NiriContainer,
         enteringFrom direction: Direction,
+        insertion: TargetColumnInsertionPolicy? = nil,
         context: NiriInteractionContext,
         state: inout ViewportState
     ) -> Bool {
@@ -106,7 +107,7 @@ extension NiriLayoutEngine {
         guard let source = consumptionSource(window, target: targetColumn, context: context) else { return false }
         let (currentColumn, currentIdx) = source
 
-        let targetInsertionPolicy: TargetColumnInsertionPolicy = direction == .down ? .append : .visualBottom
+        let targetInsertionPolicy = insertion ?? (direction == .down ? .append : .visualBottom)
 
         let snapshot = prepareColumnMutation(context: context)
         let cols = columns(in: context.workspaceId)

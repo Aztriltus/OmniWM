@@ -29,31 +29,17 @@ final class OverviewInputSession {
         self.inputHandler = inputHandler
         self.onResignActive = onResignActive
         self.onDisplayChange = onDisplayChange
-        refreshShortcutsIfActive()
         installLocalEventMonitor()
         installApplicationDidResignObserver()
         installScreenParametersObserver()
     }
 
     func claimKeyboard() {
-        guard !reservesKeyboard, let inputHandler, let wmController else { return }
         reservesKeyboard = true
-        wmController.hotkeys.setOverviewShortcutChords(inputHandler.shortcuts.overviewChords)
-    }
-
-    func refreshShortcutsIfActive() {
-        guard let inputHandler, let wmController else { return }
-        let shortcuts = wmController.presentationShortcuts()
-        inputHandler.shortcuts = shortcuts
-        if reservesKeyboard {
-            wmController.hotkeys.setOverviewShortcutChords(shortcuts.overviewChords)
-        }
     }
 
     func releaseKeyboard() {
-        guard reservesKeyboard else { return }
         reservesKeyboard = false
-        wmController?.hotkeys.setOverviewShortcutChords([])
     }
 
     func stop() {

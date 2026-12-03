@@ -3,7 +3,6 @@
 
 import AppKit
 import Foundation
-import OmniWMIPC
 
 extension WMController {
     func handleSessionStateChanged(surfaceScope: SessionSurfaceInvalidationScope) {
@@ -22,9 +21,6 @@ extension WMController {
             break
         }
         focusNotificationDispatcher.notifyFocusChangesIfNeeded()
-        if statusBarRefreshIsEnabled {
-            refreshStatusBar()
-        }
     }
 
     func cancelPendingFrameJobsForInvalidation(workspaceId: WorkspaceDescriptor.ID?) {

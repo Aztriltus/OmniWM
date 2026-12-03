@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
-import OmniWMAutomation
-import OmniWMIPC
 
 enum WindowAction: Equatable, Sendable {
     case focus

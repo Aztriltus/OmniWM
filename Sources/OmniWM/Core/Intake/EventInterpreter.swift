@@ -137,8 +137,8 @@ final class EventInterpreter: EventIntakeSink {
         InputTrace.record(
             "hotkey.dispatch.begin seq=\(sequence)"
                 + " source=\(TraceFormat.token(controller.workspaceManager.selectedManagedToken))"
-                + " repeat=\(invocation.trigger?.isRepeat.description ?? "unknown")"
-                + " cmd=\(invocation.command.displayName)"
+                + " repeat=\(invocation.isRepeat)"
+                + " action=\(invocation.action.rawValue)"
         )
         let result = CommandHandler.handleHotkeyInvocation(invocation, controller: controller)
         InputTrace.record(

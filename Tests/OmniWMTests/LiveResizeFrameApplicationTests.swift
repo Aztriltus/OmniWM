@@ -78,17 +78,13 @@ final class LiveResizeFrameApplicationTests: XCTestCase {
 
     private func makeLayoutFixture(animationsEnabled: Bool = true) throws -> LayoutFixture {
         let controller = WindowAdmissionTestSupport.controller(prefix: "LiveResizeFrameApplicationTests")
-        let directory = controller.settings.settingsFileURL.deletingLastPathComponent().deletingLastPathComponent()
         addTeardownBlock { @MainActor in
             controller.hasStartedServices = false
             controller.hotkeys.stop()
             controller.mouseEventHandler.cleanup()
             controller.layoutRefreshController.resetState()
-            if FileManager.default.fileExists(atPath: directory.path) {
-                try FileManager.default.removeItem(at: directory)
-            }
         }
-        controller.setAnimationsEnabled(animationsEnabled)
+        controller.motionPolicy.userAnimationsEnabled = animationsEnabled
         XCTAssertEqual(controller.motionPolicy.snapshot().animationsEnabled, animationsEnabled)
         let monitor = Monitor(
             id: .init(displayId: 92),

@@ -65,38 +65,6 @@ final class SingleWindowFitTests: XCTestCase {
         XCTAssertEqual(SingleWindowFit(mode: .custom, width: 1920, height: -1).frame(in: working), working)
     }
 
-    func testSettingsLuauRoundTripsSingleWindowFitKeys() throws {
-        var export = SettingsExport.defaults()
-        export.niri.singleWindowFit = SingleWindowFit(mode: .containerPrimarySpan)
-        export.monitorNiriSettings = [
-            MonitorNiriSettings(
-                monitorName: "Portrait",
-                singleWindowFit: SingleWindowFit(mode: .containerPrimarySpan)
-            )
-        ]
-
-        let data = try SettingsLuauDocument.initialSource(export)
-        let source = String(decoding: data, as: UTF8.self)
-        let decoded = try SettingsLuauFixture.decode(data)
-
-        XCTAssertTrue(source.contains("singleWindowFit"))
-        XCTAssertFalse(source.contains("singleWindowAspectRatio"))
-        XCTAssertEqual(decoded.niri.singleWindowFit.serialized, "container_primary_span")
-        XCTAssertEqual(decoded.monitorNiriSettings.first?.singleWindowFit?.serialized, "container_primary_span")
-    }
-
-    func testUnknownSingleWindowAspectRatioKeysAreRejected() throws {
-        for section in ["niri", "monitorNiriOverrides"] {
-            let isList = section.hasPrefix("monitor")
-            let row = "{ singleWindowAspectRatio = 'fill', monitorName = 'Display' }"
-            let value = isList ? "{ \(row) }" : "{ singleWindowAspectRatio = 'fill' }"
-            let expected = section + (isList ? "[0]" : "") + ".singleWindowAspectRatio"
-            let source = Data("return { \(section) = \(value) }".utf8)
-            XCTAssertThrowsError(try SettingsLuauDocument(source)) { error in
-                XCTAssertTrue(error.localizedDescription.contains(expected), error.localizedDescription)
-            }
-        }
-    }
 }
 
 final class NiriSingleWindowFitEngineTests: XCTestCase {

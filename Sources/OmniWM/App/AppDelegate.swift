@@ -3,7 +3,6 @@
 
 import AppKit
 import Observation
-import OmniWMIPC
 
 @MainActor @Observable
 public final class AppBootstrapState {
@@ -34,7 +33,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private var statusBarController: StatusBarController?
     private var runtimeStateStore: RuntimeStateStore?
-    private var settingsConfigNoticeController: SettingsConfigNoticeController?
     private var launchPermissionsWindowController: LaunchPermissionsWindowController?
     private var didFinishBootstrap = false
     private var terminationPending = false
@@ -51,7 +49,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     public func applicationWillTerminate(_: Notification) {
-        settingsConfigNoticeController = nil
         statusBarController?.cleanup()
         if let controller = AppDelegate.sharedBootstrap?.controller {
             if !terminationPending { controller.serviceLifecycleManager.stop() }
@@ -110,11 +107,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         let storagePaths = OmniWMStoragePaths.live
 
         let settings = SettingsStore(
-            persistence: SettingsFilePersistence(directory: storagePaths.configDirectory),
+            fileStore: SettingsFileStore(directory: storagePaths.configDirectory),
             runtimeState: runtimeState
         )
         let controller = WMController(settings: settings)
-        controller.applyPersistedSettings(settings)
+        controller.applySettings()
         startSystemPreferenceObservation(controller)
 
         AppDelegate.sharedBootstrap?.settings = settings
@@ -126,22 +123,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             controller: controller
         )
         controller.statusBarController = statusBarController
-        settingsConfigNoticeController = SettingsConfigNoticeController(
-            settings: settings,
-            ownedWindowRegistry: controller.ownedWindowRegistry
-        )
-        observeSettings(settings, controller: controller)
         statusBarController?.setup()
-        beginLaunchPresentation()
-    }
-
-    private func observeSettings(_ settings: SettingsStore, controller: WMController) {
-        settings.onExternalSettingsReloaded = { [weak controller] in
-            guard let controller else { return }
-            controller.applyPersistedSettings(settings)
-        }
-        controller.observeConfirmedSettingsEdits()
-        observeConfigNotices(settings, controller: controller)
     }
 
     private func presentLaunchConflictAlert(
@@ -158,21 +140,21 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             alert.messageText = String(localized: "Conflicting Window Managers Detected")
             let conflictList = conflicts.map { "• \($0.displayName)" }.joined(separator: "\n")
             alert.informativeText = String(localized:
-                "OmniWM has not started. Quit these window managers or stop their background services. OmniWM continues automatically once they are gone, or click Check Again:\n\n\(conflictList)"
+                "ZmniWM has not started. Quit these window managers or stop their background services. ZmniWM continues automatically once they are gone, or click Check Again:\n\n\(conflictList)"
             )
         case let .unidentifiedProcess(pid):
             alert.messageText = String(localized: "Couldn’t Identify a Running Process")
             alert.informativeText = String(localized:
-                "OmniWM has not started because it could not identify process \(pid) (see `ps -p \(pid)`). It retries every second; click Check Again to retry now, or quit OmniWM."
+                "ZmniWM has not started because it could not identify process \(pid) (see `ps -p \(pid)`). It retries every second; click Check Again to retry now, or quit ZmniWM."
             )
         case .scanUnavailable:
             alert.messageText = String(localized: "Couldn’t Check Running Processes")
             alert.informativeText = String(localized:
-                "OmniWM has not started because it could not safely inspect every running process. It retries every second; click Check Again to retry now, or quit OmniWM."
+                "ZmniWM has not started because it could not safely inspect every running process. It retries every second; click Check Again to retry now, or quit ZmniWM."
             )
         }
         alert.addButton(withTitle: String(localized: "Check Again"))
-        alert.addButton(withTitle: String(localized: "Quit OmniWM"))
+        alert.addButton(withTitle: String(localized: "Quit ZmniWM"))
         alert.buttons.last?.keyEquivalent = "\u{1b}"
         NSApplication.shared.activate(ignoringOtherApps: true)
         let autoRecheck = LaunchConflictAutoRecheck(scan: rescan) {
@@ -194,30 +176,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 extension AppDelegate {
-    private func presentInfoAlert(title: String, message: String) {
-        let alert = NSAlert()
-        alert.alertStyle = .informational
-        alert.messageText = title
-        alert.informativeText = message
-        alert.addButton(withTitle: String(localized: "OK"))
-        NSApplication.shared.activate(ignoringOtherApps: true)
-        _ = alert.runModal()
-    }
-
-    private func beginLaunchPresentation() {
-        settingsConfigNoticeController?.refresh()
-    }
-
-    private func observeConfigNotices(_ settings: SettingsStore, controller: WMController) {
-        settings.onConfigNoticeChanged = { [weak self] in
-            self?.refreshConfigNotice()
-        }
-    }
-
-    private func refreshConfigNotice() {
-        settingsConfigNoticeController?.refresh()
-    }
-
     private func startSystemPreferenceObservation(_ controller: WMController) {
         controller.motionPolicy.systemReducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         _ = NSWorkspace.shared.notificationCenter.addObserver(

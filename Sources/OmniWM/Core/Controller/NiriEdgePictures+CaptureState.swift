@@ -16,7 +16,7 @@ extension WMController {
                 niriEngine?.edgePicturesAvailable = granted
             }
             let workspaces = Set(workspaceManager.monitors.compactMap { monitor -> WorkspaceDescriptor.ID? in
-                guard settings.monitors.effectiveOrientation(for: monitor) == .vertical else { return nil }
+                guard FixedSettings.orientation == .vertical else { return nil }
                 return workspaceManager.activeWorkspaceOrFirst(on: monitor.id)?.id
             })
             guard !workspaces.isEmpty else { return }

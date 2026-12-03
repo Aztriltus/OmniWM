@@ -82,13 +82,13 @@ seed_settings() {
     /*) ;;
     *) config_base="$HOME/.config" ;;
   esac
-  local source="$config_base/zmniwm/settings.luau"
+  local source="$config_base/zmniwm/settings.json"
   local destination="$config_base/zmniwm-dev"
   if [ ! -e "$destination" ]; then
     mkdir -p "$destination"
     if [ -f "$source" ]; then
-      cp -L "$source" "$destination/settings.luau"
-      echo "omniwm-dev: copied settings to $destination/settings.luau"
+      cp -L "$source" "$destination/settings.json"
+      echo "omniwm-dev: copied settings to $destination/settings.json"
     fi
   fi
 }

@@ -56,7 +56,7 @@ final class OverviewController {
         animationInstaller: OverviewAnimator.AnimationInstaller? = nil,
         animationMediaTimeProvider: @escaping OverviewAnimator.MediaTimeProvider = CACurrentMediaTime
     ) {
-        presentation = OverviewPresentation(settings: wmController.settings)
+        presentation = OverviewPresentation(zoom: wmController.overviewZoom)
         let windowFacts = OverviewWindowFacts(wmController: wmController, environment: environment)
         structuralActions = OverviewStructuralActions(wmController: wmController, windowFacts: windowFacts)
         overviewSnapshot = OverviewSnapshot(wmController: wmController, facts: windowFacts)
@@ -137,13 +137,13 @@ final class OverviewController {
 }
 
 extension OverviewController {
-    func performStructuralHotkey(_ command: HotkeyCommand, selectedHandle: WindowHandle) -> StructuralMutationOutcome? {
+    func performStructuralHotkey(_ command: ShortcutAction, selectedHandle: WindowHandle) -> StructuralMutationOutcome? {
         structuralActions.performStructuralHotkey(command, selectedHandle: selectedHandle)
     }
 
     @discardableResult
     func executeStructuralHotkey(
-        _ command: HotkeyCommand,
+        _ command: ShortcutAction,
         selectedHandle: WindowHandle
     ) -> StructuralMutationOutcome? {
         let outcome = performStructuralHotkey(command, selectedHandle: selectedHandle)
@@ -201,7 +201,7 @@ extension OverviewController {
         guard let wmController else { return }
 
         projection.activeInteractionMonitorId = wmController.monitorForInteraction()?.id
-        presentation = OverviewPresentation(settings: wmController.settings)
+        presentation = OverviewPresentation(zoom: wmController.overviewZoom)
         projection.scale = presentation.configuredScale
         overviewSnapshot.build()
 
@@ -218,7 +218,7 @@ extension OverviewController {
     func updateSettings() {
         guard let wmController else { return }
 
-        let (scaleChanged, appearanceChanged) = presentation.update(settings: wmController.settings)
+        let (scaleChanged, appearanceChanged) = presentation.update(zoom: wmController.overviewZoom)
 
         guard state.isOpen else {
             projection.scale = presentation.configuredScale
@@ -375,11 +375,7 @@ extension OverviewController {
         focusSession.completeCloseTransition(targetWindow: targetWindow) {
             animator?.settle(at: 0)
             state = .closed
-            if let settings = wmController?.settings.overview,
-               abs(settings.zoom - rememberedZoom) > Double(OverviewViewportProjection.zoomEpsilon)
-            {
-                settings.zoom = rememberedZoom
-            }
+            wmController?.overviewZoom = rememberedZoom
             cleanup()
             endOwnedSession()
             updateWindowDisplays()
@@ -437,9 +433,6 @@ extension OverviewController {
         window.show(asKeyWindow: true)
     }
 
-    func refreshOverviewShortcutsIfActive() {
-        inputSession.refreshShortcutsIfActive()
-    }
 
     func handleApplicationDidResignActive() {
         guard state.isOpen else { return }

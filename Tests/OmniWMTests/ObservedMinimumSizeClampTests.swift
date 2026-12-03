@@ -170,15 +170,10 @@ final class ObservedMinimumSizeClampTests: XCTestCase {
             name: "Clamp packing"
         )
         manager.applyMonitorConfigurationChange([monitor])
-        controller.settings.animationsEnabled = false
+        controller.motionPolicy.userAnimationsEnabled = false
         controller.motionPolicy.animationsEnabled = false
-        controller.settings.gaps.size = 12
         manager.setGaps(to: 12)
-        controller.settings.gaps.outerGapLeft = 0
-        controller.settings.gaps.outerGapRight = 0
-        controller.settings.gaps.outerGapTop = 0
-        controller.settings.gaps.outerGapBottom = 0
-        controller.settings.screens.useEverywhere(.opening(visibleColumns: 3))
+        controller.settings.useEverywhere(.opening(visibleColumns: 3))
         controller.niriLayoutHandler.enableNiriLayout()
         let engine = try XCTUnwrap(controller.niriEngine)
         engine.screenProfile = .opening(visibleColumns: 3)

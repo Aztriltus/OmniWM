@@ -3,8 +3,6 @@
 
 import AppKit
 import Foundation
-import OmniWMAutomation
-import OmniWMIPC
 import QuartzCore
 
 extension WorkspaceManager {

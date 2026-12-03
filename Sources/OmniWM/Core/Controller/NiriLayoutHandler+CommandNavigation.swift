@@ -129,7 +129,7 @@ extension NiriLayoutHandler {
         let gap = controller.innerGap(for: monitor)
         let workingFrame = controller.niriWorkingFrame(for: monitor)
         let motion = controller.motionPolicy.snapshot()
-        let orientation = controller.settings.monitors.effectiveOrientation(for: monitor)
+        let orientation = FixedSettings.orientation
         let context = NiriInteractionContext(
             workspaceId: wsId,
             motion: motion,

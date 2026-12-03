@@ -12,12 +12,6 @@ import XCTest
 @MainActor
 final class OverviewStructuralCommandTests: XCTestCase {
 
-    func testOverviewGuardExemptsOnlyToggleOverview() {
-        XCTAssertFalse(CommandHandler.shouldIgnoreCommand(.presentation(.overview), isOverviewOpen: true))
-        XCTAssertTrue(CommandHandler.shouldIgnoreCommand(.column(.moveToFirst), isOverviewOpen: true))
-        XCTAssertFalse(CommandHandler.shouldIgnoreCommand(.column(.moveToFirst), isOverviewOpen: false))
-    }
-
     func testNativeFullscreenSnapshotIncludesCardWithFullScreenCaption() throws {
         let fixture = try makeFixture()
         let fullscreen = try addManagedWindow(
@@ -88,31 +82,6 @@ final class OverviewStructuralCommandTests: XCTestCase {
         let focusRecorder: FocusRecorder
     }
 
-    func testUnassignableConsumeOrExpelCommandsHaveNoOverviewRouting() throws {
-        let fixture = try makeFixture()
-        let selected = try addManagedWindow(
-            pid: 461_020,
-            windowId: 22,
-            to: fixture.workspaceIds[0],
-            fixture: fixture
-        )
-        let overview = OverviewController(
-            wmController: fixture.controller,
-            motionPolicy: fixture.controller.motionPolicy
-        )
-        let cases = [
-            ("consumeOrExpelWindowLeft", HotkeyCommand.windowMovement(.consumeOrExpelLeft)),
-            ("consumeOrExpelWindowRight", .windowMovement(.consumeOrExpelRight))
-        ]
-
-        for (id, command) in cases {
-            XCTAssertNil(HotkeyBindingRegistry.command(for: id))
-            XCTAssertNil(
-                overview.performStructuralHotkey(command, selectedHandle: selected)
-            )
-        }
-    }
-
     func testSelectedOverviewHandleMovesInsteadOfLiveFocusedHandle() throws {
         let fixture = try makeFixture()
         let workspaceId = fixture.workspaceIds[0]
@@ -126,12 +95,12 @@ final class OverviewStructuralCommandTests: XCTestCase {
             wmController: fixture.controller,
             motionPolicy: fixture.controller.motionPolicy
         )
-        let outcome = overview.performStructuralHotkey(.column(.moveToLast), selectedHandle: selected)
+        let outcome = overview.performStructuralHotkey(.moveRight, selectedHandle: selected)
         let mutation = try XCTUnwrap(outcome?.mutation)
 
         XCTAssertEqual(
             engine.columns(in: workspaceId).flatMap { $0.windowNodes.map(\.token) },
-            [liveFocused.id, trailing.id, selected.id]
+            [liveFocused.id, selected.id, trailing.id]
         )
         XCTAssertEqual(mutation.selectedHandle, selected)
         XCTAssertEqual(fixture.controller.workspaceManager.selectedManagedToken, liveFocused.id)
@@ -152,7 +121,7 @@ final class OverviewStructuralCommandTests: XCTestCase {
             wmController: fixture.controller,
             motionPolicy: fixture.controller.motionPolicy
         )
-        let outcome = overview.performStructuralHotkey(.column(.moveToFirst), selectedHandle: first)
+        let outcome = overview.performStructuralHotkey(.moveLeft, selectedHandle: first)
 
         XCTAssertEqual(outcome, StructuralMutationOutcome.unchanged)
         XCTAssertEqual(engine.columns(in: workspaceId).flatMap { $0.windowNodes.map(\.token) }, originalOrder)
@@ -183,10 +152,7 @@ final class OverviewStructuralCommandTests: XCTestCase {
             motionPolicy: fixture.controller.motionPolicy
         )
 
-        let outcome = overview.performStructuralHotkey(
-            .column(.moveToFirst),
-            selectedHandle: selected
-        )
+        let outcome = overview.performStructuralHotkey(.moveLeft, selectedHandle: selected)
 
         XCTAssertEqual(outcome, .unchanged)
         XCTAssertEqual(
@@ -371,7 +337,7 @@ final class OverviewStructuralCommandTests: XCTestCase {
         overview.onPrepareActivation = controller.windowActionHandler.prepareOverviewSelection
         refresh.displayLinkActivationForTests = { _ in true }
 
-        XCTAssertTrue(overview.executeStructuralHotkey(.column(.moveToFirst), selectedHandle: target)?
+        XCTAssertTrue(overview.executeStructuralHotkey(.moveLeft, selectedHandle: target)?
             .didMutate == true)
         XCTAssertTrue(engine.hasAnyColumnAnimationsRunning(in: workspaceId))
         let state = controller.workspaceManager.niriViewportState(for: workspaceId)
@@ -434,23 +400,23 @@ final class OverviewStructuralCommandTests: XCTestCase {
 
         let overview = try prepareDragOverview(fixture).overview
         let moved = handles[5]
-        XCTAssertTrue(overview.executeStructuralHotkey(.column(.moveToIndex(3)), selectedHandle: moved)?
+        XCTAssertTrue(overview.executeStructuralHotkey(.moveLeft, selectedHandle: moved)?
             .didMutate == true)
 
         let reordered = engine.columns(in: workspaceId)
         XCTAssertEqual(
             reordered.flatMap { $0.windowNodes.map(\.token) },
-            [0, 1, 5, 2, 3, 4, 6, 7].map { handles[$0].id }
+            [0, 1, 2, 3, 5, 4, 6, 7].map { handles[$0].id }
         )
         let stateAfterCommand = controller.workspaceManager.niriViewportState(for: workspaceId)
-        let cameraPreservingOffset = cameraBefore - stateAfterCommand.columnX(at: 2, columns: reordered, gap: gap)
-        XCTAssertEqual(stateAfterCommand.activeColumnIndex, 2)
+        let cameraPreservingOffset = cameraBefore - stateAfterCommand.columnX(at: 3, columns: reordered, gap: gap)
+        XCTAssertEqual(stateAfterCommand.activeColumnIndex, 3)
         XCTAssertEqual(stateAfterCommand.viewOffset, cameraPreservingOffset)
 
         while let task = refresh.layoutState.activeRefreshTask { await task.value }
 
         let stateAfterRelayout = controller.workspaceManager.niriViewportState(for: workspaceId)
-        XCTAssertEqual(stateAfterRelayout.activeColumnIndex, 2)
+        XCTAssertEqual(stateAfterRelayout.activeColumnIndex, 3)
         XCTAssertEqual(stateAfterRelayout.viewOffset, cameraPreservingOffset)
         let stationaryAfter = try XCTUnwrap(engine.captureWindowFrames(in: workspaceId)[stationary.id])
         XCTAssertEqual(stationaryAfter.minX, stationaryBefore.minX)
@@ -459,19 +425,10 @@ final class OverviewStructuralCommandTests: XCTestCase {
     private func makeFixture(workspaceCount: Int = 1) throws -> Fixture {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("OmniWMOverviewStructuralCommandTests-\(UUID().uuidString)", isDirectory: true)
-        let settings = SettingsStore(
-            persistence: SettingsFilePersistence(
-                directory: root.appendingPathComponent("config", isDirectory: true),
-                startWatching: false,
-                deferSaves: false
-            ),
-            runtimeState: RuntimeStateStore(
+        let settings = SettingsStore(runtimeState: RuntimeStateStore(
                 directory: root.appendingPathComponent("state", isDirectory: true),
                 deferSaves: false
-            ),
-            autosaveEnabled: false
-        )
-        settings.animationsEnabled = false
+            ))
         let focusRecorder = FocusRecorder()
         let controller = WMController(
             settings: settings,
@@ -484,6 +441,7 @@ final class OverviewStructuralCommandTests: XCTestCase {
                 raiseWindow: { _ in focusRecorder.raisedCount += 1 }
             )
         )
+        controller.motionPolicy.userAnimationsEnabled = false
         let frame = CGRect(x: 0, y: 0, width: 1600, height: 900)
         let monitor = Monitor(
             id: .init(displayId: 46_100),
@@ -572,7 +530,7 @@ final class OverviewStructuralCommandTests: XCTestCase {
         let layout = OverviewLayoutCalculator(
             screenFrame: OverviewLayoutCalculator.viewportFrame(for: fixture.monitor.frame),
             scale: OverviewLayoutCalculator.clampedScale(
-                CGFloat(fixture.controller.settings.overview.zoom)
+                CGFloat(fixture.controller.overviewZoom)
             )
         ).calculateLayout(
             workspaces: workspaces,

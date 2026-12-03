@@ -131,7 +131,7 @@ final class NiriResizeAnimationTakeoverTests: NiriInteractionTestCase {
     @MainActor
     private func makeFixture() throws -> Fixture {
         let controller = WindowAdmissionTestSupport.controller(prefix: "NiriResizeAnimationTakeoverTests")
-        controller.settings.screens.useEverywhere(.opening(visibleColumns: 3))
+        controller.settings.useEverywhere(.opening(visibleColumns: 3))
         let monitor = Monitor(
             id: .init(displayId: 51_061), displayId: 51_061,
             frame: CGRect(x: 0, y: 0, width: 1200, height: 900),

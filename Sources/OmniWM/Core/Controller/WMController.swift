@@ -3,7 +3,6 @@
 
 import AppKit
 import Foundation
-import OmniWMIPC
 
 @MainActor @Observable
 final class WMController {
@@ -16,20 +15,17 @@ final class WMController {
     private(set) var desiredEnabled: Bool = true
     private(set) var desiredHotkeysEnabled: Bool = true
     private(set) var accessibilityPermissionGranted = AccessibilityPermissionMonitor.shared.isGranted
-    private(set) var focusFollowsMouseEnabled: Bool = false
-    private(set) var moveMouseToFocusedWindowEnabled: Bool = false
     private(set) var displaySpacesMode: DisplaySpacesMode = .enabled
     private var displaySpacesAlertShown = false
 
     let settings: SettingsStore
+    /// The zoom Overview was last closed at. Kept while running, not saved.
+    @ObservationIgnored var overviewZoom = FixedSettings.overviewZoom
     let workspaceManager: WorkspaceManager
     let hotkeys = HotkeyCenter()
-    let presentationShortcutCache: PresentationShortcutCache
-    private(set) var hotkeyRegistrationFailures: [HotkeyCommand: HotkeyRegistrationFailureReason] = [:]
     @ObservationIgnored
     var userActionCount: UInt64 = 0
     let secureInputMonitor = SecureInputMonitor()
-    let secureInputIndicator = SecureInputIndicatorController()
     let lockScreenObserver = LockScreenObserver()
     var isLockScreenActive: Bool = false {
         didSet {
@@ -130,8 +126,6 @@ final class WMController {
     let diagnosticsDirectory: URL
     let windowFocusOperations: WindowFocusOperations
     weak var statusBarController: StatusBarController?
-    @ObservationIgnored
-    var effectiveAppearanceObserver: NSKeyValueObservation?
     @ObservationIgnored var cachedMonitorLayout: MonitorLayoutCacheEntry?
     @ObservationIgnored var cachedInnerGap: InnerGapCacheEntry?
 
@@ -142,10 +136,9 @@ final class WMController {
         ownedWindowRegistry: OwnedWindowRegistry = .shared
     ) {
         self.settings = settings
-        presentationShortcutCache = PresentationShortcutCache(bindings: settings.hotkeyBindings)
         motionPolicy = MotionPolicy(
-            animationsEnabled: settings.animationsEnabled,
-            animationSpeed: settings.animationSpeed
+            animationsEnabled: FixedSettings.animationsEnabled,
+            animationSpeed: FixedSettings.animationSpeed
         )
         self.diagnosticsDirectory = diagnosticsDirectory
         self.windowFocusOperations = windowFocusOperations
@@ -157,7 +150,6 @@ final class WMController {
         configureSurfaceCallbacks()
         configureWorldCallbacks()
         configureFocusAndMenuCallbacks()
-        installEffectiveAppearanceObserver()
     }
 }
 
@@ -205,27 +197,6 @@ extension WMController {
             hotkeys.stop()
         }
         refreshHotkeyPresentation()
-    }
-
-    func setFocusFollowsMouse(_ enabled: Bool) {
-        focusFollowsMouseEnabled = enabled
-        mouseEventHandler.reconcileMouseMoveSubscription()
-        surfaceReconciler.noteWorldChanged()
-        guard !enabled,
-              let request = intentLedger.activeManagedRequest,
-              request.origin == .focusFollowsMouse
-        else {
-            return
-        }
-        cancelManagedFocusRequestAndRestoreSource(request)
-    }
-
-    func setMoveMouseToFocusedWindow(_ enabled: Bool) {
-        moveMouseToFocusedWindowEnabled = enabled
-    }
-
-    func refreshHotkeyFailureSnapshots() {
-        hotkeyRegistrationFailures = hotkeys.registrationFailures
     }
 
     func handleRuntimeInvalidation(

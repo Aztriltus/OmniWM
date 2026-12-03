@@ -59,64 +59,31 @@ extension NiriLayoutHandler {
         direction: Direction,
         state: inout ViewportState
     ) -> NiriStructuralMutation? {
-        let stacksIntoColumn = ctx.controller.settings.niri.moveWindowStacksIntoColumn
-        let movesAcrossContainers = direction.primaryStep(for: ctx.orientation) != nil
-        if !stacksIntoColumn, movesAcrossContainers,
-           let column = ctx.engine.findColumn(containing: ctx.windowNode, in: ctx.wsId),
-           ctx.engine.projectedWindows(in: column, workspaceId: ctx.wsId).count == 1,
-           !adjacentColumnIsTabbed(to: column, direction: direction, in: ctx)
-        {
-            guard ctx.engine.moveColumn(
-                column,
-                direction: direction,
-                context: ctx.interactionContext(motion: ctx.motion),
-                state: &state
-            ) else {
-                return nil
-            }
-            return NiriStructuralMutation(operation: .columnMoved)
-        }
         let oldFrames = ctx.engine.captureWindowFrames(in: ctx.wsId)
-        let motion = ctx.orientation == .vertical && movesAcrossContainers
-            ? MotionSnapshot.disabled
-            : ctx.motion
-        guard ctx.engine.moveWindow(
-            ctx.windowNode,
-            direction: direction,
-            context: ctx.interactionContext(motion: motion),
-            state: &state,
-            allowEdgeWrap: true
-        ) else {
-            return nil
+        let context = ctx.interactionContext(motion: ctx.motion)
+        let move = switch direction {
+        case .left,
+             .right:
+            ctx.engine.shortcutMoveSideways(ctx.windowNode, direction: direction, context: context, state: &state)
+        case .up,
+             .down:
+            ctx.engine.shortcutMoveVertically(ctx.windowNode, direction: direction, context: context, state: &state)
         }
-
-        let yContainmentFrame = ctx.orientation == .vertical ? ctx.monitor.frame : nil
-        if !movesAcrossContainers {
+        switch move {
+        case nil:
+            return nil
+        case .columnMoved:
+            return NiriStructuralMutation(operation: .columnMoved)
+        case .windowMovedInColumn:
             return NiriStructuralMutation(
                 operation: .windowMovedInColumn(token: ctx.windowNode.token),
-                stackSwap: (oldFrames, yContainmentFrame)
+                stackSwap: (oldFrames, nil)
             )
-        }
-
-        if ctx.orientation == .vertical {
-            ctx.preparePredictedAnimation(state: state, oldFrames: oldFrames, yContainmentFrame: yContainmentFrame)
-        } else {
+        case .windowExpelled,
+             .windowJoinedColumn:
             ctx.preparePredictedSizeAnimation(state: state, oldFrames: oldFrames)
+            return NiriStructuralMutation(operation: .windowConsumedOrExpelled(token: ctx.windowNode.token))
         }
-        return NiriStructuralMutation(operation: .windowConsumedOrExpelled(token: ctx.windowNode.token))
-    }
-
-    private func adjacentColumnIsTabbed(
-        to column: NiriContainer,
-        direction: Direction,
-        in ctx: NiriOperationContext
-    ) -> Bool {
-        guard let step = direction.primaryStep(for: ctx.orientation) else { return false }
-        let columns = ctx.engine.projectedColumns(in: ctx.wsId)
-        guard let index = columns.firstIndex(where: { $0.column === column }),
-              columns.indices.contains(index + step)
-        else { return false }
-        return columns[index + step].column.isTabbed
     }
 
     @discardableResult

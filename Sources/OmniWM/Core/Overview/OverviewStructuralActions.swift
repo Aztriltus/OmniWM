@@ -17,7 +17,7 @@ final class OverviewStructuralActions {
     }
 
     func performStructuralHotkey(
-        _ command: HotkeyCommand,
+        _ action: ShortcutAction,
         selectedHandle: WindowHandle
     ) -> StructuralMutationOutcome? {
         guard let wmController,
@@ -26,89 +26,14 @@ final class OverviewStructuralActions {
         else {
             return .unchanged
         }
-        switch command {
-        case let .move(direction):
-            return wmController.niriLayoutHandler.moveWindow(
-                handle: selectedHandle,
-                direction: direction
-            )
-        case let .moveColumn(direction):
-            return wmController.niriLayoutHandler.moveColumn(
-                containing: selectedHandle,
-                direction: direction
-            )
-        case let .windowMovement(action):
-            return performWindowMovement(
-                action,
-                selectedHandle: selectedHandle,
-                wmController: wmController
-            )
-        case let .column(action):
-            return performColumn(action, selectedHandle: selectedHandle, wmController: wmController)
-        default:
-            return nil
-        }
-    }
-
-    static func isStructuralHotkey(_ command: HotkeyCommand) -> Bool {
-        switch command {
-        case .move,
-             .windowMovement(.down),
-             .windowMovement(.up),
-             .windowMovement(.consumeIntoColumn),
-             .windowMovement(.expelFromColumn),
-             .moveColumn,
-             .column(.moveToFirst),
-             .column(.moveToLast),
-             .column(.moveToIndex):
-            true
-        default:
-            false
-        }
-    }
-}
-
-extension OverviewStructuralActions {
-    private func performWindowMovement(
-        _ action: WindowMovementAction,
-        selectedHandle: WindowHandle,
-        wmController: WMController
-    ) -> StructuralMutationOutcome? {
+        let direction: Direction
         switch action {
-        case .down:
-            return wmController.niriLayoutHandler.moveWindowWithinContainer(
-                handle: selectedHandle,
-                direction: .down
-            )
-        case .up:
-            return wmController.niriLayoutHandler.moveWindowWithinContainer(
-                handle: selectedHandle,
-                direction: .up
-            )
-        case .consumeIntoColumn:
-            return wmController.niriLayoutHandler.consumeWindowIntoColumn(containing: selectedHandle)
-        case .expelFromColumn:
-            return wmController.niriLayoutHandler.expelWindowFromColumn(containing: selectedHandle)
+        case .moveLeft: direction = .left
+        case .moveRight: direction = .right
+        case .moveUp: direction = .up
+        case .moveDown: direction = .down
         default: return nil
         }
-    }
-
-    private func performColumn(
-        _ action: ColumnAction,
-        selectedHandle: WindowHandle,
-        wmController: WMController
-    ) -> StructuralMutationOutcome? {
-        switch action {
-        case .moveToFirst:
-            return wmController.niriLayoutHandler.moveColumnToFirst(containing: selectedHandle)
-        case .moveToLast:
-            return wmController.niriLayoutHandler.moveColumnToLast(containing: selectedHandle)
-        case let .moveToIndex(index):
-            return wmController.niriLayoutHandler.moveColumn(
-                containing: selectedHandle,
-                toOneBasedIndex: index
-            )
-        default: return nil
-        }
+        return wmController.niriLayoutHandler.moveWindow(handle: selectedHandle, direction: direction)
     }
 }

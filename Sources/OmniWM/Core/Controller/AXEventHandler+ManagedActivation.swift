@@ -247,7 +247,7 @@ extension AXEventHandler {
         let preserveViewport = animationDriver.hasUserMotion(in: wsId)
             || preservesPointerViewport
             || preservesAppTerminationRecoveryViewport(for: entry.token)
-        let clickFocusWithoutScrolling = controller.settings.focus.clickFocusWithoutScrolling
+        let clickFocusWithoutScrolling = false
             && hasRecentMouseFocusIntent(for: entry.token)
             && engine.effectiveSettings(in: wsId).centerFocusedColumn != .always
         let preserveReplacementViewport = isProtectedManagedReplacementFocus(
@@ -321,19 +321,10 @@ extension AXEventHandler {
         preferredMouseFrame: CGRect?,
         confirmedRequest: ManagedFocusRequest?
     ) {
-        let entry = observation.entry
         controller.surfaceReconciler.noteRestackOccurred()
         if observation.shouldActivateWorkspace, observation.shouldConfirmRequest {
             controller.syncMonitorsToNiriEngine()
             controller.layoutRefreshController.commitWorkspaceTransition(reason: .appActivationTransition)
-        }
-        if observation.shouldConfirmRequest,
-           controller.moveMouseToFocusedWindowEnabled,
-           !suppressesMouseWarp(for: entry.token),
-           controller.intentLedger.allowsMouseToFocusedWarp(for: entry.token),
-           controller.workspaceManager.nativeManagedFocusToken == entry.token
-        {
-            controller.moveMouseToWindow(entry.token, preferredFrame: preferredMouseFrame)
         }
     }
 }

@@ -131,7 +131,7 @@ extension NiriLayoutHandler {
 
         let gap = controller.innerGap(for: monitor)
         let workingFrame = controller.niriWorkingFrame(for: monitor)
-        let orientation = controller.settings.monitors.effectiveOrientation(for: monitor)
+        let orientation = FixedSettings.orientation
 
         switch orientation {
         case .horizontal:

@@ -14,7 +14,7 @@ extension MouseEventHandler {
             abortActiveGestureIfNeeded()
             return false
         }
-        config.overviewAction = controller.settings.overview.enabled ? lockedContext.overviewAction : nil
+        config.overviewAction = FixedSettings.overviewEnabled ? lockedContext.overviewAction : nil
         let translation = CGVector(dx: metrics.cumulativeX, dy: metrics.cumulativeY)
         guard let mode = TrackpadGestureIntent.resolveMode(
             config,
@@ -82,8 +82,8 @@ extension MouseEventHandler {
             let horizontal = lockedContext.columnScrollAxis == .horizontal
             let orientation: Monitor.Orientation = horizontal ? .horizontal : .vertical
             let primaryDelta = horizontal ? metrics.rawDeltaX : metrics.rawDeltaY
-            var deltaUnits = primaryDelta * CGFloat(controller.settings.gestures.scrollSensitivity)
-            if controller.settings.gestures.invertDirection {
+            var deltaUnits = primaryDelta * CGFloat(FixedSettings.trackpadScrollSensitivity)
+            if FixedSettings.trackpadScrollInverted {
                 deltaUnits = -deltaUnits
             }
             applyTrackpadViewportScrollDelta(
@@ -99,7 +99,7 @@ extension MouseEventHandler {
                 abortActiveGestureIfNeeded()
                 return
             }
-            let speed = controller.settings.gestures.windowMoveSensitivity
+            let speed = Self.windowMoveGestureSpeed
             let point = gestureWindowLocation(for: lockedContext, in: monitor.frame, speed: speed, clamp: true)
             moveCarriedWindow(to: point)
         case .windowResize:
@@ -107,7 +107,7 @@ extension MouseEventHandler {
                 abortActiveGestureIfNeeded()
                 return
             }
-            let speed = controller.settings.gestures.windowResizeSensitivity
+            let speed = Self.windowResizeGestureSpeed
             let point = gestureWindowLocation(for: lockedContext, in: monitor.frame, speed: speed, clamp: false)
             updateManagedResize(at: point)
         case nil:
@@ -120,8 +120,8 @@ extension MouseEventHandler {
         metrics: GestureFrameMetrics,
         timestamp: TimeInterval
     ) {
-        guard let controller, controller.settings.overview.enabled,
-              controller.settings.gestures.overviewGestureEnabled
+        guard let controller, FixedSettings.overviewEnabled,
+              FixedSettings.overviewGestureEnabled
         else {
             abortActiveGestureIfNeeded()
             return
@@ -227,7 +227,7 @@ extension MouseEventHandler {
                 ),
                 currentOffset: baseOffset + sample.relativeOffset,
                 projectedOffset: baseOffset + sample.relativeProjectedOffset,
-                snapToColumn: controller.settings.gestures.trackpadScrollStyle == .snap,
+                snapToColumn: FixedSettings.trackpadScrollStyle == .snap,
                 centerMode: settings.centerFocusedColumn,
                 alwaysCenterSingleColumn: settings.alwaysCenterSingleColumn,
                 viewFrame: monitor.frame,

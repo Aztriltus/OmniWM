@@ -9,7 +9,7 @@ import XCTest
 final class ClosingAnimationAXLaneTests: XCTestCase {
     func testFailedDisplayLinkCreationRollsBackClosingAnimationState() throws {
         let controller = WindowAdmissionTestSupport.controller()
-        controller.setAnimationsEnabled(true, persist: false)
+        controller.motionPolicy.userAnimationsEnabled = true
         let workspaceId = try XCTUnwrap(
             controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
         )

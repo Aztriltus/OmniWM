@@ -451,12 +451,10 @@ extension OverviewViewportProjection {
             return true
         }
 
-        let settings = wmController?.settings.overview
         let multiplier = event.isPrecise
             ? ScrollTuning.preciseScrollMultiplier
-            : ScrollTuning.nonPreciseScrollMultiplier
-            * CGFloat(OverviewSettings.validatedMouseScrollSpeed(settings?.mouseScrollSpeed ?? 1))
-        let scrollDelta = delta * multiplier * (settings?.invertScrollDirection == true ? -1 : 1)
+            : ScrollTuning.nonPreciseScrollMultiplier * CGFloat(FixedSettings.overviewMouseScrollSpeed)
+        let scrollDelta = delta * multiplier * (FixedSettings.overviewInvertScrollDirection ? -1 : 1)
         if event.dominantAxis == .horizontal {
             guard let section = layoutsByMonitor[monitorId]?.ribbonSection(at: event.location) else { return false }
             return panStrip(section.workspaceId, by: scrollDelta, on: monitorId)

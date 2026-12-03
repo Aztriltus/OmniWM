@@ -2,7 +2,6 @@
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
 import Foundation
-import OmniWMIPC
 
 extension WMController {
     func summonAnchorToken(in workspaceId: WorkspaceDescriptor.ID) -> WindowToken? {

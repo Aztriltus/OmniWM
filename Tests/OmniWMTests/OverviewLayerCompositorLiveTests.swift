@@ -199,18 +199,10 @@ import XCTest
             let view = OverviewView(frame: CGRect(x: 0, y: 0, width: 480, height: 360))
             panel.contentView = view
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-            let settings = SettingsStore(
-                persistence: SettingsFilePersistence(
-                    directory: directory.appendingPathComponent("config"),
-                    startWatching: false,
-                    deferSaves: false
-                ),
-                runtimeState: RuntimeStateStore(
+            let settings = SettingsStore(runtimeState: RuntimeStateStore(
                     directory: directory.appendingPathComponent("state"),
                     deferSaves: false
-                ),
-                autosaveEnabled: false
-            )
+                ))
             let controller = WMController(settings: settings)
             let overview = OverviewController(wmController: controller, motionPolicy: controller.motionPolicy)
             let animator = OverviewAnimator(controller: overview)

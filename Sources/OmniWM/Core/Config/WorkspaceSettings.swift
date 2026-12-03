@@ -2,12 +2,10 @@
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
 import Foundation
-import OmniWMAutomation
-import OmniWMIPC
 
 @MainActor @Observable
 final class WorkspaceSettings {
-    private nonisolated static let defaults = BuiltInSettingsDefaults.self
+    private nonisolated static let defaults = FixedSettings.self
 
     let configurations = WorkspaceSettings.defaults.workspaceConfigurations
 

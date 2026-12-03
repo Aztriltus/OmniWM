@@ -300,19 +300,15 @@ final class InputTapThreadTests: XCTestCase {
     }
 
     @MainActor
-    func testTheTapFilterIsPublishedWhenOneOfItsFiveInputsChangesAndOnlyThen() throws {
+    func testTheTapFilterIsPublishedWhenOneOfItsInputsChangesAndOnlyThen() throws {
         let controller = makeController()
         let handler = controller.mouseEventHandler
         handler.setup()
         defer { handler.cleanup() }
         let tap = handler.inputTapThread
         let published = tap.filterSnapshot.isInputSuppressed
-        let unclaimed = try XCTUnwrap(MouseButtonBinding.supportedButtons.first {
-            tap.filterSnapshot.claimedOtherButtonMask & (UInt32(1) << $0) == 0
-        })
         let changes: [(String, (MouseEventHandler) -> Void)] = [
             ("the captured button", { $0.tapInputs.capturedInteractionButton = .right }),
-            ("the captured other button", { $0.tapInputs.capturedOtherMouseButton = unclaimed }),
             ("the gesture phase", { $0.tapInputs.gesturePhase = .armed }),
             ("scroll consumed until lift", { $0.tapInputs.consumeTrackpadScrollUntilAllTouchesLift = true }),
             ("momentum scroll suppressed", { $0.tapInputs.suppressTrackpadMomentumScroll = true })
@@ -331,12 +327,11 @@ final class InputTapThreadTests: XCTestCase {
             tap.updateFilterSnapshot { $0.isInputSuppressed.toggle() }
         }
         XCTAssertEqual(tap.filterSnapshot.activeCapture, .right)
-        XCTAssertNotEqual(tap.filterSnapshot.claimedOtherButtonMask & (UInt32(1) << unclaimed), 0)
+        XCTAssertEqual(tap.filterSnapshot.claimedOtherButtonMask, 0, "No mouse button is bound to an action")
         XCTAssertTrue(tap.filterSnapshot.gestureActiveOrLatched)
 
         handler.tapInputs = TapFilterInputs()
         XCTAssertNil(tap.filterSnapshot.activeCapture)
-        XCTAssertEqual(tap.filterSnapshot.claimedOtherButtonMask & (UInt32(1) << unclaimed), 0)
         XCTAssertFalse(tap.filterSnapshot.gestureActiveOrLatched)
     }
 

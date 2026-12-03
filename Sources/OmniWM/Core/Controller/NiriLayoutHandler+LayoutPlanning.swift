@@ -63,7 +63,7 @@ extension NiriLayoutHandler {
         let isActiveWorkspace = options.isActiveWorkspace
 
         let isRelayoutSnapshot = viewportState == nil
-        let orientation = controller.settings.monitors.effectiveOrientation(for: monitor)
+        let orientation = FixedSettings.orientation
         guard let refreshInput = controller.layoutRefreshController.buildRefreshInput(
             workspaceId: wsId,
             monitor: monitor,

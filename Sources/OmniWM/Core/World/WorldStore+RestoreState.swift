@@ -3,7 +3,6 @@
 
 import CoreGraphics
 import Foundation
-import OmniWMIPC
 
 extension WorldStore {
     func applyWindowStateAndRefreshRestoreIntent(

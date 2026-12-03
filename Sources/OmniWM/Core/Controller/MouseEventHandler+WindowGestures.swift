@@ -64,16 +64,20 @@ extension MouseEventHandler {
         return true
     }
 
+    /// Trackpad window move and resize gestures are off (`TrackpadGestureIntent.Config`); these
+    /// speeds only matter if they are turned back on.
+    static let windowMoveGestureSpeed = 2.0
+    static let windowResizeGestureSpeed = 1.0
+
     func gestureWindowLocation(for lockedContext: MouseInputState.LockedGestureContext) -> CGPoint {
         guard let controller, let monitor = controller.workspaceManager.monitor(byId: lockedContext.monitorId) else {
             return lockedContext.startLocation
         }
         let isMove = state.activeGestureMode == .windowMove
-        let gestures = controller.settings.gestures
         return gestureWindowLocation(
             for: lockedContext,
             in: monitor.frame,
-            speed: isMove ? gestures.windowMoveSensitivity : gestures.windowResizeSensitivity,
+            speed: isMove ? Self.windowMoveGestureSpeed : Self.windowResizeGestureSpeed,
             clamp: isMove
         )
     }

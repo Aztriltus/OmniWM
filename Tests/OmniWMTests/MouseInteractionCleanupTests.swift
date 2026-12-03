@@ -97,15 +97,7 @@ final class MouseInteractionCleanupTests: NiriInteractionTestCase {
     private func makeController() -> WMController {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("MouseInteractionTests-\(UUID().uuidString)", isDirectory: true)
-        let settings = SettingsStore(
-            persistence: SettingsFilePersistence(
-                directory: root.appendingPathComponent("config"),
-                startWatching: false,
-                deferSaves: false
-            ),
-            runtimeState: RuntimeStateStore(directory: root.appendingPathComponent("state"), deferSaves: false),
-            autosaveEnabled: false
-        )
+        let settings = SettingsStore(runtimeState: RuntimeStateStore(directory: root.appendingPathComponent("state"), deferSaves: false))
         return WMController(settings: settings)
     }
 }

@@ -9,7 +9,7 @@ final class MouseEventHandlerWheelTests: XCTestCase {
     func testMouseWheelSensitivityAdvancesSmoothInputWithLessMovement() throws {
         var baseline = NiriScrollTracker(tick: niriWheelScrollTickAmount)
         var faster = NiriScrollTracker(tick: niriWheelScrollTickAmount)
-        let defaultSensitivity = try XCTUnwrap(SettingsExport.Gestures.defaults().mouseWheelSensitivity)
+        let defaultSensitivity = try XCTUnwrap(Optional(FixedSettings.mouseWheelSensitivity))
         let sensitivity = 10.0
         let delta = niriWheelScrollTickAmount / CGFloat(sensitivity)
 
@@ -46,7 +46,7 @@ final class MouseEventHandlerWheelTests: XCTestCase {
     }
 
     func testDefaultMouseWheelSensitivityPreservesSmoothInput() throws {
-        let defaultSensitivity = try XCTUnwrap(SettingsExport.Gestures.defaults().mouseWheelSensitivity)
+        let defaultSensitivity = try XCTUnwrap(Optional(FixedSettings.mouseWheelSensitivity))
         let delta = -niriWheelScrollTickAmount / 10
         XCTAssertEqual(MouseEventHandler.scaledWheelAxisDelta(
             delta, isContinuous: true, sensitivity: defaultSensitivity

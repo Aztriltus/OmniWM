@@ -2,22 +2,16 @@
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
 extension WMController {
+    /// Another app has Secure Input on, so macOS may hold back some shortcuts.
     var isSecureInputIndicated: Bool {
         hotkeysEnabled && secureInputMonitor.isSecureInputActive
     }
 
     func refreshHotkeyPresentation() {
-        refreshHotkeyFailureSnapshots()
         refreshSecureInputPresentation()
     }
 
     func refreshSecureInputPresentation() {
-        guard secureInputIndicator.setIndicated(isSecureInputIndicated) else { return }
         refreshStatusBar()
-        surfaceReconciler.noteWorldChanged()
-    }
-
-    func showSecureInputExplanation() {
-        secureInputIndicator.showExplanation()
     }
 }

@@ -111,7 +111,7 @@ final class MouseEventHandler {
 
     func reconcileMultitouchSource() {
         guard let controller, controller.hasStartedServices else { return }
-        let shouldRun = controller.settings.effectiveTrackpadGesturesEnabled
+        let shouldRun = FixedSettings.trackpadGesturesEnabled
         if shouldRun {
             if let multitouchSource {
                 if !multitouchSource.startLifecycle() {
@@ -272,17 +272,12 @@ final class MouseEventHandler {
 
     func syncTapFilterSnapshot() {
         let capturedButton = tapInputs.capturedInteractionButton
-        var resolvedOtherButtonMask = claimedOtherMouseButtonMask()
-        if let capturedOther = tapInputs.capturedOtherMouseButton,
-           MouseButtonBinding.supportedButtons.contains(capturedOther)
-        {
-            resolvedOtherButtonMask |= UInt32(1) << capturedOther
-        }
-        let otherButtonMask = resolvedOtherButtonMask
+        // No mouse buttons are bound to actions.
+        let otherButtonMask: UInt32 = 0
         let capturesNativeResizeBaseline = controller != nil
-        let scrollFlags = controller?.settings.gestures.scrollModifierKey.cgEventFlag ?? []
+        let scrollFlags = FixedSettings.mouseWheelScrollModifier.cgEventFlag
         let minFingers: Int
-        if let controller, controller.settings.effectiveTrackpadGesturesEnabled {
+        if controller != nil, FixedSettings.trackpadGesturesEnabled {
             let minCount = trackpadGestureConfig?.minimumFingerCount ?? 3
             minFingers = minCount == 0 ? .max : minCount
         } else {
@@ -302,22 +297,5 @@ final class MouseEventHandler {
             snapshot.gestureActiveOrLatched = latched
             snapshot.isInputSuppressed = inputSuppressed
         }
-    }
-
-    private func claimedOtherMouseButtonMask() -> UInt32 {
-        guard let controller else { return 0 }
-        var buttonMask: UInt32 = 0
-        if controller.settings.overview.enabled,
-           let overviewButton = controller.settings.overview.mouseButton,
-           MouseButtonBinding.supportedButtons.contains(overviewButton)
-        {
-            buttonMask |= UInt32(1) << overviewButton
-        }
-        for binding in controller.settings.hotkeyBindings {
-            if let button = binding.binding.mouseButtonBinding?.button {
-                buttonMask |= UInt32(1) << button
-            }
-        }
-        return buttonMask
     }
 }

@@ -199,7 +199,7 @@ struct ColumnModeToastView: View {
             .font(.system(size: 13, weight: .semibold))
             .padding(.horizontal, 14)
             .frame(height: 30)
-            .omniGlassEffect(in: Capsule())
+            .glassEffect(.regular, in: Capsule())
             .fixedSize()
     }
 }

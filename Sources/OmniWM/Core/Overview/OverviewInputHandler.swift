@@ -32,6 +32,8 @@ final class OverviewInputHandler {
         static let downArrow = UInt16(kVK_DownArrow)
         static let upArrow = UInt16(kVK_UpArrow)
         static let delete = UInt16(kVK_Delete)
+        static let tab = UInt16(kVK_Tab)
+        static let closeWindow = UInt16(kVK_ANSI_W)
     }
 
     private var gestureScrollGate = OverviewScrollInput.GestureScrollGate()
@@ -39,7 +41,6 @@ final class OverviewInputHandler {
     private let projection: OverviewViewportProjection
     private let windowSession: OverviewWindowSession
     private let overviewSnapshot: OverviewSnapshot
-    var shortcuts = PresentationShortcuts.defaults
     private var state: OverviewState {
         controller?.state ?? .closed
     }
@@ -82,8 +83,7 @@ final class OverviewInputHandler {
             keyCode: event.keyCode,
             modifierFlags: event.modifierFlags,
             charactersIgnoringModifiers: event.charactersIgnoringModifiers,
-            isRepeat: event.isARepeat,
-            shortcuts: shortcuts
+            isRepeat: event.isARepeat
         )
         guard result.shouldConsume else { return false }
 
@@ -144,19 +144,20 @@ final class OverviewInputHandler {
         keyCode: UInt16,
         modifierFlags: NSEvent.ModifierFlags,
         charactersIgnoringModifiers: @autoclosure () -> String?,
-        isRepeat: Bool = false,
-        shortcuts: borrowing PresentationShortcuts = .defaults
+        isRepeat: Bool = false
     ) -> KeyHandlingResult {
-        if let shortcut = shortcuts.overviewAction(keyCode: keyCode, modifiers: modifierFlags) {
-            let action: KeyAction = switch shortcut {
-            case .nextSelection: .cycleSelection(forward: true)
-            case .previousSelection: .cycleSelection(forward: false)
-            case .closeSelection: isRepeat ? .consume : .closeSelection
-            }
-            return .init(action: action, shouldConsume: true)
+        let relevantModifiers = modifierFlags.intersection([.shift, .command, .control, .option])
+        switch (keyCode, relevantModifiers) {
+        case (KeyCode.tab, []):
+            return .init(action: .cycleSelection(forward: true), shouldConsume: true)
+        case (KeyCode.tab, [.shift]):
+            return .init(action: .cycleSelection(forward: false), shouldConsume: true)
+        case (KeyCode.closeWindow, [.command]):
+            return .init(action: isRepeat ? .consume : .closeSelection, shouldConsume: true)
+        default:
+            break
         }
 
-        let relevantModifiers = modifierFlags.intersection([.shift, .command, .control, .option])
         switch keyCode {
         case KeyCode.escape:
             guard !isRepeat else { return .init(action: .consume, shouldConsume: true) }
@@ -215,59 +216,25 @@ extension OverviewInputHandler {
     func handleHotkeyInvocation(_ invocation: HotkeyInvocation) -> OverviewHotkeyDisposition {
         guard state.isOpen else { return .inactive }
         guard !windowSession.isTabPickerOpen else { return .blocked }
-        if let trigger = invocation.trigger, let action = Self.physicalHotkeyAction(for: trigger) {
-            guard !trigger.isRepeat else { return .handled }
-            switch action {
-            case .dismissSelection:
-                dismissToSelection(animated: true)
-            case .activateSelection:
-                if case .opening = state {
-                    dismissToSelection(animated: true)
-                } else {
-                    activateSelectedWindow()
-                }
-            }
-            return .handled
-        }
-        return handleHotkeyCommand(invocation.command)
-    }
 
-    static func physicalHotkeyAction(for trigger: PhysicalHotkeyTrigger) -> OverviewPhysicalHotkeyAction? {
-        let relevantModifiers = trigger.modifiers
-            & UInt32(controlKey | optionKey | shiftKey | cmdKey)
-        switch trigger.keyCode {
-        case UInt32(kVK_Escape):
-            return .dismissSelection
-        case UInt32(kVK_Return),
-             UInt32(kVK_ANSI_KeypadEnter):
-            return relevantModifiers == 0 ? .activateSelection : nil
-        default:
-            return nil
-        }
-    }
-
-    func handleHotkeyCommand(_ command: HotkeyCommand) -> OverviewHotkeyDisposition {
-        guard state.isOpen else { return .inactive }
-        guard !windowSession.isTabPickerOpen else { return .blocked }
-
-        switch command {
-        case .presentation(.overview):
+        switch invocation.action {
+        case .overview:
             controller?.toggle()
             return .handled
-        case let .focus(direction):
-            guard case .open = state, controller?.hasActiveDragSession == false else { return .handled }
-            navigateSelection(direction)
-            return .handled
-        default:
-            guard OverviewStructuralActions.isStructuralHotkey(command) else { return .blocked }
+        case .moveLeft,
+             .moveRight,
+             .moveUp,
+             .moveDown:
             guard case .open = state,
-                  controller?.hasActiveDragSession == false
+                  controller?.hasActiveDragSession == false,
+                  let selectedWindowHandle = projection.selectedWindowHandle
             else {
                 return .handled
             }
-            guard let selectedWindowHandle = projection.selectedWindowHandle else { return .handled }
-            controller?.executeStructuralHotkey(command, selectedHandle: selectedWindowHandle)
+            controller?.executeStructuralHotkey(invocation.action, selectedHandle: selectedWindowHandle)
             return .handled
+        default:
+            return .blocked
         }
     }
 

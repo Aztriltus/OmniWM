@@ -277,7 +277,7 @@ extension LayoutRefreshController {
             orthogonalOrigin = frame.origin.y
             requestedEdge = AxisHideEdge(encodedHideSide: side)
         case .layoutTransient:
-            switch controller.settings.monitors.effectiveOrientation(for: monitor) {
+            switch FixedSettings.orientation {
             case .horizontal:
                 orthogonalOrigin = frame.origin.y
                 requestedEdge = AxisHideEdge(encodedHideSide: side)

@@ -70,13 +70,8 @@ extension WMController {
     }
 
     private func focusableEntry(for token: WindowToken, origin: ManagedFocusOrigin) -> WindowState? {
-        guard origin != .focusFollowsMouse || focusFollowsMouseEnabled else { return nil }
-        if origin == .focusFollowsMouse,
-           mouseEventHandler.hasLatestFocusFollowsMouseSample,
-           mouseEventHandler.latestFocusFollowsMouseToken() != token
-        {
-            return nil
-        }
+        // Focus never follows the mouse.
+        guard origin != .focusFollowsMouse else { return nil }
         guard let entry = workspaceManager.entry(for: token) else { return nil }
         guard !isLockScreenActive else { return nil }
         if hasStartedServices {

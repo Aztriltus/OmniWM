@@ -34,7 +34,6 @@ struct AppRule: Codable, Identifiable, Equatable, Sendable {
         case initialContainerPrimarySpan
         case minWidth
         case minHeight
-        case passThrough
     }
 
     let id: UUID
@@ -48,7 +47,6 @@ struct AppRule: Codable, Identifiable, Equatable, Sendable {
     var initialContainerPrimarySpan: Double?
     var minWidth: Double?
     var minHeight: Double?
-    var passThrough: AppRuleShortcutPassThrough
 
     init(
         id: UUID = UUID(),
@@ -61,8 +59,7 @@ struct AppRule: Codable, Identifiable, Equatable, Sendable {
         layout: WindowRuleLayoutAction? = nil,
         initialContainerPrimarySpan: Double? = nil,
         minWidth: Double? = nil,
-        minHeight: Double? = nil,
-        passThrough: AppRuleShortcutPassThrough = .unspecified
+        minHeight: Double? = nil
     ) {
         self.id = id
         self.bundleId = bundleId
@@ -75,7 +72,6 @@ struct AppRule: Codable, Identifiable, Equatable, Sendable {
         self.initialContainerPrimarySpan = initialContainerPrimarySpan
         self.minWidth = minWidth
         self.minHeight = minHeight
-        self.passThrough = passThrough
         normalizeSingleTitle()
     }
 
@@ -94,7 +90,7 @@ struct AppRule: Codable, Identifiable, Equatable, Sendable {
     }
 
     var hasEffect: Bool {
-        hasWindowManagementEffect || !passThrough.isEmpty
+        hasWindowManagementEffect
     }
 
     var hasWindowManagementEffect: Bool {
@@ -145,7 +141,6 @@ struct AppRule: Codable, Identifiable, Equatable, Sendable {
         effectiveLayoutAction != .auto ||
             initialContainerPrimarySpan != nil ||
             minWidth != nil || minHeight != nil ||
-            !passThrough.isEmpty ||
             hasAdvancedMatchers
     }
 
@@ -162,8 +157,6 @@ struct AppRule: Codable, Identifiable, Equatable, Sendable {
         initialContainerPrimarySpan = try container.decodeIfPresent(Double.self, forKey: .initialContainerPrimarySpan)
         minWidth = try container.decodeIfPresent(Double.self, forKey: .minWidth)
         minHeight = try container.decodeIfPresent(Double.self, forKey: .minHeight)
-        passThrough = try container
-            .decodeIfPresent(AppRuleShortcutPassThrough.self, forKey: .passThrough) ?? .unspecified
         normalizeSingleTitle()
     }
 
@@ -180,7 +173,6 @@ struct AppRule: Codable, Identifiable, Equatable, Sendable {
         try container.encodeIfPresent(initialContainerPrimarySpan, forKey: .initialContainerPrimarySpan)
         try container.encodeIfPresent(minWidth, forKey: .minWidth)
         try container.encodeIfPresent(minHeight, forKey: .minHeight)
-        if passThrough.isSpecified { try container.encode(passThrough, forKey: .passThrough) }
     }
 
     private mutating func normalizeSingleTitle() {

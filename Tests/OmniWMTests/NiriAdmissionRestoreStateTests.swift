@@ -580,15 +580,7 @@ final class NiriAdmissionRestoreStateTests: XCTestCase {
             reloadedRuntimeState.windowRestoreCatalog?.entries.first?.restoreIntent.detachedNiriContainerSizingState,
             expected
         )
-        let settings = SettingsStore(
-            persistence: SettingsFilePersistence(
-                directory: root.appendingPathComponent("config", isDirectory: true),
-                startWatching: false,
-                deferSaves: false
-            ),
-            runtimeState: reloadedRuntimeState,
-            autosaveEnabled: false
-        )
+        let settings = SettingsStore(runtimeState: reloadedRuntimeState)
         let controller = Self.controller(settings: settings)
         let workspaceId = try XCTUnwrap(
             controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
@@ -615,19 +607,10 @@ final class NiriAdmissionRestoreStateTests: XCTestCase {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("OmniWMTests-\(UUID().uuidString)", isDirectory: true)
         let runtimeDirectory = root.appendingPathComponent("state", isDirectory: true)
-        let configDirectory = root.appendingPathComponent("config", isDirectory: true)
-        let firstSettings = SettingsStore(
-            persistence: SettingsFilePersistence(
-                directory: configDirectory,
-                startWatching: false,
-                deferSaves: false
-            ),
-            runtimeState: RuntimeStateStore(
+        let firstSettings = SettingsStore(runtimeState: RuntimeStateStore(
                 directory: runtimeDirectory,
                 deferSaves: false
-            ),
-            autosaveEnabled: false
-        )
+            ))
         let firstController = Self.controller(settings: firstSettings)
         let firstWorkspaceId = try XCTUnwrap(
             firstController.workspaceManager.workspaceId(for: "1", createIfMissing: true)
@@ -697,18 +680,10 @@ final class NiriAdmissionRestoreStateTests: XCTestCase {
         XCTAssertEqual(persistedEntry.restoreIntent.floatingFrame, rememberedFrame)
         XCTAssertTrue(persistedEntry.restoreIntent.rescueEligible)
 
-        let secondSettings = SettingsStore(
-            persistence: SettingsFilePersistence(
-                directory: configDirectory,
-                startWatching: false,
-                deferSaves: false
-            ),
-            runtimeState: RuntimeStateStore(
+        let secondSettings = SettingsStore(runtimeState: RuntimeStateStore(
                 directory: runtimeDirectory,
                 deferSaves: false
-            ),
-            autosaveEnabled: false
-        )
+            ))
         let secondController = Self.controller(settings: secondSettings)
         let secondWorkspaceId = try XCTUnwrap(
             secondController.workspaceManager.workspaceId(for: "1", createIfMissing: true)
@@ -822,18 +797,10 @@ final class NiriAdmissionRestoreStateTests: XCTestCase {
             deferSaves: false
         )
         runtimeState.windowRestoreCatalog = PersistedWindowRestoreCatalog(entries: [persistedEntry])
-        let settings = SettingsStore(
-            persistence: SettingsFilePersistence(
-                directory: root.appendingPathComponent("config", isDirectory: true),
-                startWatching: false,
-                deferSaves: false
-            ),
-            runtimeState: RuntimeStateStore(
+        let settings = SettingsStore(runtimeState: RuntimeStateStore(
                 directory: root.appendingPathComponent("state", isDirectory: true),
                 deferSaves: false
-            ),
-            autosaveEnabled: false
-        )
+            ))
         let controller = Self.controller(settings: settings)
         let workspaceId = try XCTUnwrap(
             controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
@@ -889,18 +856,10 @@ final class NiriAdmissionRestoreStateTests: XCTestCase {
         }
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("OmniWMTests-\(UUID().uuidString)", isDirectory: true)
-        let settings = SettingsStore(
-            persistence: SettingsFilePersistence(
-                directory: root.appendingPathComponent("config", isDirectory: true),
-                startWatching: false,
-                deferSaves: false
-            ),
-            runtimeState: RuntimeStateStore(
+        let settings = SettingsStore(runtimeState: RuntimeStateStore(
                 directory: root.appendingPathComponent("state", isDirectory: true),
                 deferSaves: false
-            ),
-            autosaveEnabled: false
-        )
+            ))
         return configuredController(settings: settings)
     }
 

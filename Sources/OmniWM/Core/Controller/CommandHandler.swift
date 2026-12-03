@@ -4,11 +4,10 @@
 import AppKit
 import Foundation
 
+/// Runs the shortcut table's actions.
 @MainActor
 final class CommandHandler {
     weak var controller: WMController?
-    var nativeFullscreenStateProvider: ((AXWindowRef) -> Bool)?
-    var nativeFullscreenSetter: ((AXWindowRef, Bool) -> Bool)?
     var frontmostAppPidProvider: (() -> pid_t?)?
     var frontmostFocusedWindowTokenProvider: (() -> WindowToken?)?
 
@@ -29,7 +28,7 @@ final class CommandHandler {
     ) -> ExternalCommandResult {
         guard controller.commandsEnabled else { return .ignoredDisabled }
         controller.noteUserAction()
-        if invocation.command == .presentation(.overview), invocation.trigger?.isRepeat == true {
+        if invocation.action == .overview, invocation.isRepeat {
             return .executed
         }
         switch controller.handleOverviewHotkey(invocation) {
@@ -38,174 +37,68 @@ final class CommandHandler {
         case .blocked:
             return .ignoredOverview
         case .inactive:
-            return performCommand(invocation.command, source: .shortcut, controller: controller)
+            return perform(invocation.action, controller: controller)
         }
     }
 
     @discardableResult
-    func performCommand(_ command: HotkeyCommand, source: Source = .shortcut) -> ExternalCommandResult {
+    func perform(_ action: ShortcutAction) -> ExternalCommandResult {
         guard let controller else { return .notFound }
-        return Self.performCommand(command, source: source, controller: controller)
+        return Self.perform(action, controller: controller)
     }
 
-    private static func performCommand(
-        _ command: HotkeyCommand, source: Source, controller: WMController
-    ) -> ExternalCommandResult {
+    private static func perform(_ action: ShortcutAction, controller: WMController) -> ExternalCommandResult {
         guard controller.commandsEnabled else { return .ignoredDisabled }
-        guard !Self.shouldIgnoreCommand(command, isOverviewOpen: controller.isOverviewOpen()) else {
-            return .ignoredOverview
+        guard !controller.isOverviewOpen() || action == .overview else { return .ignoredOverview }
+        let changeStart = recordsLayoutChange(action) ? controller.niriLayoutHandler.activeLayoutChangeStart() : nil
+        defer {
+            if changeStart != nil {
+                controller.niriLayoutHandler.recordLayoutChange(since: changeStart)
+            }
         }
-
-        return performAllowedCommand(command, source: source, controller: controller)
-    }
-
-    private static func performAllowedCommand(
-        _ command: HotkeyCommand,
-        source: Source,
-        controller: WMController
-    ) -> ExternalCommandResult {
-        var changeStart = layoutChangeStart(recording: command, controller: controller)
-        defer { finishLayoutChange(changeStart, controller: controller) }
-        return dispatch(command, source: source, controller: controller, changeStart: &changeStart)
-    }
-
-    private static func dispatch(
-        _ command: HotkeyCommand, source: Source, controller: WMController,
-        changeStart: inout NiriLayoutChangeStart?
-    ) -> ExternalCommandResult {
-        var handler: CommandHandler {
-            controller.commandHandler
-        }
-        switch command {
-        case let .focus(direction): handler.focusWindow(direction: direction)
-        case let .focusNavigation(action): return handler.perform(action, controller: controller)
-        case let .move(direction): handler.moveWindow(direction: direction)
-        case let .windowMovement(action): return handler.perform(action, controller: controller, widening: &changeStart)
-        case let .column(action): return handler.perform(action, controller: controller)
-        case let .fullscreen(action): return handler.perform(action, controller: controller)
-        case let .moveColumn(direction): handler.moveContainer(direction: direction)
-        case let .sizing(action): return handler.perform(action, controller: controller)
-        case .overviewShortcut: return .notFound
-        case .raiseAllFloatingWindows: return controller.raiseAllFloatingWindows()
-        case .toggleFloatingFocus: return controller.toggleFloatingFocus()
-        case .rescueOffscreenWindows: return controller.rescueOffscreenWindows() > 0 ? .executed : .noChange
-        case .windowState(.toggleFloating): return controller.toggleFocusedWindowFloating()
-        case .windowState(.close): return controller.closeFocusedWindow()
-        case .openSettings: controller.openSettings()
-        case let .presentation(action): return handler.perform(action, controller: controller)
+        let niri = controller.niriLayoutHandler
+        switch action {
+        case .moveLeft: niri.moveWindow(direction: .left)
+        case .moveRight: niri.moveWindow(direction: .right)
+        case .moveUp: niri.moveWindow(direction: .up)
+        case .moveDown: niri.moveWindow(direction: .down)
+        case .wider: niri.stepContainerPrimarySpan(wider: true)
+        case .narrower: niri.stepContainerPrimarySpan(wider: false)
+        case .fullWidth: niri.toggleContainerFullPrimarySpan()
+        case .fullscreen: niri.toggleFullscreen()
+        case .tabs: _ = niri.toggleColumnTabbed(target: .focused)
+        case .float: return controller.toggleFocusedWindowFloating()
+        case .overview: controller.toggleOverview()
+        case .undo: stepLayoutHistory(.undo, controller: controller)
+        case .redo: stepLayoutHistory(.redo, controller: controller)
         }
         return .executed
     }
 
-    static func shouldIgnoreCommand(_ command: HotkeyCommand, isOverviewOpen: Bool) -> Bool {
-        guard isOverviewOpen else { return false }
-        return command != .presentation(.overview)
-    }
-}
-
-extension CommandHandler {
-    private func moveWindow(direction: Direction) {
-        _ = moveWindowInNiri(direction: direction)
-    }
-
-    private func focusWindow(direction: Direction) {
-        _ = controller?.niriLayoutHandler.focusNeighbor(direction: direction)
-    }
-
-    func moveWindowWithinContainer(direction: Direction) {
-        controller?.niriLayoutHandler.moveWindowWithinContainer(direction: direction)
-    }
-
-    private func moveContainer(direction: Direction) {
-        controller?.niriLayoutHandler.moveColumn(direction: direction)
-    }
-
-    func focusWindowWrapping(direction: Direction) {
-        if direction == .down {
-            controller?.niriLayoutHandler.focusWindowDownOrTopInNiri()
-        } else if direction == .up {
-            controller?.niriLayoutHandler.focusWindowUpOrBottomInNiri()
+    /// Actions that change the arrangement and can be undone.
+    static func recordsLayoutChange(_ action: ShortcutAction) -> Bool {
+        switch action {
+        case .moveLeft,
+             .moveRight,
+             .moveUp,
+             .moveDown,
+             .wider,
+             .narrower,
+             .fullWidth,
+             .tabs:
+            true
+        case .fullscreen,
+             .float,
+             .overview,
+             .undo,
+             .redo:
+            false
         }
     }
 
-    func toggleFullscreen() {
-        controller?.niriLayoutHandler.toggleFullscreen()
-    }
-
-    private func moveWindowInNiri(direction: Direction) -> WindowMoveOutcome {
-        controller?.niriLayoutHandler.moveWindow(direction: direction) ?? .blocked
-    }
-
-    func toggleNativeFullscreenForFocused() {
-        guard let controller else { return }
-        let setFullscreen = nativeFullscreenSetter ?? { axRef, fullscreen in
-            AXWindowService.setNativeFullscreen(axRef, fullscreen: fullscreen)
-        }
-        let isFullscreen = nativeFullscreenStateProvider ?? { axRef in
-            AXWindowService.isFullscreen(axRef)
-        }
-
-        if let token = controller.workspaceManager.selectedManagedToken,
-           let entry = controller.workspaceManager.entry(for: token),
-           !controller.workspaceManager.isWindowSuppressedByMacOS(entry.token)
-        {
-            guard let axRef = entry.axRef else { return }
-            if isFullscreen(axRef) {
-                applyNativeFullscreenExit(token, axRef: axRef, controller: controller, setter: setFullscreen)
-                return
-            }
-
-            guard controller.workspaceManager.requestNativeFullscreenEnter(token, in: entry.workspaceId) else {
-                return
-            }
-            guard setFullscreen(axRef, true) else {
-                controller.workspaceManager.restoreNativeFullscreenRecord(for: token)
-                return
-            }
-            return
-        }
-
-        guard controller.workspaceManager.isAppFullscreenActive
-            || controller.workspaceManager.hasPendingNativeFullscreenTransition
-        else {
-            return
-        }
-
-        let frontmostPid = frontmostAppPidProvider?() ?? NSWorkspace.shared.frontmostApplication?.processIdentifier
-        let frontmostToken = frontmostFocusedWindowTokenProvider?()
-            ?? frontmostPid.flatMap { controller.axEventHandler.focusedWindowToken(for: $0) }
-        guard let token = controller.workspaceManager.nativeFullscreenCommandTarget(frontmostToken: frontmostToken),
-              let entry = controller.workspaceManager.entry(for: token),
-              let axRef = entry.axRef,
-              !controller.workspaceManager.isWindowSuppressedByMacOS(entry.token)
-        else {
-            return
-        }
-
-        applyNativeFullscreenExit(
-            token,
-            axRef: axRef,
-            controller: controller,
-            setter: setFullscreen
-        )
-    }
-
-    private func applyNativeFullscreenExit(
-        _ token: WindowToken,
-        axRef: AXWindowRef,
-        controller: WMController,
-        setter: (AXWindowRef, Bool) -> Bool
-    ) {
-        guard controller.workspaceManager.requestNativeFullscreenExit(token) else { return }
-        if !setter(axRef, false) {
-            _ = controller.workspaceManager.markNativeFullscreenSuspended(token)
-        }
-    }
-}
-
-extension CommandHandler {
-    enum Source {
-        case shortcut
-        case ipc
+    private static func stepLayoutHistory(_ step: NiriLayoutHistoryDirection, controller: WMController) {
+        let niri = controller.niriLayoutHandler
+        guard let workspaceId = niri.layoutHistoryWorkspaceId() else { return }
+        niri.stepLayoutHistory(step, in: workspaceId)
     }
 }

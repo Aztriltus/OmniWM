@@ -321,14 +321,6 @@ final class NiriInitialContainerPrimarySpanTests: XCTestCase {
             controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
         )
         XCTAssertEqual(controller.workspaceManager.monitor(for: workspaceId)?.id, monitor.id)
-        controller.settings.monitors.updateOrientationSettings(
-            MonitorOrientationSettings(
-                monitorName: monitor.name,
-                monitorDisplayId: monitor.displayId,
-                orientation: .horizontal
-            ),
-            for: monitor
-        )
         _ = controller.workspaceManager.focusWorkspace(named: "1")
         controller.niriLayoutHandler.enableNiriLayout()
         let token = controller.workspaceManager.addWindow(
@@ -391,18 +383,10 @@ final class NiriInitialContainerPrimarySpanTests: XCTestCase {
                 "OmniWMNiriInitialContainerPrimarySpanTests-\(UUID().uuidString)",
                 isDirectory: true
             )
-        let settings = SettingsStore(
-            persistence: SettingsFilePersistence(
-                directory: root.appendingPathComponent("config", isDirectory: true),
-                startWatching: false,
-                deferSaves: false
-            ),
-            runtimeState: RuntimeStateStore(
+        let settings = SettingsStore(runtimeState: RuntimeStateStore(
                 directory: root.appendingPathComponent("state", isDirectory: true),
                 deferSaves: false
-            ),
-            autosaveEnabled: false
-        )
+            ))
         return WMController(
             settings: settings,
             windowFocusOperations: WindowFocusOperations(

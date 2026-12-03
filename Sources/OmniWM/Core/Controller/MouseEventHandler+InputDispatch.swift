@@ -16,19 +16,13 @@ extension MouseEventHandler {
 
     var trackpadGestureConfig: TrackpadGestureIntent.Config? {
         guard let controller else { return nil }
-        let settings = controller.settings
         let overviewState = controller.windowActionHandler.overviewState
-        let isOverviewOpen = overviewState.isOpen
         return TrackpadGestureIntent.Config(
-            columnScrollEnabled: settings.gestures.scrollEnabled && !isOverviewOpen,
-            columnScrollFingerCount: settings.gestures.fingerCount.rawValue,
-            overviewAction: settings.overview.enabled && settings.gestures.overviewGestureEnabled
+            columnScrollEnabled: FixedSettings.trackpadScrollEnabled && !overviewState.isOpen,
+            columnScrollFingerCount: FixedSettings.trackpadScrollFingerCount.rawValue,
+            overviewAction: FixedSettings.overviewEnabled && FixedSettings.overviewGestureEnabled
                 ? overviewState.gestureAction : nil,
-            overviewFingerCount: settings.gestures.overviewGestureFingerCount.rawValue,
-            windowMoveEnabled: settings.gestures.windowMoveEnabled && !isOverviewOpen,
-            windowMoveFingerCount: settings.gestures.windowMoveFingerCount.rawValue,
-            windowResizeEnabled: settings.gestures.windowResizeEnabled && !isOverviewOpen,
-            windowResizeFingerCount: settings.gestures.windowResizeFingerCount.rawValue
+            overviewFingerCount: FixedSettings.overviewGestureFingerCount.rawValue
         )
     }
 
@@ -180,37 +174,7 @@ extension MouseEventHandler {
             }
             return true
         }
-        guard type == .otherMouseDown, let controller else { return false }
-        if isOverviewMouseButton(button, controller: controller) {
-            return captureOverviewMouseButton(button, controller: controller)
-        }
-        guard canCaptureOtherMouseButton(controller),
-              controller.hotkeys.dispatchMouseButton(button, flags: modifiers)
-        else { return false }
-        tapInputs.capturedOtherMouseButton = button
-        return true
-    }
-
-    private func isOverviewMouseButton(_ button: Int64, controller: WMController) -> Bool {
-        OverviewInputSettingsValidation.mouseButtons.contains(button)
-            && controller.settings.overview.enabled
-            && controller.settings.overview.mouseButton == button
-    }
-
-    private func captureOverviewMouseButton(_ button: Int64, controller: WMController) -> Bool {
-        flushQueuedTapEventsBeforeImmediateDispatch()
-        guard canCaptureOtherMouseButton(controller), !isTrackpadSwipeSessionActive,
-              !nativeTitleBarDragBlocksOverview, !state.awaitsNativeTitleBarDragTarget
-        else { return false }
-        tapInputs.capturedOtherMouseButton = button
-        controller.windowActionHandler.toggleOverview()
-        return true
-    }
-
-    private func canCaptureOtherMouseButton(_ controller: WMController) -> Bool {
-        controller.isEnabled && !isInputSuppressed
-            && tapInputs.capturedOtherMouseButton == nil && tapInputs.capturedInteractionButton == nil
-            && !state.isMoving && !state.isResizing
+        return false
     }
 
     @discardableResult

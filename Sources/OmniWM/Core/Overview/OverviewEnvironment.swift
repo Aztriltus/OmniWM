@@ -12,10 +12,6 @@ enum OverviewHotkeyDisposition: Equatable {
     case blocked
 }
 
-enum OverviewPhysicalHotkeyAction: Equatable {
-    case dismissSelection
-    case activateSelection
-}
 
 @MainActor
 struct OverviewEnvironment {

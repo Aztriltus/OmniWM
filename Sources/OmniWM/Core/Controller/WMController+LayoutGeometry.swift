@@ -3,7 +3,6 @@
 
 import AppKit
 import Foundation
-import OmniWMIPC
 
 extension WMController {
     func innerGap(for monitor: Monitor) -> CGFloat {
@@ -12,13 +11,11 @@ extension WMController {
 
     func innerGap(for monitor: Monitor, scale: CGFloat) -> CGFloat {
         let key = InnerGapCacheEntry.Key(
-            monitor: monitor, scale: scale, revision: settings.layoutConfigurationRevision,
+            monitor: monitor, scale: scale, revision: 0,
             runtimeGap: workspaceManager.gaps
         )
         if let cachedInnerGap, cachedInnerGap.key == key { return cachedInnerGap.value }
-        let rawGap = settings.gaps.settings(for: monitor)?.innerGap == nil
-            ? CGFloat(workspaceManager.gaps)
-            : settings.gaps.resolved(for: monitor).innerGap
+        let rawGap = CGFloat(workspaceManager.gaps)
         cachedInnerGap = InnerGapCacheEntry(key: key, value: rawGap)
         return rawGap
     }
@@ -35,7 +32,7 @@ extension WMController {
         scale: CGFloat
     ) -> MonitorLayoutFrames {
         let key = MonitorLayoutCacheEntry.Key(
-            monitor: monitor, scale: scale, revision: settings.layoutConfigurationRevision
+            monitor: monitor, scale: scale, revision: 0
         )
         if let cachedMonitorLayout, cachedMonitorLayout.key == key { return cachedMonitorLayout.value }
         let value = buildLayoutFrames(for: monitor, scale: scale)
@@ -44,21 +41,21 @@ extension WMController {
     }
 
     private func buildLayoutFrames(for monitor: Monitor, scale: CGFloat) -> MonitorLayoutFrames {
-        let gaps = settings.gaps.resolved(for: monitor)
+        let gaps = FixedSettings.outerGaps
         let menuBarInset = max(0, monitor.frame.maxY - monitor.visibleFrame.maxY)
         let normalizedTop = normalizedTopStrut(
-            top: gaps.outerGapTop,
+            top: gaps.top,
             menuBarInset: menuBarInset,
             reservedTopInset: 0
         )
         let struts = Struts(
-            left: gaps.outerGapLeft,
-            right: gaps.outerGapRight,
+            left: gaps.left,
+            right: gaps.right,
             top: normalizedTop,
-            bottom: gaps.outerGapBottom
+            bottom: gaps.bottom
         )
         let workingFrame = computeWorkingArea(parentArea: monitor.visibleFrame, scale: scale, struts: struts)
-        let fullscreenLayoutFrame = gaps.fullscreenUsesOuterGaps
+        let fullscreenLayoutFrame = FixedSettings.fullscreenUsesOuterGaps
             ? workingFrame
             : computeWorkingArea(parentArea: monitor.visibleFrame, scale: scale, struts: .zero)
         return MonitorLayoutFrames(workingFrame: workingFrame, fullscreenLayoutFrame: fullscreenLayoutFrame)
@@ -99,7 +96,7 @@ extension WMController {
     }
 
     func niriWorkingFrame(_ workingFrame: CGRect, gap: CGFloat) -> CGRect {
-        guard settings.niri.edgeGaps else { return workingFrame.insetBy(dx: -gap, dy: -gap) }
+        guard FixedSettings.edgeGaps else { return workingFrame.insetBy(dx: -gap, dy: -gap) }
         return workingFrame
     }
 
@@ -109,7 +106,7 @@ extension WMController {
         monitor: Monitor,
         gap: CGFloat
     ) -> CGRect {
-        guard settings.gaps.resolvedFullscreenUsesOuterGaps(for: monitor) else { return fullscreenLayoutFrame }
+        guard FixedSettings.fullscreenUsesOuterGaps else { return fullscreenLayoutFrame }
         return niriWorkingFrame(workingFrame, gap: gap).insetBy(dx: gap, dy: gap)
     }
 
@@ -120,11 +117,5 @@ extension WMController {
 
     func backingScaleFactor(for monitor: Monitor) -> CGFloat {
         layoutRefreshController.backingScale(for: monitor)
-    }
-}
-
-extension Struts {
-    var ipcInsets: IPCInsets {
-        IPCInsets(top: Double(top), left: Double(left), bottom: Double(bottom), right: Double(right))
     }
 }

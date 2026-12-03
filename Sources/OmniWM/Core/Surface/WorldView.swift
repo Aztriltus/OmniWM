@@ -61,17 +61,7 @@ struct WorldView {
     }
 
     func parkingEdgeMasks() -> [DesiredParkingEdgeMask] {
-        guard !controller.settings.focus.parkingEdgeMasksEnabledUntracked else { return navigableParkingEdgeMasks() }
-        guard controller.settings.focus.edgeNavigationEnabledUntracked else { return [] }
-        var masks = navigableParkingEdgeMasks()
-        var kept = 0
-        for index in masks.indices where masks[index].navigation != nil {
-            masks.swapAt(kept, index)
-            masks[kept].drawsMask = false
-            kept += 1
-        }
-        masks.removeSubrange(kept...)
-        return masks
+        navigableParkingEdgeMasks()
     }
 
     private func navigableParkingEdgeMasks() -> [DesiredParkingEdgeMask] {
@@ -81,25 +71,16 @@ struct WorldView {
               let engine = controller.niriEngine
         else { return masks }
 
-        let navigationEnabled = controller.settings.focus.edgeNavigationEnabledUntracked
         for monitor in monitors {
             guard masks.contains(where: { $0.key.monitorId == monitor.id }),
                   let workspace = controller.workspaceManager.activeWorkspaceOrFirst(on: monitor.id),
                   !hasPendingNativeFullscreenTransition(in: workspace.id)
             else { continue }
-            if !navigationEnabled {
-                guard engine.hasProjectedColumns(in: workspace.id),
-                      controller.settings.monitors.effectiveOrientation(for: monitor) == .vertical
-                else { continue }
-                Self.setParkingEdgeMask(.bottom, on: monitor, navigation: nil, masks: &masks)
-                Self.setParkingEdgeMask(.top, on: monitor, navigation: nil, masks: &masks)
-                continue
-            }
             let columns = engine.projectedColumns(in: workspace.id)
             guard !columns.isEmpty else { continue }
             let state = controller.workspaceManager.niriViewportState(for: workspace.id)
             let activeIndex = engine.projectedActiveColumnIndex(state: state, columns: columns, in: workspace.id)
-            let orientation = controller.settings.monitors.effectiveOrientation(for: monitor)
+            let orientation = FixedSettings.orientation
             let sides: [ParkingEdgeMaskKey.Side] = orientation == .horizontal ? [.left, .right] : [.bottom, .top]
             for side in sides {
                 let targetIndex = activeIndex + side.step
@@ -110,7 +91,7 @@ struct WorldView {
                     ParkingEdgeNavigation(
                         workspaceId: workspace.id,
                         target: window.token,
-                        hoverEnabled: controller.focusFollowsMouseEnabled
+                        hoverEnabled: false
                     )
                 } else {
                     nil

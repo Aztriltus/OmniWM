@@ -3,7 +3,6 @@
 
 import AppKit
 import Foundation
-import OmniWMIPC
 
 @MainActor
 final class WorkspaceProjectionCache {

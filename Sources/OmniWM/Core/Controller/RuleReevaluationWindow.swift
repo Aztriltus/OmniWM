@@ -3,7 +3,6 @@
 
 import AppKit
 import Foundation
-import OmniWMIPC
 
 struct RuleReevaluationWindow {
     let token: WindowToken

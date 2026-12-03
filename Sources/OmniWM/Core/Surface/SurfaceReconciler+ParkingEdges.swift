@@ -11,28 +11,20 @@ extension SurfaceReconciler {
         manager.animationsEnabled = { [weak self] in
             self?.controller?.motionPolicy.animationsEnabled == true
         }
-        manager.navigationInterval = { [weak self] in
-            self?.controller?.settings.focus.edgeNavigationInterval ?? SettingsExport.Focus.defaults()
-                .edgeNavigationInterval
-        }
         manager.onActivate = { [weak self] key, navigation in
             self?.activateParkingEdge(key, navigation: navigation) == true
         }
     }
 
     private func canInteractWithParkingEdge(isHover: Bool) -> Bool {
-        guard let controller, controller.settings.focus.edgeNavigationEnabledUntracked,
+        guard let controller,
               controller.isEnabled, !controller.isOverviewOpen(),
               !controller.mouseEventHandler.isInputSuppressed,
               !controller.mouseEventHandler.isInteractiveGestureActive,
               !controller.mouseEventHandler.isTrackpadSwipeSessionActive
         else { return false }
-        guard isHover else { return true }
-        guard controller.focusFollowsMouseEnabled,
-              !controller.settings.focus.followsMouseOnlyFullyVisible,
-              controller.focusPolicyEngine.evaluate(.focusFollowsMouse).allowsFocusChange,
-              !controller.settings.focus.lockModifier.isHeld(inRawFlags: UInt64(NSEvent.modifierFlags.rawValue))
-        else { return false }
+        // Only clicks navigate; hovering an edge does nothing.
+        guard !isHover else { return false }
         switch controller.workspaceManager.nativeFocusOwner {
         case .ownedSurface: return false
         case .external: return controller.workspaceManager.activeNativeFullscreenFocusOwnerToken != nil

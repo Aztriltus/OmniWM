@@ -27,7 +27,7 @@ extension MouseEventHandler {
             return
         }
 
-        let requiredModifiers = controller.settings.gestures.scrollModifierKey.cgEventFlag
+        let requiredModifiers = FixedSettings.mouseWheelScrollModifier.cgEventFlag
         guard Self.mouseWheelModifiersMatch(modifiers, required: requiredModifiers) else {
             resetMouseWheelTrackers()
             return
@@ -43,7 +43,7 @@ extension MouseEventHandler {
         let delta = Self.scaledWheelAxisDelta(
             columnDelta.value,
             isContinuous: payload.isContinuous,
-            sensitivity: controller.settings.gestures.mouseWheelSensitivity
+            sensitivity: FixedSettings.mouseWheelSensitivity
         )
         let ticks: Int
         switch columnDelta.axis {
@@ -68,7 +68,7 @@ extension MouseEventHandler {
             cancelActiveMouseInteraction()
             return false
         }
-        guard controller.settings.gestures.scrollEnabled else { return false }
+        guard FixedSettings.trackpadScrollEnabled else { return false }
         if controller.isOverviewOpen() {
             cancelActiveMouseInteraction()
             return false
@@ -185,7 +185,7 @@ extension MouseEventHandler {
         _ delta: CGFloat, isContinuous: Bool, sensitivity: Double
     ) -> CGFloat {
         guard isContinuous else { return delta }
-        return delta * CGFloat(GestureSettings.normalizedMouseWheelSensitivity(sensitivity))
+        return delta * CGFloat(sensitivity)
     }
 
     nonisolated static func mouseWheelModifiersMatch(_ modifiers: CGEventFlags, required: CGEventFlags) -> Bool {

@@ -219,7 +219,7 @@ final class InputTapThread: @unchecked Sendable {
         snap: TapFilterSnapshot
     ) -> CGEvent? {
         let button = event.getIntegerValueField(.mouseEventButtonNumber)
-        guard MouseButtonBinding.supportedButtons.contains(button),
+        guard (2 ... 31).contains(button),
               snap.claimedOtherButtonMask & (UInt32(1) << button) != 0
         else {
             return event

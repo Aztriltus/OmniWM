@@ -119,18 +119,10 @@ final class ObservedMinSizeCapTests: XCTestCase {
     func testObservedOversizedMinCannotOverrideNoBleedCap() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("OmniWMObservedMinCapTests-\(UUID().uuidString)", isDirectory: true)
-        let settings = SettingsStore(
-            persistence: SettingsFilePersistence(
-                directory: root.appendingPathComponent("config", isDirectory: true),
-                startWatching: false,
-                deferSaves: false
-            ),
-            runtimeState: RuntimeStateStore(
+        let settings = SettingsStore(runtimeState: RuntimeStateStore(
                 directory: root.appendingPathComponent("state", isDirectory: true),
                 deferSaves: false
-            ),
-            autosaveEnabled: false
-        )
+            ))
         let controller = WMController(
             settings: settings,
             windowFocusOperations: WindowFocusOperations(

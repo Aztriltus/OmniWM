@@ -131,7 +131,7 @@ extension MouseEventHandler {
     private func gestureFramePreconditionsSatisfied(at location: CGPoint) -> Bool {
         guard let controller else { return false }
         guard controller.isEnabled,
-              controller.settings.effectiveTrackpadGesturesEnabled
+              FixedSettings.trackpadGesturesEnabled
         else {
             abortActiveGestureIfNeeded()
             return false

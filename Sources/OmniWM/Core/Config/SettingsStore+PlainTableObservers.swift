@@ -1,9 +1,0 @@
-// SPDX-License-Identifier: GPL-2.0-only
-// Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
-
-extension SettingsStore {
-    func scheduleSaveOnPlainTableChanges() {
-        statusBar.onChange = { [weak self] in self?.scheduleSave() }
-        statusMenu.onChange = { [weak self] in self?.scheduleSave() }
-    }
-}

@@ -84,12 +84,12 @@ final class WindowActionHandler {
     }
 
     func toggleOverview() {
-        guard controller?.settings.overview.enabled == true else { return }
+        guard FixedSettings.overviewEnabled == true else { return }
         overviewController.toggle()
     }
 
     func openOverview() {
-        guard controller?.settings.overview.enabled == true else { return }
+        guard FixedSettings.overviewEnabled == true else { return }
         overviewController.input.beginGestureScrollSuppression()
         overviewController.open()
     }
@@ -111,7 +111,7 @@ final class WindowActionHandler {
     }
 
     func beginOverviewGesture() -> Bool {
-        guard controller?.settings.overview.enabled == true else { return false }
+        guard FixedSettings.overviewEnabled == true else { return false }
         return overviewController.beginInteractiveTransition()
     }
 
@@ -135,9 +135,6 @@ final class WindowActionHandler {
         overviewControllerStorage?.updateSettings()
     }
 
-    func refreshOverviewShortcutsIfActive() {
-        overviewControllerStorage?.refreshOverviewShortcutsIfActive()
-    }
 
     func invalidateOverviewDeferredActionsForServiceStop() {
         overviewControllerStorage?.invalidateDeferredActionsForServiceStop()

@@ -62,9 +62,9 @@ extension WMController {
 
     private func permitsParkedRetryRaise(for entry: WindowState, acrossFullscreen: Bool) -> Bool {
         guard entry.hiddenState?.offscreenSide != nil,
-              let monitor = workspaceManager.monitor(for: entry.workspaceId)
+              workspaceManager.monitor(for: entry.workspaceId) != nil
         else { return false }
-        return acrossFullscreen || settings.monitors.effectiveOrientation(for: monitor) == .vertical
+        return acrossFullscreen || FixedSettings.orientation == .vertical
     }
 
     func retryManagedFocusFronting(_ request: ManagedFocusRequest) {

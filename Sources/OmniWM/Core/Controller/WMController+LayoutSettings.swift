@@ -3,35 +3,10 @@
 
 import AppKit
 import Foundation
-import OmniWMIPC
 
 extension WMController {
-    func updateMonitorOrientations() {
-        var orientations: [Monitor.ID: Monitor.Orientation] = [:]
-        for monitor in workspaceManager.monitors {
-            orientations[monitor.id] = settings.monitors.effectiveOrientation(for: monitor)
-        }
-        workspaceManager.withEngineMutationScope {
-            niriEngine?.updateMonitorOrientations(orientations)
-        }
-        layoutRefreshController.requestRelayout(reason: .monitorSettingsChanged)
-    }
-
     func isOnLandscapeDisplay(_ workspaceId: WorkspaceDescriptor.ID) -> Bool {
-        guard let monitor = workspaceManager.monitor(for: workspaceId) else { return false }
-        return settings.monitors.effectiveOrientation(for: monitor) == .horizontal
-    }
-
-    func updateMonitorNiriSettings() {
-        guard niriEngine != nil else { return }
-        niriLayoutHandler.refreshResolvedMonitorSettings()
-        layoutRefreshController.requestRelayout(reason: .monitorSettingsChanged)
-    }
-
-    func updateMonitorGapSettings() {
-        workspaceManager.invalidateNiriCachedPrimarySpans()
-        workspaceManager.invalidateAllLayouts()
-        layoutRefreshController.requestRelayout(reason: .monitorSettingsChanged)
+        workspaceManager.monitor(for: workspaceId) != nil
     }
 
     func updateWorkspaceConfig() {
@@ -43,7 +18,6 @@ extension WMController {
 
     func updateAppRules() {
         windowRuleEngine.rebuild(rules: settings.effectiveAppRules)
-        reloadRuleShortcutYields()
         layoutRefreshController.requestFullRescan(reason: .appRulesChanged)
     }
 

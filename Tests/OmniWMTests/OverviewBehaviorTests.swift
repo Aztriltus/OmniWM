@@ -426,9 +426,7 @@ final class OverviewBehaviorTests: XCTestCase {
         assertViewportInvariant(layout, selectedHandle: selectedHandle)
     }
 
-    func testActivationAndDismissalDoNotRepeatWhileNavigationAndCyclingDo() throws {
-        let forward = try defaultShortcut(.nextSelection)
-        let backward = try defaultShortcut(.previousSelection)
+    func testActivationAndDismissalDoNotRepeatWhileNavigationAndCyclingDo() {
         let repeatedReturn = OverviewInputHandler.keyHandlingResult(
             keyCode: UInt16(kVK_Return),
             modifierFlags: [],
@@ -448,14 +446,14 @@ final class OverviewBehaviorTests: XCTestCase {
             isRepeat: true
         )
         let repeatedTab = OverviewInputHandler.keyHandlingResult(
-            keyCode: UInt16(backward.keyCode),
-            modifierFlags: .init(rawValue: UInt(ModifierFlagMask.independentFlags(carbon: backward.modifiers))),
+            keyCode: UInt16(kVK_Tab),
+            modifierFlags: [.shift],
             charactersIgnoringModifiers: "\t",
             isRepeat: true
         )
         let forwardTab = OverviewInputHandler.keyHandlingResult(
-            keyCode: UInt16(forward.keyCode),
-            modifierFlags: .init(rawValue: UInt(ModifierFlagMask.independentFlags(carbon: forward.modifiers))),
+            keyCode: UInt16(kVK_Tab),
+            modifierFlags: [],
             charactersIgnoringModifiers: "\t"
         )
 
@@ -504,50 +502,6 @@ final class OverviewBehaviorTests: XCTestCase {
         }
     }
 
-    func testInteractiveZoomIsRememberedOnlyOnCloseAndSurvivesReopenAndServiceStop() throws {
-        let fixture = try makeRuntimeOverviewFixture(windowCount: 1)
-        var environment = fixture.environment
-        environment.frontmostApplicationPID = { nil }
-        environment.activateOmniWM = {}
-        environment.addLocalEventMonitor = { _, _ in nil }
-        let overview = OverviewController(
-            wmController: fixture.controller, motionPolicy: fixture.controller.motionPolicy, environment: environment
-        )
-        let settings = fixture.controller.settings
-        let monitorId = try XCTUnwrap(fixture.controller.workspaceManager.monitors.first?.id)
-        let zoom = OverviewScrollInput.Event(
-            deltaX: 0, deltaY: 1, modifiers: [.option, .shift], isPrecise: true, location: .zero
-        )
-        var saves = 0
-        settings.overview.onChange = { saves += 1 }
-        overview.prepareOpenState()
-        overview.onAnimationComplete(state: .open)
-        overview.input.handleScroll(zoom, on: monitorId)
-        XCTAssertEqual(settings.overview.zoom, 1)
-        XCTAssertEqual(saves, 0)
-        overview.dismiss(animated: false)
-        XCTAssertEqual(settings.overview.zoom, 1.05)
-        XCTAssertEqual(saves, 1)
-        overview.prepareOpenState()
-        overview.onAnimationComplete(state: .open)
-        overview.input.handleScroll(zoom, on: monitorId)
-        overview.invalidateDeferredActionsForServiceStop()
-        XCTAssertEqual(settings.overview.zoom, 1.1)
-        XCTAssertEqual(saves, 2)
-        overview.invalidateDeferredActionsForServiceStop()
-        XCTAssertEqual(saves, 2)
-        settings.flushNow()
-        let persisted = try SettingsLuauDocument(Data(contentsOf: settings.settingsFileURL)).export
-        XCTAssertEqual(persisted.overview.zoom, 1.1)
-        settings.applyExport(persisted)
-        saves = 0
-        overview.prepareOpenState()
-        overview.onAnimationComplete(state: .open)
-        overview.dismiss(animated: false)
-        XCTAssertEqual(settings.overview.zoom, 1.1)
-        XCTAssertEqual(saves, 0)
-    }
-
     func testReversingCloseDoesNotSaveOrResetInteractiveZoom() throws {
         let fixture = try makeRuntimeOverviewFixture(windowCount: 1)
         fixture.controller.motionPolicy.animationsEnabled = true
@@ -570,107 +524,14 @@ final class OverviewBehaviorTests: XCTestCase {
         )
         overview.input.handleScroll(zoom, on: monitorId)
         overview.dismiss(animated: true)
-        XCTAssertEqual(fixture.controller.settings.overview.zoom, 1)
+        XCTAssertEqual(fixture.controller.overviewZoom, 1)
         guard case .closing = overview.state else { return XCTFail("Expected an in-flight close") }
         clock.time = 10.03
         overview.toggle()
         overview.onAnimationComplete(state: .open)
         overview.input.handleScroll(zoom, on: monitorId)
         overview.dismiss(animated: false)
-        XCTAssertEqual(fixture.controller.settings.overview.zoom, 1.1)
-    }
-
-    func testDefaultCloseSelectionFollowsTheKeyboardLayoutAndFallsBackToItsPhysicalKey() throws {
-        let binding = try defaultShortcut(.closeSelection)
-        let physicalDefault = UInt16(binding.keyCode)
-        let typedW = UInt16(kVK_ANSI_Z)
-        let closeLetter = KeyboardLayoutKeyCode.letter("w")
-        let swappedLetter = KeyboardLayoutKeyCode.letter("z")
-        let bindings = HotkeyBindingRegistry.defaults()
-        let switchLayout = PresentationShortcuts(
-            bindings: bindings, layout: [typedW: closeLetter, physicalDefault: swappedLetter]
-        )
-        let noLatinW = PresentationShortcuts(
-            bindings: bindings,
-            layout: [physicalDefault: KeyboardLayoutKeyCode.letter("ц")]
-        )
-        let modifiers = NSEvent
-            .ModifierFlags(rawValue: UInt(ModifierFlagMask.independentFlags(carbon: binding.modifiers)))
-
-        XCTAssertEqual(OverviewInputHandler.keyHandlingResult(
-            keyCode: typedW, modifierFlags: modifiers, charactersIgnoringModifiers: "w", shortcuts: switchLayout
-        ).action, .closeSelection)
-        XCTAssertNotEqual(OverviewInputHandler.keyHandlingResult(
-            keyCode: physicalDefault, modifierFlags: modifiers, charactersIgnoringModifiers: "z",
-            shortcuts: switchLayout
-        ).action, .closeSelection)
-        XCTAssertEqual(OverviewInputHandler.keyHandlingResult(
-            keyCode: physicalDefault, modifierFlags: modifiers, charactersIgnoringModifiers: "ц", shortcuts: noLatinW
-        ).action, .closeSelection)
-    }
-
-    func testCloseSelectionHonorsRecordedBindingAndDoesNotRepeat() throws {
-        let command = HotkeyCommand.overviewShortcut(.closeSelection)
-        let binding = try defaultShortcut(.closeSelection)
-        let recorded = KeyBinding(keyCode: UInt32(kVK_ANSI_C), modifiers: binding.modifiers)
-        var bindings = HotkeyBindingRegistry.defaults()
-        let row = try XCTUnwrap(bindings.firstIndex { $0.command == command })
-        bindings[row].binding = .chord(recorded)
-        let shortcuts = PresentationShortcuts(bindings: bindings)
-        let modifiers = NSEvent
-            .ModifierFlags(rawValue: UInt(ModifierFlagMask.independentFlags(carbon: recorded.modifiers)))
-
-        XCTAssertEqual(OverviewInputHandler.keyHandlingResult(
-            keyCode: UInt16(recorded.keyCode), modifierFlags: modifiers, charactersIgnoringModifiers: "c",
-            shortcuts: shortcuts
-        ).action, .closeSelection)
-        XCTAssertEqual(OverviewInputHandler.keyHandlingResult(
-            keyCode: UInt16(recorded.keyCode), modifierFlags: modifiers, charactersIgnoringModifiers: "c",
-            isRepeat: true, shortcuts: shortcuts
-        ).action, .consume)
-        XCTAssertNotEqual(OverviewInputHandler.keyHandlingResult(
-            keyCode: UInt16(binding.keyCode), modifierFlags: modifiers, charactersIgnoringModifiers: "w",
-            shortcuts: shortcuts
-        ).action, .closeSelection)
-    }
-
-    private func defaultShortcut(_ action: OverviewShortcut) throws -> KeyBinding {
-        try XCTUnwrap(ActionCatalog.spec(for: .overviewShortcut(action))?.defaultBinding)
-    }
-
-    func testRegisteredEscapeUsesPhysicalDismissalBeforeAssignedCommand() throws {
-        let fixture = try makeRuntimeOverviewFixture(windowCount: 1)
-        let handoffScheduler = OverviewPostCloseHandoffScheduler()
-        var environment = fixture.environment
-        environment.schedulePostCloseHandoff = handoffScheduler.schedule
-        let overview = OverviewController(
-            wmController: fixture.controller,
-            motionPolicy: fixture.controller.motionPolicy,
-            environment: environment
-        )
-        overview.prepareOpenState()
-        overview.onAnimationComplete(state: .open)
-        let selectedHandle = try XCTUnwrap(overview.selectedWindowHandle)
-        var activatedHandle: WindowHandle?
-        overview.onActivateWindow = { handle, _ in activatedHandle = handle }
-
-        let disposition = overview.input.handleHotkeyInvocation(
-            HotkeyInvocation(
-                command: .fullscreen(.managed),
-                trigger: PhysicalHotkeyTrigger(
-                    keyCode: UInt32(kVK_Escape),
-                    modifiers: UInt32(optionKey),
-                    isRepeat: false
-                )
-            )
-        )
-
-        XCTAssertEqual(disposition, .handled)
-        XCTAssertNil(activatedHandle)
-        XCTAssertEqual(handoffScheduler.count, 1)
-        handoffScheduler.runNext()
-        XCTAssertEqual(activatedHandle, selectedHandle)
-        XCTAssertFalse(overview.state.isOpen)
+        XCTAssertEqual(fixture.controller.overviewZoom, 1.1)
     }
 
     func testOverviewToggleCloseFocusesCurrentSelection() throws {
@@ -689,7 +550,7 @@ final class OverviewBehaviorTests: XCTestCase {
         var activatedHandle: WindowHandle?
         overview.onActivateWindow = { handle, _ in activatedHandle = handle }
 
-        XCTAssertEqual(overview.input.handleHotkeyCommand(.presentation(.overview)), .handled)
+        XCTAssertEqual(overview.input.handleHotkeyInvocation(HotkeyInvocation(action: .overview)), .handled)
 
         XCTAssertNil(activatedHandle)
         XCTAssertEqual(handoffScheduler.count, 1)
@@ -698,61 +559,10 @@ final class OverviewBehaviorTests: XCTestCase {
         XCTAssertFalse(overview.state.isOpen)
     }
 
-    func testCloseShortcutYieldsItsGlobalRegistrationAndClosesOnce() throws {
-        let fixture = try makeRuntimeOverviewFixture(windowCount: 1)
-        let overview = OverviewController(
-            wmController: fixture.controller,
-            motionPolicy: fixture.controller.motionPolicy,
-            environment: fixture.environment
-        )
-        overview.prepareOpenState()
-        overview.onAnimationComplete(state: .open)
-        let selected = try XCTUnwrap(overview.selectedWindowHandle)
-        var closed: [WindowHandle] = []
-        overview.onCloseWindow = { handle in
-            closed.append(handle)
-            return true
-        }
-        let shortcut = HotkeyCommand.overviewShortcut(.closeSelection)
-        let chord = try XCTUnwrap(PresentationShortcuts.defaults.chords(for: shortcut).first)
-        let command = HotkeyCommand.fullscreen(.managed)
-        let hotkeys = fixture.controller.hotkeys
-        hotkeys.carbonRegistrations.syntheticRegistrationCounts = .init()
-        hotkeys.updateBindings([HotkeyBinding(id: "fixture.fullscreen", command: command, binding: chord)])
-        hotkeys.start()
-        defer { hotkeys.stop() }
-        XCTAssertEqual(hotkeys.carbonRegistrations.registeredCommands, [command])
-        hotkeys.setOverviewShortcutChords(PresentationShortcuts.defaults.overviewChords)
-        XCTAssertTrue(hotkeys.carbonRegistrations.registeredCommands.isEmpty)
-
-        let flags = NSEvent.ModifierFlags(rawValue: UInt(ModifierFlagMask.independentFlags(carbon: chord.modifiers)))
-        func event(isRepeat: Bool) throws -> NSEvent {
-            try XCTUnwrap(NSEvent.keyEvent(
-                with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
-                windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "",
-                isARepeat: isRepeat, keyCode: UInt16(chord.keyCode)
-            ))
-        }
-        XCTAssertTrue(try overview.input.handleKeyDown(event(isRepeat: true)))
-        XCTAssertTrue(closed.isEmpty)
-        XCTAssertTrue(try overview.input.handleKeyDown(event(isRepeat: false)))
-        XCTAssertEqual(closed, [selected])
-        XCTAssertTrue(overview.state.isOpen)
-        hotkeys.setOverviewShortcutChords([])
-        XCTAssertEqual(hotkeys.carbonRegistrations.registeredCommands, [command])
-    }
-
     func testRepeatedRegisteredOverviewToggleIsConsumedWhileClosed() throws {
         let fixture = try makeRuntimeOverviewFixture(windowCount: 1)
         let result = fixture.controller.commandHandler.handleHotkeyInvocation(
-            HotkeyInvocation(
-                command: .presentation(.overview),
-                trigger: PhysicalHotkeyTrigger(
-                    keyCode: UInt32(kVK_ANSI_O),
-                    modifiers: UInt32(optionKey),
-                    isRepeat: true
-                )
-            )
+            HotkeyInvocation(action: .overview, isRepeat: true)
         )
 
         XCTAssertEqual(result, .executed)
@@ -1686,21 +1496,6 @@ final class OverviewBehaviorTests: XCTestCase {
         try harness.completeLastTransition()
         view.updateLayer()
         XCTAssertEqual(view.layerRenderer.windowLayers[handle]?.root.frame, target)
-    }
-
-    func testRegisteredReturnDuringOpeningUsesExistingSelectionDismissal() throws {
-        let harness = try InteractiveOverviewHarness(fixture: makeRuntimeOverviewFixture(windowCount: 1))
-        let overview = harness.overview
-        overview.open()
-        defer { overview.completeCloseTransition(targetWindow: nil) }
-        let selected = overview.selectedWindowHandle
-        let disposition = overview.input.handleHotkeyInvocation(HotkeyInvocation(
-            command: .focus(.left),
-            trigger: PhysicalHotkeyTrigger(keyCode: UInt32(kVK_Return), modifiers: 0, isRepeat: false)
-        ))
-        XCTAssertEqual(disposition, .handled)
-        guard case let .closing(targetWindow) = overview.state else { return XCTFail("Expected opening reversal") }
-        XCTAssertEqual(targetWindow, selected)
     }
 
     func testInteractiveOpenCancelsBelowHalfAndRestoresPreviousApplication() throws {
@@ -2660,18 +2455,10 @@ final class OverviewBehaviorTests: XCTestCase {
     ) throws -> RuntimeOverviewFixture {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("OmniWMOverviewBehaviorTests-\(UUID().uuidString)", isDirectory: true)
-        let settings = SettingsStore(
-            persistence: SettingsFilePersistence(
-                directory: root.appendingPathComponent("config", isDirectory: true),
-                startWatching: false,
-                deferSaves: false
-            ),
-            runtimeState: RuntimeStateStore(
+        let settings = SettingsStore(runtimeState: RuntimeStateStore(
                 directory: root.appendingPathComponent("state", isDirectory: true),
                 deferSaves: false
-            ),
-            autosaveEnabled: false
-        )
+            ))
         let controller = WMController(
             settings: settings,
             windowFocusOperations: WindowFocusOperations(

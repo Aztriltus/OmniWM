@@ -144,8 +144,8 @@ extension NiriLayoutHandler {
     }
 
     private func stackingExtent(in workspaceId: WorkspaceDescriptor.ID) -> ((CGRect) -> CGFloat)? {
-        guard let controller, let monitor = controller.workspaceManager.monitor(for: workspaceId) else { return nil }
-        return controller.settings.monitors.effectiveOrientation(for: monitor) == .horizontal ? \.height : \.width
+        guard let controller, controller.workspaceManager.monitor(for: workspaceId) != nil else { return nil }
+        return FixedSettings.orientation == .horizontal ? \.height : \.width
     }
 
     private func showOverflowMessage(

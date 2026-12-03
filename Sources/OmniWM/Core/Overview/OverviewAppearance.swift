@@ -9,9 +9,8 @@ import QuartzCore
 struct OverviewAppearance: Equatable {
     let backdrop: SettingsColor
 
-    @MainActor
-    init(settings: SettingsStore) {
-        backdrop = settings.overview.backdropColor
+    init() {
+        backdrop = FixedSettings.overviewBackdrop
     }
 
     var renderPalette: OverviewRenderPalette {
@@ -25,15 +24,16 @@ struct OverviewPresentation {
     private var appearance: OverviewAppearance
     private(set) var renderPalette: OverviewRenderPalette
 
-    init(settings: SettingsStore) {
-        appearance = OverviewAppearance(settings: settings)
-        configuredScale = OverviewLayoutCalculator.clampedScale(CGFloat(settings.overview.zoom))
+    /// `zoom` is the zoom Overview was last closed at, kept while ZmniWM runs.
+    init(zoom: Double) {
+        appearance = OverviewAppearance()
+        configuredScale = OverviewLayoutCalculator.clampedScale(CGFloat(zoom))
         renderPalette = appearance.renderPalette
     }
 
-    mutating func update(settings: SettingsStore) -> (scaleChanged: Bool, appearanceChanged: Bool) {
-        let nextConfiguredScale = OverviewLayoutCalculator.clampedScale(CGFloat(settings.overview.zoom))
-        let nextAppearance = OverviewAppearance(settings: settings)
+    mutating func update(zoom: Double) -> (scaleChanged: Bool, appearanceChanged: Bool) {
+        let nextConfiguredScale = OverviewLayoutCalculator.clampedScale(CGFloat(zoom))
+        let nextAppearance = OverviewAppearance()
         let scaleChanged = abs(nextConfiguredScale - configuredScale) > OverviewViewportProjection.zoomEpsilon
         let appearanceChanged = nextAppearance != appearance
         configuredScale = nextConfiguredScale

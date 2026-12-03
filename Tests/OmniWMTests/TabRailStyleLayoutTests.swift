@@ -144,37 +144,6 @@ final class TabRailStyleLayoutTests: XCTestCase {
         }
     }
 
-    @MainActor
-    func testControllerToggleAndReloadUpdateEngine() throws {
-        let settings = makeSettings()
-        let controller = WMController(settings: settings)
-        defer { controller.layoutRefreshController.resetState() }
-        controller.niriLayoutHandler.enableNiriLayout()
-        let niri = try XCTUnwrap(controller.niriEngine)
-        XCTAssertEqual(niri.renderStyle.tabIndicatorWidth, 10)
-
-        for enabled in [true, false] {
-            controller.layoutRefreshController.resetState()
-            controller.setTabRailAppIcons(enabled)
-            let expectedWidth: CGFloat = enabled ? 28 : 10
-            XCTAssertEqual(settings.tabRailAppIcons, enabled)
-            XCTAssertEqual(controller.tabRailStyle.reservedWidth, expectedWidth)
-            XCTAssertEqual(niri.renderStyle.tabIndicatorWidth, expectedWidth)
-            XCTAssertEqual(controller.layoutRefreshController.layoutState.activeRefresh?.kind, .relayout)
-            XCTAssertEqual(controller.layoutRefreshController.layoutState.activeRefresh?.reason, .layoutConfigChanged)
-        }
-
-        for enabled in [true, false] {
-            var exported = settings.toExport()
-            exported.tabRailAppIcons = enabled
-            settings.applyExport(exported)
-            controller.layoutRefreshController.resetState()
-            controller.applyPersistedSettings(settings, startServices: false)
-            XCTAssertEqual(niri.renderStyle.tabIndicatorWidth, enabled ? 28 : 10)
-            XCTAssertNotNil(controller.layoutRefreshController.layoutState.pendingRefresh)
-        }
-    }
-
     private func makeNiriGroup() -> NiriFixture {
         let engine = NiriLayoutEngine()
         engine.renderStyle.tabIndicatorWidth = 10
@@ -216,19 +185,6 @@ final class TabRailStyleLayoutTests: XCTestCase {
             monitorFrame: screen,
             gaps: (horizontal: 0, vertical: 0),
             orientation: orientation
-        )
-    }
-
-    @MainActor
-    private func makeSettings() -> SettingsStore {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("OmniWMTabRailStyleTests-\(UUID().uuidString)", isDirectory: true)
-        return SettingsStore(
-            persistence: SettingsFilePersistence(
-                directory: directory.appendingPathComponent("config"), startWatching: false, deferSaves: false
-            ),
-            runtimeState: RuntimeStateStore(directory: directory.appendingPathComponent("state"), deferSaves: false),
-            autosaveEnabled: false
         )
     }
 }

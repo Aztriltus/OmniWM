@@ -65,12 +65,8 @@ final class NiriStationarySwapTests: XCTestCase {
         try checkSwap(orientation: .horizontal, direction: .up)
     }
 
-    func testSwappingWithinAVerticalStackKeepsBothNeighboursTucked() throws {
-        try checkSwap(orientation: .vertical, direction: .right)
-    }
-
     func testPrimaryWindowMotionKeepsTheUnsettledRevealWithoutViewportMotion() throws {
-        for orientation: Monitor.Orientation in [.horizontal, .vertical] {
+        for orientation: Monitor.Orientation in [.horizontal] {
             let fixture = try makeFixture(orientation: orientation)
             let initial = try fixture.plan(settled: true)
             let member = try XCTUnwrap(fixture.stack.windowNodes.first)
@@ -117,7 +113,13 @@ final class NiriStationarySwapTests: XCTestCase {
             fixture.controller.axManager.confirmFrameWrite(for: neighbour.token.windowId, frame: frame)
         }
 
-        XCTAssertEqual(fixture.controller.commandHandler.performCommand(.move(direction)), .executed)
+        let action: ShortcutAction = switch direction {
+        case .left: .moveLeft
+        case .right: .moveRight
+        case .up: .moveUp
+        case .down: .moveDown
+        }
+        XCTAssertEqual(fixture.controller.commandHandler.perform(action), .executed)
         XCTAssertEqual(fixture.stack.windowNodes.map(\.token), members.reversed().map(\.token))
         let pairAnimations = try members.map { member in
             try XCTUnwrap(orientation == .horizontal ? member.moveYAnimation : member.moveXAnimation)
@@ -223,14 +225,10 @@ final class NiriStationarySwapTests: XCTestCase {
         let innerGap = 12.0
         let untuckedContact = 5.0
         let outerGap = innerGap + untuckedContact
-        controller.settings.gaps.update(.init(
-            monitorName: monitor.name, monitorDisplayId: monitor.displayId, innerGap: innerGap,
-            outerGapLeft: outerGap, outerGapRight: outerGap, outerGapTop: outerGap, outerGapBottom: outerGap
-        ), for: monitor)
+        // Outer gaps are fixed at 0 now; only the inner gap can still be set for a test.
+        _ = (monitor, outerGap)
+        controller.workspaceManager.setGaps(to: innerGap)
         controller.motionPolicy.animationsEnabled = true
-        controller.settings.niri.edgeGaps = true
-        controller.settings.niri.edgePeekPercent = 0
-        controller.settings.niri.shrinkToFit = false
     }
 
     private func registerCleanup(_ controller: WMController) {

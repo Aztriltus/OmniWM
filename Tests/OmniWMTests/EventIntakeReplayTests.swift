@@ -406,10 +406,7 @@ final class EventIntakeReplayTests: XCTestCase {
         intake.open(sink: sink)
         defer { intake.close() }
 
-        let invocation = HotkeyInvocation(
-            command: .focusNavigation(.previous),
-            trigger: PhysicalHotkeyTrigger(keyCode: 46, modifiers: 0, isRepeat: false)
-        )
+        let invocation = HotkeyInvocation(action: .tabs)
         intake.enqueue(.mouseDragged(button: .left, location: CGPoint(x: 10, y: 10)))
         intake.enqueue(.hotkeyInvocation(invocation))
         intake.enqueue(.mouseDragged(button: .left, location: CGPoint(x: 20, y: 20)))
@@ -1050,17 +1047,9 @@ final class EventIntakeReplayTests: XCTestCase {
     private static func settingsStore() -> SettingsStore {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("OmniWMReplayTests-\(UUID().uuidString)", isDirectory: true)
-        return SettingsStore(
-            persistence: SettingsFilePersistence(
-                directory: root.appendingPathComponent("config", isDirectory: true),
-                startWatching: false,
-                deferSaves: false
-            ),
-            runtimeState: RuntimeStateStore(
+        return SettingsStore(runtimeState: RuntimeStateStore(
                 directory: root.appendingPathComponent("state", isDirectory: true),
                 deferSaves: false
-            ),
-            autosaveEnabled: false
-        )
+            ))
     }
 }

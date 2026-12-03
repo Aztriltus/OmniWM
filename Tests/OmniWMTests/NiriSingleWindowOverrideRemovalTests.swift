@@ -83,7 +83,6 @@ final class NiriSingleWindowOverrideRemovalTests: NiriInteractionTestCase {
 final class NiriSingleWindowOverrideCloseTests: XCTestCase {
     func testSpanCommandBesideNeighborYieldsToFillAfterNeighborWindowIsRemoved() throws {
         let controller = makeController()
-        controller.settings.niri.singleWindowFit = .fullScreen
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
         _ = controller.workspaceManager.focusWorkspace(named: "1")
         controller.niriLayoutHandler.enableNiriLayout()
@@ -111,7 +110,7 @@ final class NiriSingleWindowOverrideCloseTests: XCTestCase {
         )
 
         XCTAssertEqual(
-            controller.commandHandler.performCommand(.sizing(.setContainerPrimarySpan(.adjustProportion(10)))),
+            controller.commandHandler.perform(.wider),
             .executed
         )
         let column = try XCTUnwrap(engine.findColumn(containing: survivorNode, in: workspaceId))
@@ -138,18 +137,10 @@ final class NiriSingleWindowOverrideCloseTests: XCTestCase {
     private func makeController() -> WMController {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("OmniWMNiriSingleWindowOverrideCloseTests-\(UUID().uuidString)", isDirectory: true)
-        let settings = SettingsStore(
-            persistence: SettingsFilePersistence(
-                directory: root.appendingPathComponent("config", isDirectory: true),
-                startWatching: false,
-                deferSaves: false
-            ),
-            runtimeState: RuntimeStateStore(
+        let settings = SettingsStore(runtimeState: RuntimeStateStore(
                 directory: root.appendingPathComponent("state", isDirectory: true),
                 deferSaves: false
-            ),
-            autosaveEnabled: false
-        )
+            ))
         return WMController(
             settings: settings,
             windowFocusOperations: WindowFocusOperations(

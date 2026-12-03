@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
+
+import Foundation
+
+/// Everything the user can set, as stored in `settings.json`. Start at login is the system's
+/// login item and is not stored here.
+struct SettingsFile: Equatable, Sendable {
+    var shortcutModifier = ShortcutModifier.default
+    var screens = Screens.defaults()
+    /// Bundle identifiers of apps whose windows always float.
+    var floatingApps: [String] = []
+
+    static let fileName = "settings.json"
+
+    struct Screens: Equatable, Sendable {
+        var laptop: ScreenProfile
+        var desktop: ScreenProfile
+        var large: ScreenProfile
+
+        static func defaults() -> Self {
+            Self(
+                laptop: .defaults(for: .laptop),
+                desktop: .defaults(for: .desktop),
+                large: .defaults(for: .large)
+            )
+        }
+
+        func profile(for kind: ScreenKind) -> ScreenProfile {
+            switch kind {
+            case .laptop: laptop
+            case .desktop: desktop
+            case .large: large
+            }
+        }
+
+        mutating func setProfile(_ profile: ScreenProfile) {
+            switch profile.kind {
+            case .laptop: laptop = profile
+            case .desktop: desktop = profile
+            case .large: large = profile
+            }
+        }
+    }
+}
+
+extension SettingsFile: Codable {
+    private enum CodingKeys: String, CodingKey {
+        case shortcutModifier, screens, floatingApps
+    }
+
+    /// Each key falls back to its default on its own when missing or unreadable; unknown keys are ignored.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = SettingsFile()
+        shortcutModifier = (try? container.decodeIfPresent(ShortcutModifier.self, forKey: .shortcutModifier))
+            .flatMap(\.self) ?? defaults.shortcutModifier
+        screens = (try? container.decodeIfPresent(Screens.self, forKey: .screens))
+            ?? defaults.screens
+        let apps = (try? container.decodeIfPresent([String].self, forKey: .floatingApps)) ?? []
+        floatingApps = Self.normalizedApps(apps)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(shortcutModifier, forKey: .shortcutModifier)
+        try container.encode(screens, forKey: .screens)
+        try container.encode(floatingApps, forKey: .floatingApps)
+    }
+
+    /// Trimmed, non-empty and without repeats, keeping the first occurrence.
+    static func normalizedApps(_ apps: [String]) -> [String] {
+        var seen: Set<String> = []
+        return apps.compactMap { app in
+            let trimmed = app.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, seen.insert(trimmed).inserted else { return nil }
+            return trimmed
+        }
+    }
+}
+
+extension SettingsFile.Screens: Codable {
+    private enum CodingKeys: String, CodingKey {
+        case laptop, desktop, large
+    }
+
+    private struct Screen: Codable {
+        var divisions: [Int]?
+        var openingWidth: String?
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        func profile(_ key: CodingKeys, _ kind: ScreenKind) -> ScreenProfile {
+            guard let screen = (try? container.decodeIfPresent(Screen.self, forKey: key)) else {
+                return .defaults(for: kind)
+            }
+            let divisions = screen.divisions.flatMap(ScreenDivisions.init) ?? .default
+            return ScreenProfile(
+                kind: kind,
+                divisions: divisions,
+                openingWidth: screen.openingWidth.flatMap(ScreenFraction.init(parsing:))
+            )
+        }
+        laptop = profile(.laptop, .laptop)
+        desktop = profile(.desktop, .desktop)
+        large = profile(.large, .large)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        for (key, profile) in [(CodingKeys.laptop, laptop), (.desktop, desktop), (.large, large)] {
+            try container.encode(
+                Screen(divisions: profile.divisions.values, openingWidth: profile.openingWidth.description),
+                forKey: key
+            )
+        }
+    }
+}
+
+/// Reads and writes `settings.json`. A missing or unreadable file gives the defaults and is left
+/// untouched; the file is only written when the user changes something.
+struct SettingsFileStore: Sendable {
+    let fileURL: URL
+
+    init(directory: URL) {
+        fileURL = directory.appendingPathComponent(SettingsFile.fileName, isDirectory: false)
+    }
+
+    func load() -> SettingsFile {
+        guard let data = try? Data(contentsOf: fileURL) else { return SettingsFile() }
+        return Self.decode(data)
+    }
+
+    static func decode(_ data: Data) -> SettingsFile {
+        (try? JSONDecoder().decode(SettingsFile.self, from: data)) ?? SettingsFile()
+    }
+
+    static func encode(_ settings: SettingsFile) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        return try encoder.encode(settings)
+    }
+
+    func save(_ settings: SettingsFile) throws {
+        try FileManager.default.createDirectory(
+            at: fileURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try Self.encode(settings).write(to: fileURL, options: .atomic)
+    }
+}

@@ -3,7 +3,6 @@
 
 import AppKit
 import Foundation
-import OmniWMIPC
 
 extension WMController {
     func resolvedAppInfo(for pid: pid_t) -> AppInfoCache.AppInfo? {

@@ -3,7 +3,6 @@
 
 import AppKit
 import Foundation
-import OmniWMIPC
 
 extension WMController {
     func invalidateOverviewDeferredActionsForServiceStop() {
@@ -16,17 +15,6 @@ extension WMController {
 
     func toggleOverview() {
         windowActionHandler.toggleOverview()
-    }
-
-    func setOverviewEnabled(_ enabled: Bool) {
-        if settings.overview.enabled != enabled {
-            settings.overview.enabled = enabled
-            guard settings.overview.enabled == enabled else { return }
-        }
-        if !enabled {
-            windowActionHandlerStorage?.releaseOverviewController()
-        }
-        updateHotkeyBindings(settings.hotkeyBindings)
     }
 
     func handleOverviewHotkey(_ invocation: HotkeyInvocation) -> OverviewHotkeyDisposition {

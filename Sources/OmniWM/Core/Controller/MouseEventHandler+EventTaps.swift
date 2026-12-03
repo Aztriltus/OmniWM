@@ -28,9 +28,9 @@ extension MouseEventHandler {
         return includesMouseMoved ? dragged | 1 << CGEventType.mouseMoved.rawValue : dragged
     }
 
+    /// Focus does not follow the mouse, so plain mouse moves are not needed.
     var mouseMovesNeeded: Bool {
-        guard let controller else { return true }
-        return controller.focusFollowsMouseEnabled
+        false
     }
 
     func setup() {
@@ -40,9 +40,6 @@ extension MouseEventHandler {
         let annotatedMoveTapInstalled = installAnnotatedMoveTap()
         installSessionTap(annotatedMoveTapInstalled: annotatedMoveTapInstalled)
 
-        controller?.settings.onTrackpadGestureAvailabilityChanged = { [weak self] _ in
-            self?.reconcileMultitouchSource()
-        }
         reconcileMultitouchSource()
         syncTapFilterSnapshot()
     }

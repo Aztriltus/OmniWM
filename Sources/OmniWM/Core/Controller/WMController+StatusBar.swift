@@ -8,25 +8,8 @@ extension WMController {
         statusBarController?.refreshStatusItem()
     }
 
-    var statusBarRefreshIsEnabled: Bool {
-        statusBarController != nil && settings.statusBar.enabled && settings.statusBar.showAppNames
-    }
-
-    func activeStatusBarSummary() -> StatusBarSummary? {
-        guard let monitor = monitorForInteraction(),
-              let workspace = workspaceManager.activeWorkspace(on: monitor.id)
-        else {
-            return nil
-        }
-
-        let focusedAppName: String? = if let focusedToken = workspaceManager.selectedManagedToken,
-                                         workspaceManager.workspace(for: focusedToken) == workspace.id
-        {
-            resolvedAppInfo(for: focusedToken.pid)?.name
-        } else {
-            nil
-        }
-
-        return StatusBarSummary(focusedAppName: focusedAppName)
+    /// The kind of screen being tiled, for the menu.
+    var activeScreenKind: ScreenKind {
+        (monitorForInteraction() ?? workspaceManager.monitors.first)?.screenKind ?? .laptop
     }
 }

@@ -15,11 +15,12 @@ extension ScreenProfile {
     }
 }
 
-extension ScreenSettings {
-    /// Gives every kind of screen the same profile, so a test does not depend on how its display classifies.
+extension SettingsStore {
+    /// Gives every kind of screen the same divisions and opening width, so a test does not depend on
+    /// how its display classifies.
     func useEverywhere(_ profile: ScreenProfile) {
-        laptop = profile
-        desktop = profile
-        large = profile
+        for kind in ScreenKind.allCases {
+            setProfile(ScreenProfile(kind: kind, divisions: profile.divisions, openingWidth: profile.openingWidth))
+        }
     }
 }
