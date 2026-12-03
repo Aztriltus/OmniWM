@@ -142,11 +142,20 @@ Everything else is decided by the product: gap size, animation, rows per screen,
 
 Today there are 221 settings across 19 pages.
 
+## Menu-bar menu
+
+Status: **Planned**
+
+- The menu names the kind of screen in use and lets the user change that screen's two options on the spot: how it divides, and the opening width.
+- Changing how the screen divides moves any column on a width that was just turned off to the nearest remaining width.
+- The menu also pauses and resumes tiling, opens settings, and quits.
+- It carries no explanations, version number or links.
+
 ## Not in the product
 
 Removed on purpose. See the decision log before bringing any of these back.
 
-Workspaces of any kind · keyboard shortcuts for moving focus · more than one tiled screen at a time · the tree-splitting (BSP) layout · the desktop bar, island and widgets · command palette and app launcher · drop-down terminal · window switcher · clipboard history · hiding menu-bar icons · app colour theming · keep awake · scratchpads and window marks · keyboard modes · media keys · window borders · scripting, the command-line tool and outside control · automatic updates · settings for anything the product decides itself.
+Workspaces of any kind · focus that follows the mouse · moving the mouse to the focused window · keyboard shortcuts for moving focus · more than one tiled screen at a time · the tree-splitting (BSP) layout · the desktop bar, island and widgets · command palette and app launcher · drop-down terminal · window switcher · clipboard history · hiding menu-bar icons · app colour theming · keep awake · scratchpads and window marks · keyboard modes · media keys · window borders · scripting, the command-line tool and outside control · automatic updates · settings for anything the product decides itself.
 
 Status: **Built**. All removed on 2026-12-03.
 

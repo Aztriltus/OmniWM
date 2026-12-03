@@ -160,6 +160,22 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 
 </details>
 
+## Menu-bar menu
+
+**Where it stands:** The menu shows the app name, the kind of screen in use, that screen's width toggles and opening width, then Pause tiling, Settings and Quit. Nothing else.
+
+**Replaced:** none
+
+<details>
+<summary>2 decisions</summary>
+
+| Date | Decision | Why | Turned down |
+| --- | --- | --- | --- |
+| 2026-12-03 | **The menu holds the width options for the screen in use; everything explanatory goes.** No version number, controls grid, help card, App Rules, Advanced or Help entries. | Owner, on upstream's menu: "We need fix tooltip/instructions in the menubar too, and maybe put the columns options here", then approved the mock-up: "Yes, build it". The settings window keeps the same options for all three kinds of screen. | Keeping the controls grid with rewritten help text; options only in the settings window. |
+| 2026-12-03 | **Focus-follows-mouse and move-mouse-to-focused-window are removed as features.** | They were only reachable from the menu tiles being removed, and the owner focuses by click, scroll or Overview. Approved with the menu. | Keeping the tiles. |
+
+</details>
+
 ## Release and working agreements
 
 **Where it stands:** The fork is named ZmniWM, has its own identity, and the updater is removed first.
