@@ -7,12 +7,12 @@ import Foundation
 private let mouseWheelAxisEpsilon: CGFloat = 0.001
 
 extension MouseEventHandler {
-    private struct MouseWheelColumnDelta {
+    struct MouseWheelColumnDelta: Equatable {
         var axis: MouseWheelColumnAxis
         var value: CGFloat
     }
 
-    private enum MouseWheelColumnAxis {
+    enum MouseWheelColumnAxis: Equatable {
         case horizontal
         case vertical
     }
@@ -181,7 +181,7 @@ extension MouseEventHandler {
         modifierFlagsMatch(modifiers, required: required)
     }
 
-    private nonisolated static func resolvedMouseWheelColumnDelta(
+    nonisolated static func resolvedMouseWheelColumnDelta(
         deltaX: CGFloat,
         deltaY: CGFloat,
         allowVerticalFallback: Bool

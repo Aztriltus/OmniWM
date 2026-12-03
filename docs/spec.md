@@ -25,7 +25,7 @@ Status: **Built**
 - The user can reorder columns.
 - The gap between windows is fixed.
 - Layout changes animate.
-- The user can undo and redo layout changes.
+- The user can undo and redo layout changes: moves, width changes, full width and tabs. Fullscreen, floating and Overview are not undo steps.
 
 ## Rows and tabs within a column
 

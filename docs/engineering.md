@@ -140,4 +140,4 @@ Dev settings live in `~/.config/zmniwm-dev`, release settings in `~/.config/zmni
 ## Code-level issues
 
 - `docs/architecture-upstream.md` is upstream's architecture guide, kept as reference. It describes removed subsystems too.
-- Test coverage was cut hard during the strip: whole test files were deleted when they stopped compiling, including some for kept features (trackpad gestures, app rules, gaps, floating placement, focus admission). Nothing replaces them yet.
+- Test coverage was cut hard during the strip. Ten pure-logic suites (142 tests) were written afterwards for kept behaviour: gestures, wheel scrolling, rules, focus scrolling, geometry, fullscreen, tabs, screen switches and undo. Still uncovered because they need a live controller: native fullscreen, the gesture state machine, parked-edge clicks and app-activation handling.

@@ -74,10 +74,11 @@ extension MouseEventHandler {
             let horizontal = lockedContext.columnScrollAxis == .horizontal
             let orientation: Monitor.Orientation = horizontal ? .horizontal : .vertical
             let primaryDelta = horizontal ? metrics.rawDeltaX : metrics.rawDeltaY
-            var deltaUnits = primaryDelta * CGFloat(FixedSettings.trackpadScrollSensitivity)
-            if FixedSettings.trackpadScrollInverted {
-                deltaUnits = -deltaUnits
-            }
+            let deltaUnits = TrackpadGestureIntent.scrollDeltaUnits(
+                primaryDelta: primaryDelta,
+                sensitivity: CGFloat(FixedSettings.trackpadScrollSensitivity),
+                inverted: FixedSettings.trackpadScrollInverted
+            )
             applyTrackpadViewportScrollDelta(
                 deltaUnits,
                 engine: engine,

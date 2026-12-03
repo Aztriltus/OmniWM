@@ -36,6 +36,15 @@ enum TrackpadGestureIntent {
         return displacement >= overviewSwipeTriggerUnits && displacement > abs(translation.x)
     }
 
+    /// How far one frame of a committed strip-scroll swipe moves the strip.
+    static func scrollDeltaUnits(primaryDelta: CGFloat, sensitivity: CGFloat, inverted: Bool) -> CGFloat {
+        var deltaUnits = primaryDelta * sensitivity
+        if inverted {
+            deltaUnits = -deltaUnits
+        }
+        return deltaUnits
+    }
+
     static func overviewProgress(units: Double) -> Double {
         units / overviewTravelUnits
     }
