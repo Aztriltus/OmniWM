@@ -30,11 +30,10 @@ extension ServiceLifecycleManager {
                   !manager.spaceTopology.isWindowOnFullscreenSpace(entry.windowId),
                   !manager.spaceTopology.isWindowOnKnownInactiveSpace(entry.windowId)
             else { return nil }
-            let reveal = controller.layoutRefreshController.pendingRevealTransaction(for: entry.windowId)
-            let hidden = entry.hiddenState ?? reveal?.hiddenState
+            let hidden = entry.hiddenState
             let frame = controller.layoutRefreshController.fastFrame(for: entry.token, axRef: axRef)
             let offscreen = frame.map { !StopWindowGeometry.isOnscreen($0, monitors: manager.monitors) } ?? false
-            let parkedByOmniWM = hidden != nil || reveal != nil
+            let parkedByOmniWM = hidden != nil
                 || controller.axManager.pendingParkWindowIds.contains(entry.windowId)
                 || controller.axManager.verifiedParkFrame(for: entry.windowId) != nil
             guard parkedByOmniWM || offscreen && !entry.observedState.isNativeWithdrawn else { return nil }
@@ -44,7 +43,7 @@ extension ServiceLifecycleManager {
                 ?? manager.monitors.first(where: \.isMain) ?? manager.monitors.first
             let placement = StopWindowGeometry.placement(
                 floating: entry.mode == .floating ? entry.floatingState : nil,
-                hidden: hidden, monitor: monitor, fallbackFrame: reveal?.targetFrame
+                hidden: hidden, monitor: monitor
             )
             return StopWindowTarget(
                 token: entry.token,

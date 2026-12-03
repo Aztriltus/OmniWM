@@ -37,40 +37,6 @@ final class RuntimeInvalidationClassificationTests: XCTestCase {
         }
     }
 
-    func testGeometryAndPlanDrivenEventsDoNotForceAnAdditionalInvalidation() {
-        let controller = WindowAdmissionTestSupport.controller(prefix: "RuntimeInvalidationGeometryClassification")
-        defer { controller.layoutRefreshController.resetState()
-            controller.axManager.cleanup()
-        }
-        let frame = CGRect(x: 0, y: 0, width: 320, height: 240)
-        let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        defer { window.close() }
-        let token = WindowToken(pid: getpid(), windowId: window.windowNumber)
-        let workspace = WorkspaceDescriptor.ID()
-        let events: [WMEvent] = [
-            .hostedWindowGeometryObserved(
-                token: token, workspaceId: workspace, monitorId: nil, frame: window.frame, source: .service
-            ),
-            .floatingGeometryUpdated(
-                token: token, workspaceId: workspace, referenceMonitorId: nil, frame: window.frame,
-                normalizedOrigin: nil, restoreToFloating: false, source: .service
-            ),
-            .topLevelInventoryObserved(tokens: [token], source: .service),
-            .windowRemoved(token: token, workspaceId: workspace, source: .service),
-            .viewportForgotten(workspaceIds: [workspace], source: .service),
-            .spaceTopologyChanged(
-                topology: SpaceTopology(displays: [], activeSpaceId: 0, fullscreenSpaceIds: [], windowSpace: [:]),
-                source: .service
-            )
-        ]
-
-        for event in events {
-            XCTAssertFalse(event.requiresRuntimeInvalidation, event.summary)
-            XCTAssertFalse(controller.workspaceManager.eventRequiresRuntimeInvalidation(event), event.summary)
-        }
-    }
-
     func testTopologyCommitsInvalidateTheFullSceneOnlyWhenADisplayEntersOrLeavesFullscreen() {
         let controller = WindowAdmissionTestSupport.controller(prefix: "RuntimeInvalidationTopologyCommit")
         defer {

@@ -41,7 +41,6 @@ final class ConfigDiagnosticsTests: XCTestCase {
     func testTypeErrorsUseLuauNamesAtTheField() throws {
         let cases = [
             ("focus = false", "focus", "a table"),
-            ("workspaces = false", "workspaces", "a list"),
             ("general = { language = false }", "general.language", "a string"),
             ("gaps = { size = false }", "gaps.size", "a number"),
             ("gestures = { fingerCount = false }", "gestures.fingerCount", "an integer")
@@ -86,30 +85,4 @@ final class ConfigDiagnosticsTests: XCTestCase {
         XCTAssertTrue(issue.revealsConfigFolder)
     }
 
-    func testScriptLoadErrorFollowsTheSettingsIssueAndNamesInitLuau() throws {
-        let directory = FileManager.default.temporaryDirectory
-        let reason = "Unknown setting."
-        let loadError = "\(ConfigScriptController.fileName):1: Unknown command"
-        let issues = SettingsConfigDiagnostics.issues(
-            directoryURL: directory,
-            notice: .invalidRejected(reason: reason),
-            scriptLoadError: loadError
-        )
-
-        XCTAssertEqual(
-            issues.map(\.kind),
-            [.settingsInvalidRejected(reason: reason), .configScriptFailed(message: loadError)]
-        )
-        let script = try XCTUnwrap(issues.last)
-        XCTAssertEqual(
-            script.configFileURL,
-            directory.appendingPathComponent(ConfigScriptController.fileName, isDirectory: false)
-        )
-        XCTAssertEqual(script.message, loadError)
-        XCTAssertTrue(script.revealsConfigFolder)
-        XCTAssertEqual(
-            SettingsConfigDiagnostics.issues(directoryURL: directory, scriptLoadError: loadError).map(\.kind),
-            [.configScriptFailed(message: loadError)]
-        )
-    }
 }

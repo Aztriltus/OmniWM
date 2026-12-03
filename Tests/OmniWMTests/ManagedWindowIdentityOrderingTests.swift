@@ -377,49 +377,6 @@ final class ManagedWindowIdentityOrderingTests: XCTestCase {
         XCTAssertTrue(fixture.manager.handle(for: replacement) === siblingHandle)
     }
 
-    func testQueuedFocusContinuationRemainsLiveAndReplaysAfterCanonicalRebind() async throws {
-        let fixture = try await makeFixture(suffix: 6)
-        let acknowledgement = IdentityOrderingGate()
-        defer {
-            acknowledgement.release()
-            fixture.stop()
-        }
-        var focusReads: [pid_t] = []
-        let successorRef = try XCTUnwrap(fixture.refs[fixture.successor])
-        fixture.controller.factResolver.factProvider = { pid in
-            focusReads.append(pid)
-            return FocusedWindowFact(axRef: successorRef, isFullscreen: false, isSystemModalSurface: false)
-        }
-        fixture.handler.frontmostApplicationPIDProvider = { fixture.original.pid }
-        fixture.controller.eventIntake.open(sink: fixture.controller.eventInterpreter)
-        fixture.handler.managedWindowIdentityRebindAcknowledgementProvider = { _, target in
-            if target.token == fixture.predecessor {
-                await acknowledgement.wait()
-            }
-            return true
-        }
-        try enqueue(fixture.predecessor, from: fixture.original, fixture: fixture)
-        await fulfillment(of: [acknowledgement.reached], timeout: failureBound)
-        try enqueue(fixture.successor, from: fixture.original, fixture: fixture)
-        XCTAssertTrue(fixture.handler.retainFocusedAdmissionContinuation(
-            .init(
-                token: fixture.successor,
-                source: .focusedWindowChanged,
-                observationGeneration: 0,
-                callbackGeneration: nil
-            ),
-            windowId: UInt32(fixture.successor.windowId)
-        ))
-        XCTAssertTrue(fixture.handler.hasLiveFocusedAdmissionContinuation(for: fixture.successor))
-        XCTAssertTrue(focusReads.isEmpty)
-        acknowledgement.release()
-        try await waitUntilSettled(fixture.successor, fixture: fixture)
-        XCTAssertEqual(focusReads, [fixture.original.pid])
-        XCTAssertEqual(fixture.manager.nativeManagedFocusToken, fixture.successor)
-        XCTAssertEqual(fixture.manager.borderFocusToken, fixture.successor)
-        assertCanonical(fixture, token: fixture.successor)
-    }
-
     func testLiveReplacementAppliesNewMinimizedStateBeforeFinalization() async throws {
         let fixture = try await makeFixture(suffix: 8)
         defer { fixture.stop() }

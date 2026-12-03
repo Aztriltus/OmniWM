@@ -89,9 +89,7 @@ final class FocusNotificationDispatcher {
             post(
                 .omniwmFocusChanged,
                 controller: controller,
-                info: info,
-                receiver: controller.scriptFocusObservers.window?.focusReceiver,
-                value: .window(currentToken)
+                info: info
             )
             lastNotifiedFocusedToken = currentToken
             lastNotifiedFocusedWindowId = currentWindowId
@@ -119,9 +117,7 @@ final class FocusNotificationDispatcher {
         post(
             .omniwmFocusedWorkspaceChanged,
             controller: controller,
-            info: workspaceInfo,
-            receiver: controller.scriptFocusObservers.workspace?.focusReceiver,
-            value: .workspace(currentWorkspaceId, newName)
+            info: workspaceInfo
         )
         lastNotifiedWorkspaceId = currentWorkspaceId
         return true
@@ -143,25 +139,13 @@ final class FocusNotificationDispatcher {
         post(
             .omniwmFocusedMonitorChanged,
             controller: controller,
-            info: monitorInfo,
-            receiver: controller.scriptFocusObservers.monitor?.focusReceiver,
-            value: .monitor(
-                currentMonitorId,
-                newName
-            )
+            info: monitorInfo
         )
         lastNotifiedMonitorId = currentMonitorId
         return true
     }
 
-    private func post(
-        _ name: Notification.Name, controller: WMController, info: [AnyHashable: Any],
-        receiver: ConfigScriptFocusReceiver?, value: @autoclosure () -> ConfigScriptFocusReceiver.Value
-    ) {
-        if let receiver {
-            receiver.post(value(), controller: controller, name: name, info: info)
-        } else {
-            NotificationCenter.default.post(name: name, object: controller, userInfo: info.isEmpty ? nil : info)
-        }
+    private func post(_ name: Notification.Name, controller: WMController, info: [AnyHashable: Any]) {
+        NotificationCenter.default.post(name: name, object: controller, userInfo: info.isEmpty ? nil : info)
     }
 }

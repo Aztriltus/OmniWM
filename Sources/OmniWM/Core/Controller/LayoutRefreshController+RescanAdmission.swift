@@ -29,7 +29,6 @@ extension LayoutRefreshController {
                     admissionHints: restoredEntry.admissionHints
                 )
             } else if appFullscreen {
-                cancelPendingScratchpadReveal(for: existingEntry.token)
                 _ = controller.workspaceManager.markNativeFullscreenSuspended(
                     existingEntry.token,
                     ownsNativeFocus: false
@@ -60,7 +59,6 @@ extension LayoutRefreshController {
         _ window: FullRescanEvaluatedWindow,
         trackedMode: TrackedWindowMode,
         assignment: FullRescanAdmissionAssignment,
-        initialPlacement: WorkspacePlacementResolution?,
         context: FullRescanMutationContext
     ) -> FullRescanAdmission {
         let controller = context.controller
@@ -75,27 +73,11 @@ extension LayoutRefreshController {
             assignment: assignment,
             admittedMode: admittedMode
         )
-        var resolvedMonitorId: Monitor.ID?
-        let placement = if let initialPlacement, refreshedEntry == nil,
-                           initialPlacement.workspaceId == assignment.workspaceId,
-                           let createContext = window.decision.createPlacementContext,
-                           !window.decision.appFullscreen, window.candidate.minimizedAttribute != true,
-                           window.candidate.windowServerInfo?.isOrderedIn != false
-        {
-            controller.initialPlacement(
-                for: window.identity.token, metadata: metadata,
-                context: InitialPlacementContext(initialPlacement.rung, captured: createContext),
-                resolvedMonitorId: &resolvedMonitorId
-            )
-        } else {
-            Optional<InitialWindowPlacement>.none
-        }
         return FullRescanAdmission(
             assignment: assignment,
             refreshedEntry: refreshedEntry,
             admittedMode: admittedMode,
-            managedReplacementMetadata: metadata,
-            initialPlacement: placement, resolvedMonitorId: resolvedMonitorId
+            managedReplacementMetadata: metadata
         )
     }
 
@@ -184,8 +166,7 @@ extension LayoutRefreshController {
                 allowsNativeFocusAdoption: !appFullscreen && !isMinimized
                     && window.candidate.windowServerInfo?.isOrderedIn != false,
                 isMinimized: isMinimized,
-                managedReplacementMetadata: managedReplacementMetadata,
-                initialPlacement: admission.initialPlacement, resolvedMonitorId: admission.resolvedMonitorId
+                managedReplacementMetadata: managedReplacementMetadata
             )
         }
     }

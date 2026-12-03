@@ -112,25 +112,21 @@ final class NiriPicturePreparationTests: XCTestCase {
         XCTAssertEqual(fixture.engine.columnIndex(of: insertedColumn, in: fixture.workspaceId), fixture.nodes.count)
     }
 
-    func testSnapshotParkedAboveExcludesOtherReasonsAndHostedWindowsWithoutRequiringReadiness() throws {
-        let fixture = try makeFixture(hostedLast: true)
+    func testSnapshotParkedAboveExcludesOtherReasonsWithoutRequiringReadiness() throws {
+        let fixture = try makeFixture()
         let source = fixture.nodes[0].token
-        let hosted = try XCTUnwrap(fixture.nodes.last).token
         let snapshot = fixture.snapshot()
         for reason: HiddenReason in [
             .workspaceInactive,
-            .scratchpad,
             .layoutTransient(.left),
             .layoutTransient(.right)
         ] {
-            let windows = [source, hosted].map { token in
-                LayoutWindowSnapshot(
-                    token: token, constraints: .unconstrained,
-                    hiddenState: HiddenState(
-                        proportionalPosition: .zero, referenceMonitorId: snapshot.monitor.monitorId, reason: reason
-                    ), layoutReason: .standard
-                )
-            }
+            let windows = [LayoutWindowSnapshot(
+                token: source, constraints: .unconstrained,
+                hiddenState: HiddenState(
+                    proportionalPosition: .zero, referenceMonitorId: snapshot.monitor.monitorId, reason: reason
+                ), layoutReason: .standard
+            )]
             let input = WorkspaceRefreshInput(
                 workspaceId: fixture.workspaceId, monitor: snapshot.monitor, windows: windows,
                 excludedTokens: [], plannedSeq: 0, isActiveWorkspace: true
@@ -140,18 +136,6 @@ final class NiriPicturePreparationTests: XCTestCase {
             XCTAssertEqual(pictures.parkedAboveTokens, reason == .layoutTransient(.right) ? [source] : [])
             XCTAssertEqual(pictures.parkedBelowTokens, reason == .layoutTransient(.left) ? [source] : [])
         }
-    }
-
-    func testHostedWindowAndNonNormalRowsAreNotCaptureCandidates() throws {
-        let fixture = try makeFixture(hostedLast: true)
-        let edgeIndex = fixture.visibleRowCount - 1
-        fixture.nodes[edgeIndex].sizingMode = .maximized
-        let preparation = try XCTUnwrap(fixture.handler.picturePreparation(
-            engine: fixture.engine, snapshot: fixture.snapshot(), state: fixture.state, isSettled: true, time: 0
-        ))
-        XCTAssertEqual(Set(preparation.warmCandidates.keys), [fixture.nodes[0].token])
-        XCTAssertTrue(preparation.motionCandidates.isEmpty)
-        XCTAssertNil(fixture.controller.workspaceManager.entry(for: try XCTUnwrap(fixture.nodes.last).token)?.axRef)
     }
 
     func testHorizontalAndInteractiveResizeDoNotPreparePictures() throws {
@@ -241,7 +225,7 @@ final class NiriPicturePreparationTests: XCTestCase {
         XCTAssertNotNil(preparation.motionCandidates[fixture.nodes[0].token])
     }
 
-    private func makeFixture(hostedLast: Bool = false) throws -> Fixture {
+    private func makeFixture() throws -> Fixture {
         let controller = WindowAdmissionTestSupport.controller(prefix: "OmniWMNiriPicturePreparationTests")
         let frame = CGRect(x: -800, y: 250, width: 800, height: 900)
         let visibleRowCount = 3
@@ -258,24 +242,16 @@ final class NiriPicturePreparationTests: XCTestCase {
         let engine = try XCTUnwrap(controller.niriEngine)
         let nodes = try (0 ... visibleRowCount).map { index in
             let token = WindowToken(
-                pid: hostedLast && index == visibleRowCount ? getpid() : 964_001,
+                pid: 964_001,
                 windowId: 964_101 + index
             )
             let windowFrame = CGRect(
                 x: frame.minX, y: frame.minY + CGFloat(index) * (height + gap), width: frame.width, height: height
             )
-            if hostedLast && index == visibleRowCount {
-                XCTAssertEqual(controller.workspaceManager.addHostedWindow(
-                    token: token, metadata: HostedWindowMetadata(
-                        appId: "fixture", title: "Hosted", minimumSize: CGSize(width: height, height: height)
-                    ), to: workspaceId, initialFrame: windowFrame
-                ), token)
-            } else {
-                _ = controller.workspaceManager.addWindow(
-                    AXWindowRef(element: AXUIElementCreateApplication(token.pid), windowId: token.windowId),
-                    pid: token.pid, windowId: token.windowId, to: workspaceId
-                )
-            }
+            _ = controller.workspaceManager.addWindow(
+                AXWindowRef(element: AXUIElementCreateApplication(token.pid), windowId: token.windowId),
+                pid: token.pid, windowId: token.windowId, to: workspaceId
+            )
             let node = engine.addWindow(token: token, to: workspaceId, afterSelection: nil)
             node.frame = windowFrame
             let column = try XCTUnwrap(engine.column(of: node))

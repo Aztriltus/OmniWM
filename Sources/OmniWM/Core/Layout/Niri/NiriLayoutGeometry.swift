@@ -278,7 +278,7 @@ struct NiriLayoutFrames {
 
     init(area: WorkingAreaContext, workspaceOffset: CGFloat, orientation: Monitor.Orientation) {
         scale = area.scale
-        canonicalMaximizedRect = area.borderSafeFillFrame.roundedToPhysicalPixels(scale: area.scale)
+        canonicalMaximizedRect = area.fullscreenLayoutFrame.roundedToPhysicalPixels(scale: area.scale)
         renderedMaximizedRect = canonicalMaximizedRect
             .offsetBy(dx: workspaceOffset, dy: 0)
             .roundedToPhysicalPixels(scale: area.scale)

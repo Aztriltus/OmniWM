@@ -83,8 +83,6 @@ struct SettingsLuauDocument {
     static func decodeExport(
         _ tree: SettingsLuauValue, reportUnknown: (([any CodingKey]) -> Void)? = nil
     ) throws -> SettingsExport {
-        let active = HyperKeyModifiers(carbonMask: KeySymbolMapper.hyperModifiers) ?? .default
-        defer { KeySymbolMapper.setHyperKeyModifiers(active) }
         let defaults = try defaultFields.get()
         return try SettingsFileModel(from: SettingsLuauDecoder(
             value: tree, defaults: defaults, reportUnknown: reportUnknown

@@ -4,30 +4,6 @@
 import CoreGraphics
 import Foundation
 
-struct BorderPresentation: Equatable {
-    var windowId: UInt32
-    var displayFrame: CGRect
-    var scale: CGFloat
-    var otherDisplayFrames: [CGRect] = []
-    var isMoving = false
-
-    func displayClip(for frame: CGRect) -> CGRect? {
-        NiriEdgePictureGeometry.overlapsDisplay(frame, otherDisplayFrames: otherDisplayFrames) ? displayFrame : nil
-    }
-}
-
-struct DesiredBorderSurface: Equatable {
-    var token: WindowToken
-    var frame: CGRect
-    var config: BorderConfig
-    var presentation: BorderPresentation?
-    var isMoving = false
-
-    var windowId: Int {
-        token.windowId
-    }
-}
-
 struct ParkingEdgeMaskKey: Hashable {
     enum Side: String, Hashable {
         case left
@@ -72,13 +48,10 @@ struct ParkingEdgeNavigation: Equatable {
 }
 
 struct DesiredSurfaceScene: Equatable {
-    var border: DesiredBorderSurface?
     var tabRails: [TabRailInfo] = []
     var tabRailStyle: TabRailStyle = .compact
     var placeholders: [NativeFullscreenPlaceholderUpdate] = []
     var parkingEdgeMasks: [DesiredParkingEdgeMask] = []
-    var niriColumns: [WorkspaceDescriptor.ID: NiriColumnSummary] = [:]
-    var niriColumnsAreFlexOnly = false
 
     static let empty = DesiredSurfaceScene()
 }

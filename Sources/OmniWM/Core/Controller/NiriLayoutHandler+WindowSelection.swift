@@ -11,23 +11,15 @@ extension NiriLayoutHandler {
         selectedNodeId: NodeId?,
         preferredFocusToken: WindowToken?
     ) {
-        if !pass.engine.hasInitialPlacement(in: pass.wsId) {
-            let containerSizingStates = containerSizingStatesForMissingWindows(pass: pass)
-            _ = pass.engine.syncWindows(
-                pass.windowTokens,
-                in: pass.wsId,
-                selectedNodeId: selectedNodeId,
-                focusedToken: preferredFocusToken,
-                containerSizingStates: containerSizingStates,
-                unpositionedPlacements: unpositionedPlacements(pass: pass)
-            )
-        } else {
-            syncWindowsWithInitialPlacement(
-                pass,
-                selectedNodeId: selectedNodeId,
-                preferredFocusToken: preferredFocusToken
-            )
-        }
+        let containerSizingStates = containerSizingStatesForMissingWindows(pass: pass)
+        _ = pass.engine.syncWindows(
+            pass.windowTokens,
+            in: pass.wsId,
+            selectedNodeId: selectedNodeId,
+            focusedToken: preferredFocusToken,
+            containerSizingStates: containerSizingStates,
+            unpositionedPlacements: unpositionedPlacements(pass: pass)
+        )
         for window in pass.windows {
             pass.engine.updateWindowConstraints(
                 for: window.token,
@@ -54,32 +46,6 @@ extension NiriLayoutHandler {
             states?[token] = state
         }
         return states
-    }
-
-    private func syncWindowsWithInitialPlacement(
-        _ pass: NiriLayoutPass, selectedNodeId: NodeId?, preferredFocusToken: WindowToken?
-    ) {
-        guard let controller else { return }
-        let engine = pass.engine
-        let workspace = pass.wsId
-        let allowsInitialPlacement = engine.interactiveMove?.workspaceId != workspace
-            && engine.interactiveResize?.workspaceId != workspace
-            && !engine.isLiveColumnMoveActive(in: workspace)
-            && !engine.isLiveStackDropPending(in: workspace)
-            && !controller.workspaceManager.animationDriver.hasGesture(in: workspace)
-            && controller.workspaceManager.spaceTopology.isDisplayShowingFullscreenSpace(on: pass.monitor) != true
-        engine.syncWindowsWithInitialPlacement(
-            pass.windowTokens,
-            target: NiriInsertionTarget(
-                workspaceId: workspace,
-                selectedNodeId: selectedNodeId,
-                focusedToken: preferredFocusToken
-            ),
-            unpositionedPlacements: unpositionedPlacements(pass: pass),
-            allowsInitialPlacement: allowsInitialPlacement
-        ) { token in
-            sizingStateForMissingWindow(token, pass: pass, controller: controller)
-        }
     }
 
     private func sizingStateForMissingWindow(
@@ -390,7 +356,6 @@ extension NiriLayoutHandler {
                workingArea: WorkingAreaContext(
                    workingFrame: pass.insetFrame,
                    singleWindowFrame: snapshot.monitor.workingFrame,
-                   borderSafeFillFrame: snapshot.monitor.borderSafeFillFrame,
                    fullscreenLayoutFrame: snapshot.fullscreenLayoutFrame,
                    viewFrame: snapshot.monitor.frame,
                    scale: snapshot.monitor.scale

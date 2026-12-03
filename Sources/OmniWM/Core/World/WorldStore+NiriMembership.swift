@@ -32,7 +32,6 @@ extension WorldStore {
         monitors: [Monitor]
     ) {
         guard let engine = niriEngine else { return }
-        engine.discardInitialPlacement(for: token, keeping: authoritativeWorkspaceId)
         let authoritativePlacement = authoritativeWorkspaceId.flatMap {
             engine.persistedPlacement(for: token, in: $0)
         }

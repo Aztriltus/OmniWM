@@ -6,13 +6,11 @@ import Observation
 import SwiftUI
 
 enum StatusMenuControlPreview: Equatable {
-    case focusedWindow
     case focusMouse
     case mouseToFocused
 }
 
 enum StatusMenuControl: String, CaseIterable, Identifiable {
-    case bordersEnabled
     case focusFollowsMouse
     case moveMouseToFocusedWindow
 
@@ -22,8 +20,6 @@ enum StatusMenuControl: String, CaseIterable, Identifiable {
 
     var icon: String {
         switch self {
-        case .bordersEnabled:
-            "square.dashed"
         case .focusFollowsMouse:
             "cursorarrow.motionlines"
         case .moveMouseToFocusedWindow:
@@ -33,8 +29,6 @@ enum StatusMenuControl: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .bordersEnabled:
-            String(localized: "Borders")
         case .focusFollowsMouse:
             String(localized: "Focus Mouse")
         case .moveMouseToFocusedWindow:
@@ -44,8 +38,6 @@ enum StatusMenuControl: String, CaseIterable, Identifiable {
 
     var accessibilityName: String {
         switch self {
-        case .bordersEnabled:
-            String(localized: "Window Borders")
         case .focusFollowsMouse:
             String(localized: "Focus Follows Mouse")
         case .moveMouseToFocusedWindow:
@@ -59,8 +51,6 @@ enum StatusMenuControl: String, CaseIterable, Identifiable {
 
     private var explanationResource: LocalizedStringResource {
         switch self {
-        case .bordersEnabled:
-            "Shows a colored outline around the currently focused managed window. Customize its appearance in Settings."
         case .focusFollowsMouse:
             "Focuses a managed window when the pointer enters it—no click needed. Choose whether OmniWM explicitly raises it in Settings, or hold Focus Lock to cross windows without changing focus."
         case .moveMouseToFocusedWindow:
@@ -70,8 +60,6 @@ enum StatusMenuControl: String, CaseIterable, Identifiable {
 
     var preview: StatusMenuControlPreview {
         switch self {
-        case .bordersEnabled:
-            .focusedWindow
         case .focusFollowsMouse:
             .focusMouse
         case .moveMouseToFocusedWindow:

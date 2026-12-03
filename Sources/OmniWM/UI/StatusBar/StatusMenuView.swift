@@ -143,25 +143,6 @@ struct StatusMenuPrimaryView: View {
                 }
                 MenuDivider()
             }
-            if let title = model.leaveKeyboardModeTitle {
-                MenuActionRow(
-                    icon: "keyboard",
-                    label: title,
-                    iconTint: Color(nsColor: StatusBarController.keyboardModeColor(model.keyboardModeKind))
-                ) {
-                    model.leaveKeyboardMode()
-                }
-                MenuDivider()
-            }
-            if !model.diagnosticsIssues.isEmpty {
-                MenuActionRow(
-                    icon: "exclamationmark.triangle.fill",
-                    label: String(localized: "Issues Detected (\(model.diagnosticsIssues.count))")
-                ) {
-                    model.openSettings(section: .diagnostics)
-                }
-                MenuDivider()
-            }
             if model.displaySpacesMode != .enabled {
                 MenuInfoRow(
                     icon: "exclamationmark.triangle.fill",
@@ -245,70 +226,6 @@ struct StatusMenuAdvancedView: View {
             }
             MenuActionRow(icon: "pencil", label: String(localized: "Edit Settings File")) {
                 model.performSettingsFileAction(.open)
-            }
-        }
-    }
-}
-
-struct StatusMenuDiagnosticsView: View {
-    let model: StatusMenuModel
-
-    var body: some View {
-        VStack(spacing: 0) {
-            if model.traceCapturePhase == .idle {
-                MenuActionRow(icon: "record.circle", label: String(localized: "Record a Problem")) {
-                    model.toggleTraceRecording(profile: .problem)
-                }
-                MenuActionRow(
-                    icon: "gauge.with.dots.needle.67percent",
-                    label: String(localized: "Measure Performance")
-                ) {
-                    model.toggleTraceRecording(profile: .performance)
-                }
-            } else {
-                MenuActionRow(
-                    icon: traceIcon,
-                    label: traceLabel
-                ) {
-                    model.toggleTraceRecording(profile: model.traceCaptureProfile ?? .problem)
-                }
-                .disabled(model.traceCapturePhase == .starting || model.traceCapturePhase == .finalizing)
-            }
-            MenuActionRow(icon: "stethoscope", label: String(localized: "Open Troubleshooting…")) {
-                model.openSettings(section: .diagnostics)
-            }
-        }
-    }
-
-    private var traceIcon: String {
-        switch model.traceCapturePhase {
-        case .idle: "record.circle"
-        case .starting: "hourglass"
-        case .recording: "stop.circle"
-        case .finalizing: "hourglass"
-        }
-    }
-
-    private var traceLabel: String {
-        switch model.traceCapturePhase {
-        case .idle: String(localized: "Start Recording")
-        case .starting:
-            if model.traceCaptureProfile == .performance {
-                String(localized: "Starting performance capture…")
-            } else {
-                String(localized: "Starting diagnostics…")
-            }
-        case .recording:
-            if model.traceCaptureProfile == .performance {
-                String(localized: "Stop & Save Performance Capture")
-            } else {
-                String(localized: "Stop & Save Recording")
-            }
-        case .finalizing:
-            if model.traceCaptureProfile == .performance {
-                String(localized: "Finalizing performance capture…")
-            } else {
-                String(localized: "Finalizing diagnostics…")
             }
         }
     }

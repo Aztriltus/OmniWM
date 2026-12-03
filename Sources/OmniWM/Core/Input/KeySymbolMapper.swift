@@ -3,7 +3,6 @@
 
 import Carbon
 import Foundation
-import Synchronization
 
 enum KeySymbolMapper {
     private struct KeyDescriptor {
@@ -126,15 +125,8 @@ enum KeySymbolMapper {
         UInt32(kVK_ANSI_KeypadEquals): descriptor("KP=", "Keypad Equals")
     ]
 
-    private static let hyperModifiersStorage = Atomic<UInt32>(HyperKeyModifiers.default.carbonMask)
-
-    static var hyperModifiers: UInt32 {
-        hyperModifiersStorage.load(ordering: .relaxed)
-    }
-
-    static func setHyperKeyModifiers(_ modifiers: HyperKeyModifiers) {
-        hyperModifiersStorage.store(modifiers.carbonMask, ordering: .relaxed)
-    }
+    /// Old settings files may spell all four modifiers as "Hyper"; the name is still read, never written.
+    private static let legacyHyperModifiers = UInt32(controlKey | optionKey | shiftKey | cmdKey)
 
     private struct ModifierDescriptor {
         let carbon: UInt32
@@ -150,10 +142,8 @@ enum KeySymbolMapper {
     ]
 
     static func modifierSymbols(_ modifiers: UInt32, sides: SidedModifiers = .none) -> String {
-        let useHyperSugar = sides.isEmpty && modifiers & hyperModifiers == hyperModifiers
-        let plainModifiers = useHyperSugar ? modifiers & ~hyperModifiers : modifiers
-        var symbols = useHyperSugar ? "Hyper+" : ""
-        for modifier in orderedModifiers where plainModifiers & modifier.carbon != 0 {
+        var symbols = ""
+        for modifier in orderedModifiers where modifiers & modifier.carbon != 0 {
             switch sides.side(for: modifier.carbon) {
             case .either: symbols += modifier.symbol
             case .left: symbols += "L" + modifier.symbol
@@ -184,10 +174,8 @@ enum KeySymbolMapper {
     }
 
     static func modifierNames(_ modifiers: UInt32, sides: SidedModifiers = .none) -> String {
-        let useHyperSugar = sides.isEmpty && modifiers & hyperModifiers == hyperModifiers
-        let plainModifiers = useHyperSugar ? modifiers & ~hyperModifiers : modifiers
-        var names: [String] = useHyperSugar ? ["Hyper"] : []
-        for modifier in orderedModifiers where plainModifiers & modifier.carbon != 0 {
+        var names: [String] = []
+        for modifier in orderedModifiers where modifiers & modifier.carbon != 0 {
             switch sides.side(for: modifier.carbon) {
             case .either: names.append(modifier.name)
             case .left: names.append("Left " + modifier.name)
@@ -234,7 +222,7 @@ enum KeySymbolMapper {
         Dictionary(uniqueKeysWithValues: nameToModifier.map { (normalizeName($0.key), $0.value) })
     }()
 
-    static func fromHumanReadable(_ string: String, hyperMask: UInt32 = hyperModifiers) -> KeyBinding? {
+    static func fromHumanReadable(_ string: String) -> KeyBinding? {
         let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.localizedCaseInsensitiveCompare("Unassigned") == .orderedSame { return .unassigned }
         let parts = trimmed.components(separatedBy: "+").map {
@@ -245,7 +233,7 @@ enum KeySymbolMapper {
         var left: UInt32 = 0
         var right: UInt32 = 0
         for part in parts.dropLast() {
-            guard let token = modifierToken(named: part, hyperMask: hyperMask) else { return nil }
+            guard let token = modifierToken(named: part) else { return nil }
             modifiers |= token.flag
             switch token.side {
             case .either: break
@@ -264,20 +252,9 @@ enum KeySymbolMapper {
         nameToModifier[name] ?? normalizedNameToModifier[normalizeName(name)]
     }
 
-    static func literalModifierNames(_ modifiers: UInt32) -> [String] {
-        orderedModifiers.filter { modifiers & $0.carbon != 0 }.map(\.name)
-    }
-
-    static func literalModifierSymbols(_ modifiers: UInt32) -> String {
-        orderedModifiers.filter { modifiers & $0.carbon != 0 }.map(\.symbol).joined()
-    }
-
-    static func modifierToken(
-        named name: String,
-        hyperMask: UInt32 = hyperModifiers
-    ) -> (flag: UInt32, side: ModifierSide)? {
+    static func modifierToken(named name: String) -> (flag: UInt32, side: ModifierSide)? {
         if normalizeName(name) == "hyper" {
-            return (hyperMask, .either)
+            return (legacyHyperModifiers, .either)
         }
         if let flag = baseModifierFlag(named: name) {
             return (flag, .either)

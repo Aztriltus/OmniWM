@@ -135,84 +135,6 @@ extension KeyBinding: Codable {
     }
 }
 
-struct HyperKeyModifiers: Equatable, Hashable, Sendable {
-    static let allModifierFlags: [UInt32] = [
-        UInt32(controlKey), UInt32(optionKey), UInt32(shiftKey), UInt32(cmdKey)
-    ]
-    static let minimumModifierCount = 2
-    static let `default` = HyperKeyModifiers(
-        uncheckedCarbonMask: UInt32(controlKey | optionKey | shiftKey | cmdKey)
-    )
-
-    let carbonMask: UInt32
-
-    private init(uncheckedCarbonMask: UInt32) {
-        carbonMask = uncheckedCarbonMask
-    }
-
-    init?(carbonMask: UInt32) {
-        let allowedMask = Self.allModifierFlags.reduce(UInt32(0)) { $0 | $1 }
-        guard carbonMask & ~allowedMask == 0,
-              Self.modifierCount(of: carbonMask) >= Self.minimumModifierCount
-        else { return nil }
-        self.carbonMask = carbonMask
-    }
-
-    var modifierCount: Int {
-        Self.modifierCount(of: carbonMask)
-    }
-
-    func contains(_ flag: UInt32) -> Bool {
-        carbonMask & flag != 0
-    }
-
-    func setting(_ flag: UInt32, included: Bool) -> HyperKeyModifiers? {
-        HyperKeyModifiers(carbonMask: included ? carbonMask | flag : carbonMask & ~flag)
-    }
-
-    var humanReadableString: String {
-        KeySymbolMapper.literalModifierNames(carbonMask).joined(separator: "+")
-    }
-
-    var symbolsString: String {
-        KeySymbolMapper.literalModifierSymbols(carbonMask)
-    }
-
-    static func fromHumanReadable(_ string: String) -> HyperKeyModifiers? {
-        var mask: UInt32 = 0
-        for part in string.components(separatedBy: "+") {
-            let name = part.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !name.isEmpty, let flag = KeySymbolMapper.baseModifierFlag(named: name) else { return nil }
-            mask |= flag
-        }
-        return HyperKeyModifiers(carbonMask: mask)
-    }
-
-    private static func modifierCount(of mask: UInt32) -> Int {
-        allModifierFlags.count { mask & $0 != 0 }
-    }
-}
-
-extension HyperKeyModifiers: Codable {
-    init(from decoder: Decoder) throws {
-        if let container = try? decoder.singleValueContainer(),
-           let string = try? container.decode(String.self),
-           let modifiers = HyperKeyModifiers.fromHumanReadable(string)
-        {
-            self = modifiers
-            return
-        }
-        throw DecodingError.dataCorrupted(
-            .init(codingPath: decoder.codingPath, debugDescription: "Invalid Hyper key modifiers")
-        )
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-        try container.encode(humanReadableString)
-    }
-}
-
 enum HotkeyTrigger: Equatable, Hashable {
     case unassigned
     case presentationDefault
@@ -320,7 +242,6 @@ struct HotkeyBinding: Codable, Equatable, Identifiable {
     let id: String
     let command: HotkeyCommand
     var binding: HotkeyTrigger
-    var modeKey: KeyBinding?
     let repeatWhileHeld: Bool
     let onRelease: Bool
 
@@ -334,12 +255,11 @@ struct HotkeyBinding: Codable, Equatable, Identifiable {
 
     init(
         id: String, command: HotkeyCommand, trigger: HotkeyTrigger,
-        modeKey: KeyBinding? = nil, repeatWhileHeld: Bool = false, onRelease: Bool = false
+        repeatWhileHeld: Bool = false, onRelease: Bool = false
     ) {
         self.id = id
         self.command = command
         binding = HotkeyBindingRegistry.canonicalizeTrigger(trigger)
-        self.modeKey = HotkeyBindingRegistry.canonicalizeModeKey(modeKey)
         self.repeatWhileHeld = repeatWhileHeld
         self.onRelease = onRelease
     }
@@ -347,7 +267,7 @@ struct HotkeyBinding: Codable, Equatable, Identifiable {
 
 extension HotkeyBinding {
     private enum CodingKeys: String, CodingKey {
-        case id, binding, modeKey
+        case id, binding
     }
 
     init(from decoder: Decoder) throws {
@@ -361,52 +281,44 @@ extension HotkeyBinding {
                 debugDescription: "Unknown hotkey binding id: \(id)"
             )
         }
-        let modeKey = try container.decodeIfPresent(KeyBinding.self, forKey: .modeKey)
-        try HotkeyBindingRegistry.validateSavedTrigger(trigger, modeKey: modeKey, command: command, id: id)
-        self = HotkeyBinding(id: id, command: command, trigger: trigger, modeKey: modeKey)
+        try HotkeyBindingRegistry.validateSavedTrigger(trigger, command: command, id: id)
+        self = HotkeyBinding(id: id, command: command, trigger: trigger)
     }
 
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(id, forKey: .id)
         try container.encode(binding, forKey: .binding)
-        try container.encodeIfPresent(modeKey, forKey: .modeKey)
     }
 }
 
 struct PersistedHotkeyBinding: Codable, Equatable {
     let id: String
     let binding: HotkeyTrigger
-    let modeKey: KeyBinding?
 
     private enum CodingKeys: String, CodingKey {
-        case id, binding, modeKey
+        case id, binding
     }
 
     init(id: String, binding: KeyBinding) {
         self.init(id: id, trigger: binding.isUnassigned ? .unassigned : .chord(binding))
     }
 
-    init(id: String, trigger: HotkeyTrigger, modeKey: KeyBinding? = nil) {
+    init(id: String, trigger: HotkeyTrigger) {
         self.id = id
         binding = HotkeyBindingRegistry.canonicalizeTrigger(trigger)
-        self.modeKey = HotkeyBindingRegistry.canonicalizeModeKey(modeKey)
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(String.self, forKey: .id)
         binding = try container.decodeIfPresent(HotkeyTrigger.self, forKey: .binding) ?? .unassigned
-        modeKey = try HotkeyBindingRegistry.canonicalizeModeKey(
-            container.decodeIfPresent(KeyBinding.self, forKey: .modeKey)
-        )
     }
 
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(id, forKey: .id)
         try container.encode(binding, forKey: .binding)
-        try container.encodeIfPresent(modeKey, forKey: .modeKey)
     }
 }
 
@@ -435,7 +347,6 @@ enum HotkeyCategory: String, CaseIterable {
     case move = "Move Window"
     case layout = "Layout"
     case column = "Container and Column"
-    case script = "Script Commands"
     case overview = "Overview"
 
     var localizedDisplayName: String {
@@ -458,7 +369,6 @@ enum HotkeyCategory: String, CaseIterable {
             "command.category.column", defaultValue: "Container and Column", table: "Commands",
             bundle: .omniWM
         )),
-        .script: String(localized: "Script Commands"),
         .overview: String(localized: "Overview")
     ]
 }

@@ -20,8 +20,6 @@ extension IPCAutomationManifest {
         "is-fullscreen",
         "is-visible",
         "is-app-hidden",
-        "is-scratchpad",
-        "scratchpad-index",
         "hidden-reason",
         "column-index",
         "focus-rank"
@@ -97,7 +95,6 @@ extension IPCAutomationManifest {
                     summary: "Only include windows on visible workspaces that are neither hidden nor owned by a hidden app."
                 ),
                 .init(name: .floating, summary: "Only include floating managed windows."),
-                .init(name: .scratchpad, summary: "Only include windows assigned to a scratchpad."),
                 .init(name: .app, summary: "Filter by application display name."),
                 .init(name: .bundleId, summary: "Filter by application bundle identifier.")
             ],

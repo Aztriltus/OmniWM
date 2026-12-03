@@ -17,7 +17,6 @@ extension WMEvent {
              .topologyChanged:
             true
         case .floatingGeometryUpdated,
-             .hostedWindowGeometryObserved,
              .focusFallbackRemembered,
              .focusForgotten,
              .focusLeaseChanged,
@@ -32,8 +31,6 @@ extension WMEvent {
              .nativeFullscreenPlaceholderSelected,
              .nativeFullscreenTransition,
              .niriPlacementsResolved,
-             .scratchpadMembershipChanged,
-             .scratchpadRevealChanged,
              .selectionChanged,
              .spaceTopologyChanged,
              .suppressedFocusChanged,

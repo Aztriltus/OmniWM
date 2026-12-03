@@ -17,7 +17,6 @@ struct NiriGatherDestination: Equatable {
 enum NiriGatherWindowIssue: Equatable {
     case notFound
     case outsideReach
-    case scratchpad
     case nativeFullscreen
     case appHidden
     case minimized
@@ -141,9 +140,6 @@ extension NiriLayoutHandler {
     }
 
     private func gatherStateIssue(for entry: WindowState, manager: WorkspaceManager) -> NiriGatherWindowIssue? {
-        if manager.scratchpadIndex(for: entry.token) != nil || entry.hiddenState?.isScratchpad == true {
-            return .scratchpad
-        }
         if entry.layoutReason == .nativeFullscreen || manager.nativeFullscreenRecord(for: entry.token) != nil {
             return .nativeFullscreen
         }

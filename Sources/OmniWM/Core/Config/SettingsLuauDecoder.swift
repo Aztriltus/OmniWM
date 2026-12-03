@@ -39,21 +39,24 @@ struct SettingsLuauDecoder: Decoder, SingleValueDecodingContainer {
 
     private static let retiredTopLevelSettings: Set<String> = [
         "workspaceBar", "island", "hiddenBar", "launcher", "commandPalette", "shellPermissions", "monitorBarOverrides",
-        "workspaces", "mouseWarp", "routing", "monitors", "dwindle", "monitorDwindleOverrides"
+        "workspaces", "mouseWarp", "routing", "monitors", "dwindle", "monitorDwindleOverrides", "scratchpads",
+        "keyboardModes", "borders"
     ]
 
     private static let retiredNestedSettings: [[String]: Set<String>] = [
         ["general"]: [
             "pausePalettePasteDuringSecureInput", "defaultLayoutType", "slideWorkspaceSwitches",
-            "workspaceAutoBackAndForth", "workspaceSwitchWrapAround"
+            "workspaceAutoBackAndForth", "workspaceSwitchWrapAround", "systemHyperTrigger", "hyperKeyModifiers"
         ],
+        ["overview"]: ["windowBorders", "matchFocusBorder"],
         ["focus"]: ["followsWindowToMonitor", "crossesMonitorAtEdge", "moveCrossesMonitorAtEdge"],
         ["gestures"]: [
             "workspaceSwipeEnabled", "workspaceSwipeFingerCount", "workspaceSwipeAxis", "workspaceSwipeEdgeBehavior",
             "dwindleGroupDragAcrossDisplays"
         ],
         ["statusBar"]: ["showWorkspaceName", "useWorkspaceId", "showLayout"],
-        ["appRules"]: ["assignToWorkspace", "assignToWorkspaceForAllWindows"]
+        ["appRules"]: ["assignToWorkspace", "assignToWorkspaceForAllWindows", "scratchpad"],
+        ["hotkeys"]: ["modeKey"]
     ]
 
     private func isRetiredSetting(_ key: String) -> Bool {

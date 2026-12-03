@@ -143,51 +143,6 @@ final class StatusMenuPanelTests: XCTestCase {
         XCTAssertEqual(fixture.model.menuPresentationGeneration, 2)
     }
 
-    func testBranchesReuseSubmenuWithoutChangingRootFrameDocumentOrScroll() throws {
-        let fixture = makeFixture()
-        defer { fixture.cleanup() }
-        fixture.show(visibleFrame: CGRect(x: 0, y: 0, width: 1920, height: 400))
-        let root = try XCTUnwrap(fixture.host.panel)
-        let scrollView = try XCTUnwrap(root.contentView as? NSScrollView)
-        let document = try XCTUnwrap(scrollView.documentView)
-        XCTAssertGreaterThan(document.frame.height, scrollView.contentSize.height)
-        scrollView.contentView.scroll(to: CGPoint(x: 0, y: 40))
-        fixture.seedSubmenuRows()
-        let rootFrame = root.frame
-        let scrollOrigin = scrollView.contentView.bounds.origin
-        fixture.host.openSubmenu(.advanced, enterKeyboard: false)
-        let submenu = try XCTUnwrap(fixture.host.submenuPanel)
-
-        for page: StatusMenuPage in [.diagnostics, .help, .advanced] {
-            fixture.host.openSubmenu(page, enterKeyboard: false)
-            XCTAssertTrue(fixture.host.panel === root)
-            XCTAssertTrue(fixture.host.submenuPanel === submenu)
-            XCTAssertTrue(scrollView.documentView === document)
-            XCTAssertEqual(root.frame, rootFrame)
-            XCTAssertEqual(scrollView.contentView.bounds.origin, scrollOrigin)
-            XCTAssertEqual(fixture.host.presentation.expandedPage, page)
-            XCTAssertTrue(root.isVisible)
-            XCTAssertTrue(submenu.isVisible)
-        }
-        fixture.host.closeSubmenu(returnKeyboard: false)
-
-        XCTAssertTrue(root.isVisible)
-        XCTAssertFalse(submenu.isVisible)
-        XCTAssertEqual(root.frame, rootFrame)
-        XCTAssertEqual(scrollView.contentView.bounds.origin, scrollOrigin)
-        XCTAssertTrue(fixture.controller.ownedWindowRegistry.contains(windowNumber: root.windowNumber))
-        XCTAssertFalse(fixture.controller.ownedWindowRegistry.contains(windowNumber: submenu.windowNumber))
-        XCTAssertFalse(fixture.controller.focusPolicyEngine.evaluate(.managedFocusRecovery).allowsFocusChange)
-        XCTAssertEqual(fixture.model.menuPresentationGeneration, 1)
-        fixture.host.dismiss()
-        fixture.show()
-
-        XCTAssertNil(fixture.host.presentation.expandedPage)
-        XCTAssertTrue(fixture.host.panel === root)
-        XCTAssertFalse(submenu.isVisible)
-        XCTAssertEqual(fixture.model.menuPresentationGeneration, 3)
-    }
-
     func testRootScrollClosesSubmenuAndKeepsRootOpen() throws {
         let fixture = makeFixture()
         defer { fixture.cleanup() }
@@ -413,7 +368,7 @@ private final class StatusMenuPanelFixture {
         let top = document.isFlipped
             ? scrollView.contentView.bounds.minY
             : document.bounds.height - scrollView.contentView.bounds.maxY
-        for (index, page) in [StatusMenuPage.advanced, .diagnostics, .help].enumerated() {
+        for (index, page) in [StatusMenuPage.advanced, .help].enumerated() {
             host.updateSubmenuRowFrame(
                 page,
                 frame: CGRect(x: 0, y: top + 100 + CGFloat(index) * 30, width: 280, height: 30)

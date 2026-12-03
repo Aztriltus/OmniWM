@@ -12,7 +12,7 @@ struct SettingsView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            SettingsSidebar(navigation: navigation, diagnosticsIssueCount: controller.diagnosticsIssues.count)
+            SettingsSidebar(navigation: navigation)
                 .frame(width: 220)
             Divider()
             SettingsDetailView(
@@ -33,12 +33,6 @@ struct SettingsView: View {
             Button("Cancel", role: .cancel) { navigation.cancelNavigation() }
         } message: {
             Text("You have unsaved changes to this app rule.")
-        }
-        .task {
-            controller.refreshDiagnosticsIssues()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            controller.refreshDiagnosticsIssues()
         }
     }
 }

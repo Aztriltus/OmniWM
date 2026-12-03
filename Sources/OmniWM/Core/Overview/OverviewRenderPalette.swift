@@ -30,20 +30,12 @@ struct OverviewRenderPalette {
     let normalBorder: CGColor
     let hoveredBorder: CGColor
     let selectedBorder: CGColor
-    let focusBorder: BorderConfig?
 
-    init(
-        backdropColor: SettingsColor,
-        normalBorderColor: SettingsColor,
-        hoveredBorderColor: SettingsColor,
-        selectedBorderColor: SettingsColor,
-        focusBorder: BorderConfig? = nil
-    ) {
+    init(backdropColor: SettingsColor) {
         backdrop = Self.cgColor(backdropColor, fallback: Self.backdropDefault)
-        normalBorder = Self.cgColor(normalBorderColor, fallback: Self.normalBorderDefault)
-        hoveredBorder = Self.cgColor(hoveredBorderColor, fallback: Self.hoveredBorderDefault)
-        selectedBorder = Self.cgColor(selectedBorderColor, fallback: Self.selectedBorderDefault)
-        self.focusBorder = focusBorder
+        normalBorder = Self.cgColor(Self.normalBorderDefault)
+        hoveredBorder = Self.cgColor(Self.hoveredBorderDefault)
+        selectedBorder = Self.cgColor(Self.selectedBorderDefault)
     }
 
     private init(
@@ -56,7 +48,6 @@ struct OverviewRenderPalette {
         self.normalBorder = normalBorder
         self.hoveredBorder = hoveredBorder
         self.selectedBorder = selectedBorder
-        focusBorder = nil
     }
 
     private static func cgColor(_ color: SettingsColor, fallback: Components) -> CGColor {

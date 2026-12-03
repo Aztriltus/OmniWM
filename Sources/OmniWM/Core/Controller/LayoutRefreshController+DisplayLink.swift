@@ -294,7 +294,6 @@ extension LayoutRefreshController {
             scrollEndTime = traceActive ? CACurrentMediaTime() : 0
             tickClosingAnimations(targetTime: displayLink.targetTimestamp, displayId: displayId)
             closingEndTime = traceActive ? CACurrentMediaTime() : 0
-            controller?.surfaceReconciler.reconcileAnimationTick()
             surfaceEndTime = traceActive ? CACurrentMediaTime() : 0
         }
         return DisplayAnimationPhaseTiming(

@@ -101,15 +101,9 @@ package struct IPCCommandForm: Sendable {
         .init(.rescueOffscreenWindows),
         .init(.windowState(.toggleFloating)),
         .init(.windowState(.close)),
-        .init(.scratchpad(.assign), words: ["scratchpad", "assign"], arguments: [.scratchpadIndex]),
-        .init(.scratchpad(.toggle), words: ["scratchpad", "toggle"], arguments: [.scratchpadIndex]),
         .init(.openSettings),
         .init(.fullscreen(.managed)),
         .init(.fullscreen(.native)),
-        .init(.presentation(.overview)),
-        .init(.keyboardMode(.togglePause)),
-        .init(.keyboardMode(.beginPrefix)),
-        .init(.keyboardMode(.toggleWindowMode)),
-        .init(.keyboardMode(.exit))
+        .init(.presentation(.overview))
     ]
 }

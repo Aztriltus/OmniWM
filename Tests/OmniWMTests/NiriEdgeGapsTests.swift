@@ -204,7 +204,6 @@ final class NiriEdgeGapsTests: XCTestCase {
     }
 
     private func configureGaps(_ settings: SettingsStore) {
-        settings.borders.enabled = false
         settings.gaps.size = 10
         settings.gaps.outerGapLeft = 0
         settings.gaps.outerGapRight = 0

@@ -87,8 +87,7 @@ extension AXEventHandler {
                 focusedMonitorId: context.focusedMonitorId,
                 interactionWorkspaceId: context.interactionWorkspaceId,
                 interactionMonitorId: context.interactionMonitorId,
-                createdAt: context.createdAt,
-                initialPlacementAnchor: context.initialPlacementAnchor
+                createdAt: context.createdAt
             )
             createPlacementContextsByWindowId[windowId] = mergedContext
             return mergedContext
@@ -106,10 +105,7 @@ extension AXEventHandler {
         controller: WMController,
         nativeSpaceMonitorId: Monitor.ID? = nil
     ) -> WindowCreatePlacementContext {
-        var initialPlacementAnchor: WindowToken?
-        let focusedWorkspaceId = resolveFocusedPlacementWorkspaceId(
-            controller: controller, initialPlacementAnchor: &initialPlacementAnchor
-        )
+        let focusedWorkspaceId = resolveFocusedPlacementWorkspaceId(controller: controller)
         let interactionMonitorId = controller.workspaceManager.interactionMonitorId
         let interactionWorkspaceId = interactionMonitorId.flatMap {
             controller.workspaceManager.activeWorkspaceOrFirst(on: $0)?.id
@@ -124,8 +120,7 @@ extension AXEventHandler {
             },
             interactionWorkspaceId: interactionWorkspaceId,
             interactionMonitorId: interactionMonitorId,
-            createdAt: Date(),
-            initialPlacementAnchor: initialPlacementAnchor
+            createdAt: Date()
         )
     }
 
@@ -138,16 +133,11 @@ extension AXEventHandler {
             }
     }
 
-    private func resolveFocusedPlacementWorkspaceId(
-        controller: WMController, initialPlacementAnchor: inout WindowToken?
-    ) -> WorkspaceDescriptor.ID? {
+    private func resolveFocusedPlacementWorkspaceId(controller: WMController) -> WorkspaceDescriptor.ID? {
         guard let focusedToken = controller.workspaceManager.nativeManagedFocusToken,
               let workspaceId = controller.workspaceManager.workspace(for: focusedToken)
         else {
             return nil
-        }
-        if controller.initialPlacementPolicies.canUseFocusedTab {
-            initialPlacementAnchor = focusedToken
         }
         return workspaceId
     }

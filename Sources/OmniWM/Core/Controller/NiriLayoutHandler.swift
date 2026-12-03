@@ -308,7 +308,6 @@ struct NodeActivationOptions {
         let workingArea = WorkingAreaContext(
             workingFrame: workingFrame,
             singleWindowFrame: layoutFrames.workingFrame,
-            borderSafeFillFrame: layoutFrames.borderSafeFillFrame,
             fullscreenLayoutFrame: controller.niriFullscreenLayoutFrame(
                 layoutFrames.fullscreenLayoutFrame,
                 workingFrame: layoutFrames.workingFrame,

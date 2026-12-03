@@ -108,8 +108,7 @@ struct SettingsTableEdit {
     }
 
     func hasCode(at path: [String]) -> Bool {
-        let normalized = SettingsLuauDocument.sourcePath(path)
-        return document.formulas.keys.contains { $0.starts(with: normalized) }
+        document.formulas.keys.contains { $0.starts(with: path) }
     }
 
     mutating func removing(_ value: SettingsLuauValue?, at source: [String], model: [String]) {
@@ -135,14 +134,7 @@ struct SettingsTableEdit {
         for (index, item) in table.items.enumerated() {
             guard let sourceKey = item.key else { continue }
             let source = node.source + [sourceKey]
-            let key: String
-            if old[sourceKey] != nil || new[sourceKey] != nil {
-                key = sourceKey
-            } else {
-                let normalized = SettingsLuauDocument.sourcePath(source)
-                key = old.keys.first { SettingsLuauDocument.sourcePath(node.source + [$0]) == normalized }
-                    ?? new.keys.first { SettingsLuauDocument.sourcePath(node.source + [$0]) == normalized } ?? sourceKey
-            }
+            let key = sourceKey
             present.insert(key)
             let model = node.model + [key]
             if new[key] == nil, old[key] != nil {

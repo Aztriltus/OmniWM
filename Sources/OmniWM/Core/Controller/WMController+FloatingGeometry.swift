@@ -151,7 +151,6 @@ extension WMController {
         allowLiveFrameFallback: Bool = true
     ) -> Bool {
         guard let entry = workspaceManager.entry(for: token) else { return false }
-        guard entry.target.hostedMetadata?.role.parent == nil else { return false }
         let currentMode = entry.mode
         guard currentMode != targetMode else { return false }
 
@@ -234,12 +233,6 @@ extension WMController {
             workspaceManager.setFloatingState(floatingState, for: token)
         }
         _ = workspaceManager.setWindowMode(.tiling, for: token)
-        if workspaceManager.isScratchpadToken(token) {
-            cleanupScratchpadWindowResources(for: token)
-            if workspaceManager.hiddenState(for: token)?.isScratchpad == true {
-                workspaceManager.setHiddenState(nil, for: token)
-            }
-        }
         return true
     }
 }

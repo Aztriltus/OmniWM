@@ -11,12 +11,8 @@ extension SettingsExport {
             focus: Focus.defaults(),
             gaps: Gaps.defaults(),
             niri: Niri.defaults(),
-            borders: Borders.defaults(),
             overview: Overview.defaults(),
             hotkeyBindings: HotkeyBindingRegistry.defaults(),
-            systemHyperTrigger: .default,
-            hyperKeyModifiers: .default,
-            scratchpads: Scratchpads(labels: [:]),
             appRules: BuiltInSettingsDefaults.appRules,
             monitorOrientationSettings: [],
             monitorNiriSettings: [],
@@ -87,32 +83,8 @@ extension SettingsExport.Overview {
             enabled: true,
             zoom: 1.0,
             backdrop: SettingsColor(red: 0.05, green: 0.05, blue: 0.08, alpha: 0),
-            windowBorders: SettingsExport.OverviewWindowBorders(
-                normal: SettingsColor(red: 0.3, green: 0.3, blue: 0.35, alpha: 0.5),
-                hovered: SettingsColor(red: 0.4, green: 0.6, blue: 1.0, alpha: 1.0),
-                selected: SettingsColor(red: 0.3, green: 0.8, blue: 0.4, alpha: 1.0)
-            ),
-            matchFocusBorder: true,
             invertScrollDirection: false,
             mouseScrollSpeed: 1.0
-        )
-    }
-}
-
-extension SettingsExport.Borders {
-    static func defaults() -> Self {
-        Self(
-            enabled: true,
-            width: 5.0,
-            color: SettingsColor(
-                red: 0.084585202284378935,
-                green: 1.0,
-                blue: 0.97930003794467602,
-                alpha: 1.0
-            ),
-            darkColor: nil,
-            gradient: nil,
-            glow: nil
         )
     }
 }

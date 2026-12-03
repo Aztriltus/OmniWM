@@ -26,82 +26,6 @@ extension NiriLayoutEngine {
         root.appendChild(column)
     }
 
-    struct WorkspaceMoveResult {
-        let newFocusNodeId: NodeId?
-
-        let movedToken: WindowToken?
-
-        let targetWorkspaceId: WorkspaceDescriptor.ID
-    }
-
-    func moveColumnToWorkspace(
-        _ column: NiriContainer,
-        from sourceWorkspaceId: WorkspaceDescriptor.ID,
-        to destination: NiriWorkspaceDestination,
-        sourceState: inout ViewportState,
-        targetState: inout ViewportState
-    ) -> WorkspaceMoveResult? {
-        let targetWorkspaceId = destination.workspaceId
-        assertSanctionedMutation()
-        guard sourceWorkspaceId != targetWorkspaceId else { return nil }
-
-        guard let sourceWorkspaceState = states[sourceWorkspaceId],
-              columnIndex(of: column, in: sourceWorkspaceId) != nil
-        else {
-            return nil
-        }
-
-        let wasSingleWindow = singleWindowLayoutContext(in: sourceWorkspaceId) != nil
-        let targetWorkspaceState = ensureState(for: targetWorkspaceId)
-        let targetRoot = targetWorkspaceState.root
-        let movedWindows = column.windowNodes
-
-        for window in movedWindows where targetWorkspaceState.nodesByToken[window.token] != nil {
-            removeWindow(token: window.token, in: targetWorkspaceId)
-        }
-        precondition(movedWindows.allSatisfy { targetWorkspaceState.nodesByToken[$0.token] == nil })
-
-        removeEmptyColumnsIfWorkspaceEmpty(in: targetRoot)
-
-        let allCols = columns(in: sourceWorkspaceId)
-        let sourceColumnIndex = columnIndex(of: column, in: sourceWorkspaceId)
-        var fallbackSelection: NodeId?
-        if let colIdx = sourceColumnIndex {
-            if colIdx > 0 {
-                fallbackSelection = allCols[colIdx - 1].firstChild()?.id
-            } else if allCols.count > 1 {
-                fallbackSelection = allCols[1].firstChild()?.id
-            }
-        }
-
-        cancelInteractions(for: Set(movedWindows.map(\.id)), in: sourceWorkspaceId)
-
-        column.detach()
-        if let sourceColumnIndex, sourceColumnIndex < sourceState.activeColumnIndex {
-            sourceState.activeColumnIndex -= 1
-        }
-        targetRoot.appendChild(column)
-        column.invalidateCachedPrimarySpan(orientation: destination.orientation)
-
-        for window in movedWindows {
-            sourceWorkspaceState.unindex(window)
-            targetWorkspaceState.index(window)
-        }
-        clearManualSpanOverridesOnSingleWindowEntry(in: sourceWorkspaceId, wasSingleWindow: wasSingleWindow)
-
-        sourceState.selectedNodeId = fallbackSelection
-
-        targetState.selectedNodeId = column.firstChild()?.id
-
-        let firstWindowToken = movedWindows.first?.token
-
-        return WorkspaceMoveResult(
-            newFocusNodeId: fallbackSelection,
-            movedToken: firstWindowToken,
-            targetWorkspaceId: targetWorkspaceId
-        )
-    }
-
     func removeWorkspaceState(_ workspaceId: WorkspaceDescriptor.ID) {
         assertSanctionedMutation()
         cancelInteractions(in: workspaceId)
@@ -112,8 +36,5 @@ extension NiriLayoutEngine {
             fullSpanViewportRestoreCount -= 1
         }
         excludedTokensByWorkspace.removeValue(forKey: workspaceId)
-        if !initialPlacements.isEmpty {
-            initialPlacements = initialPlacements.filter { $0.value.workspaceId != workspaceId }
-        }
     }
 }

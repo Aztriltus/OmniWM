@@ -48,7 +48,10 @@ extension WMController {
 
         let focusesWithoutRaise = !shouldRaiseManagedFocus(origin: liveRequest.origin, entry: entry)
         guard let axRef = entry.axRef else {
-            return focusHostedWindow(entry, request: liveRequest, raisesWindow: !focusesWithoutRaise)
+            if !canFocusWindow(pid: entry.pid, windowId: entry.windowId) {
+                cancelManagedFocusRequestAndRestoreSource(liveRequest)
+            }
+            return false
         }
         guard focusesWithoutRaise else {
             return frontManagedFocusRequest(liveRequest, entry: entry, raisesWindow: raisesWindow)
@@ -82,19 +85,6 @@ extension WMController {
             return false
         }
         return performWindowFocusOnly(pid: entry.pid, windowId: entry.windowId, axRef: axRef)
-    }
-
-    private func focusHostedWindow(
-        _ entry: WindowState,
-        request: ManagedFocusRequest,
-        raisesWindow: Bool
-    ) -> Bool {
-        guard canFocusWindow(pid: entry.pid, windowId: entry.windowId) else {
-            cancelManagedFocusRequestAndRestoreSource(request)
-            return false
-        }
-        _ = raisesWindow
-        return false
     }
 
     func completeSameAppFocusHandoff(_ request: ManagedFocusRequest) {

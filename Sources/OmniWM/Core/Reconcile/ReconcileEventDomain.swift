@@ -20,7 +20,6 @@ extension WMEvent {
              .workspaceAssigned,
              .windowModeChanged,
              .floatingGeometryUpdated,
-             .hostedWindowGeometryObserved,
              .floatingStateChanged,
              .manualLayoutOverrideChanged,
              .windowAdmissionHintsChanged,
@@ -54,9 +53,7 @@ extension WMEvent {
              .viewportForgotten,
              .selectionChanged:
             .viewport
-        case .scratchpadMembershipChanged,
-             .scratchpadRevealChanged,
-             .visibleWorkspacesChanged,
+        case .visibleWorkspacesChanged,
              .spaceTopologyChanged,
              .topologyChanged,
              .activeSpaceChanged,

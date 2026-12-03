@@ -12,14 +12,13 @@ struct WindowRuleShortcutYields: ~Copyable {
     private var chordsByWindow: [WindowToken: [KeyBinding]] = [:]
     private var appNamesByWindow: [WindowToken: String] = [:]
     private var pending: [KeyBinding] = []
-    private(set) var hyperMask: UInt32?
     private(set) var needsAppNames = false
 
     var isEmpty: Bool {
         rules.isEmpty
     }
 
-    mutating func rebuild(from compiledRules: borrowing [CompiledWindowRule], hyperMask: UInt32) -> Int {
+    mutating func rebuild(from compiledRules: borrowing [CompiledWindowRule]) -> Int {
         var distinct = Set<KeyBinding>()
         rules.removeAll(keepingCapacity: true)
         chordsByWindow.removeAll(keepingCapacity: true)
@@ -27,7 +26,7 @@ struct WindowRuleShortcutYields: ~Copyable {
         let compiled = compiledRules.span
         for index in compiled.indices {
             let rule = compiled[index]
-            let chords = rule.rule.passThrough.resolve(hyperMask: hyperMask)
+            let chords = rule.rule.passThrough.resolve()
             guard !chords.isEmpty else { continue }
             distinct.formUnion(chords)
             rules.append(Rule(matcher: rule, chords: chords))
@@ -35,7 +34,6 @@ struct WindowRuleShortcutYields: ~Copyable {
         }
         if !needsAppNames { appNamesByWindow.removeAll() }
         pending.reserveCapacity(distinct.count)
-        self.hyperMask = distinct.isEmpty ? nil : hyperMask
         return distinct.count
     }
 

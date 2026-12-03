@@ -16,9 +16,6 @@ let package = Package(
             targets: ["OmniWMApp"]
         )
     ],
-    dependencies: [
-        .package(url: "https://github.com/mattt/swift-toml.git", revision: "827506c90475e82d5a7f191f950fb3025cbdc0d6")
-    ],
     targets: [
         .target(
             name: "OmniWMAutomation",
@@ -77,8 +74,7 @@ let package = Package(
                 "OmniWMAutomation",
                 "OmniWMIPC",
                 "OmniWMLayerCorners",
-                "OmniWMScriptHost",
-                .product(name: "TOML", package: "swift-toml")
+                "OmniWMScriptHost"
             ],
             path: "Sources/OmniWM",
             resources: [

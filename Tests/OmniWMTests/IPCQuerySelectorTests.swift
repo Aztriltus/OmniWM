@@ -6,29 +6,6 @@ import OmniWMIPC
 import XCTest
 
 final class IPCQuerySelectorTests: XCTestCase {
-    func testSettingChangesOnlyRequestedWireFieldAndPreservesOriginal() throws {
-        let original = IPCQuerySelectors(
-            window: "window", workspace: "workspace", display: "display", focused: false,
-            visible: false, floating: false, scratchpad: false, app: "app", bundleId: "bundle",
-            current: false, main: false
-        )
-        let originalFields = try fields(original)
-
-        for selector in IPCQuerySelectorName.allCases {
-            let key = selector == .bundleId ? "bundleId" : selector.rawValue
-            var expected = originalFields
-            expected[key] = selector.expectsValue ? "replacement" : true
-
-            let updated = original.setting(selector, value: "replacement")
-
-            XCTAssertEqual(try fields(updated) as NSDictionary, expected as NSDictionary, selector.rawValue)
-            XCTAssertEqual(try fields(original) as NSDictionary, originalFields as NSDictionary, selector.rawValue)
-            XCTAssertEqual(
-                try JSONDecoder().decode(IPCQuerySelectors.self, from: JSONEncoder().encode(updated)),
-                updated
-            )
-        }
-    }
 
     func testSettingNilClearsOnlyValueSelector() throws {
         let original = IPCQuerySelectors(window: "window", workspace: "workspace", bundleId: "bundle")

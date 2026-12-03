@@ -11,17 +11,9 @@ struct SettingsExport: Equatable {
 
     var niri: Niri
 
-    var borders: Borders
-
     var overview: Overview
-    var keyboardModes = KeyboardModes()
 
     var hotkeyBindings: [HotkeyBinding]
-    var systemHyperTrigger: SystemHyperTrigger
-    var hyperKeyModifiers: HyperKeyModifiers
-
-    var scratchpads: Scratchpads
-
     var appRules: [AppRule]
     var monitorOrientationSettings: [MonitorOrientationSettings]
     var monitorNiriSettings: [MonitorNiriSettings]
@@ -94,26 +86,9 @@ struct SettingsExport: Equatable {
         var enabled: Bool?
         var zoom: Double
         var backdrop: SettingsColor
-        var windowBorders: OverviewWindowBorders
-        var matchFocusBorder: Bool?
         var invertScrollDirection: Bool?
         var mouseScrollSpeed: Double?
         var mouseButton: Int64?
-    }
-
-    struct OverviewWindowBorders: Codable, Equatable {
-        var normal: SettingsColor
-        var hovered: SettingsColor
-        var selected: SettingsColor
-    }
-
-    struct Borders: Codable, Equatable {
-        var enabled: Bool
-        var width: Double
-        var color: SettingsColor
-        var darkColor: SettingsColor?
-        var gradient: BorderGradient?
-        var glow: BorderGlow?
     }
 
     struct Gestures: Codable, Equatable {
@@ -160,11 +135,6 @@ struct SettingsExport: Equatable {
             )
         }
     }
-
-    struct Scratchpads: Codable, Equatable {
-        var labels: [String: String]
-    }
-
 }
 
 extension SettingsExport.Focus {

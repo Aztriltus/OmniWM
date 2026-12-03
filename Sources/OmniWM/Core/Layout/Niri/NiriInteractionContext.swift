@@ -66,8 +66,3 @@ struct NiriInteractionContext {
         )
     }
 }
-
-struct NiriWorkspaceDestination {
-    let workspaceId: WorkspaceDescriptor.ID
-    let orientation: Monitor.Orientation
-}

@@ -22,28 +22,14 @@ final class AppInfoCache {
     private var cache: [pid_t: AppInfo] = [:]
     private var insertionOrder: [pid_t] = []
     private let maxEntries = 128
-    private let windowIcons = NSCache<NSString, NSImage>()
 
-    init() {
-        windowIcons.countLimit = maxEntries
-    }
+    init() {}
 
     func presentation(
         for entry: WindowState,
         title: @autoclosure () -> String? = nil,
         cachedProcessOnly: Bool = false
     ) -> WindowPresentation {
-        if let hosted = entry.target.hostedMetadata {
-            let key = hosted.icon as NSString
-            let icon: NSImage?
-            if let cached = windowIcons.object(forKey: key) {
-                icon = cached
-            } else {
-                icon = NSImage(systemSymbolName: hosted.icon, accessibilityDescription: nil)
-                if let icon { windowIcons.setObject(icon, forKey: key) }
-            }
-            return WindowPresentation(name: hosted.title, title: hosted.title, icon: icon)
-        }
         let app = cachedProcessOnly ? cache[entry.pid] : info(for: entry.pid)
         return WindowPresentation(name: app?.name, title: title(), icon: app?.icon)
     }

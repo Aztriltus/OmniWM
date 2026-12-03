@@ -119,58 +119,6 @@ final class NiriSingleWindowFitEngineTests: XCTestCase {
         return Fixture(engine: engine, workspaceId: workspaceId, token: token, window: window)
     }
 
-    func testFillUsesBorderSafeFrame() {
-        let fixture = makeSingleWindowFixture()
-        fixture.engine.singleWindowFit = SingleWindowFit(mode: .fill)
-        let workingFrame = CGRect(x: 24, y: 16, width: 1200, height: 760)
-        let borderSafeFillFrame = CGRect(x: 8, y: 8, width: 1264, height: 784)
-        let fullscreenFrame = CGRect(x: 0, y: 0, width: 1280, height: 800)
-        let area = WorkingAreaContext(
-            workingFrame: workingFrame,
-            borderSafeFillFrame: borderSafeFillFrame,
-            fullscreenLayoutFrame: fullscreenFrame,
-            viewFrame: fullscreenFrame,
-            scale: 1
-        )
-
-        let frame = fixture.engine.calculateLayout(
-            state: ViewportState(),
-            workspaceId: fixture.workspaceId,
-            monitorFrame: workingFrame,
-            gaps: (horizontal: 12, vertical: 12),
-            workingArea: area,
-            orientation: .horizontal
-        )[fixture.token]
-
-        XCTAssertEqual(frame, borderSafeFillFrame)
-        XCTAssertEqual(fixture.window.sizingMode, .normal)
-    }
-
-    func testInvalidCustomFitUsesBorderSafeFrame() {
-        let fixture = makeSingleWindowFixture()
-        fixture.engine.singleWindowFit = SingleWindowFit(mode: .custom, width: 0, height: 600)
-        let workingFrame = CGRect(x: 24, y: 16, width: 1200, height: 760)
-        let borderSafeFillFrame = CGRect(x: 8, y: 8, width: 1264, height: 784)
-        let fullscreenFrame = CGRect(x: 0, y: 0, width: 1280, height: 800)
-        let area = WorkingAreaContext(
-            workingFrame: workingFrame,
-            borderSafeFillFrame: borderSafeFillFrame,
-            fullscreenLayoutFrame: fullscreenFrame,
-            viewFrame: fullscreenFrame,
-            scale: 1
-        )
-
-        let frame = fixture.engine.calculateLayout(
-            state: ViewportState(),
-            workspaceId: fixture.workspaceId,
-            monitorFrame: workingFrame,
-            gaps: (horizontal: 12, vertical: 12),
-            workingArea: area,
-            orientation: .horizontal
-        )[fixture.token]
-        XCTAssertEqual(frame, borderSafeFillFrame)
-    }
-
     func testFullscreenSizingUsesFullscreenLayoutFrame() {
         let fixture = makeSingleWindowFixture()
         fixture.window.sizingMode = .fullscreen
@@ -193,32 +141,6 @@ final class NiriSingleWindowFitEngineTests: XCTestCase {
         )[fixture.token]
 
         XCTAssertEqual(frame, fullscreenFrame)
-    }
-
-    func testMaximizedSizingUsesBorderSafeFrame() {
-        let fixture = makeSingleWindowFixture()
-        fixture.window.sizingMode = .maximized
-        let workingFrame = CGRect(x: 24, y: 16, width: 1200, height: 760)
-        let borderSafeFillFrame = CGRect(x: 8, y: 8, width: 1264, height: 784)
-        let fullscreenFrame = CGRect(x: 0, y: 0, width: 1280, height: 800)
-        let area = WorkingAreaContext(
-            workingFrame: workingFrame,
-            borderSafeFillFrame: borderSafeFillFrame,
-            fullscreenLayoutFrame: fullscreenFrame,
-            viewFrame: fullscreenFrame,
-            scale: 1
-        )
-
-        let frame = fixture.engine.calculateLayout(
-            state: ViewportState(),
-            workspaceId: fixture.workspaceId,
-            monitorFrame: workingFrame,
-            gaps: (horizontal: 12, vertical: 12),
-            workingArea: area,
-            orientation: .horizontal
-        )[fixture.token]
-
-        XCTAssertEqual(frame, borderSafeFillFrame)
     }
 
     func testCustomFitStaysBoundedByWorkingFrame() {

@@ -69,33 +69,6 @@ enum HotkeyCaptureResult {
         return .applied
     }
 
-    static func captureModeKey(
-        _ trigger: HotkeyTrigger,
-        for actionId: String,
-        settings: SettingsStore
-    ) -> HotkeyCaptureResult {
-        if ActionCatalog.spec(for: actionId)?.command.isPresentationLocal == true {
-            return .rejected(String(localized: "Overview shortcuts cannot be used as mode keys."))
-        }
-        guard let key = trigger.chordBinding, KeyboardModeTable.isSupported(key) else {
-            return .rejected(
-                String(localized: "A mode key is a single key, optionally with Shift. Escape always leaves the mode.")
-            )
-        }
-        if let other = settings.hotkeyBindings.first(where: { $0.id != actionId && $0.modeKey == key }) {
-            return .rejected(
-                String(localized: "This key is already the mode key for \(other.command.localizedDisplayName).")
-            )
-        }
-        if settings.hotkeyBindings.contains(where: {
-            !$0.command.isPresentationLocal && $0.binding.chordBinding?.conflicts(with: key) == true
-        }) {
-            return .rejected(String(localized: "A shortcut already uses this key"))
-        }
-        settings.updateModeKey(for: actionId, newModeKey: key)
-        return .applied
-    }
-
     static func applyConflictResolution(_ alert: ConflictAlert, settings: SettingsStore) {
         let conflicts = settings.findConflicts(for: alert.newTrigger, excluding: alert.targetActionId)
         for conflict in conflicts {
@@ -151,25 +124,6 @@ enum HotkeySettingsDisplayModel {
         }
         return HotkeyCategory.allCases.compactMap { category in
             bindingsByCategory[category].map { Group(category: category, bindings: $0) }
-        }
-    }
-
-    static func search(_ query: String, scriptBindings: [ConfigScriptBinding]) -> [ConfigScriptBinding] {
-        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !term.isEmpty else { return scriptBindings }
-        return scriptBindings.filter {
-            $0.rawChord.localizedCaseInsensitiveContains(term)
-                || $0.modeKey?.humanReadableString.localizedCaseInsensitiveContains(term) == true
-                || $0.commandText.localizedCaseInsensitiveContains(term)
-                || $0.sourceLocation.localizedCaseInsensitiveContains(term)
-        }
-    }
-
-    static func search(_ query: String, scriptCommands: [ConfigScriptNamedCommand]) -> [ConfigScriptNamedCommand] {
-        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !term.isEmpty else { return scriptCommands }
-        return scriptCommands.filter {
-            $0.name.localizedCaseInsensitiveContains(term) || $0.sourceLocation.localizedCaseInsensitiveContains(term)
         }
     }
 
@@ -237,18 +191,6 @@ enum HotkeySettingsDisplayModel {
         requestGranted: Bool
     ) -> HotkeyInputMonitoringStatus {
         HotkeyInputMonitoringStatus(granted: preflightGranted || (requestIfNeeded && requestGranted))
-    }
-}
-
-extension ConfigScriptBinding {
-    var sourceLocation: String {
-        "\(source):\(line)"
-    }
-}
-
-extension ConfigScriptNamedCommand {
-    var sourceLocation: String {
-        "\(source):\(line)"
     }
 }
 

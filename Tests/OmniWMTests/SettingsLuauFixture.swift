@@ -38,8 +38,6 @@ enum SettingsLuauFixture {
     ) throws {
         let components = section.split(separator: ".").map(String.init)
         let defaults = try SettingsLuauValue.fields(of: .defaults())
-        let original = HyperKeyModifiers(carbonMask: KeySymbolMapper.hyperModifiers) ?? .default
-        defer { KeySymbolMapper.setHyperKeyModifiers(original) }
         for key in keys {
             var values = defaults
             values.set(nil, at: (components + [key])[...])

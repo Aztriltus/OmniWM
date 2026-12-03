@@ -196,40 +196,6 @@ final class NiriKeyboardFocusTests: XCTestCase {
         }
     }
 
-    func testOnlyVerticalParkedFocusAllowsLayoutHiddenWorkerRaise() throws {
-        let hiddenReasons: [HiddenReason?] = [
-            nil, .layoutTransient(AxisHideEdge.maximum.encodedHideSide),
-            .layoutTransient(AxisHideEdge.minimum.encodedHideSide), .workspaceInactive, .scratchpad
-        ]
-        for orientation in [Monitor.Orientation.horizontal, .vertical] {
-            for reason in hiddenReasons {
-                try withFixture(selection: 1, orientation: orientation, sharedPid: true) { fixture in
-                    let controller = fixture.controller
-                    let source = fixture.windows[1].token
-                    let target = fixture.windows[2].token
-                    XCTAssertTrue(controller.workspaceManager.confirmManagedFocus(
-                        source, in: fixture.workspaceId, activateWorkspaceOnMonitor: false
-                    ))
-                    controller.workspaceManager.setHiddenState(reason.map {
-                        HiddenState(proportionalPosition: .zero, referenceMonitorId: nil, reason: $0)
-                    }, for: target)
-                    fixture.recorder.operations.removeAll()
-                    let direction: Direction = orientation == .horizontal ? .right : .up
-
-                    XCTAssertTrue(controller.niriLayoutHandler.focusNeighbor(direction: direction))
-
-                    XCTAssertEqual(fixture.recorder.operations, [.submittedFocus(target)])
-                    let isLayoutHidden = reason == .layoutTransient(AxisHideEdge.maximum.encodedHideSide)
-                        || reason == .layoutTransient(AxisHideEdge.minimum.encodedHideSide)
-                    XCTAssertEqual(fixture.recorder.allowsLayoutHiddenRaises, [
-                        orientation == .vertical && isLayoutHidden
-                    ])
-                    XCTAssertFalse(try XCTUnwrap(fixture.recorder.queuedRaises.first).job.isCancelled)
-                }
-            }
-        }
-    }
-
     func testSupersededSameAppWorkerRaiseIsCancelled() throws {
         try withFixture(sharedPid: true) { fixture in
             let controller = fixture.controller
@@ -331,23 +297,6 @@ final class NiriKeyboardFocusTests: XCTestCase {
             XCTAssertEqual(fixture.recorder.operations, [.submittedFocus(target)])
             XCTAssertEqual(fixture.recorder.queuedRaises.count, 1)
             XCTAssertFalse(try XCTUnwrap(fixture.recorder.queuedRaises.first).job.isCancelled)
-        }
-    }
-
-    func testPrimaryNavigationIgnoresHiddenFullscreenOverlap() throws {
-        for reason in [HiddenReason.workspaceInactive, .layoutTransient(.left), .scratchpad] {
-            try withFixture { fixture in
-                try prepareFullscreenOverlap(fixture, fullscreenIndex: 0)
-                fixture.controller.workspaceManager.setHiddenState(
-                    HiddenState(proportionalPosition: .zero, referenceMonitorId: nil, reason: reason),
-                    for: fixture.windows[0].token
-                )
-
-                XCTAssertTrue(fixture.controller.niriLayoutHandler.focusNeighbor(direction: .left))
-
-                XCTAssertEqual(fixture.recorder.operations, [.submittedFocus(fixture.windows[2].token)])
-                XCTAssertTrue(fixture.recorder.queuedRaises.isEmpty)
-            }
         }
     }
 
@@ -570,7 +519,6 @@ final class NiriKeyboardFocusTests: XCTestCase {
         )
         controller.workspaceManager.applyMonitorConfigurationChange([monitor])
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
-        controller.workspaceManager.assignWorkspaceToMonitor(workspaceId, monitorId: monitor.id)
         _ = controller.workspaceManager.setActiveWorkspace(workspaceId, on: monitor.id)
         _ = controller.workspaceManager.focusWorkspace(id: workspaceId)
         controller.niriLayoutHandler.enableNiriLayout()

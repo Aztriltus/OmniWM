@@ -4,6 +4,12 @@
 import AppKit
 import Foundation
 
+struct NiriInsertionTarget {
+    let workspaceId: WorkspaceDescriptor.ID
+    let selectedNodeId: NodeId?
+    let focusedToken: WindowToken?
+}
+
 extension NiriLayoutEngine {
     func updateWindowConstraints(
         for token: WindowToken,
@@ -194,7 +200,6 @@ extension NiriLayoutEngine {
     ) -> Bool {
         assertSanctionedMutation()
         guard oldToken != newToken else { return false }
-        discardInitialPlacement(for: oldToken)
         guard let state = states[workspaceId],
               state.nodesByToken[newToken] == nil,
               let node = state.nodesByToken.removeValue(forKey: oldToken)

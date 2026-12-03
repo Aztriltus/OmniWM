@@ -193,21 +193,6 @@ final class WindowInfoConnectionTests: XCTestCase {
         }
     #endif
 
-    func testConnectionReturnsCornerValuesParsedOffMain() async throws {
-        let connection = SkyLight.WindowInfoConnection(
-            mainConnectionId: 1, create: { (.success, 42) }, release: { _ in }
-        )
-        let result = try await connection.perform { _ in
-            XCTAssertFalse(Thread.isMainThread)
-            let resolved = [NSNumber(value: 0)] as CFArray
-            let raw = [NSNumber(value: 11.5)] as CFArray
-            return SkyLight.cornerSample(resolved: resolved, raw: raw, observedSize: CGSize(width: 200, height: 150))
-        }
-        XCTAssertEqual(result, WindowCornerSample(
-            radii: WindowCornerRadii(uniform: 11.5), observedSize: CGSize(width: 200, height: 150), source: .raw
-        ))
-    }
-
     #if OMNIWM_LIVE_CHECKS
         func testLiveDedicatedConnectionReadsCornersAcrossProcesses() async throws {
             let sky = SkyLight.shared

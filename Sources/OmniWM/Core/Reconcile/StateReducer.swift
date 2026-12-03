@@ -139,9 +139,6 @@ enum StateReducer {
              .windowModeChanged:
             reduceWorkspaceAssignment(event, context: context, plan: &plan)
             return true
-        case .hostedWindowGeometryObserved:
-            reduceHostedGeometry(event, context: context, plan: &plan)
-            return true
         case .floatingGeometryUpdated,
              .floatingStateChanged,
              .manualLayoutOverrideChanged,
@@ -226,9 +223,7 @@ enum StateReducer {
         plan: inout ActionPlan
     ) -> Bool {
         switch event {
-        case .scratchpadMembershipChanged,
-             .scratchpadRevealChanged,
-             .visibleWorkspacesChanged,
+        case .visibleWorkspacesChanged,
              .spaceTopologyChanged,
              .topologyChanged,
              .activeSpaceChanged,

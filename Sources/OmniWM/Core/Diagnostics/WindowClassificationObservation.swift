@@ -173,8 +173,7 @@ struct WindowClassificationRulesSnapshot: Codable, Equatable, Sendable {
             layout: rule.layout,
             initialContainerPrimarySpan: rule.initialContainerPrimarySpan,
             minWidth: rule.minWidth,
-            minHeight: rule.minHeight,
-            scratchpad: rule.scratchpad
+            minHeight: rule.minHeight
         )
     }
 

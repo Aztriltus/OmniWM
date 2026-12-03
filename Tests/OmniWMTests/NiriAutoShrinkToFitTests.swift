@@ -769,7 +769,6 @@ final class NiriAutoShrinkToFitTests: XCTestCase {
         let sidePadding = sidePadding ?? self.sidePadding
         let innerGap = innerGap ?? self.innerGap
         let settings = makeSettingsStore()
-        settings.borders.enabled = false
         settings.gaps.size = Double(innerGap)
         settings.gaps.outerGapLeft = Double(sidePadding)
         settings.gaps.outerGapRight = Double(sidePadding)

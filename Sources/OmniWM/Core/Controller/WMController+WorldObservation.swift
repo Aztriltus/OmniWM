@@ -18,9 +18,8 @@ extension WMController {
         switch surfaceScope {
         case .full:
             surfaceReconciler.noteWorldChanged()
-        case .border,
-             .layoutEdge:
-            surfaceReconciler.noteBorderChanged()
+        case .layoutEdge:
+            break
         }
         focusNotificationDispatcher.notifyFocusChangesIfNeeded()
         if statusBarRefreshIsEnabled {

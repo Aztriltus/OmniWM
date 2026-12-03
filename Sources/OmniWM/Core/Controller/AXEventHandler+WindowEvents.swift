@@ -76,13 +76,7 @@ extension AXEventHandler {
         AXWindowService.invalidateCachedTitle(windowId: windowId)
         controller.surfaceReconciler.noteWorldChanged()
         if let title = windowServerTitle ?? windowTitleProvider(windowId) {
-            let changed = controller.workspaceManager.updateManagedReplacementTitle(title, for: token)
-            func publish(_ observer: ConfigScriptEventObservers) {
-                observer.titleChanged(title, for: token, metadataChanged: changed, controller: controller)
-            }
-            if let client = ConfigScriptEventObservers.borrowRegistration(&scriptWindowTitleObserver, publish) {
-                publish(client)
-            }
+            _ = controller.workspaceManager.updateManagedReplacementTitle(title, for: token)
         }
         let appInfo = controller.appInfoCache.hasCachedInfo(for: token.pid)
             ? controller.appInfoCache.info(for: token.pid) : nil
@@ -108,13 +102,11 @@ extension AXEventHandler {
     }
 
     private func handleWindowOrderChanged(windowId: UInt32) {
-        noteHostedWindowRestack(windowId: windowId)
         enqueueLifecycleQuery(windowId: windowId, kind: .orderChanged)
     }
 
     private func handleWindowVisibilityChanged(windowId: UInt32, orderedIn: Bool) {
         guard let controller else { return }
-        if orderedIn { noteHostedWindowRestack(windowId: windowId) }
         let entry = controller.workspaceManager.entry(forWindowId: Int(windowId))
         let cause: VisibilityQueryCause
         if orderedIn {
@@ -122,7 +114,7 @@ extension AXEventHandler {
             let previouslyOrderedOut = entry.map {
                 if case .steamUpdater = $0.target { steamToken = $0.token }
                 return $0.observedState.isNativeWithdrawn
-                    || isBorderSuppressedByOrderOut(for: $0.token, admission: $0.admission)
+                    || isOrderOutDeferred(for: $0.token, admission: $0.admission)
             } ?? false
             if let steamToken {
                 controller.layoutRefreshController.steamUpdaterWindow?.noteWindowOrderedIn(steamToken)
@@ -131,18 +123,11 @@ extension AXEventHandler {
             cause = .orderedIn(entry?.admission)
         } else {
             if let entry, entry.axRef != nil {
-                hideBorderForNativeOrderOut(of: entry.token, admission: entry.admission, controller: controller)
+                deferNativeOrderOut(of: entry.token, admission: entry.admission, controller: controller)
             }
             cause = .orderedOut
         }
         enqueueLifecycleQuery(windowId: windowId, kind: .visibilityChanged(cause: cause))
-    }
-
-    private func noteHostedWindowRestack(windowId: UInt32) {
-        guard let controller,
-              controller.workspaceManager.entry(forWindowId: Int(windowId))?.target.hostedMetadata != nil
-        else { return }
-        controller.surfaceReconciler.noteRestackOccurred()
     }
 
     func applyWindowOrderChanged(windowId: UInt32, windowInfo: WindowServerInfo?) {
@@ -159,23 +144,22 @@ extension AXEventHandler {
         else { return }
         if info.isOrderedIn == false, let controller,
            let admission = controller.workspaceManager.withEntry(token, { $0.admission }),
-           hideBorderForNativeOrderOut(of: token, admission: admission, controller: controller)
+           deferNativeOrderOut(of: token, admission: admission, controller: controller)
         { return }
         applyObservedWindowOrdering(info, token: token)
     }
 
     @discardableResult
-    private func hideBorderForNativeOrderOut(
+    private func deferNativeOrderOut(
         of token: WindowToken,
         admission: UInt64,
         controller: WMController
     ) -> Bool {
         guard canApplyNativeOrderOut(to: token, controller: controller) else { return false }
         let retainsNativeFocus = controller.workspaceManager.nativeManagedFocusToken == token
-        if controller.workspaceManager.borderFocusToken == token {
-            lifecycleQueries.borderSuppressions[token] = .init(admission: admission)
+        if retainsNativeFocus {
+            lifecycleQueries.orderOutDeferrals[token] = .init(admission: admission)
         }
-        controller.surfaceReconciler.hideNativeBorder(for: token)
         return retainsNativeFocus
     }
 
@@ -192,12 +176,12 @@ extension AXEventHandler {
               let isOrderedIn = windowInfo.isOrderedIn,
               let admission = controller.workspaceManager.withEntry(token, { $0.admission })
         else { return }
-        if isOrderedIn, isBorderSuppressedByOrderOut(for: token, admission: admission),
+        if isOrderedIn, isOrderOutDeferred(for: token, admission: admission),
            hasVisibilityQuery(windowId: windowInfo.id)
         {
             return
         }
-        clearBorderSuppression(for: token, admission: admission)
+        clearOrderOutDeferral(for: token, admission: admission)
         guard isOrderedIn || canApplyNativeOrderOut(to: token, appFullscreen: appFullscreen, controller: controller)
         else { return }
         updateWindowNativeWithdrawalState(!isOrderedIn, token: token, requestRefresh: requestRefresh)

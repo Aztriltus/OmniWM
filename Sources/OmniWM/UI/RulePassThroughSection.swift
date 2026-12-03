@@ -37,7 +37,6 @@ struct RulePassThroughSection: View {
                             accessibilityLabel: String(localized: "Recording a pass-through shortcut"),
                             allowsBareKeys: true,
                             allowsMouseButtons: false,
-                            isHyperActive: { controller.isHyperTriggerActive },
                             onCapture: capture,
                             onCancel: stopRecording
                         )
@@ -64,8 +63,7 @@ struct RulePassThroughSection: View {
     }
 
     private func displayString(for chord: String) -> String {
-        let hyperMask = controller.settings.hyperKeyModifiers.carbonMask
-        return KeySymbolMapper.fromHumanReadable(chord, hyperMask: hyperMask)?.displayString ?? chord
+        KeySymbolMapper.fromHumanReadable(chord)?.displayString ?? chord
     }
 
     private func startRecording() {

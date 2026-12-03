@@ -661,50 +661,6 @@ final class FocusWithoutRaiseTests: XCTestCase {
         }
     }
 
-    func testDeferredRetryNativeConfirmationCancelsWorkerWithoutDelayingBorderOwnership() throws {
-        for immediate in [false, true] {
-            let fixture = try makeFixture()
-            let target = addWindow(
-                pid: 830_003,
-                windowId: 830_103,
-                to: fixture.workspaceId,
-                controller: fixture.controller
-            )
-            if immediate {
-                let source = addWindow(
-                    pid: target.pid,
-                    windowId: 830_113,
-                    to: fixture.workspaceId,
-                    controller: fixture.controller
-                )
-                setFocused(source, in: fixture.workspaceId, controller: fixture.controller)
-            }
-            let request = try XCTUnwrap(fixture.controller.focusWindow(
-                target, raisesWindow: false, defersRetryRaise: true
-            ))
-            if !immediate {
-                fixture.controller.axEventHandler.handleIntentExpired(request.requestId)
-            }
-            XCTAssertEqual(fixture.recorder.queuedRaises.count, 1)
-            let queued = try XCTUnwrap(fixture.recorder.queuedRaises.first)
-            let entry = try XCTUnwrap(fixture.controller.workspaceManager.entry(for: target))
-            fixture.controller.axEventHandler.handleManagedAppActivation(
-                entry: entry, isWorkspaceActive: true, appFullscreen: false, activeRequestId: request.requestId
-            )
-            XCTAssertTrue(queued.job.isCancelled)
-            XCTAssertNil(fixture.controller.intentLedger.activeManagedRequest)
-            XCTAssertEqual(fixture.controller.workspaceManager.nativeManagedFocusToken, target)
-            XCTAssertEqual(fixture.controller.workspaceManager.borderFocusToken, target)
-            var probes = 0
-            fixture.controller.hasStartedServices = true
-            fixture.controller.factResolver.factProvider = { _ in probes += 1
-                return nil
-            }
-            queued.completion()
-            XCTAssertEqual(probes, 0)
-        }
-    }
-
     func testDeferredRetrySupersededOrReissuedRequestRejectsOldWorkerCompletion() throws {
         for immediate in [false, true] {
             for sameWindow in [false, true] {
@@ -806,68 +762,6 @@ final class FocusWithoutRaiseTests: XCTestCase {
             XCTAssertEqual(fixture.controller.intentLedger.activeManagedRequest?.requestId, request.requestId)
             XCTAssertTrue(fixture.recorder.queuedRaises.isEmpty)
         }
-    }
-
-    func testSkippingInitialRaiseFocusesExactWindowWithoutActivationAndFullRetry() throws {
-        for sameApp in [false, true] {
-            let fixture = try makeFixture()
-            let source = addWindow(
-                pid: 820_050,
-                windowId: 820_150,
-                to: fixture.workspaceId,
-                controller: fixture.controller
-            )
-            let target = addWindow(
-                pid: sameApp ? source.pid : source.pid + 1,
-                windowId: 820_151,
-                to: fixture.workspaceId,
-                controller: fixture.controller
-            )
-            setFocused(source, in: fixture.workspaceId, controller: fixture.controller)
-            fixture.recorder.operations.removeAll()
-
-            let request = try XCTUnwrap(fixture.controller.focusWindow(target, raisesWindow: false))
-
-            XCTAssertEqual(fixture.recorder.operations, [.submittedFocus(target)])
-            XCTAssertEqual(request.origin, .keyboardOrProgrammatic)
-            XCTAssertEqual(request.phase, .awaitingConfirmation)
-            XCTAssertEqual(fixture.controller.workspaceManager.pendingFocusedToken, target)
-            XCTAssertEqual(fixture.controller.workspaceManager.nativeManagedFocusToken, source)
-            XCTAssertEqual(fixture.controller.workspaceManager.borderFocusToken, source)
-            fixture.recorder.operations.removeAll()
-
-            fixture.controller.axEventHandler.handleIntentExpired(request.requestId)
-
-            XCTAssertEqual(fixture.recorder.operations, [.focus(target), .raise])
-        }
-    }
-
-    func testSkippingInitialRaiseRetainsNativeConfirmationAndBorderOwnership() throws {
-        let fixture = try makeFixture()
-        let target = addWindow(
-            pid: 820_052,
-            windowId: 820_152,
-            to: fixture.workspaceId,
-            controller: fixture.controller
-        )
-        let request = try XCTUnwrap(fixture.controller.focusWindow(target, raisesWindow: false))
-        let entry = try XCTUnwrap(fixture.controller.workspaceManager.entry(for: target))
-        fixture.recorder.operations.removeAll()
-
-        fixture.controller.axEventHandler.handleManagedAppActivation(
-            entry: entry,
-            isWorkspaceActive: true,
-            appFullscreen: false,
-            activeRequestId: request.requestId
-        )
-
-        XCTAssertNil(fixture.controller.intentLedger.activeManagedRequest)
-        XCTAssertNil(fixture.controller.workspaceManager.pendingFocusedToken)
-        XCTAssertEqual(fixture.controller.workspaceManager.nativeManagedFocusToken, target)
-        XCTAssertEqual(fixture.controller.workspaceManager.borderFocusToken, target)
-        fixture.controller.axEventHandler.handleIntentExpired(request.requestId)
-        fixture.controller.retryManagedFocusFronting(request)
-        XCTAssertTrue(fixture.recorder.operations.isEmpty)
     }
 
     func testSkippingInitialRaiseCannotReviveStaleSupersededOrCancelledRetry() throws {

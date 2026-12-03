@@ -118,51 +118,6 @@ final class NiriTransferRecoveryTests: XCTestCase {
         XCTAssertTrue(inheritedFixture.column.hasManualSingleWindowWidthOverride)
     }
 
-    func testColumnTransferPrunesOverlappingTargetTokenAndPreservesOtherTargetWindow() throws {
-        let fixture = try makeColumnCollisionFixture()
-        var sourceState = ViewportState()
-        var targetState = ViewportState()
-        sourceState.selectedNodeId = fixture.sourceSharedNode.id
-        targetState.selectedNodeId = fixture.targetOnlyNode.id
-
-        let result = fixture.engine.moveColumnToWorkspace(
-            fixture.sourceColumn,
-            from: fixture.sourceWorkspace,
-            to: NiriWorkspaceDestination(workspaceId: fixture.targetWorkspace, orientation: .horizontal),
-            sourceState: &sourceState,
-            targetState: &targetState
-        )
-
-        XCTAssertNotNil(result)
-        assertColumnTransfer(fixture, sourceState: sourceState, targetState: targetState)
-        XCTAssertTrue(
-            fixture.engine.syncWindows(
-                [fixture.sharedToken, fixture.sourceOnlyToken, fixture.targetOnlyToken],
-                in: fixture.targetWorkspace,
-                selectedNodeId: targetState.selectedNodeId
-            ).isEmpty
-        )
-
-        let removal = removeWindow(
-            fixture.sharedToken,
-            from: fixture.engine,
-            in: fixture.targetWorkspace,
-            state: &targetState
-        )
-        XCTAssertEqual(removal.removedTokens, [fixture.sharedToken])
-        XCTAssertNil(fixture.engine.findNode(for: fixture.sharedToken, in: fixture.targetWorkspace))
-        XCTAssertTrue(
-            fixture.engine.findNode(for: fixture.sourceOnlyToken, in: fixture.targetWorkspace)
-                === fixture.sourceOnlyNode
-        )
-        XCTAssertTrue(
-            fixture.engine.findNode(for: fixture.targetOnlyToken, in: fixture.targetWorkspace)
-                === fixture.targetOnlyNode
-        )
-        assertSelectionValid(targetState.selectedNodeId, in: fixture.targetWorkspace, engine: fixture.engine)
-        assertIndexMatchesTree(fixture.engine, in: fixture.targetWorkspace)
-    }
-
     func testRestoreDeduplicatesRepeatedTokenInputAndLeavesNoOrphan() throws {
         let engine = NiriLayoutEngine()
         let sourceWorkspace = WorkspaceDescriptor.ID()

@@ -128,10 +128,6 @@ extension LayoutRefreshController {
         for policy: HiddenStatePolicy,
         existingState: HiddenState?
     ) -> HiddenReason {
-        if existingState?.isScratchpad == true, policy.reason != .scratchpad {
-            return .scratchpad
-        }
-
         if policy.preserveWorkspaceInactive,
            existingState?.workspaceInactive == true,
            policy.reason == .layoutTransient
@@ -144,8 +140,6 @@ extension LayoutRefreshController {
             return .workspaceInactive
         case .layoutTransient:
             return .layoutTransient(policy.side)
-        case .scratchpad:
-            return .scratchpad
         }
     }
 
@@ -279,8 +273,7 @@ extension LayoutRefreshController {
         let orthogonalOrigin: CGFloat
         let requestedEdge: AxisHideEdge
         switch reason {
-        case .workspaceInactive,
-             .scratchpad:
+        case .workspaceInactive:
             orthogonalOrigin = frame.origin.y
             requestedEdge = AxisHideEdge(encodedHideSide: side)
         case .layoutTransient:

@@ -127,17 +127,7 @@ extension AXEventHandler {
                 return nil
             }
 
-            let markRekeyResult = controller.windowMarkRegistry.rekey(from: oldToken, to: newToken)
-            if markRekeyResult == .conflict {
-                Log.reconcile.error("Runtime window mark rekey conflict from \(oldToken) to \(newToken)")
-            }
             controller.intentLedger.rekeyManagedRequest(from: oldToken, to: newToken)
-            controller.rekeyScratchpadWindowResources(from: oldToken, to: newToken, axRef: axRef)
-            controller.layoutRefreshController.rekeyPendingRevealTransaction(
-                from: oldToken,
-                to: newToken,
-                entry: entry
-            )
             controller.layoutRefreshController.rekeyNativeFullscreenRestoredFrameApply(
                 from: oldToken,
                 to: newToken

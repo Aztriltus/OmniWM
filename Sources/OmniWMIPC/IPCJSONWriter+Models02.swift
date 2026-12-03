@@ -239,10 +239,6 @@ extension IPCJSONWriter {
             self.key("isFullscreen", &first)
             try self.value(fieldValue)
         }
-        if let fieldValue = value.isScratchpad {
-            self.key("isScratchpad", &first)
-            try self.value(fieldValue)
-        }
         if let fieldValue = value.isVisible {
             self.key("isVisible", &first)
             try self.value(fieldValue)

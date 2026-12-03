@@ -99,8 +99,7 @@ extension OverviewLayerRenderer {
                     previousHandle: control.previousHandle,
                     nextHandle: control.nextHandle,
                     frame: frame.offsetBy(dx: displayedContent.minX, dy: displayedContent.minY),
-                    positionLabel: control.positionLabel,
-                    style: control.style
+                    positionLabel: control.positionLabel
                 )
             }
         }

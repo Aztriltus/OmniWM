@@ -13,14 +13,12 @@ enum StatusMenuKeyboardPolicy {
 enum StatusMenuPage: CaseIterable, Hashable, Sendable {
     case root
     case advanced
-    case diagnostics
     case help
 
     var title: String {
         switch self {
         case .root: String(localized: "OmniWM")
         case .advanced: String(localized: "Advanced")
-        case .diagnostics: String(localized: "Diagnostics")
         case .help: String(localized: "Help & Links")
         }
     }
@@ -29,7 +27,6 @@ enum StatusMenuPage: CaseIterable, Hashable, Sendable {
         switch self {
         case .root: "menubar.rectangle"
         case .advanced: "slider.horizontal.3"
-        case .diagnostics: "stethoscope"
         case .help: "questionmark.circle"
         }
     }
@@ -38,7 +35,6 @@ enum StatusMenuPage: CaseIterable, Hashable, Sendable {
         switch self {
         case .root: nil
         case .advanced: .advanced
-        case .diagnostics: .diagnostics
         case .help: .helpLinks
         }
     }
@@ -230,7 +226,6 @@ struct StatusMenuPanelView: View {
         switch page {
         case .root: EmptyView()
         case .advanced: StatusMenuAdvancedView(model: model)
-        case .diagnostics: StatusMenuDiagnosticsView(model: model)
         case .help: StatusMenuHelpLinksView(model: model)
         }
     }

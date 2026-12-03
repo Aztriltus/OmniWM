@@ -54,9 +54,7 @@ extension OverviewLayerRenderer {
         let frame = control.frame.offsetBy(dx: -window.overviewFrame.minX, dy: -window.overviewFrame.minY)
         let previousLayer = tabControlLayers[control.handle]
         let layer: CALayer
-        if let previousLayer,
-           previousLayer.sublayers?.first?.isHidden == (control.style == .pickerOnly)
-        {
+        if let previousLayer {
             layer = previousLayer
         } else {
             previousLayer?.removeFromSuperlayer()
@@ -133,8 +131,7 @@ extension OverviewLayerRenderer {
         }
         for (segment, child) in zip(OverviewTabControl.Segment.allCases, layer.sublayers ?? []) {
             guard let text = child as? CATextLayer else { continue }
-            text.isHidden = control.style == .pickerOnly && segment != .picker
-            guard !text.isHidden else { continue }
+            text.isHidden = false
             let frame = control.frame(for: segment).offsetBy(dx: -control.frame.minX, dy: -control.frame.minY)
             text.frame = CGRect(x: frame.minX, y: (frame.height - 15) / 2, width: frame.width, height: 15)
             text.string = control.label(for: segment)

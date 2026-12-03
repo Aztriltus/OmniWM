@@ -28,8 +28,6 @@ struct StatusMenuControlPreviewView: View {
         case .focusMouse,
              .mouseToFocused:
             true
-        case .focusedWindow:
-            false
         }
     }
 }
@@ -52,8 +50,6 @@ private struct StatusMenuControlPreviewCanvas: View {
         Canvas { context, size in
             context.scaleBy(x: size.width / 72, y: size.height / 72)
             switch preview {
-            case .focusedWindow:
-                drawFocusedWindow(in: &context)
             case .focusMouse:
                 drawFocusMouse(in: &context)
             case .mouseToFocused:
@@ -64,12 +60,6 @@ private struct StatusMenuControlPreviewCanvas: View {
 }
 
 extension StatusMenuControlPreviewCanvas {
-    private func drawFocusedWindow(in context: inout GraphicsContext) {
-        let rect = CGRect(x: 8, y: 11, width: 56, height: 47)
-        drawWindow(rect, focused: true, in: &context)
-        drawContent(in: rect.insetBy(dx: 8, dy: 13), in: &context)
-    }
-
     private func drawFocusMouse(in context: inout GraphicsContext) {
         let left = CGRect(x: 4, y: 14, width: 29, height: 39)
         let right = CGRect(x: 39, y: 14, width: 29, height: 39)

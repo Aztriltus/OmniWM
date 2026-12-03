@@ -352,9 +352,6 @@ extension MouseEventHandler {
             receivedFrameChange: drag.receivedFrameChange
         )
         let needsCorrection = finishedLiveDrag || excludedFrameWrite || observedDisplacement
-        if drag.pointerWasDragged, needsCorrection || drag.receivedFrameChange {
-            observeReleasedTiledScriptGeometry(entry.token, frame: observedFrame, controller: controller)
-        }
         settleReleasedNativeTitleBarDrag(
             drag,
             entry: entry,

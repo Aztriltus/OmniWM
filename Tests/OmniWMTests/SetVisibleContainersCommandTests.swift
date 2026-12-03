@@ -41,29 +41,4 @@ final class SetVisibleContainersCommandTests: XCTestCase {
         }
     }
 
-    func testOneCommandReachesShortcutsThePaletteTheCLIAndLuau() async throws {
-        let count = counts.upperBound
-        let request = IPCCommandRequest(.sizing(.setVisibleContainers(count: count)))
-        XCTAssertEqual(HotkeyCommand(direct: request.command), .sizing(.setVisibleContainers(count)))
-        let descriptor = try XCTUnwrap(IPCAutomationManifest.commandDescriptor(for: .sizing(.setVisibleContainers)))
-        XCTAssertEqual(descriptor.arguments.map(\.kind), [.visibleContainerCount])
-        XCTAssertEqual(IPCCommandArgumentKind.visibleContainerCount.literalValues, counts.map(String.init))
-
-        let specs = ActionCatalog.allSpecs().filter { $0.id.hasPrefix("setVisibleContainers.") }
-        XCTAssertEqual(specs.map(\.id), counts.map { "setVisibleContainers.\($0)" })
-        XCTAssertEqual(specs.map(\.command), counts.map { .sizing(.setVisibleContainers($0)) })
-        XCTAssertEqual(specs.first?.localizedTitle, "Set Visible Containers to Off")
-        XCTAssertEqual(specs.last?.localizedTitle, "Set Visible Containers to \(counts.upperBound)")
-        for spec in specs {
-            XCTAssertEqual(spec.defaultBinding, .unassigned, spec.id)
-            XCTAssertEqual(spec.visibility, .normal, spec.id)
-            XCTAssertEqual(spec.ipcCommandName, .sizing(.setVisibleContainers), spec.id)
-        }
-
-        let evaluation = try await ConfigScriptLoader().evaluate(
-            Data("omniwm.keymap.set('Hyper+\(count)', omniwm.cmd.setVisibleContainers('\(count)'))".utf8),
-            hyperMask: HyperKeyModifiers.default.carbonMask
-        )
-        XCTAssertEqual(evaluation.bindings.map(\.command), [.sizing(.setVisibleContainers(count))])
-    }
 }

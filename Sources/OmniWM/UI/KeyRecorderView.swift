@@ -9,7 +9,6 @@ struct KeyRecorderView: NSViewRepresentable {
     let accessibilityLabel: String
     var allowsBareKeys: Bool = false
     var allowsMouseButtons: Bool = true
-    var isHyperActive: () -> Bool = { false }
     let onCapture: (HotkeyTrigger) -> Void
     let onCancel: () -> Void
 
@@ -18,7 +17,6 @@ struct KeyRecorderView: NSViewRepresentable {
         view.recordingAccessibilityLabel = accessibilityLabel
         view.allowsBareKeys = allowsBareKeys
         view.allowsMouseButtons = allowsMouseButtons
-        view.isHyperActive = isHyperActive
         view.onCapture = onCapture
         view.onCancel = onCancel
         view.updateAccessibility()
@@ -29,7 +27,6 @@ struct KeyRecorderView: NSViewRepresentable {
         nsView.recordingAccessibilityLabel = accessibilityLabel
         nsView.allowsBareKeys = allowsBareKeys
         nsView.allowsMouseButtons = allowsMouseButtons
-        nsView.isHyperActive = isHyperActive
         nsView.updateAccessibility()
     }
 }
@@ -38,29 +35,16 @@ enum KeyRecorderBindingResolver {
     static func binding(
         keyCode: UInt32,
         modifiers: UInt32,
-        hyperActive: Bool,
         allowsBareKeys: Bool
     ) -> KeyBinding? {
-        if hyperActive, isHyperTriggerKey(keyCode) {
-            return nil
-        }
-
-        let resolvedModifiers = hyperActive ? modifiers | KeySymbolMapper.hyperModifiers : modifiers
         let requiresModifier = !isSpecialKey(keyCode)
-        guard allowsBareKeys || !requiresModifier || resolvedModifiers != 0 else { return nil }
+        guard allowsBareKeys || !requiresModifier || modifiers != 0 else { return nil }
 
-        return KeyBinding(keyCode: keyCode, modifiers: resolvedModifiers)
+        return KeyBinding(keyCode: keyCode, modifiers: modifiers)
     }
 
-    static func mouseBinding(button: Int64, modifiers: UInt32, hyperActive: Bool) -> MouseButtonBinding? {
-        MouseButtonBinding(
-            button: button,
-            modifiers: hyperActive ? modifiers | KeySymbolMapper.hyperModifiers : modifiers
-        )
-    }
-
-    private static func isHyperTriggerKey(_ keyCode: UInt32) -> Bool {
-        keyCode == UInt32(kVK_CapsLock) || keyCode == CapsLockHyperMapping.f18KeyCode
+    static func mouseBinding(button: Int64, modifiers: UInt32) -> MouseButtonBinding? {
+        MouseButtonBinding(button: button, modifiers: modifiers)
     }
 
     private static func isSpecialKey(_ keyCode: UInt32) -> Bool {
@@ -78,7 +62,6 @@ class KeyRecorderNSView: NSView {
     var recordingAccessibilityLabel = String(localized: "Recording hotkey")
     var allowsBareKeys = false
     var allowsMouseButtons = true
-    var isHyperActive: () -> Bool = { false }
 
     private let label = NSTextField(labelWithString: "")
 
@@ -183,7 +166,6 @@ class KeyRecorderNSView: NSView {
         return KeyRecorderBindingResolver.binding(
             keyCode: UInt32(event.keyCode),
             modifiers: carbonModifiersFromNSEvent(event),
-            hyperActive: isHyperActive(),
             allowsBareKeys: allowsBareKeys
         )
     }
@@ -203,8 +185,7 @@ class KeyRecorderNSView: NSView {
     override func otherMouseDown(with event: NSEvent) {
         guard allowsMouseButtons, let binding = KeyRecorderBindingResolver.mouseBinding(
             button: Int64(event.buttonNumber),
-            modifiers: carbonModifiersFromNSEvent(event),
-            hyperActive: isHyperActive()
+            modifiers: carbonModifiersFromNSEvent(event)
         ) else {
             super.otherMouseDown(with: event)
             return

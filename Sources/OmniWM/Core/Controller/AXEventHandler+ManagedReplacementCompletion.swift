@@ -317,12 +317,6 @@ extension AXEventHandler {
     func finishManagedReplacementEnqueue(
         _ burst: PendingManagedReplacementBurst, key: ManagedReplacementKey, resetExistingDeadline: Bool
     ) {
-        if let controller,
-           let token = controller.workspaceManager.borderFocusToken,
-           burst.destroys.contains(where: { $0.candidate.token == token && $0.candidate.evidence == .windowClosed })
-        {
-            controller.surfaceReconciler.noteBorderChanged()
-        }
         let policy = burst.policy
         recordManagedReplacementTrace(
             key: key,

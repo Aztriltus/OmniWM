@@ -49,7 +49,6 @@ final class NiriLayoutEngine {
     var interactiveMove: InteractiveMove?
     var openingWindows: Set<WindowToken> = []
     var fullSpanViewportRestoreCount = 0
-    var initialPlacements: [WindowToken: NiriInitialPlacement] = [:]
     var liveColumnMove: LiveColumnMove?
     var liveStackDrop: LiveColumnMove.StackDrop?
 

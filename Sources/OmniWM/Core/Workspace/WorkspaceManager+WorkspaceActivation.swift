@@ -19,10 +19,4 @@ extension WorkspaceManager {
             updateInteractionMonitor: updateInteractionMonitor
         )
     }
-
-    func assignWorkspaceToMonitor(_ workspaceId: WorkspaceDescriptor.ID, monitorId: Monitor.ID) {
-        guard let monitor = monitor(byId: monitorId) else { return }
-        guard isValidAssignment(workspaceId: workspaceId, monitorId: monitor.id) else { return }
-        updateWorkspace(workspaceId) { $0.assignedMonitorPoint = monitor.workspaceAnchorPoint }
-    }
 }

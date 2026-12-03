@@ -75,8 +75,6 @@ extension IPCAutomationManifest {
             "Toggle tabbed display for the column containing a managed window without changing focus (Niri only)."
         case .toggleFloating:
             "Toggle a managed window between tiled and floating without changing focus."
-        case .assignToScratchpad:
-            "Assign a managed window to a numbered scratchpad slot, or release it when already there, without changing focus."
         }
     }
 
@@ -143,11 +141,6 @@ extension IPCAutomationManifest {
         .init(
             flag: "--assign-to-workspace-for-all-windows",
             summary: "Apply the workspace assignment to every new matching window. Requires --assign-to-workspace."
-        ),
-        .init(
-            flag: "--scratchpad",
-            summary: "Join matching windows to a scratchpad slot from 1 to 10 when OmniWM starts managing them. Cannot be combined with --assign-to-workspace or --layout tile.",
-            valuePlaceholder: "<1-10>"
         ),
         .init(
             flag: "--initial-container-primary-span",

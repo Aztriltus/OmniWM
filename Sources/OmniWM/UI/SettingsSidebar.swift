@@ -5,7 +5,6 @@ import SwiftUI
 
 struct SettingsSidebar: View {
     @Bindable var navigation: SettingsNavigationModel
-    var diagnosticsIssueCount = 0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -26,7 +25,6 @@ struct SettingsSidebar: View {
                     Section(group.displayName) {
                         ForEach(group.sections) { section in
                             Label(section.displayName, systemImage: section.icon)
-                                .badge(badge(for: section))
                                 .tag(section)
                         }
                     }
@@ -50,10 +48,5 @@ struct SettingsSidebar: View {
             }
         }
         .listStyle(.sidebar)
-    }
-
-    private func badge(for section: SettingsSection) -> Text? {
-        guard section == .diagnostics, diagnosticsIssueCount > 0 else { return nil }
-        return Text(diagnosticsIssueCount.formatted())
     }
 }

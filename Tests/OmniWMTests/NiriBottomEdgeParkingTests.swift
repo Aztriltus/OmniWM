@@ -109,7 +109,6 @@ final class NiriBottomEdgeParkingTests: XCTestCase {
         )
         controller.workspaceManager.applyMonitorConfigurationChange([monitor])
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
-        controller.workspaceManager.assignWorkspaceToMonitor(workspaceId, monitorId: monitor.id)
         _ = controller.workspaceManager.setActiveWorkspace(workspaceId, on: monitor.id)
         let token = WindowToken(pid: 977_101, windowId: 977_201)
         let window = WindowAdmissionTestSupport.track(token, in: workspaceId, controller: controller)

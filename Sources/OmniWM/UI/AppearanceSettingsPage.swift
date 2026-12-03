@@ -8,22 +8,11 @@ struct AppearanceSettingsPage: View {
     @Bindable var settings: SettingsStore
     @Bindable var controller: WMController
     @Bindable var windowCornerPreferences: GlobalWindowCornerPreferences
-    @Environment(SettingsNavigationModel.self) private var navigation
-
-    private var selection: Binding<String> {
-        Binding(get: { navigation.route.tab ?? "app" }, set: { navigation.selectTab($0) })
-    }
 
     var body: some View {
-        SettingsTabs(selection: selection, tabs: [("App & Motion", "app"), ("Window Borders", "borders")]) { tab in
-            if tab == "borders" {
-                BorderSettingsTab(settings: settings, controller: controller)
-            } else {
-                appAppearance
-            }
-        }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 16)
+        appAppearance
+            .padding(.horizontal, 20)
+            .padding(.bottom, 16)
     }
 
     private var appAppearance: some View {

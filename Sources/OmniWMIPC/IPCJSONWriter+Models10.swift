@@ -28,8 +28,6 @@ extension IPCJSONWriter {
             try arguments(command, &first)
         case let .sizing(command):
             try arguments(command, &first)
-        case let .scratchpad(command):
-            try arguments(command, &first)
         case let .swapWorkspaceWithMonitor(argument):
             try self.argument("direction", argument, &first)
         case .monitorFocus,
@@ -38,7 +36,6 @@ extension IPCJSONWriter {
              .rescueOffscreenWindows,
              .fullscreen,
              .presentation,
-             .keyboardMode,
              .windowState,
              .openSettings:
             break
@@ -103,10 +100,6 @@ extension IPCJSONWriter {
     mutating func fields1(_ value: borrowing IPCQuerySelectors, _ first: inout Bool) throws {
         if let fieldValue = value.main {
             self.key("main", &first)
-            try self.value(fieldValue)
-        }
-        if let fieldValue = value.scratchpad {
-            self.key("scratchpad", &first)
             try self.value(fieldValue)
         }
         if let fieldValue = value.visible {
@@ -189,10 +182,6 @@ extension IPCJSONWriter {
         }
         if let fieldValue = value.minWidth {
             self.key("minWidth", &first)
-            try self.value(fieldValue)
-        }
-        if let fieldValue = value.scratchpad {
-            self.key("scratchpad", &first)
             try self.value(fieldValue)
         }
         if let fieldValue = value.titleRegex {

@@ -73,42 +73,7 @@ private struct NiriViewportWindow {
     }
 }
 
-struct NiriColumnSummary: Equatable {
-    let columnIndexByToken: [WindowToken: Int]
-    let viewport: [NiriColumnViewportRelation]?
-    let displayModes: [ColumnDisplay]?
-
-    init(
-        columnIndexByToken: [WindowToken: Int],
-        viewport: [NiriColumnViewportRelation]?,
-        displayModes: [ColumnDisplay]? = nil
-    ) {
-        self.columnIndexByToken = columnIndexByToken
-        self.viewport = viewport
-        self.displayModes = displayModes
-    }
-}
-
 extension NiriLayoutEngine {
-    func columnSummary(
-        in workspaceId: WorkspaceDescriptor.ID,
-        state: ViewportState,
-        geometry: NiriSizingGeometry?
-    ) -> NiriColumnSummary {
-        let columns = projectedColumns(in: workspaceId)
-        var columnIndexByToken: [WindowToken: Int] = [:]
-        for (offset, column) in columns.enumerated() {
-            for window in column.windows {
-                columnIndexByToken[window.token] = offset + 1
-            }
-        }
-        return NiriColumnSummary(
-            columnIndexByToken: columnIndexByToken,
-            viewport: geometry.map { viewportRelations(of: columns, in: workspaceId, state: state, geometry: $0) },
-            displayModes: columns.map { $0.column.displayMode }
-        )
-    }
-
     func projectionMembership(in workspaceId: WorkspaceDescriptor.ID) -> NiriProjectionMembership {
         NiriProjectionMembership(
             excludedTokens: projectionExclusions(in: workspaceId),

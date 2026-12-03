@@ -202,10 +202,6 @@ extension IPCJSONWriter {
         }
         self.key("name", &first)
         try self.value(value.name)
-        if let fieldValue = value.scratchpadIndex {
-            self.key("scratchpadIndex", &first)
-            try self.value(fieldValue)
-        }
         self.key("windowId", &first)
         try self.value(value.windowId)
         if let fieldValue = value.workspaceTarget {
@@ -213,49 +209,6 @@ extension IPCJSONWriter {
             try self.value(fieldValue)
         }
         end(125)
-    }
-
-    mutating func value(_ value: borrowing IPCWindowMarkRequest) throws {
-        switch value {
-        case let .set(mark):
-            begin(123)
-            var first = true
-            self.key("mark", &first)
-            try self.value(mark)
-            self.key("name", &first)
-            try self.value("set")
-            end(125)
-        case .list:
-            begin(123)
-            var first = true
-            self.key("name", &first)
-            try self.value("list")
-            end(125)
-        case let .focus(mark):
-            begin(123)
-            var first = true
-            self.key("mark", &first)
-            try self.value(mark)
-            self.key("name", &first)
-            try self.value("focus")
-            end(125)
-        case let .summon(mark):
-            begin(123)
-            var first = true
-            self.key("mark", &first)
-            try self.value(mark)
-            self.key("name", &first)
-            try self.value("summon")
-            end(125)
-        case let .remove(mark):
-            begin(123)
-            var first = true
-            self.key("mark", &first)
-            try self.value(mark)
-            self.key("name", &first)
-            try self.value("remove")
-            end(125)
-        }
     }
 
     mutating func value(_ value: borrowing IPCWindowGatherReach) throws {

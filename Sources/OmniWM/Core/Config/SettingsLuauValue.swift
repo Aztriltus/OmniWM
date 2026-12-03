@@ -47,9 +47,6 @@ enum SettingsLuauValue: Hashable, Decodable, Sendable {
     }
 
     static func fields(of export: SettingsExport) throws -> Self {
-        let active = HyperKeyModifiers(carbonMask: KeySymbolMapper.hyperModifiers) ?? .default
-        KeySymbolMapper.setHyperKeyModifiers(export.hyperKeyModifiers)
-        defer { KeySymbolMapper.setHyperKeyModifiers(active) }
         let data = try JSONEncoder().encode(SettingsFileModel(export: export))
         return try JSONDecoder().decode(Self.self, from: data)
     }

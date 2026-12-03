@@ -93,12 +93,7 @@ extension AXEventHandler {
             return nil
         }
 
-        let restoredFromNativeFullscreen = restoreManagedWindowFromNativeFullscreen(entry)
-        if restoredFromNativeFullscreen,
-           controller.reconcileScratchpadMemberAfterNativeFullscreenExit(entry.token)
-        {
-            return nil
-        }
+        _ = restoreManagedWindowFromNativeFullscreen(entry)
         return observeManagedActivation(
             entry: controller.workspaceManager.entry(for: entry.token) ?? entry,
             isWorkspaceActive: isWorkspaceActive,
@@ -339,10 +334,6 @@ extension AXEventHandler {
            controller.workspaceManager.nativeManagedFocusToken == entry.token
         {
             controller.moveMouseToWindow(entry.token, preferredFrame: preferredMouseFrame)
-        }
-        controller.scratchpadStacking.noteScratchpadStackingAppActivation(pid: entry.pid, source: observation.source)
-        if let confirmedRequest {
-            controller.scratchpadStacking.continueScratchpadStacking(after: confirmedRequest)
         }
     }
 }

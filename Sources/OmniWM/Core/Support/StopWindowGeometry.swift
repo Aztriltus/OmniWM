@@ -18,7 +18,7 @@ enum StopWindowGeometry {
     }
 
     static func placement(
-        floating: FloatingState?, hidden: HiddenState?, monitor: Monitor?, fallbackFrame: CGRect? = nil
+        floating: FloatingState?, hidden: HiddenState?, monitor: Monitor?
     ) -> Placement? {
         if let floating {
             if floating.referenceMonitorId != monitor?.id, let normalized = floating.normalizedOrigin {
@@ -32,7 +32,7 @@ enum StopWindowGeometry {
                 y: monitor.frame.maxY - monitor.frame.height * min(max(hidden.proportionalPosition.y, 0), 1)
             ))
         }
-        return fallbackFrame.map { .topLeft($0.topLeftCorner) }
+        return nil
     }
 
     static func destination(

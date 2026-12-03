@@ -30,9 +30,7 @@ extension LayoutRefreshController {
     ) -> LayoutWindowSnapshot {
         let layoutReason = entry.layoutReason
         let constraints: WindowSizeConstraints
-        if let metadata = entry.target.hostedMetadata {
-            constraints = WindowSizeConstraints(minSize: metadata.minimumSize, maxSize: .zero, isFixed: false)
-        } else if isExcluded || !resolveConstraints || layoutReason == .nativeFullscreen {
+        if isExcluded || !resolveConstraints || layoutReason == .nativeFullscreen {
             constraints = controller.workspaceManager.cachedConstraints(for: entry.token) ?? .unconstrained
         } else if let cached = controller.workspaceManager.cachedConstraints(for: entry.token) {
             constraints = cached
@@ -109,7 +107,6 @@ extension LayoutRefreshController {
             frame: monitor.frame,
             visibleFrame: monitor.visibleFrame,
             workingFrame: layoutFrames?.workingFrame ?? monitor.visibleFrame,
-            borderSafeFillFrame: layoutFrames?.borderSafeFillFrame ?? monitor.visibleFrame,
             fullscreenLayoutFrame: layoutFrames?.fullscreenLayoutFrame ?? monitor.visibleFrame,
             scale: scale,
             orientation: orientation ?? monitor.autoOrientation
@@ -181,12 +178,8 @@ extension LayoutRefreshController {
         bounds: (workArea: CGSize, cappedAxes: MonitorNeighborAxes)
     ) -> WindowSizeConstraints {
         guard let controller, let entry = controller.workspaceManager.entry(for: token) else { return .unconstrained }
-        var constraints = if let metadata = entry.target.hostedMetadata {
-            WindowSizeConstraints(minSize: metadata.minimumSize, maxSize: .zero, isFixed: false)
-        } else {
-            controller.workspaceManager.cachedConstraints(for: token, maxAge: .greatestFiniteMagnitude)
-                ?? .unconstrained
-        }
+        var constraints = controller.workspaceManager.cachedConstraints(for: token, maxAge: .greatestFiniteMagnitude)
+            ?? .unconstrained
         _ = mergeObservedAndRuleConstraints(&constraints, entry: entry, controller: controller)
         return Self.overflowCappedConstraints(
             constraints,

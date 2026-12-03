@@ -54,7 +54,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsConfigNoticeController = nil
         statusBarController?.cleanup()
         if let controller = AppDelegate.sharedBootstrap?.controller {
-            controller.stopConfigScript()
             if !terminationPending { controller.serviceLifecycleManager.stop() }
             controller.workspaceManager.flushPersistedWindowRestoreCatalogNow()
         }
@@ -110,8 +109,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let storagePaths = OmniWMStoragePaths.live
 
-        let settings = TOMLImportLaunch.loadSettings(
-            configDirectory: storagePaths.configDirectory,
+        let settings = SettingsStore(
+            persistence: SettingsFilePersistence(directory: storagePaths.configDirectory),
             runtimeState: runtimeState
         )
         let controller = WMController(settings: settings)
@@ -121,8 +120,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         AppDelegate.sharedBootstrap?.settings = settings
         AppDelegate.sharedBootstrap?.controller = controller
 
-        FatalCapture.install(controllerProvider: { AppDelegate.sharedBootstrap?.controller })
-        controller.pendingCrashReport = FatalCapture.consumePending()
 
         statusBarController = StatusBarController(
             settings: settings,
@@ -139,9 +136,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func observeSettings(_ settings: SettingsStore, controller: WMController) {
-        controller
-            .startConfigScript(at: settings.settingsFileURL.deletingLastPathComponent()
-                .appendingPathComponent(ConfigScriptController.fileName))
         settings.onExternalSettingsReloaded = { [weak controller] in
             guard let controller else { return }
             controller.applyPersistedSettings(settings)
@@ -215,11 +209,9 @@ extension AppDelegate {
     }
 
     private func observeConfigNotices(_ settings: SettingsStore, controller: WMController) {
-        settings.onConfigNoticeChanged = { [weak self, weak controller] in
-            controller?.refreshDiagnosticsIssues()
+        settings.onConfigNoticeChanged = { [weak self] in
             self?.refreshConfigNotice()
         }
-        settings.onConfigScriptNoticeChanged = { [weak self] in self?.refreshConfigNotice() }
     }
 
     private func refreshConfigNotice() {
@@ -242,7 +234,6 @@ extension AppDelegate {
         return deferTermination(
             stop: { completion in
                 Task { @MainActor in
-                    await controller.stopConfigScriptForQuit()
                     controller.serviceLifecycleManager.stopRestoringWindows(forQuit: true, completion: completion)
                 }
             },

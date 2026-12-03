@@ -18,7 +18,6 @@ extension NiriLayoutEngine {
         let canonicalRect = resolvedSingleWindowRect(
             for: single,
             in: layoutArea.singleWindowFrame,
-            borderSafeFillFrame: layoutArea.borderSafeFillFrame,
             fullscreenLayoutFrame: layoutArea.fullscreenLayoutFrame,
             scale: layoutArea.scale,
             gaps: context.geometry.gaps,

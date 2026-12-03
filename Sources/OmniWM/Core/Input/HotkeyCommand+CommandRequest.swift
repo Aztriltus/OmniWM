@@ -10,11 +10,9 @@ extension HotkeyCommand {
         case let .windowMovement(command): self.init(ipc: command)
         case let .column(command): self.init(ipc: command)
         case let .sizing(command): self.init(ipc: command)
-        case let .scratchpad(command): self.init(ipc: command)
         case .toggleFloatingFocus: self = .toggleFloatingFocus
         case let .fullscreen(command): self = .fullscreen(command)
         case let .presentation(command): self = .presentation(command)
-        case let .keyboardMode(command): self = .keyboardMode(command)
         case let .windowState(command): self = .windowState(command)
         case .openSettings: self = .openSettings
         case .workspace,
@@ -141,15 +139,6 @@ extension HotkeyCommand {
             self = .sizing(.setVisibleContainers(count))
         case .balanceSizes:
             self = .sizing(.balanceSizes)
-        }
-    }
-
-    init(ipc command: IPCScratchpadCommand) {
-        switch command {
-        case let .assign(index):
-            self = .scratchpad(.assign(index))
-        case let .toggle(index):
-            self = .scratchpad(.toggle(index))
         }
     }
 }

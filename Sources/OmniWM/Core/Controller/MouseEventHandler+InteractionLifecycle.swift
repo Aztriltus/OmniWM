@@ -120,7 +120,6 @@ extension MouseEventHandler {
     }
 
     func recoverAfterTapDisable() {
-        cancelScriptGeometryPress()
         cancelActiveMouseInteraction()
         let pressedButtons = pressedMouseButtonsProvider()
         if pressedButtons & MouseButton.left.pressedMask == 0 {

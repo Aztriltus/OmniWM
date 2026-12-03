@@ -98,7 +98,6 @@ struct AppRulesView: View {
     private var sidebar: some View {
         AppRulesSidebar(
             rules: settings.appRules,
-            scriptRules: controller.configScript?.acceptedRules ?? [],
             searchText: $searchText,
             selection: selectionBinding,
             onAdd: { presentNewRule() },
@@ -241,7 +240,6 @@ struct AppRulesView: View {
 
 struct AppRulesSidebar: View {
     let rules: [AppRule]
-    let scriptRules: [ConfigScriptRule]
     @Binding var searchText: String
     @Binding var selection: AppRule.ID?
     let onAdd: () -> Void
@@ -249,7 +247,7 @@ struct AppRulesSidebar: View {
     let onMove: ((IndexSet, Int) -> Void)?
 
     var body: some View {
-        let rows = AppRulesSidebarRows(rules: rules, scriptRules: scriptRules, search: searchText)
+        let rows = AppRulesSidebarRows(rules: rules, search: searchText)
         VStack(alignment: .leading, spacing: 12) {
             TextField("Search rules", text: $searchText)
                 .textFieldStyle(.roundedBorder)
@@ -279,38 +277,16 @@ struct AppRulesSidebar: View {
                     .selectionDisabled()
                     .listRowSeparator(.hidden)
                 }
-                if !rows.scriptRules.isEmpty {
-                    Section("Script Rules") {
-                        ForEach(rows.scriptRules, id: \.rule.id) { row in
-                            let location = row.sourceLocation
-                            VStack(alignment: .leading, spacing: 2) {
-                                AppRuleSidebarRow(rule: row.rule)
-                                Text(verbatim: location)
-                                    .font(.caption.monospaced())
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                    .truncationMode(.middle)
-                                    .help(location)
-                                if rows.configuredIDs.contains(row.rule.id) {
-                                    Text("Overridden by Settings")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                            .selectionDisabled()
-                        }
-                    }
-                }
             }
             .listStyle(.inset)
             .overlay {
-                if rules.isEmpty, scriptRules.isEmpty {
+                if rules.isEmpty {
                     ContentUnavailableView(
                         "No App Rules",
                         systemImage: "app.badge.checkmark",
                         description: Text("Add a rule to choose how an app’s windows are managed.")
                     )
-                } else if rows.rules.isEmpty, rows.scriptRules.isEmpty {
+                } else if rows.rules.isEmpty {
                     ContentUnavailableView.search(text: searchText)
                 }
             }
@@ -357,19 +333,6 @@ struct AppRuleSidebarRow: View {
             RuleBadge(text: String(localized: "Tile"), color: .teal, accessibilityLabel: String(localized: "Tiled"))
         case .auto:
             EmptyView()
-        }
-        if let slot = rule.validScratchpad {
-            RuleBadge(
-                text: String(localized: "SP \(slot.rawValue)"),
-                color: .mint,
-                accessibilityLabel: String(localized: "Joins scratchpad \(slot.rawValue)")
-            )
-        } else if rule.scratchpad != nil {
-            RuleBadge(
-                text: String(localized: "Scratchpad invalid"),
-                color: .red,
-                accessibilityLabel: String(localized: "Invalid scratchpad")
-            )
         }
         if let width = rule.validInitialContainerPrimarySpan {
             let percent = AppRulePrimarySpanPercent.displayText(for: width)

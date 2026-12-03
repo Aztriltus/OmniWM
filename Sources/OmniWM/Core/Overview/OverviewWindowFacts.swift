@@ -27,7 +27,7 @@ final class OverviewWindowFacts {
         appInfoCache: AppInfoCache
     ) -> OverviewWindowLayoutData {
         let presentation = appInfoCache.presentation(for: entry, title: environment.windowTitle(entry))
-        let title = presentationTitle(for: entry, fallback: presentation.title ?? "")
+        let title = presentation.title ?? ""
         return OverviewWindowLayoutData(
             token: entry.token,
             workspaceId: entry.workspaceId,
@@ -38,11 +38,6 @@ final class OverviewWindowFacts {
             isNativeFullscreen: entry.layoutReason == .nativeFullscreen,
             floatingPreviewFrame: floatingPreviewFrame(for: entry)
         )
-    }
-
-    func presentationTitle(for entry: WindowState, fallback: String) -> String {
-        guard let metadata = entry.target.hostedMetadata else { return fallback }
-        return metadata.title
     }
 
     func floatingPreviewFrame(for entry: WindowState) -> CGRect? {
@@ -65,12 +60,11 @@ final class OverviewWindowFacts {
         _ entry: WindowState,
         workspaceManager: WorkspaceManager
     ) -> Bool {
-        entry.target.hostedMetadata?.role.isSheet != true
-            && !workspaceManager.isWindowSuppressedByMacOS(entry.token)
+        !workspaceManager.isWindowSuppressedByMacOS(entry.token)
     }
 
     func isStructurallyMutable(_ entry: WindowState) -> Bool {
-        entry.layoutReason == .standard && entry.target.hostedMetadata?.role.parent == nil
+        entry.layoutReason == .standard
     }
 
     func cachedNiriSnapshot(

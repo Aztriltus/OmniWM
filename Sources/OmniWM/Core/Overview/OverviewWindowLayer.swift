@@ -15,14 +15,6 @@ final class OverviewWindowLayer {
     private let thumbnailClip = CALayer()
     private let dimming = CALayer()
     let border = CALayer()
-    private var focusEffects: BorderEffectLayers?
-    private struct FocusEffectKey: Equatable {
-        let config: BorderConfig
-        let bounds: CGRect
-        let contentsScale: CGFloat
-    }
-
-    private var focusEffectKey: FocusEffectKey?
     private var contentsScale: CGFloat = 1
     private let info = CAGradientLayer()
     private let icon = CALayer()
@@ -128,43 +120,9 @@ final class OverviewWindowLayer {
             isHovered: hovered,
             palette: state.palette
         )
-        if selected, var config = state.palette.focusBorder {
-            config.width *= window.contentScale
-            if config.glow != nil { config.glow?.radius *= window.contentScale }
-            let geometry = config.resolvedGeometry(for: root.bounds, scale: contentsScale)
-            border.frame = geometry.targetFrame.insetBy(dx: -geometry.width, dy: -geometry.width)
-            border.borderWidth = geometry.width
-            border.cornerRadius = Metrics.windowCornerRadius + geometry.width
-            let hasEffects = config.enabled && (config.gradient?.enabled == true || config.glow?.enabled == true)
-            if hasEffects {
-                if focusEffects == nil {
-                    let effects = BorderEffectLayers()
-                    root.insertSublayer(effects.root, below: border)
-                    focusEffects = effects
-                }
-                let key = FocusEffectKey(config: config, bounds: root.bounds, contentsScale: contentsScale)
-                if focusEffectKey != key {
-                    focusEffectKey = key
-                    focusEffects?.root.frame = geometry.surfaceFrame
-                    focusEffects?.updateEffects(
-                        geometry: geometry.localized(),
-                        cornerRadii: WindowCornerRadii(uniform: Metrics.windowCornerRadius),
-                        config: config,
-                        baseColor: state.palette.selectedBorder,
-                        scale: contentsScale
-                    )
-                }
-            }
-            focusEffects?.root.isHidden = !hasEffects
-            if config.enabled, config.gradient?.enabled == true {
-                border.borderColor = CGColor(gray: 0, alpha: 0)
-            }
-        } else {
-            border.frame = root.bounds
-            border.borderWidth = selected ? Metrics.selectedBorderWidth : Metrics.windowBorderWidth
-            border.cornerRadius = Metrics.windowCornerRadius
-            focusEffects?.root.isHidden = true
-        }
+        border.frame = root.bounds
+        border.borderWidth = selected ? Metrics.selectedBorderWidth : Metrics.windowBorderWidth
+        border.cornerRadius = Metrics.windowCornerRadius
         closeButton.isHidden = !hovered
         closeButton.backgroundColor = hovered && state.closeButtonHovered ? Colors.closeButtonHover : Colors
             .closeButtonBackground
@@ -207,9 +165,7 @@ final class OverviewWindowLayer {
     }
 
     private var motionLayers: [CALayer] {
-        var layers = [root, thumbnailClip, thumbnail, dimming, border, info, closeButton]
-        if let focusEffects { layers.append(focusEffects.root) }
-        return layers
+        [root, thumbnailClip, thumbnail, dimming, border, info, closeButton]
     }
 
     func cancelAnimation() {

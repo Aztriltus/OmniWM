@@ -36,7 +36,6 @@ enum MainThreadAXSpanTrace {
         case windowServerVisibleQuery = "ws-visible-window-query"
         case windowServerCommit = "ws-transaction-commit"
         case screenCapturePreflight = "screen-capture-preflight"
-        case borderLiveBounds = "border-live-bounds"
         case focusProbe = "focus-probe"
 
         var minimumNanoseconds: UInt64 {
@@ -45,8 +44,7 @@ enum MainThreadAXSpanTrace {
                  .windowServerQuery,
                  .windowServerBatchQuery,
                  .windowServerVisibleQuery,
-                 .windowServerCommit,
-                 .borderLiveBounds:
+                 .windowServerCommit:
                 MainThreadAXSpanTrace.windowServerMinimumNanoseconds
             default:
                 0

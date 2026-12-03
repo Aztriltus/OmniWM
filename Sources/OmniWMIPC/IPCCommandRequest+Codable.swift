@@ -26,15 +26,12 @@ extension IPCCommandRequest: Codable {
             try command.encodeArguments(to: &writer)
         case let .swapWorkspaceWithMonitor(direction):
             try writer.encode(direction: direction)
-        case let .scratchpad(command):
-            try command.encodeArguments(to: &writer)
         case .monitorFocus,
              .raiseAllFloatingWindows,
              .toggleFloatingFocus,
              .rescueOffscreenWindows,
              .fullscreen,
              .presentation,
-             .keyboardMode,
              .windowState,
              .openSettings:
             break

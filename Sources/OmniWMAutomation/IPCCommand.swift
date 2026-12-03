@@ -14,9 +14,7 @@ public enum IPCCommand: Equatable, Sendable {
     case rescueOffscreenWindows
     case fullscreen(IPCFullscreenCommand)
     case presentation(IPCPresentationCommand)
-    case keyboardMode(IPCKeyboardModeCommand)
     case windowState(IPCWindowStateCommand)
-    case scratchpad(IPCScratchpadCommand)
     case openSettings
 
     public var name: IPCCommandName {
@@ -45,12 +43,8 @@ public enum IPCCommand: Equatable, Sendable {
             .fullscreen(command)
         case let .presentation(command):
             .presentation(command)
-        case let .keyboardMode(command):
-            .keyboardMode(command)
         case let .windowState(command):
             .windowState(command)
-        case let .scratchpad(command):
-            .scratchpad(command.name)
         case .openSettings:
             .openSettings
         }
@@ -83,12 +77,8 @@ public enum IPCCommand: Equatable, Sendable {
             self = try .fullscreen(arguments.requireNoArguments(name))
         case let .presentation(name):
             self = try .presentation(arguments.requireNoArguments(name))
-        case let .keyboardMode(name):
-            self = try .keyboardMode(arguments.requireNoArguments(name))
         case let .windowState(name):
             self = try .windowState(arguments.requireNoArguments(name))
-        case let .scratchpad(name):
-            self = try .scratchpad(IPCScratchpadCommand(name: name, arguments: arguments))
         case .openSettings: self = try arguments.requireNoArguments(.openSettings)
         }
     }

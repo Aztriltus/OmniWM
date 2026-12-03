@@ -16,11 +16,9 @@ extension WMController {
     func applyPersistedSettings(_ settings: SettingsStore, startServices: Bool = true) {
         setAnimationsEnabled(settings.animationsEnabled, persist: false)
         setAnimationSpeed(settings.animationSpeed, persist: false)
-        applyCurrentAppearance()
 
         updateAppRules()
         updateHotkeyBindings(settings.hotkeyBindings)
-        updateKeyboardModeSettings()
         setHotkeysEnabled(settings.hotkeysEnabled)
 
         setGapSize(settings.gaps.size, publishChange: false)
@@ -33,7 +31,6 @@ extension WMController {
         updateMonitorNiriSettings()
         updateMonitorGapSettings()
 
-        borderSettingsChanged()
         setOverviewEnabled(settings.overview.enabled)
         updateOverviewSettings()
 
@@ -88,42 +85,20 @@ extension WMController {
         layoutRefreshController.requestRelayout(reason: .layoutConfigChanged)
     }
 
-    func applyCurrentAppearance() {
-        borderUsesDarkAppearance = Self.effectiveAppearanceUsesDarkAqua
-        surfaceReconciler.noteWorldChanged()
-    }
-
     static var effectiveAppearanceUsesDarkAqua: Bool {
         NSApplication.shared.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
     }
 
     func installEffectiveAppearanceObserver() {
         guard effectiveAppearanceObserver == nil else { return }
-        borderUsesDarkAppearance = Self.effectiveAppearanceUsesDarkAqua
         effectiveAppearanceObserver = NSApplication.shared.observe(
             \.effectiveAppearance,
             options: [.new]
         ) { [weak self] _, _ in
             Task { @MainActor [weak self] in
-                self?.refreshEffectiveAppearance(dark: Self.effectiveAppearanceUsesDarkAqua)
+                self?.statusBarController?.updateMenuBarAppearance()
             }
         }
-    }
-
-    func refreshBorderAppearance() {
-        refreshBorderAppearance(dark: Self.effectiveAppearanceUsesDarkAqua)
-    }
-
-    func refreshEffectiveAppearance(dark: Bool) {
-        refreshBorderAppearance(dark: dark)
-        statusBarController?.updateMenuBarAppearance()
-        noteConfigScriptAppearance(dark: dark)
-    }
-
-    private func refreshBorderAppearance(dark: Bool) {
-        guard borderUsesDarkAppearance != dark else { return }
-        borderUsesDarkAppearance = dark
-        surfaceReconciler.noteBorderChanged()
     }
 
     func setGapSize(_ size: Double, publishChange: Bool = true) {

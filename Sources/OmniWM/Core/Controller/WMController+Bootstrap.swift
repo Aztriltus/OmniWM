@@ -20,31 +20,17 @@ extension WMController {
         intentLedger.deadlineWheel = deadlineWheel
         focusPolicyEngine.intentLedger = intentLedger
         focusPolicyEngine.deadlineWheel = deadlineWheel
-        hotkeys.isMouseButtonCaptured = { [weak self] button in
-            self?.mouseEventHandler.tapInputs.capturedOtherMouseButton == button
-        }
         hotkeys.onCommand = { [weak self] invocation in
             guard let self else { return }
             if !eventIntake.enqueue(.hotkeyInvocation(invocation)) {
                 _ = CommandHandler.handleHotkeyInvocation(invocation, controller: self)
             }
         }
-        hotkeys.onKeyboardModeChange = { [weak self] kind in
-            self?.keyboardModeDidChange(kind)
-        }
-        hotkeys.isKeyboardModeArmingBlocked = { [weak self] in
-            guard let self else { return true }
-            return secureInputMonitor.isSecureInputActive || isLockScreenActive
-        }
     }
 
     func configureSurfaceCallbacks() {
         settings.focus.onParkingEdgeSettingsChange = { [weak self] in
             self?.surfaceReconciler.noteWorldChanged()
-        }
-        traceCaptureCoordinator.onStateChange = { [weak self] in
-            self?.syncScopeValidationWithRecording()
-            self?.statusBarController?.handleTraceCaptureStateChange()
         }
         secureInputIndicator.openHotkeysSettings = { [weak self] in
             self?.statusBarController?.openSettings(section: .hotkeys)
@@ -53,7 +39,6 @@ extension WMController {
         settings.onShowSecureInputExplanationChanged = { [weak self] enabled in
             self?.secureInputIndicator.showsExplanationAutomatically = enabled
         }
-        tabRailManager.ringOrderedAbove = { [weak self] in self?.surfaceReconciler.ringWindowId(orderedAbove: $0) }
         tabRailManager.onDrag = { [weak self] drag in
             self?.mouseEventHandler.handleTabRailDrag(drag)
         }
@@ -72,9 +57,6 @@ extension WMController {
     }
 
     func configureWorldCallbacks() {
-        workspaceManager.onHostedFamilyWorkspaceChanged = { [weak self] token, workspace in
-            self?.retargetHostedChildFocus(afterMoving: token, to: workspace)
-        }
         workspaceManager.onSessionStateChanged = { [weak self] surfaceScope in
             self?.handleSessionStateChanged(surfaceScope: surfaceScope)
         }
@@ -90,7 +72,6 @@ extension WMController {
             self?.axEventHandler.probeUnresolvedNativeFocus(after: handle.token)
         }
         workspaceManager.onWindowRemoved = { [weak self] entry in
-            self?.windowMarkRegistry.retire(entry.token)
             self?.windowActionHandlerStorage?.handleOverviewWindowRemoved(entry)
             self?.niriEdgePictures.remove(entry.token)
             PreviewCaptureCoordinator.shared.windowRemoved(entry.token)
@@ -148,61 +129,18 @@ extension WMController {
         }
     }
 
-    func startConfigScript(at fileURL: URL) {
-        guard configScript == nil else { return }
-        let script = ConfigScriptController(
-            fileURL: fileURL,
-            settings: settings,
-            loader: configScriptLoader,
-            wmController: self
-        ) { [weak self] resolution in
-            guard let self else { return }
-            updateHotkeyBindings(settings.hotkeyBindings, scriptResolution: resolution)
-        }
-        script.onDiagnosticChanged = { [weak self] diagnostic in self?.configScriptDiagnostic = diagnostic }
-        script.onRulesChanged = { [weak self] in self?.updateAppRules() }
-        configScript = script
-        script.start()
-    }
-
-    func stopConfigScript() {
-        configScript?.stop()
-        configScript = nil
-    }
-
-    func stopConfigScriptForQuit() async {
-        guard let script = configScript else { return }
-        stopConfigScript()
-        await script.waitForLaunchCancellation()
-    }
-
-    func updateHotkeyBindings(
-        _ bindings: [HotkeyBinding],
-        force: Bool = false,
-        scriptResolution: ConfigScriptShortcutResolution? = nil
-    ) {
-        if let mask = windowRuleEngine.shortcutYields.hyperMask, mask != settings.hyperKeyModifiers.carbonMask {
-            reloadRuleShortcutYields()
-        }
-        let resolved = scriptResolution ?? configScript?.resolveBindings(for: bindings)
-        let enabledBindings = resolved?.bindings ?? bindings.filter {
+    func updateHotkeyBindings(_ bindings: [HotkeyBinding], force: Bool = false) {
+        let enabledBindings = bindings.filter {
             !$0.command.isPresentationLocal && settings.isCommandFeatureEnabled($0.command)
         }
         hotkeys.updateBindings(
             enabledBindings,
-            systemHyperTrigger: settings.systemHyperTrigger,
-            namedModes: resolved?.namedModes,
             force: force
         )
-        if scriptResolution == nil {
-            configScript?.publishDiagnostics(overrides: resolved?.overrides)
-        }
         if presentationShortcutCache.updateBindings(settings.hotkeyBindings, effectiveBindings: enabledBindings) {
             refreshOpenPresentationShortcuts()
         }
         refreshHotkeyFailureSnapshots()
-        refreshDiagnosticsIssues()
-        refreshKeyboardModeIndicator()
     }
 
     func presentationShortcuts() -> PresentationShortcuts {
@@ -216,9 +154,5 @@ extension WMController {
 
     private func refreshOpenPresentationShortcuts() {
         windowActionHandlerStorage?.refreshOverviewShortcutsIfActive()
-    }
-
-    var isHyperTriggerActive: Bool {
-        hotkeys.isHyperTriggerActive
     }
 }

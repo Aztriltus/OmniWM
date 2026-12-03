@@ -11,7 +11,7 @@ import XCTest
 final class AppRulePassThroughEditorTests: XCTestCase {
     func testAddSaveReopenAndRemovePassThroughShortcuts() throws {
         let bundle = "com.example.Editor"
-        let chords = ["Option+H", "Shift+F18", "Hyper+J", "Left Option+L"]
+        let chords = ["Option+H", "Shift+F18", "Control+Option+Shift+Command+J", "Left Option+L"]
         let bindings = try chords.map { try XCTUnwrap(KeySymbolMapper.fromHumanReadable($0)) }
 
         var settings = SettingsExport.defaults()

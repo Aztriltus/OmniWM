@@ -34,11 +34,6 @@ struct OverviewRibbonAxis {
 }
 
 struct OverviewTabControl {
-    enum Style: Equatable {
-        case segmented
-        case pickerOnly
-    }
-
     enum Segment: CaseIterable {
         case previous
         case picker
@@ -50,12 +45,8 @@ struct OverviewTabControl {
     let nextHandle: WindowHandle?
     let frame: CGRect
     let positionLabel: String
-    var style: Style = .segmented
 
     func frame(for segment: Segment) -> CGRect {
-        if style == .pickerOnly {
-            return segment == .picker ? frame : .null
-        }
         let buttonWidth: CGFloat = 24
         switch segment {
         case .previous:
@@ -82,7 +73,6 @@ struct OverviewTabControl {
     }
 
     func isEnabled(_ segment: Segment) -> Bool {
-        if style == .pickerOnly { return segment == .picker }
         return switch segment {
         case .previous: previousHandle != nil
         case .picker: true
@@ -152,31 +142,24 @@ extension OverviewLayout {
     }
 
     func tabControls(for section: OverviewWorkspaceSection) -> [OverviewTabControl] {
-        return tabbedWindowGroups(in: section.workspaceId).compactMap { group in
+        tabbedWindowGroups(in: section.workspaceId).compactMap { group in
             let members = group.filter { window(for: $0)?.matchesSearch == true }
             guard members.count > 1,
                   let activeIndex = members.firstIndex(where: { window(for: $0)?.isDisplayed == true }),
                   let active = window(for: members[activeIndex])
             else { return nil }
             let bounds = active.overviewFrame.intersection(section.ribbonFrame)
-            let frame: CGRect
-            let label: String
-            let style: OverviewTabControl.Style
-            if bounds.width >= 100, bounds.height >= 60 {
-                frame = CGRect(
-                    x: bounds.minX + 8, y: bounds.minY + 36,
-                    width: min(112, bounds.width - 16), height: 22
-                )
-                label = "\(activeIndex + 1) / \(members.count)"
-                style = .segmented
-            } else {
-                return nil
-            }
+            guard bounds.width >= 100, bounds.height >= 60 else { return nil }
+            let frame = CGRect(
+                x: bounds.minX + 8, y: bounds.minY + 36,
+                width: min(112, bounds.width - 16), height: 22
+            )
+            let label = "\(activeIndex + 1) / \(members.count)"
             return OverviewTabControl(
                 handle: active.handle,
                 previousHandle: activeIndex > 0 ? members[activeIndex - 1] : nil,
                 nextHandle: activeIndex + 1 < members.count ? members[activeIndex + 1] : nil,
-                frame: frame, positionLabel: label, style: style
+                frame: frame, positionLabel: label
             )
         }
     }

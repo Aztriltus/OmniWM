@@ -58,7 +58,6 @@ extension WMController {
             layoutDecisionKind: evaluation.decision.layoutDecisionKind,
             deferredReason: evaluation.decision.deferredReason,
             admissionOutcome: evaluation.decision.admissionOutcome,
-            scratchpad: evaluation.decision.admissionHints.scratchpad,
             minWidth: evaluation.decision.ruleEffects.minWidth,
             minHeight: evaluation.decision.ruleEffects.minHeight,
             initialNiriContainerPrimarySpan: evaluation.decision.admissionHints.initialNiriContainerPrimarySpan,

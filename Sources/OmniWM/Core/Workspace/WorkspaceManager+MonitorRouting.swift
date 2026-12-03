@@ -57,7 +57,6 @@ extension WorkspaceManager {
         for entry in entries {
             guard entry.mode == .floating,
                   entry.layoutReason == .standard,
-                  !isScratchpadToken(entry.token),
                   let existingState = entry.floatingState,
                   let frame = resolvedFloatingFrame(for: entry.token, preferredMonitor: targetMonitor)
             else {

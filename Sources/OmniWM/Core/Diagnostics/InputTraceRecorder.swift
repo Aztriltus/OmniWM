@@ -27,7 +27,7 @@ enum InputTrace {
 enum InputTapHealth {
     struct Counters: Sendable, Equatable {
         var mouseDisableCount = 0
-        var hyperDisableCount = 0
+        var keyTapDisableCount = 0
         var lastDisable: Date?
     }
 
@@ -38,7 +38,7 @@ enum InputTapHealth {
             if mouse {
                 counters.mouseDisableCount += 1
             } else {
-                counters.hyperDisableCount += 1
+                counters.keyTapDisableCount += 1
             }
             counters.lastDisable = Date()
         }

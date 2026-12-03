@@ -28,7 +28,6 @@ extension WorkspaceManager {
         workspaceCatalog.insertWorkspace(workspace)
         invalidateWorkspaceProjectionCaches()
         noteInvalidation(workspaceId: workspace.id, domains: [.workspace, .layout, .focus])
-        withCatalogObserver(.creation) { $0.workspaceCreated(workspace, in: self) }
         return workspace.id
     }
 }

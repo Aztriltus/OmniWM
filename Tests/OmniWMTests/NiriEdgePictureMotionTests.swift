@@ -165,31 +165,6 @@ final class NiriEdgePictureMotionTests: XCTestCase {
         }
     }
 
-    func testBorderOutsetIsIncludedInNeighborClipDecision() throws {
-        let neighbor = display.offsetBy(dx: 0, dy: display.height)
-        let native = CGRect(
-            x: display.width / 4, y: display.height / 2,
-            width: display.width / 2, height: display.height / 2
-        )
-        let geometry = try XCTUnwrap(NiriEdgePictureGeometry(
-            frame: native, displayFrame: display, otherDisplayFrames: [neighbor]
-        ))
-        XCTAssertEqual(geometry.panelFrame, native)
-        let config = BorderConfig(
-            enabled: true,
-            width: display.height / 100,
-            color: .init(red: 1, green: 0, blue: 0, alpha: 1)
-        )
-        let border = config.resolvedGeometry(for: native, scale: 2)
-        let presentation = BorderPresentation(
-            windowId: UInt32(tokens[0].windowId), displayFrame: display, scale: 2, otherDisplayFrames: [neighbor]
-        )
-        XCTAssertEqual(presentation.displayClip(for: border.surfaceFrame), display)
-        var isolated = presentation
-        isolated.otherDisplayFrames = []
-        XCTAssertNil(isolated.displayClip(for: border.surfaceFrame))
-    }
-
     private var pictureFrame: CGRect {
         CGRect(
             x: display.width / 4, y: display.height * 3 / 4,

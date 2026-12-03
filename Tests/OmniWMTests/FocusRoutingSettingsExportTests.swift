@@ -20,19 +20,7 @@ final class FocusRoutingSettingsExportTests: XCTestCase {
             "edgeNavigationInterval": .number(1.5),
             "raiseOnMouseFocus": .boolean(false),
             "lockModifier": .string("off"),
-            "moveMouseToFocusedWindow": .boolean(false),
-            "followsWindowToMonitor": .boolean(false),
-            "crossesMonitorAtEdge": .boolean(false),
-            "moveCrossesMonitorAtEdge": .boolean(false)
-        ]))
-        XCTAssertEqual(tree["mouseWarp"], .record([
-            "margin": .integer(1),
-            "enabled": .boolean(true),
-            "constrainToArrangement": .boolean(false)
-        ]))
-        XCTAssertEqual(tree["routing"], .record([
-            "mode": .string("macOS"),
-            "arrangements": .record([:])
+            "moveMouseToFocusedWindow": .boolean(false)
         ]))
         XCTAssertEqual(try SettingsLuauFixture.decode(data), defaults)
     }
@@ -134,11 +122,8 @@ final class FocusRoutingSettingsExportTests: XCTestCase {
     func testExistingSectionFieldsRemainRequired() throws {
         let sections = [
             "focus": [
-                "followsMouse", "raiseOnMouseFocus", "lockModifier", "moveMouseToFocusedWindow",
-                "followsWindowToMonitor", "crossesMonitorAtEdge", "moveCrossesMonitorAtEdge"
-            ],
-            "mouseWarp": ["margin", "enabled", "constrainToArrangement"],
-            "routing": ["mode", "arrangements"]
+                "followsMouse", "raiseOnMouseFocus", "lockModifier", "moveMouseToFocusedWindow"
+            ]
         ]
         for (section, keys) in sections {
             try SettingsLuauFixture.assertRequiredFields(keys, in: section)

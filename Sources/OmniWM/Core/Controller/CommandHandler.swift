@@ -7,15 +7,10 @@ import Foundation
 @MainActor
 final class CommandHandler {
     weak var controller: WMController?
-    private(set) lazy var scriptNotice = ConfigScriptNoticeTooltip(wrapping: true)
     var nativeFullscreenStateProvider: ((AXWindowRef) -> Bool)?
     var nativeFullscreenSetter: ((AXWindowRef, Bool) -> Bool)?
     var frontmostAppPidProvider: (() -> pid_t?)?
     var frontmostFocusedWindowTokenProvider: (() -> WindowToken?)?
-    var requestWindowMarkName: () -> String? = { WindowMarkNamePrompt.requestName() }
-    var chooseWindowMarkNameToRemove: ([String]) -> String? = {
-        WindowMarkRemovalPrompt.requestName(from: $0)
-    }
 
     init(controller: WMController) {
         self.controller = controller
@@ -82,8 +77,6 @@ final class CommandHandler {
             controller.commandHandler
         }
         switch command {
-        case let .configFunction(id): return controller.enqueueConfigFunction(id)
-        case let .namedKeyMode(id): return controller.hotkeys.enterNamedKeyMode(id).result
         case let .focus(direction): handler.focusWindow(direction: direction)
         case let .focusNavigation(action): return handler.perform(action, controller: controller)
         case let .move(direction): handler.moveWindow(direction: direction)
@@ -98,22 +91,14 @@ final class CommandHandler {
         case .rescueOffscreenWindows: return controller.rescueOffscreenWindows() > 0 ? .executed : .noChange
         case .windowState(.toggleFloating): return controller.toggleFocusedWindowFloating()
         case .windowState(.close): return controller.closeFocusedWindow()
-        case let .scratchpad(action): return handler.perform(action, controller: controller)
         case .openSettings: controller.openSettings()
-        case let .windowMark(action):
-            return handler.performWindowMarkAction(action, for: controller.workspaceManager.nativeManagedFocusToken)
         case let .presentation(action): return handler.perform(action, controller: controller)
-        case let .keyboardMode(command): return controller.performKeyboardModeCommand(command)
-        case let .openApp(bundleID): return handler.openApp(bundleID, controller: controller)
-        case let .runProgram(argv): handler.runProgram(argv)
-        case let .showNotice(text): handler.scriptNotice.showTransient(text, at: controller.currentMouseLocation())
         }
         return .executed
     }
 
     static func shouldIgnoreCommand(_ command: HotkeyCommand, isOverviewOpen: Bool) -> Bool {
         guard isOverviewOpen else { return false }
-        if case .keyboardMode = command { return false }
         return command != .presentation(.overview)
     }
 }
@@ -222,68 +207,5 @@ extension CommandHandler {
     enum Source {
         case shortcut
         case ipc
-    }
-
-    func performWindowMarkAction(_ action: WindowMarkHotkeyAction, for token: WindowToken?) -> ExternalCommandResult {
-        guard let controller else { return .notFound }
-        let expectedHandle = token.flatMap { controller.workspaceManager.handle(for: $0) }
-        let interaction = WindowMarkInteraction(
-            selectedWindowToken: token,
-            isEligibleWindow: { token in
-                guard let expectedHandle,
-                      let entry = controller.workspaceManager.entry(for: token),
-                      entry.layoutReason == .standard,
-                      controller.workspaceManager.handle(for: token) === expectedHandle
-                else {
-                    return false
-                }
-                return true
-            },
-            requestName: requestWindowMarkName,
-            chooseRemovalName: chooseWindowMarkNameToRemove,
-            namesForWindow: { controller.windowMarkRegistry.names(for: $0) },
-            lookupMark: { controller.windowMarkRegistry.lookup($0) },
-            setMark: { token, name in controller.windowMarkRegistry.set(name, for: token) },
-            removeMark: { controller.windowMarkRegistry.remove($0) }
-        )
-        let outcome = switch action {
-        case .set:
-            interaction.setSelectedWindowMark()
-        case .remove:
-            interaction.removeMarkFromSelectedWindow(token)
-        }
-        return switch outcome {
-        case .marked,
-             .alreadyMarked,
-             .removed:
-            .executed
-        case .cancelled,
-             .noMarks:
-            .noChange
-        case .duplicateName,
-             .invalidName,
-             .staleWindow,
-             .noSelectedWindow,
-             .staleMark:
-            .windowActionFailed
-        }
-    }
-
-    private func openApp(_ bundleID: String, controller: WMController) -> ExternalCommandResult {
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
-            return .notFound
-        }
-        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
-        return .executed
-    }
-
-    private func runProgram(_ argv: [String]) {
-        Task { @concurrent in
-            do {
-                try await ConfigScriptProcess.start(argv)
-            } catch {
-                Log.config.error("omniwm.run: \(error.localizedDescription)")
-            }
-        }
     }
 }

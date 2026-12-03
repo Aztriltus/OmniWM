@@ -5,7 +5,43 @@ import Darwin
 import Foundation
 import OmniWMScriptHost
 
-struct ConfigScriptSources {
+enum SettingsLuauLimits {
+    static let sourceLimit = Int(OMNI_CONFIG_BYTE_LIMIT)
+    static let heapLimit = 32 << 20
+    static let cpuBudget: UInt64 = 100_000_000
+}
+
+enum SettingsFileVersion: Equatable, Sendable {
+    case target(SettingsFileAccess.Fingerprint)
+    case unresolved(link: SettingsFileAccess.Fingerprint?, error: Int)
+
+    init(at fileURL: URL) {
+        do {
+            self = try .target(SettingsFileAccess.fileFingerprint(at: fileURL))
+        } catch {
+            self = .unresolved(
+                link: try? SettingsFileAccess.fileFingerprint(at: fileURL, followingLinks: false),
+                error: (error as NSError).code
+            )
+        }
+    }
+
+    var targetFingerprint: SettingsFileAccess.Fingerprint? {
+        if case let .target(fingerprint) = self { return fingerprint }
+        return nil
+    }
+}
+
+struct SettingsSourceError: LocalizedError, Equatable {
+    let line: Int?
+    let message: String
+
+    var errorDescription: String? {
+        message
+    }
+}
+
+struct SettingsLuauSources {
     private struct Module {
         let logicalURL: URL
         let name: String
@@ -24,7 +60,7 @@ struct ConfigScriptSources {
 
     let entry: URL?
     private var packageRoot: URL?
-    private(set) var versions: [URL: ConfigScriptFileVersion] = [:]
+    private(set) var versions: [URL: SettingsFileVersion] = [:]
     private var modules: [Module] = []
     private var resolvedIDs: [URL: UInt32] = [:]
     private var logicalIDs: [URL: UInt32] = [:]
@@ -62,12 +98,12 @@ struct ConfigScriptSources {
     }
 
     mutating func readEntry(at url: URL) throws -> Data? {
-        let version = ConfigScriptFileVersion(at: url)
+        let version = SettingsFileVersion(at: url)
         versions[url] = version
         if case let .unresolved(link, error) = version, link == nil, error == Int(ENOENT) { return nil }
         let target = try SettingsFileAccess.settingsTarget(for: url)
         let resolved = try SettingsFileAccess.canonicalURL(for: target)
-        let contents = try SettingsFileAccess.readContents(at: resolved, maximumBytes: ConfigScriptLoader.sourceLimit)
+        let contents = try SettingsFileAccess.readContents(at: resolved, maximumBytes: SettingsLuauLimits.sourceLimit)
         versions[url] = .target(contents.fingerprint)
         logicalIDs[url] = 0
         resolvedIDs[resolved] = 0
@@ -76,14 +112,14 @@ struct ConfigScriptSources {
     }
 
     func name(of source: UInt32) -> String {
-        source == 0 ? "init.luau" : modules[Int(source) - 1].name
+        source == 0 ? "settings.luau" : modules[Int(source) - 1].name
     }
 
     mutating func module(
         requestedBy source: UInt32,
         spec: omni_config_span
-    ) throws(ConfigScriptError) -> omni_config_module {
-        guard let entry else { throw ConfigScriptError(line: nil, message: "require needs a file-backed config.") }
+    ) throws(SettingsSourceError) -> omni_config_module {
+        guard let entry else { throw SettingsSourceError(line: nil, message: "require needs a file-backed config.") }
         let parent = source == 0 ? entry : modules[Int(source) - 1].logicalURL
         let url = try Self.moduleURL(spec: spec, importer: parent)
         do {
@@ -92,9 +128,9 @@ struct ConfigScriptSources {
                 id = cached
             } else {
                 guard logicalIDs.count - 1 < Int(OMNI_CONFIG_MODULE_LIMIT) else {
-                    throw ConfigScriptError(line: nil, message: "Config module limit exceeded.")
+                    throw SettingsSourceError(line: nil, message: "Config module limit exceeded.")
                 }
-                versions[url] = ConfigScriptFileVersion(at: url)
+                versions[url] = SettingsFileVersion(at: url)
                 id = try loadModule(url, entry: entry)
                 logicalIDs[url] = id
             }
@@ -102,25 +138,25 @@ struct ConfigScriptSources {
                 return omni_config_module(id: 0, name: spec, source: omni_config_span())
             }
             return modules[Int(id) - 1].descriptor(id: id)
-        } catch let error as ConfigScriptError {
+        } catch let error as SettingsSourceError {
             throw error
         } catch {
-            throw ConfigScriptError(line: nil, message: "Cannot load \(url.path): \(error.localizedDescription)")
+            throw SettingsSourceError(line: nil, message: "Cannot load \(url.path): \(error.localizedDescription)")
         }
     }
 
-    private static func moduleURL(spec: omni_config_span, importer: URL) throws(ConfigScriptError) -> URL {
+    private static func moduleURL(spec: omni_config_span, importer: URL) throws(SettingsSourceError) -> URL {
         let bytes = UnsafeRawBufferPointer(start: spec.data, count: spec.length)
         guard let path = String(bytes: bytes, encoding: .utf8), !path.utf8.contains(0),
               path.hasPrefix("./") || path.hasPrefix("../"), !path.hasSuffix("/")
-        else { throw ConfigScriptError(line: nil, message: "require expects a UTF-8 path beginning with ./ or ../.") }
+        else { throw SettingsSourceError(line: nil, message: "require expects a UTF-8 path beginning with ./ or ../.") }
         let component = (path as NSString).lastPathComponent
         guard component != ".", component != ".." else {
-            throw ConfigScriptError(line: nil, message: "require expects a .luau module file.")
+            throw SettingsSourceError(line: nil, message: "require expects a .luau module file.")
         }
         let suffix = (component as NSString).pathExtension
         guard suffix.isEmpty || suffix == "luau" else {
-            throw ConfigScriptError(line: nil, message: "Only .luau modules can be required.")
+            throw SettingsSourceError(line: nil, message: "Only .luau modules can be required.")
         }
         let file = suffix.isEmpty ? path + ".luau" : path
         return importer.deletingLastPathComponent().appendingPathComponent(file, isDirectory: false).standardizedFileURL
@@ -130,19 +166,19 @@ struct ConfigScriptSources {
         let target = try SettingsFileAccess.settingsTarget(for: url)
         let resolved = try SettingsFileAccess.canonicalURL(for: target)
         if let packageRoot, !resolved.path.hasPrefix(packageRoot.path + "/") {
-            throw ConfigScriptError(line: nil, message: "Helper is outside its shell package: \(url.path)")
+            throw SettingsSourceError(line: nil, message: "Helper is outside its shell package: \(url.path)")
         }
         if let id = resolvedIDs[resolved] {
-            versions[url] = id == 0 ? versions[entry] ?? ConfigScriptFileVersion(at: url) :
+            versions[url] = id == 0 ? versions[entry] ?? SettingsFileVersion(at: url) :
                 .target(modules[Int(id) - 1].fingerprint)
             return id
         }
-        let remaining = ConfigScriptLoader.sourceLimit - totalBytes
+        let remaining = SettingsLuauLimits.sourceLimit - totalBytes
         let contents: SettingsFileAccess.Contents
         do {
             contents = try SettingsFileAccess.readContents(at: resolved, maximumBytes: remaining)
         } catch let error as POSIXError where error.code == .EFBIG {
-            throw ConfigScriptError(line: nil, message: "Config sources exceed the 1 MiB limit at \(url.path).")
+            throw SettingsSourceError(line: nil, message: "Config sources exceed the 1 MiB limit at \(url.path).")
         }
         let directory = entry.deletingLastPathComponent().path
         let prefix = directory.hasSuffix("/") ? directory : directory + "/"
@@ -163,7 +199,7 @@ struct ConfigScriptSources {
     }
 }
 
-extension ConfigScriptError {
+extension SettingsSourceError {
     func write(
         to buffer: UnsafeMutablePointer<CChar>?,
         capacity: Int

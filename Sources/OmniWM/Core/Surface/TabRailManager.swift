@@ -8,7 +8,6 @@ final class TabRailManager {
     typealias SelectionHandler = (TabRailInfo, Int, WindowToken?) -> Void
 
     var onSelect: SelectionHandler?
-    var ringOrderedAbove: (@MainActor (UInt32) -> UInt32?)?
     var onDrag: ((TabRailDrag) -> Void)?
     var acceptsDrags: (TabRailInfo) -> Bool = { _ in false }
 
@@ -104,7 +103,6 @@ final class TabRailManager {
             window.onSelect = { [weak self] info, visualIndex, token in
                 self?.onSelect?(info, visualIndex, token)
             }
-            window.ringOrderedAbove = { [weak self] in self?.ringOrderedAbove?($0) }
             window.onDrag = { [weak self] drag in
                 self?.onDrag?(drag)
             }

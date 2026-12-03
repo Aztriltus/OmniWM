@@ -26,7 +26,6 @@ extension WMController {
     ) -> ExternalCommandResult {
         guard let entry = workspaceManager.entry(for: token) else { return .notFound }
         guard entry.target != .steamUpdater else { return .noChange }
-        guard entry.target.hostedMetadata?.role.parent == nil else { return .attachedWindow }
 
         let nextOverride: ManualWindowOverride?
         if workspaceManager.manualLayoutOverride(for: token) != nil {
@@ -52,13 +51,9 @@ extension WMController {
         preferredMonitor: Monitor? = nil,
         arrivesQuietly: Bool = false
     ) {
-        guard entry.target.hostedMetadata?.role.parent == nil else { return }
         workspaceManager.setManualLayoutOverride(override, for: token)
         let entry = workspaceManager.entry(for: token) ?? entry
-        guard let axRef = entry.axRef else {
-            applyHostedWindowOverride(override, entry: entry, preferredMonitor: preferredMonitor)
-            return
-        }
+        guard let axRef = entry.axRef else { return }
         let evaluation = evaluateWindowDisposition(
             axRef: axRef,
             pid: token.pid
@@ -106,23 +101,6 @@ extension WMController {
         if let windowId = UInt32(exactly: token.windowId) {
             axEventHandler.finishAdmissionRetryAfterTracking(windowId: windowId)
         }
-    }
-
-    private func applyHostedWindowOverride(
-        _ override: ManualWindowOverride?,
-        entry: WindowState,
-        preferredMonitor: Monitor?
-    ) {
-        _ = transitionWindowMode(
-            for: entry.token,
-            to: override == .forceFloat ? .floating : .tiling,
-            preferredMonitor: preferredMonitor ?? monitorForInteraction(),
-            applyFloatingFrame: true
-        )
-        layoutRefreshController.requestRelayout(
-            reason: .windowRuleReevaluation,
-            affectedWorkspaceIds: [entry.workspaceId]
-        )
     }
 
     @discardableResult
@@ -225,7 +203,6 @@ extension WMController {
                     targetMonitor: targetMonitor,
                     currentFrame: liveFrame(for: entry),
                     targetFrame: targetFrame,
-                    isScratchpadHidden: workspaceManager.hiddenState(for: entry.token)?.isScratchpad == true,
                     isWorkspaceInactiveHidden: workspaceManager.hiddenState(for: entry.token)?.workspaceInactive == true
                 )
             )

@@ -104,35 +104,6 @@ final class SettingsLuauModuleTests: XCTestCase {
         XCTAssertTrue(reason.contains("lib/inner.luau:2: inside exported function"), reason)
     }
 
-    func testOneSharedBudgetAndSourceLimitsIncludeTheSettingsEntry() throws {
-        let entry = "return { gaps = { size = require('./piece') } }"
-        let fixture = try Fixture(entry)
-        defer { fixture.close() }
-        try fixture.write("piece.luau", "while true do end")
-        guard case let .invalidRejected(timeout) = fixture.storage.loadOutcome().notice
-        else { return XCTFail("Expected the shared CPU limit") }
-        XCTAssertTrue(timeout.contains("CPU budget"), timeout)
-        let remaining = ConfigScriptLoader.sourceLimit - entry.utf8.count
-        try fixture.write("piece.luau", String(repeating: " ", count: remaining + 1))
-        guard case let .invalidRejected(bytes) = fixture.storage.loadOutcome().notice
-        else { return XCTFail("Expected the total source byte limit") }
-        XCTAssertTrue(bytes.contains("1 MiB"), bytes)
-        let limit = Int(OMNI_CONFIG_MODULE_LIMIT)
-        for index in 0 ... limit { try fixture.write("part\(index).luau", "return true") }
-        for count in [limit, limit + 1] {
-            let calls = (0 ..< count).map { "require('./part\($0)')" }
-            try fixture.write(SettingsFilePersistence.fileName, (calls + ["return {}"]).joined(separator: "\n"))
-            let result = fixture.storage.loadOutcome()
-            if count == limit {
-                XCTAssertNil(result.notice)
-            } else {
-                guard case let .invalidRejected(reason) = result.notice
-                else { return XCTFail("Expected the module count limit") }
-                XCTAssertTrue(reason.contains("module limit"), reason)
-            }
-        }
-    }
-
     func testBrokenHelperRefusesAWindowEditWithTheDiagnosticBeforeOrAfterObservation() throws {
         let entry = "local size = require('./gaps')\nreturn { gaps = { size = size } }"
         let good = SettingsExport.defaults().gaps.size + 1

@@ -62,15 +62,6 @@ extension SettingsLuauDocument {
         }
         return UUID(uuidString: id)?.uuidString ?? id
     }
-
-    static func sourcePath(_ path: [String]) -> [String] {
-        if path.count == 3, path.starts(with: ["scratchpads", "labels"]),
-           let slot = Int(path[2].trimmingCharacters(in: .whitespacesAndNewlines))
-        {
-            return Array(path.prefix(2)) + [String(slot)]
-        }
-        return path
-    }
 }
 
 @Observable @MainActor
@@ -109,7 +100,6 @@ final class SettingsFieldSources {
 
     func sites(for fields: [[String]]) -> [SettingsCodeSite] {
         guard let document, document.hasFormulas else { return [] }
-        let fields = fields.map(SettingsLuauDocument.sourcePath)
         var sites: Set<SettingsCodeSite> = []
         for (path, locations) in document.formulas
             where fields.contains(where: { path.starts(with: $0) || $0.starts(with: path) })

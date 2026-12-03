@@ -309,7 +309,6 @@ final class MouseEventHandler {
         var buttonMask: UInt32 = 0
         if controller.settings.overview.enabled,
            let overviewButton = controller.settings.overview.mouseButton,
-           controller.settings.systemHyperTrigger.mouseButtonNumber != overviewButton,
            MouseButtonBinding.supportedButtons.contains(overviewButton)
         {
             buttonMask |= UInt32(1) << overviewButton

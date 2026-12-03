@@ -16,7 +16,6 @@ public struct IPCRuleDefinition: Codable, Equatable, Sendable {
     public let initialContainerPrimarySpan: Double?
     public let minWidth: Double?
     public let minHeight: Double?
-    public let scratchpad: Int?
 
     public init(
         bundleId: String,
@@ -30,8 +29,7 @@ public struct IPCRuleDefinition: Codable, Equatable, Sendable {
         assignToWorkspaceForAllWindows: Bool? = nil,
         initialContainerPrimarySpan: Double? = nil,
         minWidth: Double? = nil,
-        minHeight: Double? = nil,
-        scratchpad: Int? = nil
+        minHeight: Double? = nil
     ) {
         self.bundleId = bundleId
         self.appNameSubstring = appNameSubstring
@@ -45,7 +43,6 @@ public struct IPCRuleDefinition: Codable, Equatable, Sendable {
         self.initialContainerPrimarySpan = initialContainerPrimarySpan
         self.minWidth = minWidth
         self.minHeight = minHeight
-        self.scratchpad = scratchpad
     }
 }
 
@@ -214,7 +211,6 @@ public struct IPCRuleSnapshot: Codable, Equatable, Sendable {
     public let initialContainerPrimarySpan: Double?
     public let minWidth: Double?
     public let minHeight: Double?
-    public let scratchpad: Int?
     public let passThrough: [String]?
     public let specificity: Int
     public let isValid: Bool
@@ -224,7 +220,7 @@ public struct IPCRuleSnapshot: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case id, position, bundleId, appNameSubstring, titleSubstring, titleRegex, axRole, axSubrole
         case layout, assignToWorkspace, assignToWorkspaceForAllWindows, initialContainerPrimarySpan
-        case minWidth, minHeight, scratchpad, passThrough, specificity, isValid
+        case minWidth, minHeight, passThrough, specificity, isValid
         case invalidRegexMessage, validationMessages
     }
 
@@ -243,7 +239,6 @@ public struct IPCRuleSnapshot: Codable, Equatable, Sendable {
         initialContainerPrimarySpan: Double? = nil,
         minWidth: Double? = nil,
         minHeight: Double? = nil,
-        scratchpad: Int? = nil,
         passThrough: [String]? = nil,
         specificity: Int,
         isValid: Bool,
@@ -264,7 +259,6 @@ public struct IPCRuleSnapshot: Codable, Equatable, Sendable {
         self.initialContainerPrimarySpan = initialContainerPrimarySpan
         self.minWidth = minWidth
         self.minHeight = minHeight
-        self.scratchpad = scratchpad
         self.passThrough = passThrough
         self.specificity = specificity
         self.isValid = isValid
@@ -291,7 +285,6 @@ public struct IPCRuleSnapshot: Codable, Equatable, Sendable {
         initialContainerPrimarySpan = try container.decodeIfPresent(Double.self, forKey: .initialContainerPrimarySpan)
         minWidth = try container.decodeIfPresent(Double.self, forKey: .minWidth)
         minHeight = try container.decodeIfPresent(Double.self, forKey: .minHeight)
-        scratchpad = try container.decodeIfPresent(Int.self, forKey: .scratchpad)
         passThrough = try container.decodeIfPresent([String].self, forKey: .passThrough)
         specificity = try container.decode(Int.self, forKey: .specificity)
         isValid = try container.decode(Bool.self, forKey: .isValid)

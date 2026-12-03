@@ -34,7 +34,6 @@ extension AppRule {
             initialContainerPrimarySpan: normalized.initialContainerPrimarySpan,
             minWidth: normalized.minWidth,
             minHeight: normalized.minHeight,
-            scratchpad: normalized.scratchpad,
             passThrough: passThrough
         )
     }
@@ -61,8 +60,7 @@ extension AppRule {
             layout: ipcRuleLayout,
             initialContainerPrimarySpan: initialContainerPrimarySpan,
             minWidth: minWidth,
-            minHeight: minHeight,
-            scratchpad: scratchpad
+            minHeight: minHeight
         )
     }
 
@@ -86,7 +84,6 @@ extension AppRule {
             validation.identifierError,
             validation.titleMatcherError,
             validation.initialContainerPrimarySpanError,
-            validation.scratchpadError,
             validation.effectError,
             validation.minSizeError
         ].compactMap { $0 }
@@ -122,8 +119,7 @@ extension IPCRuleDefinition {
             layout: layout,
             initialContainerPrimarySpan: initialContainerPrimarySpan,
             minWidth: minWidth,
-            minHeight: minHeight,
-            scratchpad: scratchpad
+            minHeight: minHeight
         )
     }
 }

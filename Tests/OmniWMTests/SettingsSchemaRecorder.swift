@@ -53,8 +53,6 @@ final class SettingsSchemaRecorder: Decoder, SingleValueDecodingContainer {
 
     static func inventory() throws -> SettingsSchemaShape {
         let defaults = try SettingsLuauValue.fields(of: .defaults())
-        let modifier = HyperKeyModifiers(carbonMask: KeySymbolMapper.hyperModifiers) ?? .default
-        defer { KeySymbolMapper.setHyperKeyModifiers(modifier) }
         let decoder = SettingsSchemaRecorder(sample: defaults, defaults: defaults)
         _ = try decoder.value(SettingsFileModel.self)
         return try decoder.result()

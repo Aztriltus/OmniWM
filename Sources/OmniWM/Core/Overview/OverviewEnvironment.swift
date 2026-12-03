@@ -46,8 +46,7 @@ struct OverviewEnvironment {
     }
 
     var windowTitle: (WindowState) -> String? = { entry in
-        entry.target.hostedMetadata?.title
-            ?? AXWindowService.titlePreferFast(windowId: UInt32(entry.windowId))
+        AXWindowService.titlePreferFast(windowId: UInt32(entry.windowId))
     }
 
     var windowFrame: (WindowState) -> CGRect? = { entry in

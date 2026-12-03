@@ -50,14 +50,12 @@ final class SettingsFilePersistence {
         directory: URL = SettingsFilePersistence.defaultDirectoryURL,
         startWatching: Bool = true,
         deferSaves: Bool = true,
-        monitorProvider: @escaping () -> [Monitor] = Monitor.current,
-        tomlImportFailure: String? = nil
+        monitorProvider: @escaping () -> [Monitor] = Monitor.current
     ) {
         directoryURL = directory
         fileURL = directory.appendingPathComponent(Self.fileName, isDirectory: false)
         self.deferSaves = deferSaves
         self.monitorProvider = monitorProvider
-        writeBlockNotice = tomlImportFailure.map { .tomlImportFailed(reason: $0) }
         observation = SettingsFileObservation(directoryURL: directoryURL, fileURL: fileURL)
         observation.onPossibleChange = { [weak self] url in self?.observeChange(affectedBy: url) }
 
@@ -93,8 +91,7 @@ final class SettingsFilePersistence {
             return try readDocument(at: targetURL, initial: true)
         } catch {
             let reason = error.localizedDescription
-            let notice = writeBlockNotice?.tomlImportFailure.map { SettingsConfigNotice.tomlImportFailed(reason: $0) }
-                ?? .persistenceWriteBlocked(reason: reason)
+            let notice = SettingsConfigNotice.persistenceWriteBlocked(reason: reason)
             writeBlockNotice = notice
             Log.config.error("Failed to load \(fileURL.path): \(reason)")
             return SettingsFileLoadOutcome(export: SettingsExport.defaults(), notice: notice)
@@ -109,7 +106,6 @@ final class SettingsFilePersistence {
     }
 
     private func createDefaults(at target: URL) throws -> SettingsFileLoadOutcome {
-        if let reason = writeBlockNotice?.tomlImportFailure { throw SettingsFilePersistenceError.writesBlocked(reason) }
         let candidate = try Self.defaultDocument()
         try persist(candidate, at: target, export: SettingsExport.defaults(), creating: true)
         return SettingsFileLoadOutcome(export: candidate.export, notice: nil)
@@ -162,7 +158,7 @@ extension SettingsFilePersistence {
                 observeChange()
                 throw SettingsLuauError(message: "The settings files changed. Checking the new contents before saving.")
             }
-            let contents = try SettingsFileAccess.readContents(at: target, maximumBytes: ConfigScriptLoader.sourceLimit)
+            let contents = try SettingsFileAccess.readContents(at: target, maximumBytes: SettingsLuauLimits.sourceLimit)
             let latest = try SettingsLuauDocument(contents.data, at: fileURL)
             try Self.validate(latest.export, monitorProvider: monitorProvider)
             throw SettingsLuauError(message: "settings.luau changed. Read the latest file before saving.")
@@ -187,9 +183,7 @@ extension SettingsFilePersistence {
 
     private func rejectEdit(_ error: Error, restore: Bool = true) {
         let notice: SettingsConfigNotice
-        if let reason = writeBlockNotice?.tomlImportFailure {
-            notice = .tomlImportFailed(reason: reason)
-        } else if error is POSIXError || error is CocoaError {
+        if error is POSIXError || error is CocoaError {
             notice = .persistenceWriteBlocked(reason: error.localizedDescription)
             writeBlockNotice = notice
         } else {
@@ -359,7 +353,7 @@ extension SettingsFilePersistence {
     }
 
     private func readDocument(at target: URL, initial: Bool) throws -> SettingsFileLoadOutcome {
-        let contents = try SettingsFileAccess.readContents(at: target, maximumBytes: ConfigScriptLoader.sourceLimit)
+        let contents = try SettingsFileAccess.readContents(at: target, maximumBytes: SettingsLuauLimits.sourceLimit)
         if contents.fingerprint != files[fileURL]?.targetFingerprint || !files.isCurrent { confirmation.discard() }
         let load: SettingsLuauLoad
         if initial, let cached = Self.takeLaunchLoad(at: fileURL, fingerprint: contents.fingerprint) {
@@ -381,7 +375,7 @@ extension SettingsFilePersistence {
         }
         var inputs = load.modules
         if case .failure = result, let document {
-            for url in document.modules.keys where inputs[url] == nil { inputs[url] = ConfigScriptFileVersion(at: url) }
+            for url in document.modules.keys where inputs[url] == nil { inputs[url] = SettingsFileVersion(at: url) }
         }
         inputs[fileURL] = .target(fingerprint)
         files = inputs
@@ -399,8 +393,7 @@ extension SettingsFilePersistence {
             return SettingsFileLoadOutcome(export: changed ? candidate.export : nil, notice: nil)
         case let .failure(error):
             let reason = error.localizedDescription
-            if writeBlockNotice?
-                .tomlImportFailure == nil { writeBlockNotice = .persistenceWriteBlocked(reason: reason) }
+            writeBlockNotice = .persistenceWriteBlocked(reason: reason)
             Log.config.error("Rejected settings at \(fileURL.path): \(reason)")
             return SettingsFileLoadOutcome(export: nil, notice: .invalidRejected(reason: reason))
         }
@@ -430,7 +423,7 @@ extension SettingsFilePersistence {
         var current = files
         let affected = event.map(observation.filesAffected(by:)) ?? Set(files.keys).union([fileURL])
         for url in affected
-            where url == fileURL || files[url] != nil { current[url] = ConfigScriptFileVersion(at: url) }
+            where url == fileURL || files[url] != nil { current[url] = SettingsFileVersion(at: url) }
         observation.refresh(files: current.mapValues(\.targetFingerprint))
         guard current != files else { return nil }
         formulaAfterSave = nil
@@ -439,7 +432,7 @@ extension SettingsFilePersistence {
             observeTask?.cancel()
             readingFiles = nil
             files = current
-            if writeBlockNotice?.tomlImportFailure == nil, document != nil || writeBlockNotice != nil {
+            if document != nil || writeBlockNotice != nil {
                 let reason = "settings.luau is missing. Restore the file or create a new settings file."
                 writeBlockNotice = .persistenceWriteBlocked(reason: reason)
                 onSaveNotice?(.invalidRejected(reason: reason))
@@ -477,7 +470,7 @@ extension SettingsFilePersistence {
         writeBlockNotice = nil
         document = candidate
         files = candidate.modules
-        files[fileURL] = ConfigScriptFileVersion(at: fileURL)
+        files[fileURL] = SettingsFileVersion(at: fileURL)
         appliedExport = export
         observation.refresh(files: files.mapValues(\.targetFingerprint))
         if !candidate.modules.isCurrent { observeChange() }

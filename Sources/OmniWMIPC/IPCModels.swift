@@ -20,7 +20,6 @@ public enum IPCRequestKind: String, Codable, Equatable, Sendable {
     case rule
     case workspace
     case window
-    case windowMark = "window-mark"
     case windowGather = "window-gather"
     case subscribe
 }
@@ -34,7 +33,6 @@ public enum IPCResponseKind: String, Codable, Equatable, Sendable {
     case rule
     case workspace
     case window
-    case windowMark = "window-mark"
     case windowGather = "window-gather"
     case subscribe
     case error
@@ -57,8 +55,6 @@ public enum IPCResponseKind: String, Codable, Equatable, Sendable {
             self = .workspace
         case .window:
             self = .window
-        case .windowMark:
-            self = .windowMark
         case .windowGather:
             self = .windowGather
         case .subscribe:
@@ -91,14 +87,9 @@ public enum IPCErrorCode: String, Codable, Equatable, Sendable, Error {
     case workspaceAssignmentConflict = "workspace_assignment_conflict"
     case workspaceStateConflict = "workspace_state_conflict"
     case captureStateConflict = "capture_state_conflict"
-    case staleMark = "stale_mark"
-    case unknownMark = "unknown_mark"
     case noFocusedWindow = "no_focused_window"
-    case selfSummon = "self_summon"
     case hiddenWindow = "hidden_window"
     case unsupportedLayout = "unsupported_layout"
-    case duplicateMark = "duplicate_mark"
-    case invalidMark = "invalid_mark"
     case ineligibleWindow = "ineligible_window"
     case doesNotFit = "does_not_fit"
     case staleRevision = "stale_revision"
@@ -118,7 +109,6 @@ public enum IPCHiddenReason: String, Codable, Equatable, Sendable {
     case workspaceInactive = "workspace-inactive"
     case tabInactive = "tab-inactive"
     case layoutTransient = "layout-transient"
-    case scratchpad
 }
 
 public enum IPCColumnViewport: String, Codable, CaseIterable, Equatable, Sendable {
@@ -193,13 +183,11 @@ public struct IPCWorkspaceWindowCounts: Codable, Equatable, Sendable {
     public let total: Int
     public let tiled: Int
     public let floating: Int
-    public let scratchpad: Int
 
-    public init(total: Int, tiled: Int, floating: Int, scratchpad: Int) {
+    public init(total: Int, tiled: Int, floating: Int) {
         self.total = total
         self.tiled = tiled
         self.floating = floating
-        self.scratchpad = scratchpad
     }
 }
 

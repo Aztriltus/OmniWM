@@ -11,7 +11,6 @@ public enum IPCQuerySelectorName: String, Codable, CaseIterable, Equatable, Hash
     case focused
     case visible
     case floating
-    case scratchpad
     case app
     case bundleId = "bundle-id"
     case current
@@ -32,7 +31,6 @@ public enum IPCQuerySelectorName: String, Codable, CaseIterable, Equatable, Hash
         case .focused,
              .visible,
              .floating,
-             .scratchpad,
              .current,
              .main:
             false
@@ -48,7 +46,6 @@ extension IPCCommandArgumentKind {
         case .workspaceNumber,
              .columnIndex,
              .windowIndex,
-             .scratchpadIndex,
              .visibleContainerCount:
             "<number>"
         case .sizeChange:
@@ -109,10 +106,6 @@ public struct IPCCommandArgumentDescriptor: Codable, Equatable, Sendable {
     static let windowIndex = Self(
         kind: .windowIndex,
         summary: "One-based window index within the focused column."
-    )
-    static let scratchpadIndex = Self(
-        kind: .scratchpadIndex,
-        summary: "Scratchpad slot from 1 to 10."
     )
     static let visibleContainerCount = Self(
         kind: .visibleContainerCount,

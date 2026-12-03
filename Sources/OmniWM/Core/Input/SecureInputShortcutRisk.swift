@@ -13,15 +13,10 @@ enum SecureInputShortcutRisk {
 
     static func isPaused(
         _ trigger: HotkeyTrigger,
-        hyperTriggerConfigured: Bool,
-        hyperModifiers: UInt32,
         shiftedCharacters: (UInt32) -> String?
     ) -> Bool {
         guard let chord = trigger.chordBinding, !chord.isUnassigned else { return false }
         if !chord.sidedModifiers.isEmpty { return true }
-        if hyperTriggerConfigured, hyperModifiers != 0, chord.modifiers & hyperModifiers == hyperModifiers {
-            return true
-        }
         if chord.modifiers & trustedModifiers != 0 || trustedKeypadKeyCodes.contains(chord.keyCode) {
             return false
         }

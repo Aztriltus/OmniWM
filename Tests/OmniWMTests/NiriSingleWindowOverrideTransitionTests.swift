@@ -135,35 +135,6 @@ final class NiriSingleWindowOverrideTransitionTests: NiriInteractionTestCase {
         XCTAssertEqual(layout(fixture.engine, in: fixture.workspaceId)[fixture.survivor.token], before)
     }
 
-    func testColumnTransferRestoresSourceFitAndPreservesDestinationColumnIdentity() throws {
-        let fixture = try makePair()
-        let neighborColumn = try XCTUnwrap(fixture.engine.column(of: fixture.neighbor))
-        resize(fixture.column, in: fixture)
-        resize(neighborColumn, pixels: 800, in: fixture)
-        let targetWorkspace = WorkspaceDescriptor.ID()
-        var sourceState = ViewportState()
-        var targetState = ViewportState()
-
-        let result = fixture.engine.moveColumnToWorkspace(
-            neighborColumn,
-            from: fixture.workspaceId,
-            to: NiriWorkspaceDestination(workspaceId: targetWorkspace, orientation: .horizontal),
-            sourceState: &sourceState,
-            targetState: &targetState
-        )
-
-        XCTAssertEqual(result?.movedToken, fixture.neighbor.token)
-        XCTAssertFalse(fixture.column.hasManualSingleWindowWidthOverride)
-        XCTAssertEqual(fixture.column.width, .fixed(900))
-        XCTAssertEqual(layout(fixture.engine, in: fixture.workspaceId)[fixture.survivor.token], customFrame)
-        XCTAssertTrue(fixture.engine.findNode(for: fixture.neighbor.token, in: targetWorkspace) === fixture.neighbor)
-        XCTAssertTrue(fixture.engine.columns(in: targetWorkspace).first === neighborColumn)
-        XCTAssertEqual(neighborColumn.width, .fixed(800))
-        XCTAssertTrue(neighborColumn.hasManualSingleWindowWidthOverride)
-        let targetFrame = try XCTUnwrap(layout(fixture.engine, in: targetWorkspace)[fixture.neighbor.token])
-        XCTAssertEqual(targetFrame.width, 800)
-    }
-
     func testCustomFitAfterRemovalHonorsSurvivorMinimumSize() throws {
         let fixture = try makePair()
         fixture.engine.updateWindowConstraints(

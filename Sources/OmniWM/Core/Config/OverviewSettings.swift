@@ -32,33 +32,11 @@ final class OverviewSettings {
         didSet { onChange?() }
     }
 
-    var normalBorderColor = OverviewSettings.defaults.windowBorders.normal {
-        didSet { onChange?() }
-    }
-
-    var hoveredBorderColor = OverviewSettings.defaults.windowBorders.hovered {
-        didSet { onChange?() }
-    }
-
-    var selectedBorderColor = OverviewSettings.defaults.windowBorders.selected {
-        didSet { onChange?() }
-    }
-
-    var matchFocusBorder = OverviewSettings.defaults.matchFocusBorder ?? true {
-        didSet { onChange?() }
-    }
-
     func export() -> SettingsExport.Overview {
         SettingsExport.Overview(
             enabled: enabled,
             zoom: zoom,
             backdrop: backdropColor,
-            windowBorders: SettingsExport.OverviewWindowBorders(
-                normal: normalBorderColor,
-                hovered: hoveredBorderColor,
-                selected: selectedBorderColor
-            ),
-            matchFocusBorder: matchFocusBorder,
             invertScrollDirection: invertScrollDirection,
             mouseScrollSpeed: mouseScrollSpeed,
             mouseButton: mouseButton
@@ -72,19 +50,6 @@ final class OverviewSettings {
         mouseScrollSpeed = Self.validatedMouseScrollSpeed(values.mouseScrollSpeed ?? 1)
         mouseButton = values.mouseButton
         backdropColor = Self.validatedColor(values.backdrop, default: baseline.backdrop)
-        normalBorderColor = Self.validatedColor(
-            values.windowBorders.normal,
-            default: baseline.windowBorders.normal
-        )
-        hoveredBorderColor = Self.validatedColor(
-            values.windowBorders.hovered,
-            default: baseline.windowBorders.hovered
-        )
-        selectedBorderColor = Self.validatedColor(
-            values.windowBorders.selected,
-            default: baseline.windowBorders.selected
-        )
-        matchFocusBorder = values.matchFocusBorder ?? baseline.matchFocusBorder ?? true
     }
 
     private static func validatedZoom(_ value: Double) -> Double {

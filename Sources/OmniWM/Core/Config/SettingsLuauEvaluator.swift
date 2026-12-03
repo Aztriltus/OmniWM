@@ -3,11 +3,11 @@
 
 import Foundation
 
-typealias SettingsFileVersions = [URL: ConfigScriptFileVersion]
+typealias SettingsFileVersions = [URL: SettingsFileVersion]
 
-extension Dictionary where Key == URL, Value == ConfigScriptFileVersion {
+extension Dictionary where Key == URL, Value == SettingsFileVersion {
     var isCurrent: Bool {
-        allSatisfy { ConfigScriptFileVersion(at: $0.key) == $0.value }
+        allSatisfy { SettingsFileVersion(at: $0.key) == $0.value }
     }
 }
 
@@ -46,7 +46,7 @@ actor SettingsLuauEvaluator {
     func read(_ url: URL, fingerprint: SettingsFileAccess.Fingerprint) -> Result<SettingsLuauInput, any Error> {
         Result {
             let target = try SettingsFileAccess.settingsTarget(for: url)
-            let contents = try SettingsFileAccess.readContents(at: target, maximumBytes: ConfigScriptLoader.sourceLimit)
+            let contents = try SettingsFileAccess.readContents(at: target, maximumBytes: SettingsLuauLimits.sourceLimit)
             guard contents.fingerprint == fingerprint else { throw POSIXError(.ESTALE) }
             return try evaluate(contents.data, at: url)
         }

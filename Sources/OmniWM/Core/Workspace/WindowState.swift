@@ -49,7 +49,6 @@ enum ManagedWindowLifetimeAuthority: Equatable, Sendable {
 enum HiddenReason: Equatable {
     case workspaceInactive
     case layoutTransient(HideSide)
-    case scratchpad
 }
 
 struct HiddenState: Equatable {
@@ -79,17 +78,9 @@ struct HiddenState: Equatable {
         return nil
     }
 
-    var isScratchpad: Bool {
-        if case .scratchpad = reason {
-            return true
-        }
-        return false
-    }
-
     var restoresViaFloatingState: Bool {
         switch reason {
-        case .workspaceInactive,
-             .scratchpad:
+        case .workspaceInactive:
             true
         case .layoutTransient:
             false
@@ -116,10 +107,8 @@ struct HiddenState: Equatable {
         self.referenceMonitorId = referenceMonitorId
         if workspaceInactive {
             reason = .workspaceInactive
-        } else if let offscreenSide {
-            reason = .layoutTransient(offscreenSide)
         } else {
-            reason = .scratchpad
+            reason = .layoutTransient(offscreenSide ?? .left)
         }
     }
 }
@@ -131,65 +120,13 @@ struct FloatingState: Equatable {
     var restoreToFloating: Bool
 }
 
-enum HostedWindowRole: Equatable, Sendable {
-    case main
-    case sheet(parent: WindowToken, declarationID: String)
-    case utility(parent: WindowToken, declarationID: String)
-
-    var parent: WindowToken? {
-        switch self {
-        case .main: nil
-        case let .sheet(parent, _),
-             let .utility(parent, _): parent
-        }
-    }
-
-    var declarationID: String? {
-        switch self {
-        case .main: nil
-        case let .sheet(_, id),
-             let .utility(_, id): id
-        }
-    }
-
-    var isSheet: Bool {
-        switch self {
-        case .sheet: true
-        case .main,
-             .utility: false
-        }
-    }
-}
-
-struct HostedWindowMetadata: Equatable, Sendable {
-    let appId: String
-    let title: String
-    let minimumSize: CGSize
-    var icon = "app"
-    var instanceID = UUID()
-    var rootID = UUID()
-    var role = HostedWindowRole.main
-    var admitsFloating = false
-}
-
-extension HostedWindowMetadata {
-    static let settingsAppID = Bundle.main.bundleIdentifier ?? "com.zacheryng.ZmniWM"
-    static let settingsIcon = "gearshape"
-}
-
 enum WindowTarget: Equatable, Sendable {
     case external(AXWindowRef)
-    case hosted(HostedWindowMetadata)
     case steamUpdater
 
     var axRef: AXWindowRef? {
         guard case let .external(reference) = self else { return nil }
         return reference
-    }
-
-    var hostedMetadata: HostedWindowMetadata? {
-        guard case let .hosted(metadata) = self else { return nil }
-        return metadata
     }
 }
 

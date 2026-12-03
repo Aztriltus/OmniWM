@@ -28,7 +28,7 @@ extension SettingsFilePersistence {
         guard let target = try? SettingsFileAccess.settingsTarget(for: url),
               let contents = try? SettingsFileAccess.readContents(
                   at: target,
-                  maximumBytes: ConfigScriptLoader.sourceLimit
+                  maximumBytes: SettingsLuauLimits.sourceLimit
               ) else { return nil }
         let load = SettingsLuauLoad(SettingsLuauDocument.read(contents.data, at: url))
         launchDocument = LaunchDocument(url: url, fingerprint: contents.fingerprint, load: load)
@@ -47,7 +47,6 @@ extension SettingsFilePersistence {
     static func validate(_ export: SettingsExport, monitorProvider: () -> [Monitor]) throws {
         try OverviewInputSettingsValidation.validate(
             mouseButton: export.overview.mouseButton,
-            hyperTrigger: export.systemHyperTrigger,
             hotkeyBindings: export.hotkeyBindings
         )
         try GestureSettingsValidation.validate(export, monitorProvider: monitorProvider)

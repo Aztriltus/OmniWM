@@ -99,16 +99,15 @@ extension AXEventHandler {
             }
             return .ignored(token: token, reason: evaluation.decision.admissionRejectionReason)
         }
-        let scratchpadAdmission = controller.scratchpadAdmission(for: evaluation, requestedMode: decidedMode)
         guard let admission = controller.resolveWindowAdmission(
             evaluation: evaluation,
             axRef: axRef,
-            requestedMode: scratchpadAdmission == nil ? decidedMode : .floating
+            requestedMode: decidedMode
         ) else {
             return .pending(token: token, axRef: axRef, reason: .degenerateGeometry)
         }
         return prepareClassifiedCreate(
-            facts, admission: admission, scratchpadAdmission: scratchpadAdmission,
+            facts, admission: admission,
             placement: placement, controller: controller
         )
     }
@@ -230,7 +229,7 @@ extension AXEventHandler {
     }
 
     private func prepareClassifiedCreate(
-        _ facts: ClassifiedCreateFacts, admission: WindowAdmission, scratchpadAdmission: ScratchpadAdmission?,
+        _ facts: ClassifiedCreateFacts, admission: WindowAdmission,
         placement: LiveCreatePlacement, controller: WMController
     ) -> CreatePreparationOutcome {
         let token = facts.identity.token
@@ -239,7 +238,7 @@ extension AXEventHandler {
         let axPid = facts.axPid
         let bundleId = facts.bundleId
         let evaluation = facts.evaluation
-        let trackedMode = scratchpadAdmission?.replacementMode(for: admission) ?? admission.mode
+        let trackedMode = admission.mode
         let resolvedBundleId = bundleId ?? evaluation.facts.ax.bundleId
         let replacementMatch = structuralReplacementMatch(
             token: token,
@@ -250,12 +249,6 @@ extension AXEventHandler {
             controller: controller
         )
         let isMinimized = createMinimizedState(axRef)
-        let initialPlacementContext = initialPlacementContext(
-            placement, resolution: resolvedPlacement,
-            ordinaryTiled: replacementMatch == nil && scratchpadAdmission == nil
-                && !evaluation.appFullscreen && isMinimized != true && evaluation.facts.windowServer?
-                .isOrderedIn != false
-        )
 
         let prepared = PreparedCreate(
             windowId: windowId, token: token, axRef: axRef,
@@ -268,9 +261,7 @@ extension AXEventHandler {
                 mode: trackedMode, facts: evaluation.facts, readOnlyAdmissionFrame: admission.readOnlyFrame
             ),
             structuralReplacementMatch: replacementMatch,
-            observedFrame: admission.geometry?.frame,
-            scratchpadAdmission: scratchpadAdmission,
-            initialPlacementContext: initialPlacementContext
+            observedFrame: admission.geometry?.frame
         )
         WindowAdmissionTrace.record(
             .init(
@@ -282,14 +273,6 @@ extension AXEventHandler {
         )
         retainPreparedWindowSubscription(windowId)
         return .prepared(prepared)
-    }
-
-    private func initialPlacementContext(
-        _ placement: borrowing LiveCreatePlacement, resolution: borrowing WorkspacePlacementResolution,
-        ordinaryTiled: Bool
-    ) -> InitialPlacementContext? {
-        guard ordinaryTiled, placement.origin == .liveCreate, placement.capturedContext != nil else { return nil }
-        return InitialPlacementContext(resolution.rung, captured: placement.capturedContext!)
     }
 
     private func createBundleId(for pid: pid_t) -> String? {

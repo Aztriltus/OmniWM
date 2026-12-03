@@ -206,27 +206,6 @@ struct RuleWindowBehaviorSection: View {
                 localized: "Settings left on Automatic or off can come from other rules that match the same window."
             )
 
-            Toggle("Assign to Scratchpad", isOn: scratchpadEnabled)
-                .settingsField(.appRules, row: row, leaf: "scratchpad")
-
-            if draft.scratchpadEnabled {
-                Picker("Scratchpad Slot", selection: $draft.scratchpad) {
-                    ForEach(Array(ScratchpadIndex.range), id: \.self) { slot in
-                        Text(scratchpadSlotName(slot)).tag(slot)
-                    }
-                    if !ScratchpadIndex.range.contains(draft.scratchpad) {
-                        Text("Slot \(draft.scratchpad)").tag(draft.scratchpad)
-                    }
-                }
-                .settingsField(.appRules, row: row, leaf: "scratchpad")
-
-                if let error = draft.scratchpadError {
-                    Text(error)
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                }
-            }
-
             Toggle("Initial Container Primary Span", isOn: $draft.initialContainerPrimarySpanEnabled)
                 .settingsField(.appRules, row: row, leaf: "initialContainerPrimarySpan")
             if draft.initialContainerPrimarySpanEnabled {
@@ -283,19 +262,6 @@ struct RuleWindowBehaviorSection: View {
         let range = String(localized: "Enter a value from 5 through 100 percent.")
         guard let error = draft.initialContainerPrimarySpanError else { return range }
         return String(localized: "\(error). \(range)")
-    }
-
-    private var scratchpadEnabled: Binding<Bool> {
-        Binding(
-            get: { draft.scratchpadEnabled },
-            set: { enabled in
-                draft.scratchpadEnabled = enabled
-            }
-        )
-    }
-
-    private func scratchpadSlotName(_ slot: Int) -> String {
-        settings.scratchpadLabel(for: slot) ?? String(localized: "Slot \(slot)")
     }
 }
 

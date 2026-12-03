@@ -28,7 +28,6 @@ extension IPCAutomationManifest {
         case .direction: .direction
         case .columnIndex: .columnIndex
         case .windowIndex: .windowIndex
-        case .scratchpadIndex: .scratchpadIndex
         case .visibleContainerCount: .visibleContainerCount
         case .sizeChange: .sizeChange
         case .workspaceNumber:
@@ -109,15 +108,9 @@ extension IPCAutomationManifest {
         .rescueOffscreenWindows: "Clamp tracked floating windows back onto their visible monitors.",
         .windowState(.toggleFloating): "Toggle the focused managed window between tiled and floating.",
         .windowState(.close): "Close the focused managed window through its close button.",
-        .scratchpad(.assign): "Assign the focused managed window to a scratchpad, or remove it when already there.",
-        .scratchpad(.toggle): "Show or hide a scratchpad's windows.",
         .openSettings: "Open OmniWM Settings, or bring it forward if it's open.",
         .fullscreen(.managed): "Toggle OmniWM-managed fullscreen.",
         .fullscreen(.native): "Toggle native macOS fullscreen.",
-        .presentation(.overview): "Toggle the overview surface.",
-        .keyboardMode(.togglePause): "Pause or resume OmniWM shortcuts so their keys reach the focused app.",
-        .keyboardMode(.beginPrefix): "Arm the prefix: the next mode key runs its OmniWM command.",
-        .keyboardMode(.toggleWindowMode): "Enter or leave Window mode, where mode keys run OmniWM commands until Escape.",
-        .keyboardMode(.exit): "Leave Pause, Prefix, or Window mode."
+        .presentation(.overview): "Toggle the overview surface."
     ]
 }

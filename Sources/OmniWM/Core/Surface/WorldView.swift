@@ -7,14 +7,9 @@ import Foundation
 @MainActor
 struct WorldView {
     private let controller: WMController
-    private let liveBoundsProvider: ((Int) -> CGRect?)?
 
-    init(
-        controller: WMController,
-        liveBoundsProvider: ((Int) -> CGRect?)? = nil
-    ) {
+    init(controller: WMController) {
         self.controller = controller
-        self.liveBoundsProvider = liveBoundsProvider
     }
 
     var hasStartedServices: Bool {
@@ -29,32 +24,12 @@ struct WorldView {
         controller.workspaceManager.renderableFocusToken
     }
 
-    var borderFocusToken: WindowToken? {
-        controller.workspaceManager.borderFocusToken
-    }
-
-    var suppressedFocusToken: WindowToken? {
-        controller.workspaceManager.suppressedFocusToken
-    }
-
-    var systemModalFocusToken: WindowToken? {
-        controller.workspaceManager.systemModalFocusToken
-    }
-
-    func hasPendingNativeFullscreenTransition(for token: WindowToken) -> Bool {
-        controller.workspaceManager.hasPendingNativeFullscreenTransition(for: token)
-    }
-
     func hasPendingNativeFullscreenTransition(in workspaceId: WorkspaceDescriptor.ID) -> Bool {
         controller.workspaceManager.hasPendingNativeFullscreenTransition(in: workspaceId)
     }
 
     var spaceTopology: SpaceTopology {
         _read { yield controller.workspaceManager.spaceTopology }
-    }
-
-    var borderConfig: BorderConfig {
-        controller.resolvedBorderConfig()
     }
 
     func entry(for token: WindowToken) -> WindowState? {
@@ -73,23 +48,6 @@ struct WorldView {
         controller.isManagedWindowDisplayable(entry)
     }
 
-    @MainActor
-    struct BorderLifecycle {
-        fileprivate let handler: AXEventHandler
-
-        func hasPendingClose(for entry: borrowing WindowState) -> Bool {
-            handler.hasPendingWindowClose(entry.token, workspaceId: entry.workspaceId)
-        }
-
-        func isSuppressedByOrderOut(for entry: borrowing WindowState) -> Bool {
-            handler.isBorderSuppressedByOrderOut(for: entry.token, admission: entry.admission)
-        }
-    }
-
-    var borderLifecycle: BorderLifecycle {
-        BorderLifecycle(handler: controller.axEventHandler)
-    }
-
     func isWorkspaceVisible(_ workspaceId: WorkspaceDescriptor.ID) -> Bool {
         controller.workspaceManager.visibleWorkspaceIds().contains(workspaceId)
     }
@@ -100,22 +58,6 @@ struct WorldView {
 
     var tabRailStyle: TabRailStyle {
         controller.tabRailStyle
-    }
-
-    var observesScriptLayout: Bool {
-        controller.scriptLayoutObserver != nil
-    }
-
-    func niriColumnSummaries(
-        usesLiveBackingScale: Bool = false
-    ) -> [WorkspaceDescriptor.ID: NiriColumnSummary] {
-        var summaries: [WorkspaceDescriptor.ID: NiriColumnSummary] = [:]
-        for workspace in controller.workspaceManager.workspaces {
-            summaries[workspace.id] = controller.niriLayoutHandler.columnSummary(
-                for: workspace.id, usesLiveBackingScale: usesLiveBackingScale
-            )
-        }
-        return summaries
     }
 
     func parkingEdgeMasks() -> [DesiredParkingEdgeMask] {
@@ -232,65 +174,5 @@ struct WorldView {
               spaceTopology.isDisplayShowingFullscreenSpace(on: monitor) == false
         else { return false }
         return true
-    }
-
-    func borderFrame(for entry: WindowState) -> CGRect? {
-        if let observed = observedWindowBounds(windowId: entry.windowId) {
-            return observed
-        }
-        BorderOpMetricsRecorder.shared.noteBoundsQueryFallback()
-        if let pending = controller.axManager.pendingFrameWrite(for: entry.windowId) {
-            return pending
-        }
-        return cachedBorderFrame(for: entry)
-    }
-
-    func hasMotion(in workspaceId: WorkspaceDescriptor.ID) -> Bool {
-        controller.workspaceManager.animationDriver.hasMotion(in: workspaceId)
-    }
-
-    func cachedBorderFrame(for entry: WindowState) -> CGRect? {
-        if let pending = controller.axManager.pendingFrameWrite(for: entry.windowId) {
-            return pending
-        }
-        if entry.mode == .floating {
-            if let observed = entry.observedState.frame {
-                return observed
-            }
-            if let desired = entry.desiredState.floatingFrame {
-                return desired
-            }
-            if let lastFloatingFrame = entry.floatingState?.lastFrame {
-                return lastFloatingFrame
-            }
-        } else if let applied = controller.axManager.lastAppliedFrame(for: entry.windowId) {
-            return applied
-        }
-        return nil
-    }
-
-    func observedWindowBounds(windowId: Int) -> CGRect? {
-        if let liveBoundsProvider {
-            return liveBoundsProvider(windowId)
-        }
-        guard windowId > 0,
-              let bounds = MainThreadAXSpanTrace.measure(.borderLiveBounds, windowId: windowId, {
-                  SkyLight.shared.getWindowBounds(UInt32(windowId))
-              }, succeeded: { $0 != nil }),
-              bounds.width > 0, bounds.height > 0
-        else {
-            return nil
-        }
-        return ScreenCoordinateSpace.toAppKit(rect: bounds)
-    }
-}
-
-extension WorldView {
-    func edgePicturePresentation(for entry: borrowing WindowState) -> NiriEdgePicturePresentation? {
-        guard entry.layoutReason == .standard,
-              !controller.workspaceManager.isWindowSuppressedByMacOS(entry)
-        else { return nil }
-        if let hidden = entry.hiddenState, hidden.offscreenSide == nil { return nil }
-        return controller.niriEdgePictures.presentation(for: entry.token)
     }
 }

@@ -2,11 +2,10 @@
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
 import Foundation
-import OmniWMScriptHost
 
 struct AppRuleShortcutPassThrough: Codable, Equatable, Sendable {
-    static let maximumCount = Int(OMNI_CONFIG_RULE_PASS_THROUGH_LIMIT)
-    static let maximumChordBytes = Int(OMNI_CONFIG_RULE_CHORD_BYTE_LIMIT)
+    static let maximumCount = 64
+    static let maximumChordBytes = 256
 
     enum ValidationError: Error, CustomStringConvertible {
         case tooMany
@@ -53,10 +52,7 @@ struct AppRuleShortcutPassThrough: Codable, Equatable, Sendable {
         guard chords.count <= Self.maximumCount else { throw .tooMany }
         for chord in chords {
             guard chord.utf8.count <= Self.maximumChordBytes else { throw .tooLong }
-            guard let binding = KeySymbolMapper.fromHumanReadable(
-                      chord,
-                      hyperMask: HyperKeyModifiers.default.carbonMask
-                  ),
+            guard let binding = KeySymbolMapper.fromHumanReadable(chord),
                   !binding.isUnassigned
             else { throw .invalidChord(chord) }
         }
@@ -70,8 +66,8 @@ struct AppRuleShortcutPassThrough: Codable, Equatable, Sendable {
         return remaining.isEmpty ? .unspecified : Self(storage: .chords(remaining))
     }
 
-    func resolve(hyperMask: UInt32) -> [KeyBinding] {
-        chords.compactMap { KeySymbolMapper.fromHumanReadable($0, hyperMask: hyperMask) }
+    func resolve() -> [KeyBinding] {
+        chords.compactMap { KeySymbolMapper.fromHumanReadable($0) }
     }
 
     init(from decoder: Decoder) throws {

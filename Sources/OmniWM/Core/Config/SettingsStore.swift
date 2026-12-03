@@ -28,49 +28,16 @@ final class SettingsStore {
     var onExternalSettingsReloaded: (@MainActor () -> Void)?
     var onConfirmedSettingsEdit: (@MainActor () -> Void)?
     var onConfigNoticeChanged: (@MainActor () -> Void)?
-    var onConfigScriptNoticeChanged: (@MainActor () -> Void)?
     var onTrackpadGestureAvailabilityChanged: (@MainActor (Bool) -> Void)?
     private(set) var configNotice: SettingsConfigNotice?
-    var tomlImportNotice: TOMLImportNotice?
-    @ObservationIgnored var configScriptCallbackError: String?
-    var configScriptLoadError: String?
-    var configScriptShortcutConflicts: ConfigScriptShortcutConflicts?
 
     var hotkeysEnabled = SettingsStore.defaultExport.hotkeysEnabled {
         didSet { scheduleSave() }
     }
 
-    let borders = BorderSettings()
-
     let overview = OverviewSettings()
-    let keyboardModes = KeyboardModeSettings()
 
     var hotkeyBindings = SettingsStore.defaultExport.hotkeyBindings {
-        didSet { scheduleSave() }
-    }
-
-    var systemHyperTrigger = SettingsStore.defaultExport.systemHyperTrigger {
-        didSet { scheduleSave() }
-    }
-
-    private var hyperKeyModifiersStorage = SettingsStore.defaultExport.hyperKeyModifiers
-
-    var hyperKeyModifiers: HyperKeyModifiers {
-        get { hyperKeyModifiersStorage }
-        set { applyHyperKeyModifiers(newValue) }
-    }
-
-    private func applyHyperKeyModifiers(_ newValue: HyperKeyModifiers) {
-        guard newValue != hyperKeyModifiersStorage else { return }
-        let retargeted = HotkeyBindingRegistry.retargetingHyperChords(hotkeyBindings, to: newValue)
-        hyperKeyModifiersStorage = newValue
-        hotkeyBindings = retargeted
-        scheduleSave()
-    }
-
-    private(set) var scratchpadLabels = SettingsStore.normalizedScratchpadLabels(
-        SettingsStore.defaultExport.scratchpads.labels
-    ) {
         didSet { scheduleSave() }
     }
 
@@ -82,11 +49,6 @@ final class SettingsStore {
             if appRules != oldValue { ruleSet.setConfiguredRules(appRules) }
             scheduleSave()
         }
-    }
-
-    @discardableResult
-    func setScriptAppRules(_ rules: [AppRule]) -> Bool {
-        ruleSet.setScriptRules(rules, configured: appRules)
     }
 
     let statusBar = StatusBarSettings()
@@ -140,7 +102,6 @@ final class SettingsStore {
             self?.scheduleSave()
             self?.notifyTrackpadAvailabilityIfChanged()
         }
-        borders.onChange = { [weak self] in self?.layoutConfigurationDidChange() }
         overview.onChange = { [weak self] in
             self?.scheduleSave()
             self?.notifyTrackpadAvailabilityIfChanged()
@@ -268,17 +229,9 @@ extension SettingsStore {
 
         niri.apply(export.niri, baseline: SettingsStore.defaultExport.niri)
 
-        borders.apply(export.borders)
-
         overview.apply(export.overview, baseline: SettingsStore.defaultExport.overview)
-        keyboardModes.apply(export.keyboardModes)
 
-        hyperKeyModifiersStorage = export.hyperKeyModifiers
-        KeySymbolMapper.setHyperKeyModifiers(export.hyperKeyModifiers)
         hotkeyBindings = export.hotkeyBindings
-        systemHyperTrigger = export.systemHyperTrigger
-
-        scratchpadLabels = SettingsStore.normalizedScratchpadLabels(export.scratchpads.labels)
 
         appRules = export.appRules
         monitors.orientationOverrides = export.monitorOrientationSettings

@@ -12,7 +12,6 @@ final class StatusBarController: NSObject {
 
     private let settings: SettingsStore
     private let statusItemDefaults: UserDefaults
-    private let recordingPulseKey = "omniwm.recordingPulse"
     private weak var controller: WMController?
 
     var settingsMenuModel: StatusMenuModel? {
@@ -91,10 +90,6 @@ final class StatusBarController: NSObject {
         )
     }
 
-    func handleTraceCaptureStateChange() {
-        refreshStatusItem()
-    }
-
     private func updateButtonAppearance(
         _ button: NSStatusBarButton,
         controller: WMController?,
@@ -103,59 +98,18 @@ final class StatusBarController: NSObject {
     ) {
         button.wantsLayer = true
         button.contentTintColor = nil
-        let profile = controller?.traceCaptureStatus.profile
-        if profile == .problem {
-            applyRecordingPulse(to: button, animationsEnabled: controller?.motionPolicy.animationsEnabled != false)
-        } else {
-            button.layer?.removeAnimation(forKey: recordingPulseKey)
-            button.layer?.opacity = 1
-        }
-        if profile == .problem {
-            button.image = NSImage(
-                systemSymbolName: "record.circle.fill",
-                accessibilityDescription: String(localized: "OmniWM, recording diagnostics")
-            )?.withSymbolConfiguration(NSImage.SymbolConfiguration(paletteColors: [.systemRed]))
-            button.image?.isTemplate = false
-            button.toolTip = String(localized: "OmniWM — recording diagnostics (auto-stops in 10 min)")
-        } else if profile == .performance {
-            button.image = NSImage(
-                systemSymbolName: "gauge.with.dots.needle.67percent",
-                accessibilityDescription: String(localized: "OmniWM, measuring performance")
-            )?.withSymbolConfiguration(NSImage.SymbolConfiguration(paletteColors: [.systemBlue]))
-            button.image?.isTemplate = false
-            button.toolTip = String(localized: "OmniWM — measuring performance (auto-stops in 10 min)")
-        } else if controller?.isSecureInputIndicated == true {
+        if controller?.isSecureInputIndicated == true {
             button.image = OmniWMBrandMark.secureInputStatusImage(
                 pointSize: Self.statusIconPointSize,
                 tint: .labelColor
             )
             button.image?.accessibilityDescription = String(localized: "OmniWM, Secure Input is on")
             button.toolTip = String(localized: "Secure Input is on: Option shortcuts are paused")
-        } else if let kind = controller?.keyboardModeKind, kind != .normal {
-            button.image = Self.keyboardModeStatusImage(kind, name: controller?.keyboardModeName)
-            button.toolTip = Self.keyboardModeToolTip(kind, name: controller?.keyboardModeName)
         } else {
             button.image = OmniWMBrandMark.statusItemImage(pointSize: Self.statusIconPointSize)
             button.toolTip = nil
         }
         updateButtonAccessibility(button, controller: controller, summary: summary)
-    }
-
-    private func applyRecordingPulse(to button: NSStatusBarButton, animationsEnabled: Bool) {
-        guard animationsEnabled else {
-            button.layer?.removeAnimation(forKey: recordingPulseKey)
-            button.layer?.opacity = 1
-            return
-        }
-        guard button.layer?.animation(forKey: recordingPulseKey) == nil else { return }
-        let pulse = CABasicAnimation(keyPath: "opacity")
-        pulse.fromValue = 1.0
-        pulse.toValue = 0.3
-        pulse.duration = 0.7
-        pulse.autoreverses = true
-        pulse.repeatCount = .infinity
-        pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        button.layer?.add(pulse, forKey: recordingPulseKey)
     }
 
     static func truncatedStatusBarAppName(_ appName: String) -> String {
@@ -173,7 +127,6 @@ final class StatusBarController: NSObject {
         button.setAccessibilityValue(
             Self.statusButtonAccessibilityValue(
                 focusedAppName: focusedAppName,
-                isRecording: controller?.isTraceCaptureActive == true,
                 isSecureInputActive: controller?.isSecureInputIndicated == true
             )
         )
@@ -185,24 +138,16 @@ final class StatusBarController: NSObject {
 
         let controller = controller
         let summary = settings.statusBar.showAppNames ? controller?.activeStatusBarSummary() : nil
-        let modeTitle = Self.keyboardModeTitle(
-            controller?.keyboardModeKind ?? .normal,
-            name: controller?.keyboardModeName
-        )
-        let hasStateIcon = controller?.traceCaptureStatus.profile != nil || controller?.isSecureInputIndicated == true
-            || modeTitle != nil
+        let hasStateIcon = controller?.isSecureInputIndicated == true
         updateButtonAppearance(button, controller: controller, summary: summary, hasStateIcon: hasStateIcon)
 
         guard let summary else {
-            button.title = modeTitle.map { " \($0)" } ?? ""
-            button.imagePosition = modeTitle == nil ? .imageOnly : .imageLeft
+            button.title = ""
+            button.imagePosition = .imageOnly
             return
         }
 
-        let title = Self.statusButtonTitle(
-            focusedAppName: summary.focusedAppName,
-            modeTitle: modeTitle
-        )
+        let title = Self.statusButtonTitle(focusedAppName: summary.focusedAppName)
         button.title = title
         button.imagePosition = Self.labeledImagePosition(
             showIcon: settings.statusBar.showIcon,

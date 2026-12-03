@@ -64,7 +64,7 @@ final class NiriPortraitRevealIntegrationTests: XCTestCase {
         )
 
         XCTAssertTrue(fixture.engine.columns(in: fixture.workspaceId).allSatisfy { $0.cachedHeight == 0 })
-        XCTAssertTrue(fixture.controller.windowActionHandler.focusWindowFromBar(token: target.token))
+        XCTAssertTrue(fixture.controller.windowActionHandler.focusManagedWindow(token: target.token))
         await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
 
         let state = fixture.controller.workspaceManager.niriViewportState(for: fixture.workspaceId)
@@ -84,7 +84,7 @@ final class NiriPortraitRevealIntegrationTests: XCTestCase {
             in: fixture
         )
 
-        XCTAssertTrue(fixture.controller.windowActionHandler.focusWindowFromBar(token: windows[1].token))
+        XCTAssertTrue(fixture.controller.windowActionHandler.focusManagedWindow(token: windows[1].token))
         await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
 
         let request = try XCTUnwrap(fixture.controller.intentLedger.activeManagedRequest)
@@ -192,8 +192,6 @@ final class NiriPortraitRevealIntegrationTests: XCTestCase {
         let adjacentWorkspaceId = try XCTUnwrap(
             controller.workspaceManager.workspaceId(for: "6", createIfMissing: true)
         )
-        controller.workspaceManager.assignWorkspaceToMonitor(workspaceId, monitorId: sourceMonitor.id)
-        controller.workspaceManager.assignWorkspaceToMonitor(adjacentWorkspaceId, monitorId: adjacentMonitor.id)
         XCTAssertTrue(controller.workspaceManager.setActiveWorkspace(workspaceId, on: sourceMonitor.id))
         XCTAssertTrue(controller.workspaceManager.setActiveWorkspace(adjacentWorkspaceId, on: adjacentMonitor.id))
         _ = controller.workspaceManager.focusWorkspace(id: workspaceId)

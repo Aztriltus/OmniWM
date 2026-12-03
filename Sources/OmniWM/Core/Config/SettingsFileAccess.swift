@@ -261,7 +261,7 @@ struct SettingsFileEdit {
         if let revision = previous {
             let current = try SettingsFileAccess.readContents(
                 at: target,
-                maximumBytes: ConfigScriptLoader.sourceLimit
+                maximumBytes: SettingsLuauLimits.sourceLimit
             )
             guard current.fingerprint == revision, current.data == originalSource else {
                 throw SettingsLuauError(

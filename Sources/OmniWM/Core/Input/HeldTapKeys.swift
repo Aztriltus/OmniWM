@@ -3,9 +3,7 @@
 
 struct HeldTapKeys: ~Copyable {
     enum Source {
-        case named(Int)
         case sided
-        case legacyMode
     }
 
     enum KeyDown {
@@ -115,25 +113,6 @@ extension HotkeyCenter {
             guard case .sided = source else { return false }
             return !sideSpecificDispatch.contains {
                 (onRelease ? $0.onRelease : $0.repeatWhileHeld) && $0.binding == binding && $0.command == command
-            }
-        }
-    }
-
-    func retireRemovedNamedHolds() {
-        heldTapKeys.retire { binding, command, source, onRelease in
-            guard case let .named(id) = source else { return false }
-            guard let index = namedKeyModes.index(of: id) else { return true }
-            return !namedKeyModes.modes[index].entries.contains {
-                (onRelease ? $0.onRelease : $0.repeatWhileHeld) && $0.binding == binding && $0.command == command
-            }
-        }
-    }
-
-    func retireRemovedLegacyHolds() {
-        heldTapKeys.retire { binding, command, source, _ in
-            guard case .legacyMode = source else { return false }
-            return !keyboardModeTable.entries.contains {
-                $0.onRelease && $0.binding == binding && $0.command == command
             }
         }
     }

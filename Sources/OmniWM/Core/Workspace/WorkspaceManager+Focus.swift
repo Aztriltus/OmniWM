@@ -5,7 +5,6 @@ import Foundation
 
 enum SessionSurfaceInvalidationScope: Equatable, Sendable {
     case full
-    case border
     case layoutEdge
 }
 
@@ -112,7 +111,7 @@ extension WorkspaceManager {
             )
         )
         if changed {
-            notifySessionStateChanged(surfaceScope: .border)
+            notifySessionStateChanged(surfaceScope: .layoutEdge)
         }
         return changed
     }
@@ -133,7 +132,7 @@ extension WorkspaceManager {
             )
         )
         if changed {
-            notifySessionStateChanged(surfaceScope: .border)
+            notifySessionStateChanged(surfaceScope: .layoutEdge)
         }
         return changed
     }
@@ -144,27 +143,6 @@ extension WorkspaceManager {
 
     var externalFocusIdentity: ExternalFocusIdentity? {
         nativeFocusOwner.externalIdentity
-    }
-
-    var borderFocusToken: WindowToken? {
-        switch nativeFocusOwner {
-        case let .managed(token):
-            token
-        case let .external(identity):
-            if let externalToken = identity.exactToken,
-               let parentToken = identity.verifiedManagedParentToken,
-               parentToken != externalToken,
-               parentToken == selectedManagedToken,
-               entry(for: parentToken) != nil
-            {
-                parentToken
-            } else {
-                nil
-            }
-        case .ownedSurface,
-             .none:
-            nil
-        }
     }
 
     func clearExternalFocusIdentity(matching token: WindowToken? = nil, pid: pid_t? = nil) {
@@ -180,14 +158,14 @@ extension WorkspaceManager {
                 source: .workspaceManager
             )
         ) {
-            notifySessionStateChanged(surfaceScope: .border)
+            notifySessionStateChanged(surfaceScope: .layoutEdge)
         }
     }
 
     func suppressFocusBorder(for token: WindowToken) {
         guard suppressedFocusToken != token else { return }
         if applyFocusReconcileEvent(.suppressedFocusChanged(token: token, source: .workspaceManager)) {
-            notifySessionStateChanged(surfaceScope: .border)
+            notifySessionStateChanged(surfaceScope: .layoutEdge)
         }
     }
 
@@ -196,7 +174,7 @@ extension WorkspaceManager {
         if applyFocusReconcileEvent(
             .systemModalFocusChanged(token: token, source: .workspaceManager)
         ) {
-            notifySessionStateChanged(surfaceScope: .border)
+            notifySessionStateChanged(surfaceScope: .layoutEdge)
         }
     }
 }

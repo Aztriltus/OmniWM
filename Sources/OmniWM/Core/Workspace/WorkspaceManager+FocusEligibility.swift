@@ -47,28 +47,4 @@ extension WorkspaceManager {
 
         return hiddenState.workspaceInactive
     }
-
-    @discardableResult
-    func updateScratchpadMembership(
-        _ token: WindowToken,
-        to index: ScratchpadIndex?,
-        notify: Bool
-    ) -> Bool {
-        guard scratchpadIndex(for: token) != index else { return false }
-        let workspaceId = windowQueries.entry(for: token)?.workspaceId
-        if index != nil, workspaceId == nil {
-            return false
-        }
-        recordReconcileEvent(
-            .scratchpadMembershipChanged(token: token, index: index, source: .workspaceManager)
-        )
-        if let workspaceId {
-            noteInvalidation(workspaceId: workspaceId, domains: [.workspace, .layout, .focus])
-        }
-        if notify {
-            notifySessionStateChanged()
-        }
-        drainPendingRuntimeMonitorOverrideClears()
-        return true
-    }
 }

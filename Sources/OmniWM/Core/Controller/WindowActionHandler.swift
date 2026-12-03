@@ -214,47 +214,18 @@ final class WindowActionHandler {
         handle: WindowHandle,
         focusOrigin: ManagedFocusOrigin = .keyboardOrProgrammatic
     ) -> Bool {
-        guard let controller else { return false }
-        let destination: AppRevealFocusDestination = controller.workspaceManager
-            .scratchpadIndex(for: handle.id)
-            .map { .scratchpadWindow(index: $0, monitorId: nil) } ?? .window
-        return appReveal.requestIfNeeded(handle: handle, destination: destination, focusOrigin: focusOrigin)
+        appReveal.requestIfNeeded(handle: handle, destination: .window, focusOrigin: focusOrigin)
     }
 
     @discardableResult
-    func revealScratchpadWindowFromBar(
-        handle: WindowHandle,
-        index: ScratchpadIndex,
-        monitorId: Monitor.ID
-    ) -> Bool {
-        appReveal.requestIfNeeded(
-            handle: handle,
-            destination: .scratchpadWindow(index: index, monitorId: monitorId),
-            focusOrigin: .pointerSelection
-        )
-    }
-
-    @discardableResult
-    func revealScratchpadFromBar(
-        handle: WindowHandle,
-        index: ScratchpadIndex,
-        monitorId: Monitor.ID?
-    ) -> Bool {
-        appReveal.requestIfNeeded(
-            handle: handle,
-            destination: .scratchpad(index: index, monitorId: monitorId)
-        )
-    }
-
-    @discardableResult
-    func focusWindowFromBar(token: WindowToken) -> Bool {
+    func focusManagedWindow(token: WindowToken) -> Bool {
         guard let controller else { return false }
         guard let handle = controller.workspaceManager.handle(for: token) else { return false }
-        return focusWindowFromBar(handle: handle)
+        return focusManagedWindow(handle: handle)
     }
 
     @discardableResult
-    func focusWindowFromBar(
+    func focusManagedWindow(
         handle: WindowHandle,
         focusOrigin: ManagedFocusOrigin = .keyboardOrProgrammatic
     ) -> Bool {

@@ -19,11 +19,6 @@ final class WorkspaceSettings {
         Self.displayName(for: workspaceName, in: configurations)
     }
 
-    @inline(__always)
-    func configScriptDisplayName(for workspaceName: String) -> String {
-        Self.displayName(for: workspaceName, in: configurations)
-    }
-
     private static func displayName(
         for workspaceName: String,
         in configurations: borrowing [WorkspaceConfiguration]
@@ -33,18 +28,6 @@ final class WorkspaceSettings {
             return span[index].effectiveDisplayName
         }
         return workspaceName
-    }
-
-    @inline(__always)
-    func firstInitialPlacementIndex(
-        in policies: borrowing ConfigPlacementPolicies, bundleId: borrowing String?, workspaceName: borrowing String?,
-        monitorId: Monitor.ID?, monitors: Span<Monitor>
-    ) -> Int? {
-        let configurationsCopy = configurations
-        return policies.firstDestinationIndex(
-            bundleId: bundleId, workspaceName: workspaceName, monitorId: monitorId,
-            monitors: monitors, configurations: configurationsCopy.span
-        )
     }
 
     func rawName(matchingPlacementDisplayName displayName: borrowing String) -> String? {

@@ -21,11 +21,6 @@ struct HotkeyInvocation: Equatable, Sendable {
     }
 }
 
-enum WindowMarkHotkeyAction: Equatable, Hashable {
-    case set
-    case remove
-}
-
 enum HotkeyCommand: Equatable, Hashable {
     case focus(Direction)
     case move(Direction)
@@ -40,20 +35,12 @@ enum HotkeyCommand: Equatable, Hashable {
     case windowState(IPCWindowStateCommand)
 
     case openSettings
-    case windowMark(WindowMarkHotkeyAction)
 
     case presentation(IPCPresentationCommand)
-    case keyboardMode(IPCKeyboardModeCommand)
-    case openApp(String)
     case focusNavigation(FocusNavigationAction)
     case windowMovement(WindowMovementAction)
     case column(ColumnAction)
     case sizing(SizingAction)
-    case scratchpad(ScratchpadAction)
-    case configFunction(Int)
-    case namedKeyMode(Int)
-    case runProgram([String])
-    case showNotice(String)
 
     var isPresentationLocal: Bool {
         switch self {
@@ -68,20 +55,5 @@ enum HotkeyCommand: Equatable, Hashable {
 
     var localizedDisplayName: String {
         ActionCatalog.localizedTitle(for: self) ?? displayName
-    }
-
-    var repeatsInPrefix: Bool {
-        switch self {
-        case .move,
-             .moveColumn,
-             .windowMovement(.down),
-             .windowMovement(.up),
-             .sizing(.resizeContainerPrimarySpan),
-             .sizing(.resizeWindowPrimarySpan),
-             .sizing(.resizeWindowSecondarySpan):
-            true
-        default:
-            false
-        }
     }
 }

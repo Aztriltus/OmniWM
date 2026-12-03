@@ -56,10 +56,7 @@ final class OverviewController {
         animationInstaller: OverviewAnimator.AnimationInstaller? = nil,
         animationMediaTimeProvider: @escaping OverviewAnimator.MediaTimeProvider = CACurrentMediaTime
     ) {
-        presentation = OverviewPresentation(
-            settings: wmController.settings,
-            isDark: wmController.borderUsesDarkAppearance
-        )
+        presentation = OverviewPresentation(settings: wmController.settings)
         let windowFacts = OverviewWindowFacts(wmController: wmController, environment: environment)
         structuralActions = OverviewStructuralActions(wmController: wmController, windowFacts: windowFacts)
         overviewSnapshot = OverviewSnapshot(wmController: wmController, facts: windowFacts)
@@ -204,19 +201,12 @@ extension OverviewController {
         guard let wmController else { return }
 
         projection.activeInteractionMonitorId = wmController.monitorForInteraction()?.id
-        presentation = OverviewPresentation(
-            settings: wmController.settings,
-            isDark: wmController.borderUsesDarkAppearance
-        )
+        presentation = OverviewPresentation(settings: wmController.settings)
         projection.scale = presentation.configuredScale
         overviewSnapshot.build()
 
         let manager = wmController.workspaceManager
-        let focusedToken = manager.selectedManagedToken.map { token in
-            manager.entry(for: token)?.target.hostedMetadata?.role.isSheet == true
-                ? manager.hostedFamilyRoot(for: token) ?? token : token
-        }
-        if let focusedHandle = focusedToken.flatMap({ manager.handle(for: $0) }),
+        if let focusedHandle = manager.selectedManagedToken.flatMap({ manager.handle(for: $0) }),
            overviewSnapshot.windows[focusedHandle] != nil
         {
             projection.selectedWindowHandle = focusedHandle
@@ -228,10 +218,7 @@ extension OverviewController {
     func updateSettings() {
         guard let wmController else { return }
 
-        let (scaleChanged, appearanceChanged) = presentation.update(
-            settings: wmController.settings,
-            isDark: wmController.borderUsesDarkAppearance
-        )
+        let (scaleChanged, appearanceChanged) = presentation.update(settings: wmController.settings)
 
         guard state.isOpen else {
             projection.scale = presentation.configuredScale

@@ -305,34 +305,6 @@ final class WindowRuleEngineTests: XCTestCase {
         XCTAssertEqual(decision.ruleProvenance, WindowRuleProvenance(layout: floating.id, minWidth: automatic.id))
     }
 
-    func testRuleSettingScratchpadAndTileLayoutKeepsOnlyTileLayout() {
-        let engine = WindowRuleEngine()
-        let rule = AppRule(bundleId: "com.test.app", layout: .tile, scratchpad: 2)
-        engine.rebuild(rules: [rule])
-
-        let decision = evaluate(engine, facts(appName: "Test", bundleId: "com.test.app"))
-
-        XCTAssertEqual(decision.disposition, .managed)
-        XCTAssertEqual(decision.layoutDecisionKind, .explicitLayout)
-        XCTAssertNil(decision.admissionHints.scratchpad)
-        XCTAssertEqual(decision.ruleProvenance, WindowRuleProvenance(layout: rule.id))
-    }
-
-    func testManualOverrideKeepsScratchpadDestination() {
-        let engine = WindowRuleEngine()
-        let rule = AppRule(bundleId: "com.test.app", scratchpad: 4)
-        engine.rebuild(rules: [rule])
-
-        let decision = WindowRuleEngine.applyingManualOverride(
-            evaluate(engine, facts(appName: "Test", bundleId: "com.test.app")),
-            manualOverride: .forceTile
-        )
-
-        XCTAssertEqual(decision.source, .manualOverride)
-        XCTAssertEqual(decision.admissionHints.scratchpad, 4)
-        XCTAssertEqual(decision.ruleProvenance, WindowRuleProvenance(scratchpad: rule.id))
-    }
-
     func testSystemTextInputPanelStaysUnmanagedWithWildcard() {
         let engine = WindowRuleEngine()
         let wildcard = AppRule(bundleId: "", appNameSubstring: "Input", layout: .float)

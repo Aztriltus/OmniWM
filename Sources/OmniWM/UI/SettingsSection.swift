@@ -6,7 +6,7 @@ import SwiftUI
 enum SettingsSection: String, CaseIterable, Identifiable {
     case general, appearance, menuBar
     case layouts, appRules, overview
-    case hotkeys, mouseTrackpad, diagnostics, advanced
+    case hotkeys, mouseTrackpad, advanced
 
     var id: String {
         rawValue
@@ -86,17 +86,11 @@ enum SettingsSection: String, CaseIterable, Identifiable {
                 "computermouse",
                 String(localized: "Configure gestures, window manipulation, and pointer focus.")
             )
-        case .diagnostics:
-            Presentation(
-                String(localized: "Troubleshooting"),
-                "stethoscope",
-                String(localized: "Check app health and record a problem or performance capture.")
-            )
         case .advanced:
             Presentation(
                 String(localized: "Advanced"),
                 "slider.horizontal.3",
-                String(localized: "Configuration files, scripting, and command-line tools.")
+                String(localized: "The settings file.")
             )
         }
     }
@@ -124,7 +118,7 @@ enum SettingsSectionGroup: String, CaseIterable, Identifiable {
         case .desktop: [.menuBar]
         case .windows: [.layouts, .appRules, .overview]
         case .input: [.hotkeys, .mouseTrackpad]
-        case .support: [.diagnostics, .advanced]
+        case .support: [.advanced]
         }
     }
 }

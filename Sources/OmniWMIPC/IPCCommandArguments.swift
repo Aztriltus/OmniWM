@@ -8,7 +8,6 @@ enum IPCCommandIntegerField {
     case workspaceNumber
     case slotNumber
     case columnIndex
-    case scratchpadIndex
     case windowIndex
     case visibleContainerCount
 }
@@ -27,8 +26,6 @@ extension KeyedDecodingContainer where Key == IPCCommandCodingKeys {
         case .workspaceNumber: return try workspaceArguments(for: name)
         case .columnIndex: return try [.integer(decode(IPCColumnIndexArguments.self, forKey: .arguments).columnIndex)]
         case .windowIndex: return try [.integer(decode(IPCWindowIndexArguments.self, forKey: .arguments).windowIndex)]
-        case .scratchpadIndex:
-            return try [.integer(decode(IPCScratchpadIndexArguments.self, forKey: .arguments).scratchpadIndex)]
         case .visibleContainerCount:
             return try [.integer(decode(IPCVisibleContainerCountArguments.self, forKey: .arguments)
                     .visibleContainerCount)]
@@ -81,8 +78,6 @@ struct IPCCommandArgumentWriter {
             try container.encode(IPCSlotNumberArguments(slotNumber: value), forKey: .arguments)
         case .columnIndex:
             try container.encode(IPCColumnIndexArguments(columnIndex: value), forKey: .arguments)
-        case .scratchpadIndex:
-            try container.encode(IPCScratchpadIndexArguments(scratchpadIndex: value), forKey: .arguments)
         case .windowIndex:
             try container.encode(IPCWindowIndexArguments(windowIndex: value), forKey: .arguments)
         case .visibleContainerCount:
@@ -112,10 +107,6 @@ private struct IPCSlotNumberArguments: Codable, Equatable, Sendable {
 
 private struct IPCColumnIndexArguments: Codable, Equatable, Sendable {
     let columnIndex: Int
-}
-
-private struct IPCScratchpadIndexArguments: Codable, Equatable, Sendable {
-    let scratchpadIndex: Int
 }
 
 private struct IPCWindowIndexArguments: Codable, Equatable, Sendable {

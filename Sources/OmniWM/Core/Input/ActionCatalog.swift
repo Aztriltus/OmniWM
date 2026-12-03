@@ -70,22 +70,15 @@ enum ActionCatalog {
     }
 
     static func spec(for id: String) -> ActionSpec? {
-        specsByID[id] ?? dynamicSpec(for: id)
+        specsByID[id]
     }
 
     static func spec(for command: HotkeyCommand) -> ActionSpec? {
-        switch command {
-        case let .openApp(bundleID): openAppSpec(bundleID: bundleID)
-        default: specsByCommand[command]
-        }
-    }
-
-    static func dynamicSpec(for id: String) -> ActionSpec? {
-        openAppSpec(for: id)
+        specsByCommand[command]
     }
 
     static func normalizedSearchTerms(for id: String) -> [String]? {
-        normalizedSearchTermsByID[id] ?? dynamicSpec(for: id)?.searchTerms.map(normalizedSearchTerm)
+        normalizedSearchTermsByID[id]
     }
 
     static func title(for command: HotkeyCommand) -> String? {
@@ -148,7 +141,6 @@ enum ActionCatalog {
     private static func buildSpecs() -> [ActionSpec] {
         var specs: [ActionSpec] = []
 
-        appendScratchpadBindings(&specs)
         appendDirectionalFocusBindings(&specs)
         appendFocusHistoryBinding(&specs)
         appendTraversalFocusBindings(&specs)
@@ -170,7 +162,6 @@ enum ActionCatalog {
         appendSpanAdjustmentBindings(&specs)
         appendSplitStructureBindings(&specs)
         appendVisibleContainerBindings(&specs)
-        specs.append(contentsOf: IPCKeyboardModeCommand.allCases.map { $0.actionSpec() })
         appendLayoutHistoryBindings(&specs)
         appendLocalShortcutBindings(&specs)
         appendPresentationBindings(&specs)
@@ -205,10 +196,6 @@ enum ActionCatalog {
 
     private static func titleResource(for command: HotkeyCommand) -> LocalizedStringResource {
         switch command {
-        case .configFunction,
-             .namedKeyMode,
-             .runProgram,
-             .showNotice: LocalizedStringResource("Script Shortcuts", bundle: .omniWM)
         case let .focus(direction): focusTitle(direction)
         case let .move(direction): moveTitle(direction)
         case let .fullscreen(command): command.actionDisplayName()
@@ -228,15 +215,11 @@ enum ActionCatalog {
             )
         case let .windowState(command): command.actionDisplayName()
         case .openSettings: openSettingsTitle
-        case let .windowMark(action): action.actionDisplayName()
         case let .presentation(command): command.actionDisplayName()
-        case let .keyboardMode(command): command.actionDisplayName()
-        case let .openApp(bundleID): openAppTitle(bundleID: bundleID)
         case let .focusNavigation(action): action.actionDisplayName()
         case let .windowMovement(action): action.actionDisplayName()
         case let .column(action): action.actionDisplayName()
         case let .sizing(action): action.actionDisplayName()
-        case let .scratchpad(action): action.actionDisplayName()
         }
     }
 }

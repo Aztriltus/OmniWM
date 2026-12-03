@@ -22,10 +22,6 @@ extension IPCJSONWriter {
             self.key("pid", &first)
             try self.value(fieldValue)
         }
-        if let fieldValue = value.scratchpadIndex {
-            self.key("scratchpadIndex", &first)
-            try self.value(fieldValue)
-        }
         if let fieldValue = value.title {
             self.key("title", &first)
             try self.value(fieldValue)
@@ -112,8 +108,6 @@ extension IPCJSONWriter {
         var first = true
         self.key("floating", &first)
         try self.value(value.floating)
-        self.key("scratchpad", &first)
-        try self.value(value.scratchpad)
         self.key("tiled", &first)
         try self.value(value.tiled)
         self.key("total", &first)

@@ -71,15 +71,15 @@ final class EventTapTeardownTests: XCTestCase {
     func testHotkeyStopInvalidatesTap() throws {
         let fixture = try makeFixture()
         let hotkeys = HotkeyCenter()
-        hotkeys.hyperTriggerTap = fixture.tap
-        hotkeys.hyperTriggerRunLoopSource = fixture.source
+        hotkeys.commandKeyTap = fixture.tap
+        hotkeys.commandKeyRunLoopSource = fixture.source
 
-        hotkeys.stopHyperTriggerTap()
+        hotkeys.stopCommandKeyTap()
 
         XCTAssertFalse(CFMachPortIsValid(fixture.tap))
         XCTAssertFalse(CFRunLoopContainsSource(CFRunLoopGetMain(), fixture.source, .commonModes))
-        XCTAssertNil(hotkeys.hyperTriggerTap)
-        XCTAssertNil(hotkeys.hyperTriggerRunLoopSource)
+        XCTAssertNil(hotkeys.commandKeyTap)
+        XCTAssertNil(hotkeys.commandKeyRunLoopSource)
     }
 
     func testUnstartedHotkeyDestructionOnMainActorCleansUpImmediately() throws {
@@ -120,8 +120,8 @@ final class EventTapTeardownTests: XCTestCase {
         owner.withLock { center in
             center?.stop()
             center?.stop()
-            XCTAssertNil(center?.hyperTriggerTap)
-            XCTAssertNil(center?.hyperTriggerRunLoopSource)
+            XCTAssertNil(center?.commandKeyTap)
+            XCTAssertNil(center?.commandKeyRunLoopSource)
         }
         XCTAssertFalse(CFMachPortIsValid(fixture.tap))
         XCTAssertFalse(CFRunLoopContainsSource(CFRunLoopGetMain(), fixture.source, .commonModes))
@@ -146,12 +146,12 @@ final class EventTapTeardownTests: XCTestCase {
         start: Bool = false
     ) -> Mutex<HotkeyCenter?> {
         let center = HotkeyCenter()
-        center.updateBindings([], systemHyperTrigger: .none)
+        center.updateBindings([])
         if start {
             center.start()
         }
-        center.hyperTriggerTap = fixture.tap
-        center.hyperTriggerRunLoopSource = fixture.source
+        center.commandKeyTap = fixture.tap
+        center.commandKeyRunLoopSource = fixture.source
         let witness = HotkeyDestructionWitness(record: destruction)
         center.onCommand = { [witness] _ in
             withExtendedLifetime(witness) {}

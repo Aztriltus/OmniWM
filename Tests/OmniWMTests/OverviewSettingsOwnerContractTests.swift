@@ -37,19 +37,17 @@ final class OverviewSettingsOwnerContractTests: XCTestCase {
         }
         let rawColor = SettingsColor(red: -2, green: 3, blue: 0.25, alpha: 0.4)
 
-        settings.overview.normalBorderColor = rawColor
         XCTAssertEqual(changes.snapshot(), [])
         settings.overview.backdropColor = rawColor
         settings.overview.zoom = 9
 
         XCTAssertEqual(changes.snapshot(), ["backdrop"])
         XCTAssertEqual(settings.overview.backdropColor, rawColor)
-        XCTAssertEqual(settings.overview.normalBorderColor, rawColor)
         XCTAssertEqual(settings.overview.zoom, 9)
         XCTAssertEqual(try saved(settings), settings.toExport())
     }
 
-    func testImportPreservesFiveValueNotificationOrderAndDefersPersistence() throws {
+    func testImportPreservesNotificationOrderAndDefersPersistence() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let settings = makeSettings(directory: directory)
@@ -60,13 +58,10 @@ final class OverviewSettingsOwnerContractTests: XCTestCase {
         var values = settings.toExport()
         values.overview.zoom = .nan
         values.overview.backdrop = SettingsColor(red: -1, green: 2, blue: .nan, alpha: .infinity)
-        values.overview.windowBorders.normal.alpha = 0.25
-        values.overview.windowBorders.hovered.blue = 0.5
-        values.overview.windowBorders.selected.green = 0.75
 
         settings.applyExport(values)
 
-        XCTAssertEqual(changes.snapshot(), ["zoom", "backdrop", "normal", "hovered", "selected"])
+        XCTAssertEqual(changes.snapshot(), ["zoom", "backdrop"])
         XCTAssertEqual(settings.overview.zoom, SettingsExport.defaults().overview.zoom)
         XCTAssertEqual(settings.overview.backdropColor, SettingsColor(red: 0, green: 1, blue: 0.08, alpha: 0))
         XCTAssertEqual(try Data(contentsOf: settings.settingsFileURL), originalData)
@@ -105,9 +100,6 @@ final class OverviewSettingsOwnerContractTests: XCTestCase {
     private func observeAll(_ settings: SettingsStore, changes: OverviewSettingsChanges) {
         observe(settings, \.overview.zoom, label: "zoom", changes: changes)
         observe(settings, \.overview.backdropColor, label: "backdrop", changes: changes)
-        observe(settings, \.overview.normalBorderColor, label: "normal", changes: changes)
-        observe(settings, \.overview.hoveredBorderColor, label: "hovered", changes: changes)
-        observe(settings, \.overview.selectedBorderColor, label: "selected", changes: changes)
     }
 
     private func observe<Value>(

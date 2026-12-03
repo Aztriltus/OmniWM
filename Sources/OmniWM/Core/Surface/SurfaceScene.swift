@@ -5,14 +5,12 @@ import AppKit
 import Foundation
 
 enum SurfaceKind: String, CaseIterable, Hashable, Sendable {
-    case border
     case parkingEdgeMask
     case niriEdgePicture
     case overview
     case nativeFullscreenPlaceholder
     case tabRail
     case columnModeToast
-    case keyboardModeIndicator
     case dragGhost
     case utility
     case secureInputIndicator

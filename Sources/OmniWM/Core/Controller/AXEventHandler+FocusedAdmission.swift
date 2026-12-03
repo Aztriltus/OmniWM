@@ -111,7 +111,7 @@ extension AXEventHandler {
             return .handled
         }
 
-        trackPreparedCreate(candidate, countsAsFocused: true)
+        trackPreparedCreate(candidate)
         return finishFocusedCreateAdmission(
             candidate, activation: focusedActivation, requestDisposition: requestDisposition,
             verifiedManagedParentToken: verifiedManagedParentToken, controller: controller

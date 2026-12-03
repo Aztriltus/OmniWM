@@ -61,37 +61,6 @@ extension IPCJSONWriter {
         end(93)
     }
 
-    mutating func value(_ value: borrowing IPCWindowMarkActionName) throws {
-        try self.value(value.rawValue)
-    }
-
-    mutating func value(_ value: borrowing IPCWindowMarkActionDescriptor) throws {
-        begin(123)
-        var first = true
-        self.key("arguments", &first)
-        try self.value(value.arguments)
-        self.key("name", &first)
-        try self.value(value.name)
-        self.key("path", &first)
-        try self.value(value.path)
-        self.key("summary", &first)
-        try self.value(value.summary)
-        end(125)
-    }
-
-    mutating func value(_ value: borrowing [IPCWindowMarkActionDescriptor]) throws {
-        begin(91)
-        var first = true
-        let span = value.span
-        var index = 0
-        while index < span.count {
-            item(&first)
-            try self.value(span[index])
-            index += 1
-        }
-        end(93)
-    }
-
     mutating func value(_ value: borrowing IPCWorkspaceActionName) throws {
         try self.value(value.rawValue)
     }
@@ -136,8 +105,6 @@ extension IPCJSONWriter {
         try self.value(value.windowActions)
         self.key("windowGatherActions", &first)
         try self.value(value.windowGatherActions)
-        self.key("windowMarkActions", &first)
-        try self.value(value.windowMarkActions)
         self.key("workspaceActions", &first)
         try self.value(value.workspaceActions)
         end(125)

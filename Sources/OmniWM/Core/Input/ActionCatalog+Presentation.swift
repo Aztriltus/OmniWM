@@ -26,8 +26,6 @@ extension ActionCatalog {
             IPCWindowStateCommand.toggleFloating.actionSpec(),
             IPCWindowStateCommand.close.actionSpec(),
             openSettingsActionSpec,
-            setWindowMarkActionSpec,
-            removeWindowMarkActionSpec,
             IPCPresentationCommand.overview.actionSpec()
         ])
     }
@@ -53,28 +51,8 @@ extension ActionCatalog {
             id: "openSettings",
             command: .openSettings,
             category: .focus,
-            binding: KeyBinding(keyCode: UInt32(kVK_ANSI_Comma), modifiers: HyperKeyModifiers.default.carbonMask),
+            binding: KeyBinding(keyCode: UInt32(kVK_ANSI_Comma), modifiers: UInt32(controlKey | optionKey | shiftKey | cmdKey)),
             keywords: ["settings", "preferences", "options"]
-        )
-    }
-
-    private static var setWindowMarkActionSpec: ActionSpec {
-        action(
-            id: "setWindowMark",
-            command: .windowMark(.set),
-            category: .focus,
-            binding: .unassigned,
-            keywords: ["mark", "tag", "name", "focused window"]
-        )
-    }
-
-    private static var removeWindowMarkActionSpec: ActionSpec {
-        action(
-            id: "removeWindowMark",
-            command: .windowMark(.remove),
-            category: .focus,
-            binding: .unassigned,
-            keywords: ["mark", "tag", "remove", "focused window"]
         )
     }
 }

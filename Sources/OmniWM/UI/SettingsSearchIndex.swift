@@ -29,20 +29,6 @@ enum SettingsSearchIndex {
         setting("Show app icons in tab rails", section: .appearance, tab: "app", anchor: "Show app icons in tab rails"),
         setting("Enable Animations", section: .appearance, tab: "app", anchor: "Enable Animations"),
         setting("Tiling Animation Speed", section: .appearance, tab: "app", anchor: "Tiling Animation Speed"),
-        setting("Window Borders", section: .appearance, tab: "borders", anchor: "Window Borders"),
-        setting("Enable Borders", section: .appearance, tab: "borders", anchor: "Enable Borders"),
-        setting("Border Width", section: .appearance, tab: "borders", anchor: "Border Width"),
-        setting("Border Color", section: .appearance, tab: "borders", anchor: "Border Color"),
-        setting("Gradient Border", section: .appearance, tab: "borders", anchor: "Gradient Border"),
-        setting("Gradient Direction", section: .appearance, tab: "borders", anchor: "Gradient Direction"),
-        setting("Gradient Start", section: .appearance, tab: "borders", anchor: "Gradient Start"),
-        setting("Gradient End", section: .appearance, tab: "borders", anchor: "Gradient End"),
-        setting("Glow", section: .appearance, tab: "borders", anchor: "Glow"),
-        setting("Glow Radius", section: .appearance, tab: "borders", anchor: "Glow Radius"),
-        setting("Glow Opacity", section: .appearance, tab: "borders", anchor: "Glow Opacity"),
-        setting("About", section: .appearance, tab: "borders", anchor: "About"),
-        setting("Reset", section: .appearance, tab: "borders", anchor: "Reset"),
-        setting("Customize", section: .appearance, tab: "borders", anchor: "Customize"),
         setting("Status Bar", section: .menuBar, tab: "status", anchor: "Status Bar"),
         setting("Show OmniWM in Menu Bar", section: .menuBar, tab: "status", anchor: "Show OmniWM in Menu Bar"),
         setting("Show Focused App", section: .menuBar, tab: "status", anchor: "Show Focused App"),
@@ -130,11 +116,6 @@ enum SettingsSearchIndex {
         setting("Mouse Wheel Speed", section: .overview, anchor: "Mouse Wheel Speed"),
         setting("Toggle Overview Mouse Button", section: .overview, anchor: "Toggle Overview Mouse Button"),
         setting("Appearance", section: .overview, anchor: "Appearance"),
-        setting(
-            "Selected Border Matches Focus Border",
-            section: .overview,
-            anchor: "Selected Border Matches Focus Border"
-        ),
         setting("macOS Gestures", section: .mouseTrackpad, tab: "trackpad", anchor: "macOS Gestures"),
         setting("Open Trackpad Settings", section: .mouseTrackpad, tab: "trackpad", anchor: "Open Trackpad Settings"),
         setting("Mouse Move & Resize", section: .mouseTrackpad, tab: "mouse", anchor: "Mouse Move & Resize"),
@@ -159,7 +140,6 @@ enum SettingsSearchIndex {
         setting("Niri Edge Navigation", section: .mouseTrackpad, tab: "mouse", anchor: "Niri Edge Navigation"),
         setting("Edge navigation interval", section: .mouseTrackpad, tab: "mouse", anchor: "Edge navigation interval"),
         setting("Controls", section: .hotkeys, anchor: "Controls"),
-        setting("System Hyper Trigger", section: .hotkeys, anchor: "System Hyper Trigger"),
         setting("Request Permission", section: .hotkeys, anchor: "Request Permission"),
         setting(
             "Automatically Show Secure Input Explanation",
@@ -171,17 +151,7 @@ enum SettingsSearchIndex {
         setting("Command, shortcut, or scope", section: .hotkeys, anchor: "Command, shortcut, or scope"),
         setting("OK", section: .hotkeys, anchor: "OK"),
         setting("Reset Hotkeys", section: .hotkeys, anchor: "Reset Hotkeys"),
-        setting("Cancel", section: .hotkeys, anchor: "Cancel"),
-        setting("Copy File", section: .diagnostics),
-        setting("Reveal", section: .diagnostics),
-        setting("Private-API Capability", section: .diagnostics, anchor: "Private-API Capability"),
-        setting("Run Private-API Probe", section: .diagnostics, anchor: "Run Private-API Probe"),
-        setting("Record a Problem", section: .diagnostics, anchor: "Record a Problem"),
-        setting("Start Recording", section: .diagnostics, anchor: "Start Recording"),
-        setting("Stop & Save Recording", section: .diagnostics, anchor: "Stop & Save Recording"),
-        setting("Measure Performance", section: .diagnostics, anchor: "Measure Performance"),
-        setting("Start Performance Capture", section: .diagnostics, anchor: "Start Performance Capture"),
-        setting("Stop & Save Performance Capture", section: .diagnostics, anchor: "Stop & Save Performance Capture")
+        setting("Cancel", section: .hotkeys, anchor: "Cancel")
     ]
 }
 
@@ -233,11 +203,11 @@ extension SettingsSearchIndex {
     private static func aliases(for section: SettingsSection) -> [String] {
         switch section {
         case .general: ["language", "startup", "login", "updates"]
-        case .appearance: ["theme", "dark", "light", "animations", "corners", "borders", "glow"]
+        case .appearance: ["theme", "dark", "light", "animations", "corners"]
         case .menuBar: ["status bar", "menu bar", "icons", "status menu", "controls"]
         case .layouts: ["spacing", "gaps", "margins", "niri", "columns", "tiling"]
         case .appRules: ["app rules", "float", "tile", "bundle", "match"]
-        case .hotkeys: ["hotkeys", "keyboard", "shortcuts", "hyper", "commands", "pause", "prefix", "mode key"]
+        case .hotkeys: ["hotkeys", "keyboard", "shortcuts", "commands"]
         case .advanced: ["config", "luau", "luau", "ipc", "cli", "terminal"]
         default: [section.rawValue]
         }

@@ -68,16 +68,13 @@ struct OverviewSettingsTab: View {
                     Text("Unassigned").tag(nil as Int64?)
                     ForEach(Array(OverviewInputSettingsValidation.mouseButtons), id: \.self) { button in
                         Text(OverviewInputSettingsValidation.buttonLabel(button)).tag(Optional(button))
-                            .disabled(
-                                settings.systemHyperTrigger.mouseButtonNumber == button
-                                    || hotkeyMouseButtons.contains(button)
-                            )
+                            .disabled(hotkeyMouseButtons.contains(button))
                     }
                 }
                 .id("Toggle Overview Mouse Button")
                 .settingsField(.overviewMouseButton)
                 SettingsCaption(
-                    localized: "Press to open or close Overview. Buttons assigned to System Hyper or a hotkey are unavailable."
+                    localized: "Press to open or close Overview. Buttons assigned to a hotkey are unavailable."
                 )
                 if let mouseButtonError {
                     SettingsCaption(mouseButtonError)
@@ -93,31 +90,6 @@ struct OverviewSettingsTab: View {
                     supportsOpacity: true
                 )
                 .settingsField(.overviewBackdrop)
-                ColorPicker(
-                    "Normal Window Border",
-                    selection: colorBinding(\.normalBorderColor),
-                    supportsOpacity: true
-                )
-                .settingsField(.overviewWindowBordersNormal)
-                ColorPicker(
-                    "Hovered Window Border",
-                    selection: colorBinding(\.hoveredBorderColor),
-                    supportsOpacity: true
-                )
-                .settingsField(.overviewWindowBordersHovered)
-                Toggle("Selected Border Matches Focus Border", isOn: Bindable(settings.overview).matchFocusBorder)
-                    .id("Selected Border Matches Focus Border")
-                    .settingsField(.overviewMatchFocusBorder)
-                    .onChange(of: settings.overview.matchFocusBorder) { _, _ in
-                        scheduleUpdate()
-                    }
-                ColorPicker(
-                    "Selected Window Border",
-                    selection: colorBinding(\.selectedBorderColor),
-                    supportsOpacity: true
-                )
-                .settingsField(.overviewWindowBordersSelected)
-                .disabled(settings.overview.matchFocusBorder)
             }
             .id("Appearance")
             .disabled(!settings.overview.enabled)

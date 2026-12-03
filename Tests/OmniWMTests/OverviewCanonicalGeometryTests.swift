@@ -135,24 +135,6 @@ final class OverviewCanonicalGeometryTests: XCTestCase {
         }
     }
 
-    func testMaximizedAndFullscreenCardsKeepTheirMonitorFramesDespiteViewportOffset() throws {
-        var fixture = makeFixture(count: 3)
-        fixture.windows[0].sizingMode = .maximized
-        fixture.windows[1].sizingMode = .fullscreen
-        fixture.state.activeColumnIndex = 2
-        fixture.state.viewOffset = 117
-        _ = fixture.layout()
-        let snapshot = try fixture.snapshot()
-        let tiles = Dictionary(uniqueKeysWithValues: snapshot.columns.flatMap(\.tiles).map { ($0.token, $0) })
-        let maximized = try XCTUnwrap(tiles[fixture.windows[0].token])
-        let fullscreen = try XCTUnwrap(tiles[fixture.windows[1].token])
-        XCTAssertEqual(maximized.stripFrame, fixture.localized(fixture.area.borderSafeFillFrame))
-        XCTAssertEqual(fullscreen.stripFrame, fixture.localized(fixture.area.fullscreenLayoutFrame))
-        XCTAssertTrue(maximized.isViewportAnchored)
-        XCTAssertTrue(fullscreen.isViewportAnchored)
-        XCTAssertFalse(try XCTUnwrap(tiles[fixture.windows[2].token]).isViewportAnchored)
-    }
-
     func testColumnWidthDoesNotDependOnWorkspaceColumnCount() throws {
         let narrow = try makeFixture(count: 2).snapshot()
         let wide = try makeFixture(count: 12).snapshot()
@@ -227,7 +209,7 @@ final class OverviewCanonicalGeometryTests: XCTestCase {
             engine: engine, workspaceId: workspaceId, windows: windows,
             area: WorkingAreaContext(
                 workingFrame: monitorFrame.insetBy(dx: 28, dy: 36),
-                borderSafeFillFrame: monitorFrame.insetBy(dx: 4, dy: 6),
+                singleWindowFrame: monitorFrame.insetBy(dx: 4, dy: 6),
                 fullscreenLayoutFrame: monitorFrame, viewFrame: monitorFrame, scale: 2
             ),
             orientation: orientation, state: ViewportState(selectedNodeId: windows.first?.id)

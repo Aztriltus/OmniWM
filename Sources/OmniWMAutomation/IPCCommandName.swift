@@ -14,9 +14,7 @@ public enum IPCCommandName: RawRepresentable, CaseIterable, Hashable, Sendable {
     case rescueOffscreenWindows
     case fullscreen(IPCFullscreenCommand)
     case presentation(IPCPresentationCommand)
-    case keyboardMode(IPCKeyboardModeCommand)
     case windowState(IPCWindowStateCommand)
-    case scratchpad(IPCScratchpadCommandName)
     case openSettings
 
     public var rawValue: String {
@@ -45,11 +43,7 @@ public enum IPCCommandName: RawRepresentable, CaseIterable, Hashable, Sendable {
             name.rawValue
         case let .presentation(name):
             name.rawValue
-        case let .keyboardMode(name):
-            name.rawValue
         case let .windowState(name):
-            name.rawValue
-        case let .scratchpad(name):
             name.rawValue
         case .openSettings:
             "open-settings"
@@ -77,9 +71,7 @@ public enum IPCCommandName: RawRepresentable, CaseIterable, Hashable, Sendable {
             name = name ?? IPCSizingCommandName(rawValue: rawValue).map(Self.sizing)
             name = name ?? IPCFullscreenCommand(rawValue: rawValue).map(Self.fullscreen)
             name = name ?? IPCPresentationCommand(rawValue: rawValue).map(Self.presentation)
-            name = name ?? IPCKeyboardModeCommand(rawValue: rawValue).map(Self.keyboardMode)
             name = name ?? IPCWindowStateCommand(rawValue: rawValue).map(Self.windowState)
-            name = name ?? IPCScratchpadCommandName(rawValue: rawValue).map(Self.scratchpad)
             guard let name else { return nil }
             self = name
         }
@@ -99,9 +91,7 @@ public enum IPCCommandName: RawRepresentable, CaseIterable, Hashable, Sendable {
         names.append(.rescueOffscreenWindows)
         names.append(contentsOf: IPCFullscreenCommand.allCases.map(Self.fullscreen))
         names.append(contentsOf: IPCPresentationCommand.allCases.map(Self.presentation))
-        names.append(contentsOf: IPCKeyboardModeCommand.allCases.map(Self.keyboardMode))
         names.append(contentsOf: IPCWindowStateCommand.allCases.map(Self.windowState))
-        names.append(contentsOf: IPCScratchpadCommandName.allCases.map(Self.scratchpad))
         names.append(.openSettings)
         return names
     }

@@ -57,7 +57,7 @@ extension HotkeyCenter {
         }
         guard isRunning, !commandHotkeysSuspended else { return }
         updateCarbonYield(from: previous, to: next, keeping: other)
-        if hyperTriggerTap != nil, updateSidedYield(from: previous, to: next, keeping: other) {
+        if commandKeyTap != nil, updateSidedYield(from: previous, to: next, keeping: other) {
             updateEventTapEnablement()
         }
     }
@@ -73,7 +73,7 @@ extension HotkeyCenter {
             guard !Self.yields(binding, to: other) else { continue }
             let wasYielding = Self.yields(binding, to: previous)
             let isYielding = Self.yields(binding, to: next)
-            guard wasYielding != isYielding, isRegistrationAllowed(registrations[index].command) else { continue }
+            guard wasYielding != isYielding else { continue }
             if isYielding {
                 carbonRegistrations.unregister(binding)
             } else {
@@ -94,7 +94,7 @@ extension HotkeyCenter {
             guard !Self.yields(binding, to: other) else { continue }
             let wasYielding = Self.yields(binding, to: previous)
             let isYielding = Self.yields(binding, to: next)
-            guard wasYielding != isYielding, isRegistrationAllowed(registrations[index].command) else { continue }
+            guard wasYielding != isYielding else { continue }
             changed = true
             if isYielding {
                 sideSpecificDispatch.removeAll { $0.binding == binding }

@@ -19,13 +19,13 @@ struct LuauTableDocument: Sendable {
     }
 
     private final class Output {
-        var sources: ConfigScriptSources
+        var sources: SettingsLuauSources
 
         let filename: String
 
         init(entry: URL?, filename: String, bytes: Int, packageRoot: URL?) {
             self.filename = filename
-            sources = ConfigScriptSources(entry: entry, sourceByteCount: bytes, packageRoot: packageRoot)
+            sources = SettingsLuauSources(entry: entry, sourceByteCount: bytes, packageRoot: packageRoot)
         }
 
         var paths: [[String]] = [[]]
@@ -102,7 +102,7 @@ struct LuauTableDocument: Sendable {
                     data: bytes.bindMemory(to: CChar.self).baseAddress,
                     length: bytes.count
                 ),
-                ConfigScriptLoader.heapLimit, ConfigScriptLoader.cpuBudget,
+                SettingsLuauLimits.heapLimit, SettingsLuauLimits.cpuBudget,
                 Unmanaged.passUnretained(output).toOpaque(),
                 { context, parent, key, start, end, line, literal, record in
                     let out = Unmanaged<Output>.fromOpaque(context!).takeUnretainedValue()
@@ -117,7 +117,7 @@ struct LuauTableDocument: Sendable {
                     return UInt32(out.paths.count - 1)
                 }, { context, owner, start, end, line in
                     let out = Unmanaged<Output>.fromOpaque(context!).takeUnretainedValue()
-                    out.formulas[SettingsLuauDocument.sourcePath(out.paths[Int(owner)]), default: []].append(
+                    out.formulas[out.paths[Int(owner)], default: []].append(
                         SettingsCodeSite(line: Int(line), bytes: start ..< end)
                     )
                 }, { context, owner, start, end, items, count in

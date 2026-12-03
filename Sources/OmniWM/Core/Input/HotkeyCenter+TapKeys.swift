@@ -17,9 +17,6 @@ extension HotkeyCenter {
             break
         }
         let rawFlags = rawFlags()
-        if keyboardModeInput.capturesKeys, handleKeyboardModeKeyDown(keyCode: keyCode, rawFlags: rawFlags) {
-            return true
-        }
         if let entry = CommandHotkeyTapMatcher.firstMatch(
             keyCode: keyCode,
             rawFlags: rawFlags,

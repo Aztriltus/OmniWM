@@ -15,14 +15,6 @@ extension WorkspaceManager {
     }
 
     @discardableResult
-    func removeHostedWindow(_ token: WindowToken) -> WindowState? {
-        guard let entry = windowQueries.entry(for: token),
-              entry.target.hostedMetadata != nil
-        else { return nil }
-        return removeTrackedWindow(entry)
-    }
-
-    @discardableResult
     func removeWindowsForApp(pid: pid_t) -> Set<WorkspaceDescriptor.ID> {
         var affectedWorkspaces: Set<WorkspaceDescriptor.ID> = []
         let entriesToRemove = entries(forPid: pid)
@@ -41,7 +33,6 @@ extension WorkspaceManager {
 
     @discardableResult
     private func removeTrackedWindow(_ entry: WindowState) -> WindowState {
-        let workspaceName = scriptWindowCloseObserver == nil ? nil : workspaceCatalog.name(for: entry.workspaceId)
         let previousFocus = focusSessionSnapshot
         let removesNativeFullscreenFocusOwner = activeNativeFullscreenFocusOwnerToken == entry.token
         recordReconcileEvent(
@@ -58,25 +49,15 @@ extension WorkspaceManager {
             _ = clearNativeFocusOwner()
         }
         let focusChanged = auxiliaryFocusStateChanged(from: previousFocus)
-        let scratchpadChanged = updateScratchpadMembership(entry.token, to: nil, notify: false)
-        if focusChanged || scratchpadChanged {
+        if focusChanged {
             notifySessionStateChanged()
         }
         drainPendingRuntimeMonitorOverrideClears()
-        if scriptWindowCloseObserver != nil {
-            publishClosedWindow(
-                ConfigScriptWindowIdentity(entry),
-                name: workspaceName ?? workspaceCatalog.name(for: entry.workspaceId)
-            )
-        }
         onWindowRemoved?(entry)
         return entry
     }
 
     func setWorkspace(for token: WindowToken, to workspace: WorkspaceDescriptor.ID) {
-        if let parent = entry(for: token)?.target.hostedMetadata?.role.parent {
-            guard hostedFamilyRoot(for: token) == parent, entry(for: parent)?.workspaceId == workspace else { return }
-        }
         let previousWorkspace = windowQueries.workspace(for: token)
         guard previousWorkspace != workspace else { return }
         quietArrivalTokens.remove(token)
@@ -97,11 +78,6 @@ extension WorkspaceManager {
                 source: .workspaceManager
             )
         )
-        if scratchpadIndex(for: token) != nil,
-           previousWorkspace.map(pendingRuntimeMonitorOverrideClearWorkspaceIds.contains) == true
-        {
-            drainPendingRuntimeMonitorOverrideClears()
-        }
     }
 
     func workspace(for token: WindowToken) -> WorkspaceDescriptor.ID? {
@@ -113,10 +89,6 @@ extension WorkspaceManager {
     }
 
     func setHiddenState(_ state: HiddenState?, for token: WindowToken) {
-        if let parent = withEntry(token, { $0.target.hostedMetadata?.role.parent }) ?? nil {
-            guard hostedFamilyRoot(for: token) == parent,
-                  (withEntry(parent, { $0.hiddenState?.reason }) ?? nil) == state?.reason else { return }
-        }
         guard windowQueries.hiddenState(for: token) != state else { return }
         guard let workspaceId = workspace(for: token) else { return }
         recordReconcileEvent(

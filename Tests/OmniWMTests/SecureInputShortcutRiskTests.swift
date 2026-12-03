@@ -20,7 +20,6 @@ final class SecureInputShortcutRiskTests: XCTestCase {
     ]
     private let option = UInt32(optionKey)
     private let shift = UInt32(shiftKey)
-    private let hyper = HyperKeyModifiers.default.carbonMask
 
     func testOptionOnlyCharacterChordsArePaused() {
         XCTAssertTrue(isPaused(chord(kVK_ANSI_1, option)))
@@ -57,12 +56,6 @@ final class SecureInputShortcutRiskTests: XCTestCase {
         XCTAssertTrue(isPaused(.chord(rightCommand)))
     }
 
-    func testHyperChordsArePausedOnlyWhenAHyperTriggerSynthesizesThem() {
-        let hyperJ = chord(kVK_ANSI_J, hyper)
-        XCTAssertTrue(isPaused(hyperJ, hyperTriggerConfigured: true))
-        XCTAssertFalse(isPaused(hyperJ, hyperTriggerConfigured: false))
-    }
-
     func testMouseUnassignedAndUntranslatableTriggersAreNotFlagged() throws {
         let mouse = try XCTUnwrap(MouseButtonBinding(button: 3, modifiers: option))
         XCTAssertFalse(isPaused(.mouseButton(mouse)))
@@ -74,11 +67,9 @@ final class SecureInputShortcutRiskTests: XCTestCase {
         .chord(KeyBinding(keyCode: UInt32(keyCode), modifiers: modifiers))
     }
 
-    private func isPaused(_ trigger: HotkeyTrigger, hyperTriggerConfigured: Bool = false) -> Bool {
+    private func isPaused(_ trigger: HotkeyTrigger) -> Bool {
         SecureInputShortcutRisk.isPaused(
             trigger,
-            hyperTriggerConfigured: hyperTriggerConfigured,
-            hyperModifiers: hyper,
             shiftedCharacters: { self.shiftedCharacters[$0] }
         )
     }

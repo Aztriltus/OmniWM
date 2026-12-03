@@ -310,36 +310,6 @@ final class NiriInteractionLifecycleTests: NiriInteractionTestCase {
         XCTAssertNil(resizeEngine.interactiveResize)
     }
 
-    func testColumnTransferClearsMatchingInteraction() throws {
-        for (resizing, sourcePID) in [(false, 1_017), (true, 1_018)] {
-            let engine = NiriLayoutEngine()
-            let workspaceA = WorkspaceDescriptor.ID()
-            let workspaceB = WorkspaceDescriptor.ID()
-            let begin: (NiriWindow, WorkspaceDescriptor.ID) -> Bool = { window, workspace in
-                resizing
-                    ? self.beginResize(engine, window: window, in: workspace)
-                    : self.beginMove(engine, window: window, in: workspace)
-            }
-            let source = addWindow(engine, pid: pid_t(sourcePID), to: workspaceA)
-            let column = try XCTUnwrap(engine.columns(in: workspaceA).first)
-            XCTAssertTrue(begin(source, workspaceA))
-            var sourceState = ViewportState()
-            var targetState = ViewportState()
-
-            XCTAssertNotNil(
-                engine.moveColumnToWorkspace(
-                    column,
-                    from: workspaceA,
-                    to: NiriWorkspaceDestination(workspaceId: workspaceB, orientation: .horizontal),
-                    sourceState: &sourceState,
-                    targetState: &targetState
-                )
-            )
-            XCTAssertTrue(resizing ? engine.interactiveResize == nil : engine.interactiveMove == nil)
-            XCTAssertTrue(begin(source, workspaceB))
-        }
-    }
-
     func testSuccessfulRestoreCancelsMoveAndResizeButNoOpRestorePreservesThem() {
         let firstToken = WindowToken(pid: 1_020, windowId: 1)
         let secondToken = WindowToken(pid: 1_020, windowId: 2)
@@ -810,55 +780,4 @@ final class NiriInteractionOrientationTests: NiriInteractionTestCase {
         XCTAssertEqual(state.viewOffset, 0)
     }
 
-    func testPortraitColumnTransferReresolvesHeightForShorterTarget() throws {
-        let engine = NiriLayoutEngine()
-        let sourceWorkspaceId = WorkspaceDescriptor.ID()
-        let targetWorkspaceId = WorkspaceDescriptor.ID()
-        let movedWindow = addWindow(engine, pid: 1_034, to: sourceWorkspaceId)
-        _ = addWindow(engine, pid: 1_035, to: targetWorkspaceId)
-        let movedColumn = try XCTUnwrap(
-            engine.findColumn(containing: movedWindow, in: sourceWorkspaceId)
-        )
-        movedColumn.height = .proportion(1)
-        movedColumn.resolveAndCacheHeight(workingAreaHeight: 1_600, gaps: 0)
-        XCTAssertEqual(movedColumn.cachedHeight, 1_600)
-
-        var sourceState = ViewportState()
-        var targetState = ViewportState()
-        XCTAssertNotNil(
-            engine.moveColumnToWorkspace(
-                movedColumn,
-                from: sourceWorkspaceId,
-                to: NiriWorkspaceDestination(workspaceId: targetWorkspaceId, orientation: .vertical),
-                sourceState: &sourceState,
-                targetState: &targetState
-            )
-        )
-        XCTAssertEqual(movedColumn.cachedHeight, 0)
-
-        let targetFrame = CGRect(x: 0, y: 0, width: 900, height: 900)
-        engine.ensureSelectionVisible(
-            node: movedWindow,
-            context: .init(
-                workspaceId: targetWorkspaceId,
-                motion: .disabled,
-                workingFrame: targetFrame,
-                gaps: 0,
-                orientation: .vertical
-            ),
-            state: &targetState
-        )
-
-        XCTAssertEqual(movedColumn.cachedHeight, targetFrame.height)
-        let frames = engine.calculateLayout(
-            state: targetState,
-            workspaceId: targetWorkspaceId,
-            monitorFrame: targetFrame,
-            gaps: (horizontal: 0, vertical: 0),
-            orientation: .vertical
-        )
-        let movedFrame = try XCTUnwrap(frames[movedWindow.token])
-        XCTAssertGreaterThanOrEqual(movedFrame.minY, targetFrame.minY)
-        XCTAssertLessThanOrEqual(movedFrame.maxY, targetFrame.maxY)
-    }
 }

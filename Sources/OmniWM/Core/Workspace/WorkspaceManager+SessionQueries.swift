@@ -10,15 +10,6 @@ extension WorkspaceManager {
         Self.indexWindowFocusRanks(focusSession.windowFocusHistory, into: &ranks)
     }
 
-    func indexWindowScratchpadSlots(into slots: inout [WindowToken: Int]) {
-        slots.removeAll(keepingCapacity: true)
-        for (slot, members) in scratchpadState.membersBySlot {
-            for token in members where slots[token] == nil {
-                slots[token] = slot.rawValue
-            }
-        }
-    }
-
     private static func indexWindowFocusRanks(
         _ history: borrowing [WindowToken],
         into ranks: inout [WindowToken: Int]
@@ -132,61 +123,5 @@ extension WorkspaceManager {
 
     var pendingFocusedMonitorId: Monitor.ID? {
         focusSessionSnapshot.pendingManagedFocus.monitorId
-    }
-
-    func scratchpadMembers(in index: ScratchpadIndex) -> [WindowToken] {
-        scratchpadState.membersBySlot[index] ?? []
-    }
-
-    func scratchpadStackingOrder(
-        _ members: [WindowToken],
-        preferring preferredToken: WindowToken?
-    ) -> [WindowToken] {
-        let history = focusSessionSnapshot.windowFocusHistory
-        var ordered: [WindowToken] = []
-        ordered.reserveCapacity(members.count)
-        for token in members where token != preferredToken && !history.contains(token) {
-            ordered.append(token)
-        }
-        for token in history.reversed() where token != preferredToken && members.contains(token) {
-            ordered.append(token)
-        }
-        if let preferredToken, members.contains(preferredToken) {
-            ordered.append(preferredToken)
-        }
-        return ordered
-    }
-
-    func occupiedScratchpadIndices() -> [ScratchpadIndex] {
-        scratchpadState.membersBySlot.keys.sorted()
-    }
-
-    func isScratchpadToken(_ token: WindowToken) -> Bool {
-        scratchpadIndex(for: token) != nil
-    }
-
-    func revealedScratchpadIndex() -> ScratchpadIndex? {
-        scratchpadState.revealedIndex
-    }
-
-    @discardableResult
-    func setScratchpadMembership(_ token: WindowToken, to index: ScratchpadIndex?) -> Bool {
-        guard index == nil || entry(for: token)?.target.hostedMetadata?.role.parent == nil else { return false }
-        return updateScratchpadMembership(token, to: index, notify: true)
-    }
-
-    @discardableResult
-    func clearScratchpadIfMatches(_ token: WindowToken) -> Bool {
-        updateScratchpadMembership(token, to: nil, notify: true)
-    }
-
-    @discardableResult
-    func setRevealedScratchpad(_ index: ScratchpadIndex?) -> Bool {
-        guard scratchpadState.revealedIndex != index else { return false }
-        if let index, scratchpadState.membersBySlot[index] == nil { return false }
-        recordReconcileEvent(.scratchpadRevealChanged(index: index, source: .workspaceManager))
-        notifySessionStateChanged()
-        drainPendingRuntimeMonitorOverrideClears()
-        return true
     }
 }

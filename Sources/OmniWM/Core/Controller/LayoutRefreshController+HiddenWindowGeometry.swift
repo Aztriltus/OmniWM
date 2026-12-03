@@ -6,12 +6,6 @@ import Foundation
 import QuartzCore
 
 extension LayoutRefreshController {
-    enum HiddenRevealOperation {
-        case none
-        case positionPlan(WindowPositionPlan)
-        case asyncFrame(CGRect)
-    }
-
     func proportionalPosition(topLeft: CGPoint, in frame: CGRect) -> CGPoint {
         HiddenState.proportionalPosition(topLeft: topLeft, in: frame)
     }
@@ -60,33 +54,6 @@ extension LayoutRefreshController {
     func preferredHideSide(for monitor: Monitor) -> HideSide {
         guard let controller else { return .right }
         return preferredHideSides(for: controller.workspaceManager.monitors)[monitor.id] ?? .right
-    }
-
-    func restoreWindowFromHiddenState(
-        _ entry: WindowState,
-        monitor: Monitor,
-        hiddenState: HiddenState
-    ) -> HiddenRevealOperation {
-        if entry.mode == .floating,
-           hiddenState.restoresViaFloatingState,
-           let controller,
-           let frame = controller.workspaceManager.resolvedFloatingFrame(
-               for: entry.token,
-               preferredMonitor: monitor
-           )
-        {
-            return .asyncFrame(frame)
-        }
-
-        if let plan = makeRestorePositionPlan(
-            for: entry,
-            monitor: monitor,
-            hiddenState: hiddenState
-        ) {
-            return .positionPlan(plan)
-        }
-
-        return .none
     }
 
     func makeRestorePositionPlan(

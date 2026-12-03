@@ -21,7 +21,6 @@ public enum IPCResultKind: String, Codable, Equatable, Sendable {
     case subscriptions
     case capabilities
     case subscribed
-    case windowMarks = "window-marks"
     case windowGather = "window-gather"
     case metrics
 }
@@ -75,7 +74,6 @@ public struct IPCResult: Codable, Equatable, Sendable {
         case subscriptions(IPCSubscriptionsQueryResult)
         case capabilities(IPCCapabilitiesQueryResult)
         case subscribed(IPCSubscribeResult)
-        case windowMarks(IPCWindowMarksResult)
         case windowGather(IPCWindowGatherResult)
         case metrics(IPCMetricsQueryResult)
     }
@@ -156,10 +154,6 @@ public struct IPCResult: Codable, Equatable, Sendable {
         self.init(kind: .subscribed, payload: .subscribed(subscribed))
     }
 
-    public init(windowMarks: IPCWindowMarksResult) {
-        self.init(kind: .windowMarks, payload: .windowMarks(windowMarks))
-    }
-
     public init(windowGather: IPCWindowGatherResult) {
         self.init(kind: .windowGather, payload: .windowGather(windowGather))
     }
@@ -212,8 +206,6 @@ public struct IPCResult: Codable, Equatable, Sendable {
             payload = .capabilities(try container.decode(IPCCapabilitiesQueryResult.self, forKey: .payload))
         case .subscribed:
             payload = .subscribed(try container.decode(IPCSubscribeResult.self, forKey: .payload))
-        case .windowMarks:
-            payload = .windowMarks(try container.decode(IPCWindowMarksResult.self, forKey: .payload))
         case .windowGather:
             payload = .windowGather(try container.decode(IPCWindowGatherResult.self, forKey: .payload))
         case .metrics:
@@ -259,8 +251,6 @@ public struct IPCResult: Codable, Equatable, Sendable {
         case let .capabilities(payload):
             try container.encode(payload, forKey: .payload)
         case let .subscribed(payload):
-            try container.encode(payload, forKey: .payload)
-        case let .windowMarks(payload):
             try container.encode(payload, forKey: .payload)
         case let .windowGather(payload):
             try container.encode(payload, forKey: .payload)

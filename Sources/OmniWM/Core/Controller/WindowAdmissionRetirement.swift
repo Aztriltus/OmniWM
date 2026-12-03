@@ -32,8 +32,6 @@ extension AXEventHandler {
         let workspaceId = entry.workspaceId
         let ownsLiveFocus = controller.workspaceManager.nativeManagedFocusToken == token
             || controller.workspaceManager.externalFocusToken == token
-        let removesScratchpadResources = controller.workspaceManager.isScratchpadToken(token)
-            || controller.workspaceManager.hiddenState(for: token)?.isScratchpad == true
         let policy = retirementPolicy(for: reason)
 
         var oldFrames: [WindowToken: CGRect] = [:]
@@ -53,9 +51,6 @@ extension AXEventHandler {
             noteManagedWindowSubscriptionIdentityChanged()
             finishDeferredReplacementAfterTracking(windowId: token.windowId)
             controller.axManager.removeWindowState(pid: token.pid, expectedWindow: axRef)
-        }
-        if removesScratchpadResources {
-            controller.cleanupScratchpadWindowResources(for: token)
         }
         controller.clearManualWindowOverride(for: token)
         if policy.removesIdentityAliases {

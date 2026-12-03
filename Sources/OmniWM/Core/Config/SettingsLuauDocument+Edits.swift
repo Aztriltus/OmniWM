@@ -100,19 +100,7 @@ extension SettingsLuauDocument {
         from previous: SettingsExport,
         to desired: SettingsExport
     ) throws -> (SettingsLuauValue, SettingsLuauValue) {
-        guard previous.hotkeyBindings != desired.hotkeyBindings else {
-            return try (.fields(of: previous), .fields(of: desired))
-        }
-        let saved = Set(export.hotkeyBindings.map(\.id))
-        func fields(of model: SettingsExport) throws -> SettingsLuauValue {
-            var persisted = model
-            persisted.hotkeyBindings.removeAll { binding in
-                binding.binding.isUnassigned && binding.modeKey == nil && !saved.contains(binding.id) &&
-                    ActionCatalog.dynamicSpec(for: binding.id) != nil
-            }
-            return try .fields(of: persisted)
-        }
-        return try (fields(of: previous), fields(of: desired))
+        try (.fields(of: previous), .fields(of: desired))
     }
 }
 

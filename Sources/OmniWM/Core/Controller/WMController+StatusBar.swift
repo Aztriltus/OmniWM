@@ -30,9 +30,3 @@ extension WMController {
         return StatusBarSummary(focusedAppName: focusedAppName)
     }
 }
-
-extension WMController {
-    var hasNiriColumnSummaryConsumers: Bool {
-        scriptLayoutObserver != nil
-    }
-}

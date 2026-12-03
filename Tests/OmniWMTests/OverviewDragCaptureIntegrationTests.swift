@@ -169,7 +169,6 @@ final class OverviewDragCaptureIntegrationTests: XCTestCase {
         )
         controller.workspaceManager.applyMonitorConfigurationChange([monitor])
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
-        controller.workspaceManager.assignWorkspaceToMonitor(workspaceId, monitorId: monitor.id)
         XCTAssertTrue(controller.workspaceManager.setActiveWorkspace(workspaceId, on: monitor.id))
         _ = controller.workspaceManager.addWindow(
             AXWindowRef(element: AXUIElementCreateApplication(91_131), windowId: 91_231),

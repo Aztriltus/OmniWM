@@ -39,7 +39,6 @@ public enum IPCWindowGatherReason: String, Codable, Equatable, Sendable {
     case duplicateWindow = "duplicate_window"
     case notFound = "not_found"
     case outsideReach = "outside_reach"
-    case scratchpad
     case nativeFullscreen = "native_fullscreen"
     case appHidden = "app_hidden"
     case minimized

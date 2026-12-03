@@ -18,13 +18,10 @@ struct LayoutVisibilityApplication {
     private var restoreEntries: [(entry: WindowState, hiddenState: HiddenState)] = []
     private var restoreTokens: Set<WindowToken> = []
     private var frameChangeByToken: [WindowToken: CGRect] = [:]
-    private var pendingRevealTransactionIdsByToken: [WindowToken: UInt64] = [:]
-    private var blockedRevealTokens: Set<WindowToken> = []
 
     private var deferredVisibleAXTokens: Set<WindowToken> = []
     private var frameUpdates: [AXFrameApplicationTarget] = []
     private var terminalRecoveryFrameUpdates: [AXFrameApplicationTarget] = []
-    private var revealFrameUpdates: [(target: AXFrameApplicationTarget, transactionId: UInt64)] = []
 
     init(
         plan: WorkspaceLayoutPlan,
@@ -42,7 +39,6 @@ struct LayoutVisibilityApplication {
     mutating func execute() {
         prepareVisibility()
         prepareRestores()
-        beginReveals()
         applyHiddenEntries()
         restoreHiddenEntries()
         clearShownHiddenStates()
@@ -121,48 +117,12 @@ struct LayoutVisibilityApplication {
         }
     }
 
-    private mutating func beginReveals() {
-        for (entry, hiddenState) in restoreEntries {
-            beginReveal(entry, hiddenState: hiddenState)
-        }
-        for (entry, hiddenState) in shownEntries where !restoreTokens.contains(entry.token) {
-            guard let hiddenState else { continue }
-            beginReveal(entry, hiddenState: hiddenState)
-        }
-    }
-
-    private mutating func beginReveal(_ entry: WindowState, hiddenState: HiddenState) {
-        guard refreshController.shouldUsePendingRevealTransaction(
-            for: entry,
-            hiddenState: hiddenState
-        ) else {
-            return
-        }
-        if let targetFrame = frameChangeByToken[entry.token] {
-            if let transactionId = refreshController.beginPendingRevealTransaction(
-                for: entry,
-                hiddenState: hiddenState,
-                targetFrame: targetFrame,
-                monitor: monitor
-            ) {
-                pendingRevealTransactionIdsByToken[entry.token] = transactionId
-            } else {
-                blockedRevealTokens.insert(entry.token)
-            }
-        } else if refreshController.hasPendingRevealTransaction(for: entry.windowId) {
-            blockedRevealTokens.insert(entry.token)
-        }
-    }
-
     private mutating func restoreHiddenEntries() {
         if !restoreEntries.isEmpty {
             var frameBackedLayoutTransientTokens: Set<WindowToken> = []
             frameBackedLayoutTransientTokens.reserveCapacity(restoreEntries.count)
             let restorePlans: [LayoutRefreshController.WindowPositionPlan] = restoreEntries
                 .compactMap { entry, hiddenState in
-                    guard !blockedRevealTokens.contains(entry.token),
-                          pendingRevealTransactionIdsByToken[entry.token] == nil
-                    else { return nil }
                     if let plannedFrame = LayoutDiffExecutor.frameBackedLayoutTransientRestoreFrame(
                         hiddenState: hiddenState,
                         frameChange: frameChangeByToken[entry.token]
@@ -184,10 +144,7 @@ struct LayoutVisibilityApplication {
                 deferringVisibleAXFor: frameBackedLayoutTransientTokens
             )
 
-            for (entry, _) in restoreEntries
-                where pendingRevealTransactionIdsByToken[entry.token] == nil
-                && !blockedRevealTokens.contains(entry.token)
-            {
+            for (entry, _) in restoreEntries {
                 controller.workspaceManager.setHiddenState(nil, for: entry.token)
             }
         }
@@ -195,11 +152,7 @@ struct LayoutVisibilityApplication {
 
     private func clearShownHiddenStates() {
         if !shownEntries.isEmpty {
-            for (entry, _) in shownEntries
-                where !restoreTokens.contains(entry.token)
-                && pendingRevealTransactionIdsByToken[entry.token] == nil
-                && !blockedRevealTokens.contains(entry.token)
-            {
+            for (entry, _) in shownEntries where !restoreTokens.contains(entry.token) {
                 controller.workspaceManager.setHiddenState(nil, for: entry.token)
             }
         }
@@ -211,17 +164,11 @@ struct LayoutVisibilityApplication {
             visibleJobs.reserveCapacity(restoreEntries.count + shownEntries.count)
             var seenTokens: Set<WindowToken> = []
 
-            for (entry, _) in restoreEntries
-                where !blockedRevealTokens.contains(entry.token)
-                && seenTokens.insert(entry.token).inserted
-            {
+            for (entry, _) in restoreEntries where seenTokens.insert(entry.token).inserted {
                 if entry.axRef != nil { visibleJobs.append((entry.pid, entry.windowId)) }
             }
 
-            for (entry, _) in shownEntries
-                where !blockedRevealTokens.contains(entry.token)
-                && seenTokens.insert(entry.token).inserted
-            {
+            for (entry, _) in shownEntries where seenTokens.insert(entry.token).inserted {
                 if entry.axRef != nil { visibleJobs.append((entry.pid, entry.windowId)) }
             }
 
@@ -246,32 +193,20 @@ struct LayoutVisibilityApplication {
 extension LayoutVisibilityApplication {
     private mutating func prepareFrames() {
         frameUpdates.reserveCapacity(diff.frameChanges.count)
-        revealFrameUpdates.reserveCapacity(pendingRevealTransactionIdsByToken.count)
 
         for change in diff.frameChanges {
             guard !hiddenTokens.contains(change.token),
-                  let entry = resolveEntry(for: change.token),
-                  !blockedRevealTokens.contains(change.token)
+                  let entry = resolveEntry(for: change.token)
             else {
                 continue
             }
             guard entry.layoutReason != .nativeFullscreen else { continue }
-            guard let axRef = entry.axRef else { continue }
+            guard entry.axRef != nil else { continue }
             if deferredVisibleAXTokens.contains(change.token) {
                 controller.axManager.markWindowActive(entry.windowId)
                 controller.axManager.forceApplyNextFrame(for: entry.windowId)
             }
-            if pendingRevealTransactionIdsByToken[change.token] != nil {
-                controller.axManager.forceApplyNextFrame(for: entry.windowId)
-            }
-            if let transactionId = pendingRevealTransactionIdsByToken[change.token] {
-                revealFrameUpdates.append((
-                    target: AXFrameApplicationTarget(pid: entry.pid, window: axRef, frame: change.frame),
-                    transactionId: transactionId
-                ))
-            } else {
-                prepareOrdinaryFrame(change, entry: entry)
-            }
+            prepareOrdinaryFrame(change, entry: entry)
         }
     }
 
@@ -311,36 +246,5 @@ extension LayoutVisibilityApplication {
             monitorId: monitor.id,
             controller: controller
         )
-
-        applyRevealFrames()
-    }
-
-    private func applyRevealFrames() {
-        if !revealFrameUpdates.isEmpty {
-            var revealTransactionIdsByWindowId: [Int: UInt64] = [:]
-            revealTransactionIdsByWindowId.reserveCapacity(revealFrameUpdates.count)
-            for update in revealFrameUpdates {
-                refreshController.refreshPendingRevealTransactionPlannedSeq(
-                    forWindowId: update.target.windowId,
-                    transactionId: update.transactionId
-                )
-                revealTransactionIdsByWindowId[update.target.windowId] = update.transactionId
-            }
-            controller.axManager.applyFramesParallel(
-                revealFrameUpdates.map(\.target),
-                terminalObserver: { [weak refreshController, revealTransactionIdsByWindowId] result in
-                    guard let refreshController,
-                          let transactionId = revealTransactionIdsByWindowId[result.windowId]
-                          ?? refreshController.pendingRevealTransactionId(forWindowId: result.windowId)
-                    else {
-                        return
-                    }
-                    refreshController.completePendingRevealTransaction(
-                        with: result,
-                        transactionId: transactionId
-                    )
-                }
-            )
-        }
     }
 }

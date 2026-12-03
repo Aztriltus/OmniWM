@@ -45,29 +45,12 @@ final class StatusMenuModel {
         }
     }
 
-    var diagnosticsIssues: [DiagnosticsIssue] {
-        controller?.diagnosticsIssues ?? []
-    }
-
     var displaySpacesMode: DisplaySpacesMode {
         controller?.displaySpacesMode ?? .enabled
     }
 
-    var isTraceCaptureActive: Bool {
-        controller?.isTraceCaptureActive ?? false
-    }
-
-    var traceCapturePhase: TraceCapturePhase {
-        controller?.traceCaptureStatus.phase ?? .idle
-    }
-
-    var traceCaptureProfile: TraceCaptureProfile? {
-        controller?.traceCaptureStatus.profile
-    }
-
     func menuWillOpen() {
         menuPresentationGeneration += 1
-        controller?.refreshDiagnosticsIssues()
     }
 
     var visibleToggleTiles: [ToggleTileSpec] {
@@ -84,7 +67,7 @@ final class StatusMenuModel {
     }
 
     var hasVisiblePageRows: Bool {
-        [StatusMenuItem.advanced, .diagnostics, .helpLinks].contains { isMenuItemVisible($0) }
+        [StatusMenuItem.advanced, .helpLinks].contains { isMenuItemVisible($0) }
     }
 
     func menuDidClose() {
@@ -95,16 +78,6 @@ final class StatusMenuModel {
         let settings = settings
         weak let controller = controller
         let tiles: [ToggleTileSpec] = [
-            ToggleTileSpec(
-                control: .bordersEnabled,
-                isOn: Binding(
-                    get: { settings.borders.enabled },
-                    set: {
-                        settings.borders.enabled = $0
-                        controller?.borderSettingsChanged()
-                    }
-                )
-            ),
             ToggleTileSpec(
                 control: .focusFollowsMouse,
                 isOn: Binding(
@@ -145,27 +118,6 @@ final class StatusMenuModel {
 
     func quit(terminate: @escaping @MainActor () -> Void = { NSApplication.shared.terminate(nil) }) {
         scheduleOnMainRunLoop(terminate)
-    }
-
-    func toggleTraceRecording(profile: TraceCaptureProfile = .problem) {
-        guard let controller else { return }
-        let wasRecording = controller.isTraceCaptureActive
-        Task {
-            switch await controller.toggleTraceCapture(desiredState: .toggle, profile: profile) {
-            case .noChange,
-                 .started:
-                break
-            case let .stopped(artifact):
-                NSWorkspace.shared.activateFileViewerSelecting([artifact.url])
-            case let .writeFailed(reason):
-                infoAlertPresenter(
-                    wasRecording
-                        ? String(localized: "Recording could not be saved")
-                        : String(localized: "Recording could not be started"),
-                    reason
-                )
-            }
-        }
     }
 
     func performSettingsFileAction(_ action: SettingsFileAction) {

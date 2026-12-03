@@ -83,8 +83,6 @@ extension IPCJSONWriter {
             try self.value(payload)
         case let .subscribed(payload):
             try self.value(payload)
-        case let .windowMarks(payload):
-            try self.value(payload)
         case let .windowGather(payload):
             try self.value(payload)
         case let .metrics(payload):

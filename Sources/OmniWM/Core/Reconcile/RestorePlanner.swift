@@ -37,7 +37,6 @@ struct RestorePlanner {
         let targetMonitor: Monitor
         let currentFrame: CGRect?
         let targetFrame: CGRect
-        let isScratchpadHidden: Bool
         let isWorkspaceInactiveHidden: Bool
     }
 
@@ -83,8 +82,6 @@ struct RestorePlanner {
         var plan = FloatingRescuePlan()
 
         for candidate in candidates {
-            guard !candidate.isScratchpadHidden else { continue }
-
             let needsRescue = candidate.currentFrame.map {
                 candidate.isWorkspaceInactiveHidden || !$0.approximatelyEqual(
                     to: candidate.targetFrame,
@@ -146,7 +143,6 @@ struct RestorePlanner {
         case .systemWake: .systemWake
         case .systemSleep: .systemSleep
         case .floatingGeometryUpdated,
-             .hostedWindowGeometryObserved,
              .appVisibilityInvalidated,
              .floatingStateChanged,
              .focusFallbackRemembered,
@@ -168,8 +164,6 @@ struct RestorePlanner {
              .nativeFullscreenPlaceholderSelected,
              .nativeFullscreenTransition,
              .niriPlacementsResolved,
-             .scratchpadMembershipChanged,
-             .scratchpadRevealChanged,
              .selectionChanged,
              .spaceTopologyChanged,
              .suppressedFocusChanged,

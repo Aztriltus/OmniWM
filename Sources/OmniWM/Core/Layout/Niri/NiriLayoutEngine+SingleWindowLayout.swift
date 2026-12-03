@@ -45,7 +45,6 @@ extension NiriLayoutEngine {
         let rect = resolvedSingleWindowRect(
             for: single,
             in: workingArea.singleWindowFrame,
-            borderSafeFillFrame: workingArea.borderSafeFillFrame,
             fullscreenLayoutFrame: workingArea.fullscreenLayoutFrame,
             scale: workingArea.scale,
             gaps: LayoutGaps(horizontal: context.gaps, vertical: context.gaps),
@@ -95,7 +94,6 @@ extension NiriLayoutEngine {
     func resolvedSingleWindowRect(
         for context: SingleWindowLayoutContext,
         in workingFrame: CGRect,
-        borderSafeFillFrame: CGRect? = nil,
         fullscreenLayoutFrame: CGRect? = nil,
         scale: CGFloat,
         gaps: LayoutGaps,
@@ -111,7 +109,7 @@ extension NiriLayoutEngine {
         let hasManualSecondaryOverride = orientation == .vertical && context.window.windowWidth != .default
         guard hasManualPrimaryOverride || hasManualSecondaryOverride else {
             let baseFrame = context.fit.usesFullscreenLayoutFrame
-                ? borderSafeFillFrame ?? fullscreenLayoutFrame ?? workingFrame
+                ? fullscreenLayoutFrame ?? workingFrame
                 : workingFrame
             return rectExpandedToMinimum(context.fit.frame(in: baseFrame), minSize: minSize)
                 .roundedToPhysicalPixels(scale: scale)

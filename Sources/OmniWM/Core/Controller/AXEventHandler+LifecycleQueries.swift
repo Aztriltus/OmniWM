@@ -24,7 +24,7 @@ extension AXEventHandler {
         case recheck
     }
 
-    struct BorderSuppression {
+    struct OrderOutDeferral {
         let admission: UInt64
         var needsFocusLossRecheck = true
     }
@@ -95,7 +95,7 @@ extension AXEventHandler {
         var nextSequence: UInt64 = 1
         var task: Task<Void, Never>?
         var deferredCloseProbeExpiration: IntentID?
-        var borderSuppressions: [WindowToken: BorderSuppression] = [:]
+        var orderOutDeferrals: [WindowToken: OrderOutDeferral] = [:]
     }
 
     func enqueueLifecycleQuery(windowId: UInt32, kind: LifecycleQueryKind) {
@@ -187,33 +187,31 @@ extension AXEventHandler {
         lifecycleQueries.active = nil
         lifecycleQueries.pending.removeAll()
         lifecycleQueries.deferredCloseProbeExpiration = nil
-        lifecycleQueries.borderSuppressions.removeAll()
+        lifecycleQueries.orderOutDeferrals.removeAll()
     }
 
-    func isBorderSuppressedByOrderOut(for token: WindowToken, admission: UInt64) -> Bool {
-        lifecycleQueries.borderSuppressions[token]?.admission == admission
+    func isOrderOutDeferred(for token: WindowToken, admission: UInt64) -> Bool {
+        lifecycleQueries.orderOutDeferrals[token]?.admission == admission
     }
 
-    func clearBorderSuppression(for token: WindowToken, admission: UInt64) {
-        guard lifecycleQueries.borderSuppressions.removeValue(forKey: token)?.admission == admission,
-              let controller,
-              controller.workspaceManager.borderFocusToken == token
-        else { return }
-        controller.surfaceReconciler.noteBorderChanged()
+    func clearOrderOutDeferral(for token: WindowToken, admission: UInt64) {
+        if lifecycleQueries.orderOutDeferrals[token]?.admission == admission {
+            lifecycleQueries.orderOutDeferrals.removeValue(forKey: token)
+        }
     }
 
     func recheckVisibilityAfterFocusLoss() {
-        guard let controller, !lifecycleQueries.borderSuppressions.isEmpty else { return }
+        guard let controller, !lifecycleQueries.orderOutDeferrals.isEmpty else { return }
         let focusedToken = controller.workspaceManager.nativeManagedFocusToken
-        for (token, suppression) in lifecycleQueries.borderSuppressions where token != focusedToken {
+        for (token, suppression) in lifecycleQueries.orderOutDeferrals where token != focusedToken {
             guard controller.workspaceManager.withEntry(token, { $0.admission }) == suppression.admission,
                   let windowId = UInt32(exactly: token.windowId)
             else {
-                lifecycleQueries.borderSuppressions.removeValue(forKey: token)
+                lifecycleQueries.orderOutDeferrals.removeValue(forKey: token)
                 continue
             }
             guard suppression.needsFocusLossRecheck, !hasVisibilityQuery(windowId: windowId) else { continue }
-            lifecycleQueries.borderSuppressions[token]?.needsFocusLossRecheck = false
+            lifecycleQueries.orderOutDeferrals[token]?.needsFocusLossRecheck = false
             enqueueLifecycleQuery(windowId: windowId, kind: .visibilityChanged(cause: .recheck))
         }
     }
@@ -320,10 +318,10 @@ extension AXEventHandler {
                 }
                 return
             }
-            if !hasNewerVisibilityQuery, canRestoreBorderFromOrderIn(
+            if !hasNewerVisibilityQuery, canRestoreFromOrderIn(
                 cause, windowId: request.windowId, current: current, windowInfo: windowInfo
             ) {
-                clearBorderSuppression(for: current.token, admission: current.admission)
+                clearOrderOutDeferral(for: current.token, admission: current.admission)
                 return
             }
             applyWindowVisibilityChanged(windowId: request.windowId, windowInfo: windowInfo)
@@ -334,7 +332,7 @@ extension AXEventHandler {
         }
     }
 
-    private func canRestoreBorderFromOrderIn(
+    private func canRestoreFromOrderIn(
         _ cause: VisibilityQueryCause, windowId: UInt32, current: borrowing WindowState, windowInfo: WindowServerInfo?
     ) -> Bool {
         guard case let .orderedIn(admission?) = cause, admission == current.admission, windowInfo?.isOrderedIn == nil

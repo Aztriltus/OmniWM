@@ -12,11 +12,6 @@ extension WorkspaceManager {
             nil
         } else if !spaceTopology.hasSameDisplayFullscreenState(as: topology) {
             .full
-        } else if let token = borderFocusToken,
-                  spaceTopology.isDesktopWindowCoveredByFullscreen(token.windowId)
-                  != topology.isDesktopWindowCoveredByFullscreen(token.windowId)
-        {
-            .border
         } else {
             nil
         }

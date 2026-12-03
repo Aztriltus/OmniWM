@@ -90,22 +90,13 @@ extension MouseEventHandler {
         return true
     }
 
-    @discardableResult
-    func adoptHostedNativeResize(_ entry: WindowState, from start: CGRect, to observed: CGRect) -> Bool {
-        guard entry.target.hostedMetadata != nil, entry.mode == .tiling, entry.layoutReason == .standard,
-              entry.hiddenState == nil else { return false }
-        let edges = Self.nativeResizeEdges(from: start, to: observed, allowsCentred: true)
-        guard !edges.isEmpty else { return false }
-        return adoptNiriNativeResize(entry, edges: edges, from: start, to: observed, shownAt: observed)
-    }
-
     private func nativeResizeStartFrame(
         _ drag: MouseInputState.NativeTitleBarDrag,
         entry: WindowState
     ) -> CGRect? {
         guard let controller, entry.layoutReason == .standard else { return nil }
         guard let start = drag.adoptionStartFrame else { return drag.pendingWriteStartFrame }
-        if entry.target.hostedMetadata != nil || drag.lateResize { return start }
+        if drag.lateResize { return start }
         guard !controller.axManager.isAwaitingFrameWrite(entry.windowId),
               controller.axManager.lastAppliedFrame(for: entry.windowId)?.approximatelyEqual(
                   to: start,

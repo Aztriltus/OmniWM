@@ -126,7 +126,6 @@ extension WMController {
         defersRetryRaise: Bool,
         requiresWorkerRaise: Bool
     ) -> ManagedFocusRequest {
-        let previousRequestId = intentLedger.activeManagedRequest?.requestId
         let request = intentLedger.beginManagedRequest(
             token: entry.token,
             workspaceId: entry.workspaceId,
@@ -134,9 +133,6 @@ extension WMController {
         )
         if defersRetryRaise || requiresWorkerRaise {
             intentLedger.enableDeferredRetryRaise(for: request, required: requiresWorkerRaise)
-        }
-        if let previousRequestId {
-            scratchpadStacking.abortScratchpadStacking(matching: previousRequestId)
         }
         _ = workspaceManager.beginManagedFocusRequest(
             request.token,

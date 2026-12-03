@@ -9,7 +9,6 @@ extension StatusMenuItem {
         case .settings: String(localized: "Settings")
         case .appRules: String(localized: "App Rules")
         case .advanced: String(localized: "Advanced")
-        case .diagnostics: String(localized: "Diagnostics")
         case .helpLinks: String(localized: "Help & Links")
         }
     }
@@ -19,7 +18,6 @@ extension StatusMenuItem {
         case .settings: "gearshape"
         case .appRules: "slider.horizontal.3"
         case .advanced: "slider.horizontal.3"
-        case .diagnostics: "stethoscope"
         case .helpLinks: "questionmark.circle"
         }
     }

@@ -15,14 +15,7 @@ extension ActionCatalog {
         case .rescueOffscreenWindows: .rescueOffscreenWindows
         case let .fullscreen(command): .fullscreen(command)
         case let .presentation(command): .presentation(command)
-        case let .keyboardMode(command): .keyboardMode(command)
-        case .configFunction,
-             .namedKeyMode,
-             .runProgram,
-             .showNotice,
-             .openApp,
-             .windowMark,
-             .overviewShortcut:
+        case .overviewShortcut:
             nil
         case let .windowState(command): .windowState(command)
         case .openSettings: .openSettings
@@ -30,7 +23,6 @@ extension ActionCatalog {
         case let .windowMovement(action): action.ipcCommandName()
         case let .column(action): action.ipcCommandName()
         case let .sizing(action): action.ipcCommandName()
-        case let .scratchpad(action): action.ipcCommandName()
         }
     }
 }

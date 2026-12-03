@@ -79,11 +79,6 @@ extension CommandHandler {
     }
 
     func perform(_ action: IPCFullscreenCommand, controller: WMController) -> ExternalCommandResult {
-        if let token = controller.focusedManagedTokenForCommand(),
-           controller.workspaceManager.entry(for: token)?.target.hostedMetadata?.role.parent != nil
-        {
-            return .attachedWindow
-        }
         switch action {
         case .managed:
             toggleFullscreen()
@@ -151,17 +146,6 @@ extension CommandHandler {
 
     private func niriResizeChange(grow: Bool, controller: WMController) -> NiriSizeChange {
         .adjustProportion(CGFloat(controller.settings.niri.resizeStepPercent) * (grow ? 1 : -1))
-    }
-
-    func perform(_ action: ScratchpadAction, controller: WMController) -> ExternalCommandResult {
-        switch action {
-        case let .assign(index):
-            guard let index = ScratchpadIndex(index) else { return .invalidArguments }
-            return controller.assignFocusedWindowToScratchpad(index)
-        case let .toggle(index):
-            guard let index = ScratchpadIndex(index) else { return .invalidArguments }
-            return controller.toggleScratchpad(index)
-        }
     }
 
     func perform(_ action: IPCPresentationCommand, controller: WMController) -> ExternalCommandResult {

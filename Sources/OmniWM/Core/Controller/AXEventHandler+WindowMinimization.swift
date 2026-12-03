@@ -96,7 +96,6 @@ extension AXEventHandler {
         guard let controller, let entry = controller.workspaceManager.entry(for: token) else { return }
         let suppressed = entry.observedState.isNativeSuppressed
         if suppressed {
-            controller.layoutRefreshController.cancelPendingScratchpadReveal(for: token)
             if let request = controller.intentLedger.activeManagedRequest, request.token == token {
                 _ = controller.cancelManagedFocusRequest(request)
             }
@@ -107,9 +106,6 @@ extension AXEventHandler {
             }
         }
         if entry.axRef != nil { controller.axManager.setWindowNativeSuppressed(suppressed, token: token) }
-        if requestRefresh, !suppressed {
-            controller.reconcileDisplayableScratchpadMember(token)
-        }
         controller.mouseEventHandler.handleAppVisibilityChanged()
         controller.windowActionHandler.refreshOverviewProjection(affectedWorkspaceIds: [entry.workspaceId])
         if requestRefresh {

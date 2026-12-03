@@ -21,10 +21,6 @@ enum WindowRuleLayoutAction: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-enum AppRuleScratchpadConflict: Equatable, Sendable {
-    case tileLayout
-}
-
 struct AppRule: Codable, Identifiable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case id
@@ -38,7 +34,6 @@ struct AppRule: Codable, Identifiable, Equatable, Sendable {
         case initialContainerPrimarySpan
         case minWidth
         case minHeight
-        case scratchpad
         case passThrough
     }
 
@@ -53,7 +48,6 @@ struct AppRule: Codable, Identifiable, Equatable, Sendable {
     var initialContainerPrimarySpan: Double?
     var minWidth: Double?
     var minHeight: Double?
-    var scratchpad: Int?
     var passThrough: AppRuleShortcutPassThrough
 
     init(
@@ -68,7 +62,6 @@ struct AppRule: Codable, Identifiable, Equatable, Sendable {
         initialContainerPrimarySpan: Double? = nil,
         minWidth: Double? = nil,
         minHeight: Double? = nil,
-        scratchpad: Int? = nil,
         passThrough: AppRuleShortcutPassThrough = .unspecified
     ) {
         self.id = id
@@ -82,7 +75,6 @@ struct AppRule: Codable, Identifiable, Equatable, Sendable {
         self.initialContainerPrimarySpan = initialContainerPrimarySpan
         self.minWidth = minWidth
         self.minHeight = minHeight
-        self.scratchpad = scratchpad
         self.passThrough = passThrough
         normalizeSingleTitle()
     }
@@ -101,17 +93,6 @@ struct AppRule: Codable, Identifiable, Equatable, Sendable {
         return initialContainerPrimarySpan
     }
 
-    var scratchpadConflict: AppRuleScratchpadConflict? {
-        guard scratchpad != nil else { return nil }
-        if effectiveLayoutAction == .tile { return .tileLayout }
-        return nil
-    }
-
-    var validScratchpad: ScratchpadIndex? {
-        guard let scratchpad, scratchpadConflict == nil else { return nil }
-        return ScratchpadIndex(scratchpad)
-    }
-
     var hasEffect: Bool {
         hasWindowManagementEffect || !passThrough.isEmpty
     }
@@ -119,7 +100,6 @@ struct AppRule: Codable, Identifiable, Equatable, Sendable {
     var hasWindowManagementEffect: Bool {
         effectiveLayoutAction != .auto ||
             validInitialContainerPrimarySpan != nil ||
-            validScratchpad != nil ||
             minWidth != nil || minHeight != nil
     }
 
@@ -165,7 +145,6 @@ struct AppRule: Codable, Identifiable, Equatable, Sendable {
         effectiveLayoutAction != .auto ||
             initialContainerPrimarySpan != nil ||
             minWidth != nil || minHeight != nil ||
-            scratchpad != nil ||
             !passThrough.isEmpty ||
             hasAdvancedMatchers
     }
@@ -183,7 +162,6 @@ struct AppRule: Codable, Identifiable, Equatable, Sendable {
         initialContainerPrimarySpan = try container.decodeIfPresent(Double.self, forKey: .initialContainerPrimarySpan)
         minWidth = try container.decodeIfPresent(Double.self, forKey: .minWidth)
         minHeight = try container.decodeIfPresent(Double.self, forKey: .minHeight)
-        scratchpad = try container.decodeIfPresent(Int.self, forKey: .scratchpad)
         passThrough = try container
             .decodeIfPresent(AppRuleShortcutPassThrough.self, forKey: .passThrough) ?? .unspecified
         normalizeSingleTitle()
@@ -202,7 +180,6 @@ struct AppRule: Codable, Identifiable, Equatable, Sendable {
         try container.encodeIfPresent(initialContainerPrimarySpan, forKey: .initialContainerPrimarySpan)
         try container.encodeIfPresent(minWidth, forKey: .minWidth)
         try container.encodeIfPresent(minHeight, forKey: .minHeight)
-        try container.encodeIfPresent(scratchpad, forKey: .scratchpad)
         if passThrough.isSpecified { try container.encode(passThrough, forKey: .passThrough) }
     }
 

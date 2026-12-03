@@ -28,7 +28,6 @@ public struct IPCQuerySelectors: Codable, Equatable, Sendable {
     public private(set) var focused: Bool?
     public private(set) var visible: Bool?
     public private(set) var floating: Bool?
-    public private(set) var scratchpad: Bool?
     public private(set) var app: String?
     public private(set) var bundleId: String?
     public private(set) var current: Bool?
@@ -41,7 +40,6 @@ public struct IPCQuerySelectors: Codable, Equatable, Sendable {
         focused: Bool? = nil,
         visible: Bool? = nil,
         floating: Bool? = nil,
-        scratchpad: Bool? = nil,
         app: String? = nil,
         bundleId: String? = nil,
         current: Bool? = nil,
@@ -53,7 +51,6 @@ public struct IPCQuerySelectors: Codable, Equatable, Sendable {
         self.focused = focused
         self.visible = visible
         self.floating = floating
-        self.scratchpad = scratchpad
         self.app = app
         self.bundleId = bundleId
         self.current = current
@@ -68,7 +65,6 @@ public struct IPCQuerySelectors: Codable, Equatable, Sendable {
         if focused != nil { names.append(.focused) }
         if visible != nil { names.append(.visible) }
         if floating != nil { names.append(.floating) }
-        if scratchpad != nil { names.append(.scratchpad) }
         if app != nil { names.append(.app) }
         if bundleId != nil { names.append(.bundleId) }
         if current != nil { names.append(.current) }
@@ -91,8 +87,6 @@ public struct IPCQuerySelectors: Codable, Equatable, Sendable {
             selectors.visible = true
         case .floating:
             selectors.floating = true
-        case .scratchpad:
-            selectors.scratchpad = true
         case .app:
             selectors.app = value
         case .bundleId:
@@ -226,8 +220,6 @@ public struct IPCWindowQuerySnapshot: Codable, Equatable, Sendable {
     public let isFullscreen: Bool?
     public let isVisible: Bool?
     public let isAppHidden: Bool?
-    public let isScratchpad: Bool?
-    public let scratchpadIndex: Int?
     public let hiddenReason: IPCHiddenReason?
     public let columnIndex: Int?
     public let focusRank: Int?
@@ -248,8 +240,6 @@ public struct IPCWindowQuerySnapshot: Codable, Equatable, Sendable {
         isFullscreen: Bool? = nil,
         isVisible: Bool? = nil,
         isAppHidden: Bool? = nil,
-        isScratchpad: Bool? = nil,
-        scratchpadIndex: Int? = nil,
         hiddenReason: IPCHiddenReason? = nil,
         columnIndex: Int? = nil,
         focusRank: Int? = nil
@@ -269,8 +259,6 @@ public struct IPCWindowQuerySnapshot: Codable, Equatable, Sendable {
         self.isFullscreen = isFullscreen
         self.isVisible = isVisible
         self.isAppHidden = isAppHidden
-        self.isScratchpad = isScratchpad
-        self.scratchpadIndex = scratchpadIndex
         self.hiddenReason = hiddenReason
         self.columnIndex = columnIndex
         self.focusRank = focusRank
