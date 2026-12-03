@@ -24,6 +24,9 @@ final class ServiceLifecycleManager {
     private var workspaceObservation = WorkspaceEventObservation()
     private var screenParametersObserver: NSObjectProtocol?
     private var permissionCheckerTask: Task<Void, Never>?
+    /// The strip as it was when services stopped (pause, permission loss). The display observer is off meanwhile, so
+    /// a screen switch during the stop is only seen at the next start, which compares against this.
+    private var departureAtStop: ScreenDeparture?
 
     var userStopPhase = UserStopPhase.idle
     var quitRequested = false
@@ -113,6 +116,10 @@ final class ServiceLifecycleManager {
             .refreshForServiceStart(currentMonitors: monitorConfiguration.currentMonitorsProvider())
         {
             controller.syncMonitorsToNiriEngine()
+        }
+        if let departure = departureAtStop {
+            departureAtStop = nil
+            controller.niriLayoutHandler.arriveOnScreen(after: departure)
         }
         controller.hasStartedServices = true
         controller.reconcileEnabledAndHotkeysState()
@@ -244,6 +251,11 @@ final class ServiceLifecycleManager {
 
     func stopServices(retainingAXWorkers: Bool) {
         guard let controller else { return }
+        if controller.hasStartedServices {
+            departureAtStop = Monitor.isUsableConfiguration(monitorConfiguration.currentMonitorsProvider())
+                ? controller.niriLayoutHandler.screenDeparture()
+                : nil
+        }
         controller.reconcileEnabledAndHotkeysState()
         if !retainingAXWorkers, let request = controller.intentLedger.activeManagedRequest,
            case .awaitingSameAppActivation = request.phase

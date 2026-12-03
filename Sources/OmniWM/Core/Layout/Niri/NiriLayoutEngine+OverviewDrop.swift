@@ -30,18 +30,39 @@ extension NiriLayoutEngine {
         guard let window = states[workspaceId]?.nodesByToken[token] else { return false }
         switch drop {
         case let .newColumn(before):
-            if isInDesktopTile(window) { moveOutOfDesktopTile(window, in: workspaceId) }
-            let index: Int
+            let wasInTile = isInDesktopTile(window)
+            // The column to insert before is found first: `before` can be the window being moved (the first member of
+            // the tile, dropped in the gap left of it), which has left that column by the time it would be looked up.
+            var referenceColumn: NiriContainer?
             if let before {
                 guard let reference = states[workspaceId]?.nodesByToken[before],
-                      let column = findColumn(containing: reference, in: workspaceId),
-                      let columnIndex = columnIndex(of: column, in: workspaceId)
+                      let column = findColumn(containing: reference, in: workspaceId)
                 else { return false }
-                index = columnIndex
+                referenceColumn = column
+            }
+            if wasInTile { moveOutOfDesktopTile(window, in: workspaceId) }
+            // A column holding only this window keeps its width; a window pulled out of a shared column or the tile
+            // gets the opening width.
+            let keepsOwnColumn = !wasInTile
+                && findColumn(containing: window, in: workspaceId)?.children.count == 1
+            let index: Int
+            if let referenceColumn {
+                // A tile emptied by the move is gone; the window then stands where the tile was.
+                let ownColumn = findColumn(containing: window, in: workspaceId)
+                guard let resolved = columnIndex(of: referenceColumn, in: workspaceId)
+                    ?? ownColumn.flatMap({ columnIndex(of: $0, in: workspaceId) })
+                else { return false }
+                index = resolved
             } else {
                 index = columns(in: workspaceId).count
             }
-            return insertWindowInNewColumn(window, insertIndex: index, context: context, state: &state)
+            return insertWindowInNewColumn(
+                window,
+                insertIndex: index,
+                context: context,
+                state: &state,
+                sizingPolicy: keepsOwnColumn ? .inheritSource : .workspaceDefault
+            )
 
         case let .beside(target, position):
             guard target != token, let targetWindow = states[workspaceId]?.nodesByToken[target],

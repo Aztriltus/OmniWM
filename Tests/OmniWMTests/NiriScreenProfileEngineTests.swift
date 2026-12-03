@@ -329,7 +329,8 @@ final class NiriScreenProfileEngineTests: XCTestCase {
 
         let second = open(&fixture, windowId: 2)
         XCTAssertEqual(fixture.engine.columns(in: fixture.workspaceId).count, 1)
-        XCTAssertEqual(fixture.column(0).windowNodes.map(\.id), [first.id, second.id], "under the focused window")
+        // Index 0 is the visual bottom of a column, so under the focused window is before it.
+        XCTAssertEqual(fixture.column(0).windowNodes.map(\.id), [second.id, first.id], "under the focused window")
 
         let third = open(&fixture, windowId: 3)
         XCTAssertEqual(fixture.engine.columns(in: fixture.workspaceId).count, 2)
@@ -338,7 +339,7 @@ final class NiriScreenProfileEngineTests: XCTestCase {
         XCTAssertEqual(fixture.column(1).width, .proportion(1.0 / 3.0))
 
         let fourth = open(&fixture, windowId: 4)
-        XCTAssertEqual(fixture.column(1).windowNodes.map(\.id), [third.id, fourth.id])
+        XCTAssertEqual(fixture.column(1).windowNodes.map(\.id), [fourth.id, third.id], "under the focused window")
     }
 
     func testOneRowScreensNeverStackANewWindow() {

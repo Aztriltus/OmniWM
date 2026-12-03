@@ -203,4 +203,63 @@ final class NiriShortcutMoveTests: XCTestCase {
 
         XCTAssertTrue(column.isFullWidth)
     }
+
+    private func offer(_ profile: ScreenProfile, to fixture: Fixture) {
+        var settings = fixture.engine.globalResolvedSettings()
+        settings.screenProfile = profile
+        fixture.engine.screenProfile = profile
+        fixture.engine.updateMonitorSettings(settings, for: Monitor.ID(displayId: 71))
+    }
+
+    func testAFullWidthColumnsRememberedWidthIsSettledToo() {
+        var fixture = makeFixture(columns: 2, profile: .testing([2, 3, 4], opening: ScreenFraction(1, 4)))
+        let column = fixture.engine.columns(in: fixture.workspaceId)[0]
+        column.width = .proportion(0.25)
+        fixture.engine.toggleContainerFullPrimarySpan(column, context: fixture.context, state: &fixture.state)
+        layout(&fixture)
+        XCTAssertTrue(column.isFullWidth)
+        XCTAssertEqual(column.savedWidth, .proportion(0.25))
+
+        offer(.testing([2, 3]), to: fixture)
+        XCTAssertTrue(fixture.engine.snapColumnsToProfileWidths(context: fixture.context, state: &fixture.state))
+
+        XCTAssertTrue(column.isFullWidth, "still full width")
+        XCTAssertEqual(column.savedWidth, .proportion(1.0 / 3.0))
+        XCTAssertFalse(fixture.engine.snapColumnsToProfileWidths(context: fixture.context, state: &fixture.state))
+
+        fixture.engine.toggleContainerFullPrimarySpan(column, context: fixture.context, state: &fixture.state)
+        XCTAssertFalse(column.isFullWidth)
+        XCTAssertEqual(column.width, .proportion(1.0 / 3.0), "turning full width off returns to a width on offer")
+    }
+
+    // MARK: History after a divisions change
+
+    private func recordAWidthChange(_ fixture: inout Fixture) {
+        let column = fixture.engine.columns(in: fixture.workspaceId)[0]
+        let before = fixture.engine.layoutSnapshot(in: fixture.workspaceId, focused: nil)
+        column.width = .proportion(2.0 / 3.0)
+        fixture.engine.recordLayoutChange(in: fixture.workspaceId, since: before)
+    }
+
+    func testUndoForgetsStepsWhenTheScreensWidthsChange() {
+        var fixture = makeFixture(columns: 2, profile: .testing([2, 3, 4]))
+        recordAWidthChange(&fixture)
+        let widthsBefore = fixture.engine.offeredWidthsByWorkspace()
+
+        offer(.testing([2, 3]), to: fixture)
+
+        XCTAssertTrue(fixture.engine.clearLayoutHistoryWhereWidthsChanged(from: widthsBefore))
+        XCTAssertNil(fixture.engine.stepLayoutHistory(.undo, in: fixture.workspaceId, focused: nil))
+    }
+
+    func testUndoKeepsItsStepsWhenOnlyTheOpeningWidthChanges() {
+        var fixture = makeFixture(columns: 2, profile: .testing([2, 3, 4], opening: ScreenFraction(1, 4)))
+        recordAWidthChange(&fixture)
+        let widthsBefore = fixture.engine.offeredWidthsByWorkspace()
+
+        offer(.testing([2, 3, 4], opening: ScreenFraction(1, 2)), to: fixture)
+
+        XCTAssertFalse(fixture.engine.clearLayoutHistoryWhereWidthsChanged(from: widthsBefore))
+        XCTAssertNotNil(fixture.engine.stepLayoutHistory(.undo, in: fixture.workspaceId, focused: nil))
+    }
 }

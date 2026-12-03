@@ -143,7 +143,8 @@ extension NiriLayoutEngine {
         return windowNode
     }
 
-    /// On a screen with 2 rows, a new window goes under the focused one while its column has room.
+    /// On a screen with 2 rows, a new window goes under the focused one while its column has room. Index 0 is the visual
+    /// bottom of a column, so under means just before the focused window in the children.
     private func addWindowUnderFocusedRow(
         _ token: WindowToken,
         below focusedNode: NiriWindow,
@@ -157,7 +158,7 @@ extension NiriLayoutEngine {
               let state = states[workspaceId]
         else { return nil }
         let windowNode = NiriWindow(token: token)
-        column.insertAfter(windowNode, reference: focusedNode)
+        column.insertBefore(windowNode, reference: focusedNode)
         state.index(windowNode)
         return windowNode
     }

@@ -4,26 +4,25 @@
 import AppKit
 import Carbon
 
-/// The one modifier combination every shortcut uses. At least one of Control, Option or Command;
-/// Shift only in addition to one of them.
+/// The one modifier combination every shortcut uses: a non-empty combination of Control, Option and Command.
+/// Never Shift: the move shortcuts add Shift themselves, so a modifier with Shift would make undo and redo the
+/// same key and leave the moves with no plain counterpart.
 struct ShortcutModifier: Hashable, Sendable {
     let control: Bool
     let option: Bool
     let command: Bool
-    let shift: Bool
 
     static let `default` = ShortcutModifier(validating: [.control, .command])!
 
-    /// Nil for an empty set or for Shift alone.
+    /// Nil for an empty set and for any set holding Shift.
     init?(validating keys: Set<Key>) {
         let control = keys.contains(.control)
         let option = keys.contains(.option)
         let command = keys.contains(.command)
-        guard control || option || command else { return nil }
+        guard !keys.contains(.shift), control || option || command else { return nil }
         self.control = control
         self.option = option
         self.command = command
-        shift = keys.contains(.shift)
     }
 
     /// The modifiers held in an AppKit event, or nil when they do not make a valid combination.
@@ -71,7 +70,7 @@ struct ShortcutModifier: Hashable, Sendable {
         switch key {
         case .control: control
         case .option: option
-        case .shift: shift
+        case .shift: false
         case .command: command
         }
     }

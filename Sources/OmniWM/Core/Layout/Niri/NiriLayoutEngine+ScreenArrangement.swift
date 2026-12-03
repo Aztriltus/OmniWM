@@ -47,12 +47,14 @@ struct ScreenArrangementMemory {
         case .ignore:
             return nil
         case .revalidate:
-            guard let current = engine.layoutSnapshot(in: workspaceId, focused: nil),
-                  ScreenArrangement.needsWidthRevalidation(current, for: profile)
-            else { return nil }
-            engine.restoreLayoutSnapshot(ScreenArrangement.revalidatingWidths(current, for: profile), in: workspaceId)
+            return revalidateWidths(engine: engine, workspaceId: workspaceId, profile: profile) ? change : nil
         case let .switchScreens(outgoing, incoming, arrival):
-            guard let leaving = departure.arrangement else { return nil }
+            // A live drag held the strip when the display changed, so there is nothing to save or carry over; the
+            // widths still have to fit the new screen.
+            guard let leaving = departure.arrangement else {
+                return revalidateWidths(engine: engine, workspaceId: workspaceId, profile: profile)
+                    ? .revalidate : nil
+            }
             let current = ScreenArrangement.droppingClosedWindows(leaving, keeping: open)
             store.save(current, for: outgoing)
             let target: NiriLayoutSnapshot = switch arrival {
@@ -68,5 +70,19 @@ struct ScreenArrangementMemory {
             engine.clearLayoutHistory(in: workspaceId)
         }
         return change
+    }
+
+    /// Moves every width that is not one of the profile's widths to the nearest one. False when none needed it.
+    @MainActor
+    private func revalidateWidths(
+        engine: NiriLayoutEngine,
+        workspaceId: WorkspaceDescriptor.ID,
+        profile: ScreenProfile
+    ) -> Bool {
+        guard let current = engine.layoutSnapshot(in: workspaceId, focused: nil),
+              ScreenArrangement.needsWidthRevalidation(current, for: profile)
+        else { return false }
+        engine.restoreLayoutSnapshot(ScreenArrangement.revalidatingWidths(current, for: profile), in: workspaceId)
+        return true
     }
 }

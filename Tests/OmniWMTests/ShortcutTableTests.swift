@@ -57,8 +57,8 @@ final class ShortcutTableTests: XCTestCase {
     func testDisplayUsesTheCurrentModifierInMenuOrder() throws {
         XCTAssertEqual(ShortcutTable.shortcut(for: .moveLeft).display(with: .default), "⌃⇧⌘←")
         XCTAssertEqual(ShortcutTable.shortcut(for: .tabs).display(with: .default), "⌃⌘T")
-        let optionShift = try XCTUnwrap(ShortcutModifier(validating: [.option, .shift]))
-        XCTAssertEqual(ShortcutTable.shortcut(for: .redo).display(with: optionShift), "⌥⇧Z")
+        let optionCommand = try XCTUnwrap(ShortcutModifier(validating: [.option, .command]))
+        XCTAssertEqual(ShortcutTable.shortcut(for: .redo).display(with: optionCommand), "⌥⇧⌘Z")
     }
 
     func testCarbonModifiersAddShiftOnlyWhereTheTableSays() {
@@ -77,29 +77,43 @@ final class ShortcutModifierTests: XCTestCase {
         XCTAssertEqual(ShortcutModifier.default.symbols, "⌃⌘")
     }
 
-    func testNeedsControlOptionOrCommand() {
+    func testNeedsControlOptionOrCommandAndNeverShift() {
         XCTAssertNil(ShortcutModifier(validating: []))
         XCTAssertNil(ShortcutModifier(validating: [.shift]))
         XCTAssertNotNil(ShortcutModifier(validating: [.option]))
-        XCTAssertEqual(ShortcutModifier(validating: [.command, .shift])?.symbols, "⇧⌘")
-        XCTAssertEqual(ShortcutModifier(validating: [.command, .shift, .option, .control])?.symbols, "⌃⌥⇧⌘")
+        XCTAssertNil(ShortcutModifier(validating: [.command, .shift]))
+        XCTAssertNil(ShortcutModifier(validating: [.command, .shift, .option, .control]))
+        XCTAssertEqual(ShortcutModifier(validating: [.command, .option, .control])?.symbols, "⌃⌥⌘")
+    }
+
+    /// With Shift in the modifier, undo and redo would be the same key and the moves would have no plain form.
+    func testNoShortcutCollidesWithAnotherForAnyValidModifier() {
+        let keys: [ShortcutModifier.Key] = [.control, .option, .command]
+        for mask in 1 ..< 8 {
+            let chosen = Set(keys.enumerated().filter { mask & (1 << $0.offset) != 0 }.map(\.element))
+            guard let modifier = ShortcutModifier(validating: chosen) else { return XCTFail("\(chosen)") }
+            let combinations = ShortcutTable.all.map { [$0.keyCode: $0.carbonModifiers(with: modifier)] }
+            XCTAssertEqual(Set(combinations).count, ShortcutTable.all.count, "\(chosen)")
+        }
     }
 
     func testReadsHeldModifiersFromAnEvent() {
         XCTAssertEqual(ShortcutModifier(eventFlags: [.control, .option, .capsLock])?.keys, [.control, .option])
         XCTAssertNil(ShortcutModifier(eventFlags: [.shift]))
+        XCTAssertNil(ShortcutModifier(eventFlags: [.command, .shift]))
         XCTAssertNil(ShortcutModifier(eventFlags: [.function]))
     }
 
     func testStoredAsKeyNames() throws {
-        let modifier = try XCTUnwrap(ShortcutModifier(validating: [.option, .shift]))
+        let modifier = try XCTUnwrap(ShortcutModifier(validating: [.option, .command]))
         let data = try JSONEncoder().encode(modifier)
-        XCTAssertEqual(String(data: data, encoding: .utf8), #"["option","shift"]"#)
+        XCTAssertEqual(String(data: data, encoding: .utf8), #"["option","command"]"#)
         XCTAssertEqual(try JSONDecoder().decode(ShortcutModifier.self, from: data), modifier)
     }
 
-    func testRejectsUnknownOrShiftOnlyNames() {
+    func testRejectsUnknownNamesAndAnyShift() {
         XCTAssertThrowsError(try JSONDecoder().decode(ShortcutModifier.self, from: Data(#"["shift"]"#.utf8)))
+        XCTAssertThrowsError(try JSONDecoder().decode(ShortcutModifier.self, from: Data(#"["control","shift"]"#.utf8)))
         XCTAssertThrowsError(try JSONDecoder().decode(ShortcutModifier.self, from: Data(#"["hyper"]"#.utf8)))
         XCTAssertThrowsError(try JSONDecoder().decode(ShortcutModifier.self, from: Data(#"["control","fn"]"#.utf8)))
     }

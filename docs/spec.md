@@ -118,7 +118,7 @@ Status: **Built**, not yet tried by the owner. Dragging into and out of the tile
 
 Status: **Built**, not yet tried by the owner
 
-- Every shortcut is one modifier combination plus a single key. The default combination is Control+Command. The user sets the combination once and all shortcuts follow it.
+- Every shortcut is one modifier combination plus a single key. The default combination is Control+Command. The user sets the combination once and all shortcuts follow it. It can use Control, Option and Command, not Shift.
 - Shift plus an arrow moves the column or window in that direction.
 - There are about a dozen shortcuts and their keys are fixed. None of them moves focus.
 - Shortcuts can be paused and resumed.
@@ -130,7 +130,7 @@ Status: **Built**, not yet tried by the owner
 | Setting | Options | Default |
 | --- | --- | --- |
 | Start at login | on / off | off |
-| Shortcut modifier | any modifier combination | Control+Command |
+| Shortcut modifier | any combination of Control, Option and Command | Control+Command |
 | How the screen divides, for each kind of screen | any of halves, thirds, quarters | halves and thirds |
 | Opening width, for each kind of screen | any of that screen's widths | Laptop 100, Desktop 50, Large 33 |
 | Apps that float | list of apps | empty |

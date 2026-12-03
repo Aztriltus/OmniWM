@@ -93,7 +93,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 **Replaced:** Command+Option default → Control+Command (2026-12-03) · focus shortcuts → none (2026-12-03) · about 20 shortcuts → about a dozen (2026-12-03)
 
 <details>
-<summary>7 decisions</summary>
+<summary>8 decisions</summary>
 
 | Date | Decision | Why | Turned down |
 | --- | --- | --- | --- |
@@ -104,6 +104,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 | 2026-12-03 | **Superseded 2026-12-03 by the row above (now about a dozen).** Cut to about 20 shortcuts. | Owner: "make the keyboard shortcuts more UX friendly". The owner has about 30 of 250 bound today and had unbound the Option+arrow focus and move keys. | Keeping the full command list with most unbound. |
 | 2026-12-03 | **Shortcut keys are fixed; only the modifier can change.** *(default)* | Follows from "strip and opinionate". | A rebinding list for every shortcut. |
 | 2026-12-03 | **Move rules:** Shift+Left/Right moves the column when the window is alone in it, otherwise pulls the window out into its own column on that side. Shift+Up/Down moves within a shared column; a lone window joins the column on its left (top or bottom), or the right one if there is none. *(default)* | One pair of keys has to cover moving, stacking and unstacking. | Separate keys for stacking and unstacking. |
+| 2026-12-03 | **The shortcut modifier cannot include Shift.** *(default)* | With Shift in it, undo and redo become the same key and Shift+arrow loses its meaning. Found by code review. | Allowing Shift and reporting the clash. |
 
 </details>
 
@@ -214,4 +215,3 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 - **Hiding menu-bar icons and window borders.** Both are planned for removal; borders are already off in the owner's settings. Confirm.
 - **Move rules.** Are the Shift+arrow rules what you expect?
 - **Overview without the two-way trial.** Acceptable to build the stable design only and judge it on logged frame times?
-- **A shortcut modifier that includes Shift** makes undo and redo the same key; undo wins. Forbid Shift in the modifier?

@@ -46,7 +46,7 @@ final class SettingsFileTests: XCTestCase {
 
     func testRoundTripKeepsEveryValue() throws {
         var settings = SettingsFile()
-        settings.shortcutModifier = try XCTUnwrap(ShortcutModifier(validating: [.option, .shift]))
+        settings.shortcutModifier = try XCTUnwrap(ShortcutModifier(validating: [.option, .command]))
         settings.screens.setProfile(ScreenProfile(kind: .desktop, divisions: .normalized([4]), openingWidth: ScreenFraction(3, 4)))
         settings.screens.setProfile(ScreenProfile(kind: .large, divisions: .normalized([2, 3, 4]), openingWidth: ScreenFraction(1, 4)))
         settings.floatingApps = ["com.apple.calculator", "com.apple.Preview"]
@@ -83,6 +83,30 @@ final class SettingsFileTests: XCTestCase {
         XCTAssertEqual(SettingsFileStore(directory: directory).load().floatingApps, ["com.apple.calculator"])
     }
 
+    func testAMalformedFileIsCopiedToBadBeforeTheFirstWrite() throws {
+        let backup = directory.appendingPathComponent("settings.json.bad")
+        try write("{ this is not json")
+        try Data("older copy".utf8).write(to: backup)
+        let store = makeStore()
+
+        store.floatingApps = ["com.apple.calculator"]
+        XCTAssertEqual(try String(contentsOf: backup, encoding: .utf8), "{ this is not json", "replaces an older copy")
+
+        store.floatingApps = ["com.apple.Preview"]
+        XCTAssertEqual(try String(contentsOf: backup, encoding: .utf8), "{ this is not json", "a valid file is never copied")
+    }
+
+    func testAValidFileIsNeverCopiedToBad() throws {
+        try write(#"{"floatingApps": ["com.apple.calculator"]}"#)
+        makeStore().floatingApps = ["com.apple.Preview"]
+        XCTAssertFalse(FileManager.default.fileExists(atPath: directory.appendingPathComponent("settings.json.bad").path))
+    }
+
+    func testFloatingAppsKeepTheStringsAroundABadItem() throws {
+        try write(#"{"floatingApps": ["com.apple.calculator", 7, null, {"a": 1}, "com.apple.Preview"]}"#)
+        XCTAssertEqual(makeStore().values.floatingApps, ["com.apple.calculator", "com.apple.Preview"])
+    }
+
     func testWrongTopLevelTypeGivesDefaults() throws {
         try write("[1, 2, 3]")
         XCTAssertEqual(makeStore().values, SettingsFile())
@@ -98,7 +122,7 @@ final class SettingsFileTests: XCTestCase {
     func testEachBadValueFallsBackOnItsOwn() throws {
         try write("""
         {
-          "shortcutModifier": ["shift"],
+          "shortcutModifier": ["control", "shift"],
           "screens": {
             "laptop": { "divisions": [5, 7], "openingWidth": "1/2" },
             "desktop": { "divisions": [4], "openingWidth": "2/3" },
@@ -109,7 +133,7 @@ final class SettingsFileTests: XCTestCase {
         """)
         let values = makeStore().values
 
-        XCTAssertEqual(values.shortcutModifier, .default, "Shift alone is not a modifier combination")
+        XCTAssertEqual(values.shortcutModifier, .default, "A modifier holding Shift falls back to the default")
         XCTAssertEqual(values.screens.laptop.divisions, .default, "No allowed divisions left")
         XCTAssertEqual(values.screens.laptop.openingWidth, ScreenFraction(1, 2))
         XCTAssertEqual(values.screens.desktop.divisions.values, [4])

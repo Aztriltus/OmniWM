@@ -125,6 +125,8 @@ final class NiriOverviewOutcomeTests: XCTestCase {
             (.desktopTile(relativeFrame: tilePlace), 1),
             (.desktopTile(relativeFrame: tilePlace), 10),
             (.newColumn(before: token(3)), 10),
+            (.newColumn(before: token(10)), 10),
+            (.newColumn(before: token(10)), 11),
             (.beside(target: token(5), position: .after), 11)
         ]
     }
@@ -172,5 +174,162 @@ final class NiriOverviewOutcomeTests: XCTestCase {
         makeStrip()
         XCTAssertNil(hypothesis(.beside(target: token(3), position: .after), dragging: 3))
         XCTAssertNil(hypothesis(.beside(target: token(10), position: .after), dragging: 3))
+    }
+
+    // MARK: A column keeps its width
+
+    private func column(of id: Int) -> NiriContainer {
+        engine.findColumn(containing: engine.findNode(for: token(id), in: workspaceId)!, in: workspaceId)!
+    }
+
+    func testAColumnHoldingOnlyTheDraggedWindowKeepsItsWidth() {
+        for fullWidth in [false, true] {
+            makeStrip()
+            let source = column(of: 3)
+            source.width = .proportion(2.0 / 3.0)
+            source.presetWidthIdx = 2
+            source.savedWidth = fullWidth ? .proportion(0.5) : nil
+            source.isFullWidth = fullWidth
+            source.hasManualSingleWindowWidthOverride = true
+            let sizing = engine.containerSizingState(for: source)
+            let opening = engine.containerSizingState(for: column(of: 5))
+            XCTAssertNotEqual(sizing.width, opening.width)
+
+            XCTAssertNotNil(commit(.newColumn(before: token(1)), dragging: 3))
+
+            let moved = column(of: 3)
+            XCTAssertEqual(engine.containerSizingState(for: moved), sizing, "full width: \(fullWidth)")
+            XCTAssertTrue(engine.columns(in: workspaceId).first === moved)
+        }
+    }
+
+    func testAWindowPulledOutOfASharedColumnOpensAtTheOpeningWidth() {
+        makeStrip()
+        column(of: 1).width = .proportion(2.0 / 3.0)
+        column(of: 1).isFullWidth = true
+        let opening = engine.containerSizingState(for: column(of: 5))
+
+        XCTAssertNotNil(commit(.newColumn(before: token(5)), dragging: 2))
+
+        XCTAssertEqual(engine.containerSizingState(for: column(of: 2)), opening)
+        XCTAssertTrue(column(of: 1).isFullWidth, "the column it left is untouched")
+    }
+
+    // MARK: The gap left of the desktop tile
+
+    func testTheFirstFloatingWindowDroppedLeftOfTheTileLandsLeftOfIt() {
+        makeStrip()
+        XCTAssertEqual(column(of: 10).windowNodes.map(\.token), [token(10), token(11)])
+
+        XCTAssertNotNil(commit(.newColumn(before: token(10)), dragging: 10))
+
+        XCTAssertEqual(
+            engine.columns(in: workspaceId).map { $0.windowNodes.map(\.token) },
+            [[token(1), token(2)], [token(3)], [token(4)], [token(10)], [token(11)], [token(5)]]
+        )
+        XCTAssertTrue(engine.columns(in: workspaceId)[4].isDesktopTile)
+        XCTAssertFalse(engine.columns(in: workspaceId)[3].isDesktopTile)
+    }
+
+    func testTheOnlyFloatingWindowDroppedLeftOfTheTileTakesTheTilesPlace() {
+        makeStrip()
+        let remaining = engine.findNode(for: token(11), in: workspaceId)!
+        engine.moveOutOfDesktopTile(remaining, in: workspaceId)
+        XCTAssertEqual(column(of: 10).windowNodes.map(\.token), [token(10)])
+        XCTAssertTrue(column(of: 10).isDesktopTile)
+
+        XCTAssertNotNil(commit(.newColumn(before: token(10)), dragging: 10))
+
+        let order = engine.columns(in: workspaceId).flatMap { $0.windowNodes.map(\.token.windowId) }
+        XCTAssertEqual(order, [1, 2, 3, 4, 10, 11, 5])
+        XCTAssertFalse(column(of: 10).isDesktopTile)
+    }
+
+    // MARK: Nothing leaks out of a what-if
+
+    /// Every property of every node, as text, so a field the restore forgets shows up as a changed line.
+    private func dump() -> [String] {
+        func animation(_ move: MoveAnimation?) -> String {
+            move.map { "move(\(ObjectIdentifier($0.animation).hashValue), \($0.fromOffset))" } ?? "nil"
+        }
+        func spring(_ spring: SpringAnimation?) -> String {
+            spring.map { "spring(\(ObjectIdentifier($0).hashValue))" } ?? "nil"
+        }
+        guard let root = engine.root(for: workspaceId) else { return [] }
+        var lines = ["root \(root.children.map(\.id.uuid))"]
+        for column in root.columns {
+            lines.append("""
+            column \(column.id.uuid) children=\(column.children.map(\.id.uuid)) size=\(column.size) \
+            frame=\(String(describing: column.frame)) rendered=\(String(describing: column.renderedFrame)) \
+            mode=\(column.displayMode) tile=\(column.isDesktopTile) active=\(column.activeTileIdx) \
+            width=\(column.width) cachedWidth=\(column.cachedWidth) preset=\(String(describing: column.presetWidthIdx)) \
+            full=\(column.isFullWidth) saved=\(String(describing: column.savedWidth)) \
+            manualW=\(column.hasManualSingleWindowWidthOverride) dropSpace=\(column.isLiveDropSpace) \
+            slot=\(String(describing: column.liveSlotSpan)) home=\(column.isLiveHomeSpot) \
+            leading=\(column.growsTowardLeadingEdge) centre=\(String(describing: column.centreCycle)) \
+            beforeFull=\(String(describing: column.spanBeforeFull)) peekCap=\(String(describing: column.edgePeekCap)) \
+            peekRoom=\(String(describing: column.stripEndPeekRoom)) height=\(column.height) \
+            cachedHeight=\(column.cachedHeight) fullH=\(column.isFullHeight) \
+            savedH=\(String(describing: column.savedHeight)) manualH=\(column.hasManualSingleWindowHeightOverride) \
+            move=\(animation(column.moveAnimation)) wAnim=\(spring(column.widthAnimation)) \
+            hAnim=\(spring(column.heightAnimation)) parked=\(column.isParked) \
+            targetW=\(String(describing: column.targetWidth)) targetH=\(String(describing: column.targetHeight)) \
+            fitW=\(String(describing: column.fittedWidth)) fitH=\(String(describing: column.fittedHeight)) \
+            hidden=\(String(describing: column.edgeHiddenFrame))
+            """)
+            for window in column.windowNodes {
+                lines.append("""
+                window \(window.token.windowId) parent=\(String(describing: window.parent?.id.uuid)) \
+                size=\(window.size) frame=\(String(describing: window.frame)) \
+                rendered=\(String(describing: window.renderedFrame)) sizing=\(window.sizingMode) \
+                height=\(window.height) saved=\(String(describing: window.savedHeight)) width=\(window.windowWidth) \
+                constraints=\(window.constraints) hints=\(window.packingHints) \
+                liveSpan=\(String(describing: window.liveSpanOverride)) \
+                deferred=\(String(describing: window.deferredMinimumOrientation)) \
+                resolvedH=\(String(describing: window.resolvedHeight)) \
+                resolvedW=\(String(describing: window.resolvedWidth)) \
+                fixedH=\(window.heightFixedByConstraint) fixedW=\(window.widthFixedByConstraint) \
+                focused=\(String(describing: window.lastFocusedTime)) tile=\(String(describing: window.tileFrame)) \
+                arrival=\(String(describing: window.tileArrivalSize)) hiddenTab=\(window.isHiddenInTabbedMode) \
+                x=\(animation(window.moveXAnimation)) y=\(animation(window.moveYAnimation)) \
+                hAnim=\(animation(window.heightAnimation)) wAnim=\(animation(window.widthAnimation))
+                """)
+            }
+        }
+        let state = engine.ensureState(for: workspaceId)
+        lines.append("""
+        state manualW=\(String(describing: state.manualWidthColumnCount)) \
+        manualH=\(String(describing: state.manualHeightColumnCount)) \
+        shrink=\(state.shrinkToFitColumnIds.map(\.uuid).sorted { $0.uuidString < $1.uuidString }) \
+        autoFit=\(state.autoFitRequested)
+        """)
+        return lines
+    }
+
+    func testEveryDropKindLeavesEveryPropertyOfEveryNodeAsItWas() throws {
+        for (drop, dragged) in cases {
+            makeStrip()
+            // A strip with state worth keeping: a manual width, full width, tabs, and measured sizes.
+            column(of: 3).width = .proportion(2.0 / 3.0)
+            column(of: 4).isFullWidth = true
+            column(of: 4).savedWidth = .proportion(0.5)
+            column(of: 5).displayMode = .tabbed
+            for node in engine.root(for: workspaceId)!.allWindows {
+                node.resolvedWidth = 321
+                node.resolvedHeight = 123
+                node.heightFixedByConstraint = true
+                node.widthFixedByConstraint = true
+            }
+            let before = dump()
+            XCTAssertGreaterThan(before.count, 8)
+
+            _ = try XCTUnwrap(hypothesis(drop, dragging: dragged), "\(drop) of \(dragged)")
+
+            let after = dump()
+            XCTAssertEqual(after.count, before.count, "\(drop) of \(dragged)")
+            for (index, line) in before.enumerated() where after.indices.contains(index) && after[index] != line {
+                XCTFail("\(drop) of \(dragged) changed\n  was \(line)\n  now \(after[index])")
+            }
+        }
     }
 }

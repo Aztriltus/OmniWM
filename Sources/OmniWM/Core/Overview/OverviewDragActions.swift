@@ -32,7 +32,11 @@ extension OverviewStructuralActions {
         let intoTile = if case .desktopTile = drop { true } else { false }
         var changed = false
         if intoTile != entry.isDesktopTileMember {
-            guard wmController.toggleWindowFloating(entry.token) == .executed else { return .unchanged }
+            // The toggle reports `.executed` even when it returned early (a rule that refuses, no geometry yet), so
+            // the window's mode is read back; a switch that did nothing leaves the drop unchanged.
+            guard wmController.toggleWindowFloating(entry.token) == .executed,
+                  wmController.workspaceManager.entry(for: entry.token)?.isDesktopTileMember == intoTile
+            else { return .unchanged }
             changed = true
         }
         if wmController.niriLayoutHandler.commitOverviewDrop(drop, token: entry.token, in: session.workspaceId) {

@@ -202,7 +202,7 @@ private struct ModifierRecorder: View {
             modifier = recorded
             stopRecording()
         } else {
-            // Shift alone is not a modifier combination; keep listening.
+            // Shift is never part of the combination (the move shortcuts add it themselves); keep listening.
             peak = []
         }
     }

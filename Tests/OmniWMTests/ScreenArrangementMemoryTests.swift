@@ -97,12 +97,13 @@ final class ScreenArrangementMemoryTests: XCTestCase {
 
         let derived = ScreenArrangement.derived(from: current, for: ScreenProfile(kind: .laptop))
 
-        XCTAssertEqual(derived.columns.map(\.windows), tokens([[1], [2], [3], [4], [5, 6]]))
+        // Index 0 is the bottom of a column, so a stack's top window (the last one) becomes the leftmost column.
+        XCTAssertEqual(derived.columns.map(\.windows), tokens([[3], [2], [1], [4], [5, 6]]))
         XCTAssertEqual(derived.columns.map(\.sizing.sizing.width), Array(repeating: .proportion(1), count: 5))
         XCTAssertEqual(derived.columns.map(\.displayMode), [.normal, .normal, .normal, .normal, .tabbed])
         XCTAssertEqual(derived.columns[0].id, current.columns[0].id)
         XCTAssertEqual(Set(derived.columns.map(\.id)).count, 5)
-        XCTAssertEqual(derived.columns[0].sizing.windows[token(1)]?.height, .default)
+        XCTAssertEqual(derived.columns[2].sizing.windows[token(1)]?.height, .default)
     }
 
     func testDerivingForTwoRowsKeepsStacks() {

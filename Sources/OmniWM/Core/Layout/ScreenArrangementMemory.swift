@@ -109,7 +109,8 @@ enum ScreenArrangement {
         for column in current.columns {
             let sizing = openingSizing(from: column.sizing.sizing, profile: profile)
             if profile.rows == 1, column.displayMode == .normal, !column.isDesktopTile, column.windows.count > 1 {
-                for (index, token) in column.windows.enumerated() {
+                // Index 0 is the bottom of a column, so the top window comes last in `windows`.
+                for (index, token) in column.windows.reversed().enumerated() {
                     columns.append(singleWindowColumn(
                         token,
                         id: index == 0 ? column.id : NodeId(),

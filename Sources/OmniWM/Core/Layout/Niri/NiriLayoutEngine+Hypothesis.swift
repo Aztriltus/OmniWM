@@ -99,6 +99,10 @@ extension NiriLayoutEngine {
         let tileArrivalSize: CGSize?
         let moveXAnimation: MoveAnimation?
         let moveYAnimation: MoveAnimation?
+        let resolvedHeight: CGFloat?
+        let resolvedWidth: CGFloat?
+        let heightFixedByConstraint: Bool
+        let widthFixedByConstraint: Bool
 
         init(_ window: NiriWindow) {
             self.window = window
@@ -112,6 +116,10 @@ extension NiriLayoutEngine {
             tileArrivalSize = window.tileArrivalSize
             moveXAnimation = window.moveXAnimation
             moveYAnimation = window.moveYAnimation
+            resolvedHeight = window.resolvedHeight
+            resolvedWidth = window.resolvedWidth
+            heightFixedByConstraint = window.heightFixedByConstraint
+            widthFixedByConstraint = window.widthFixedByConstraint
         }
 
         func restoreValues() {
@@ -125,6 +133,10 @@ extension NiriLayoutEngine {
             window.tileArrivalSize = tileArrivalSize
             window.moveXAnimation = moveXAnimation
             window.moveYAnimation = moveYAnimation
+            window.resolvedHeight = resolvedHeight
+            window.resolvedWidth = resolvedWidth
+            window.heightFixedByConstraint = heightFixedByConstraint
+            window.widthFixedByConstraint = widthFixedByConstraint
         }
     }
 

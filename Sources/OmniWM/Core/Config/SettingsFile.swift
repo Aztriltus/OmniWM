@@ -49,6 +49,14 @@ extension SettingsFile: Codable {
         case shortcutModifier, screens, floatingApps
     }
 
+    private struct LossyString: Decodable {
+        let value: String?
+
+        init(from decoder: Decoder) throws {
+            value = try? decoder.singleValueContainer().decode(String.self)
+        }
+    }
+
     /// Each key falls back to its default on its own when missing or unreadable; unknown keys are ignored.
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -57,8 +65,9 @@ extension SettingsFile: Codable {
             .flatMap(\.self) ?? defaults.shortcutModifier
         screens = (try? container.decodeIfPresent(Screens.self, forKey: .screens))
             ?? defaults.screens
-        let apps = (try? container.decodeIfPresent([String].self, forKey: .floatingApps)) ?? []
-        floatingApps = Self.normalizedApps(apps)
+        // One bad item must not cost the rest of the list.
+        let apps = (try? container.decodeIfPresent([LossyString].self, forKey: .floatingApps)) ?? []
+        floatingApps = Self.normalizedApps(apps.compactMap(\.value))
     }
 
     func encode(to encoder: Encoder) throws {
@@ -119,9 +128,14 @@ extension SettingsFile.Screens: Codable {
 }
 
 /// Reads and writes `settings.json`. A missing or unreadable file gives the defaults and is left
-/// untouched; the file is only written when the user changes something.
+/// untouched; the file is only written when the user changes something. A file that exists but cannot be read
+/// as settings is copied to `settings.json.bad` before it is first overwritten.
 struct SettingsFileStore: Sendable {
     let fileURL: URL
+
+    var backupURL: URL {
+        fileURL.appendingPathExtension("bad")
+    }
 
     init(directory: URL) {
         fileURL = directory.appendingPathComponent(SettingsFile.fileName, isDirectory: false)
@@ -147,6 +161,15 @@ struct SettingsFileStore: Sendable {
             at: fileURL.deletingLastPathComponent(),
             withIntermediateDirectories: true
         )
+        try keepUnreadableFile()
         try Self.encode(settings).write(to: fileURL, options: .atomic)
+    }
+
+    /// Copies the file aside, over any earlier copy, when it exists but does not decode as settings.
+    private func keepUnreadableFile() throws {
+        guard let data = try? Data(contentsOf: fileURL),
+              (try? JSONDecoder().decode(SettingsFile.self, from: data)) == nil
+        else { return }
+        try data.write(to: backupURL, options: .atomic)
     }
 }

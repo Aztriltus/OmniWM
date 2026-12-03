@@ -53,9 +53,14 @@ extension WMController {
     /// Pushes each screen's divisions and opening width to the engine and settles every column
     /// on a width its screen still allows.
     func applyScreenProfiles() {
-        guard niriEngine != nil else { return }
+        guard let engine = niriEngine else { return }
+        let widthsBefore = engine.offeredWidthsByWorkspace()
         niriLayoutHandler.refreshResolvedMonitorSettings()
         niriLayoutHandler.snapColumnsToScreenWidths()
+        // Undo and redo steps hold widths the screen may no longer offer.
+        workspaceManager.withEngineMutationScope {
+            engine.clearLayoutHistoryWhereWidthsChanged(from: widthsBefore)
+        }
         layoutRefreshController.requestRelayout(reason: .monitorSettingsChanged)
     }
 

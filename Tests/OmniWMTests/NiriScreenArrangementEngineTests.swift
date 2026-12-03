@@ -133,7 +133,8 @@ final class NiriScreenArrangementEngineTests: XCTestCase {
             change,
             .switchScreens(outgoing: large.identity, incoming: laptop.identity, arrival: .derive)
         )
-        XCTAssertEqual(order(), tokens([[1], [2], [3], [4, 5], [6]]))
+        // 2 was stacked above 1 (index 0 is the bottom), so it becomes the column on the left.
+        XCTAssertEqual(order(), tokens([[2], [1], [3], [4, 5], [6]]))
         XCTAssertEqual(widths(), Array(repeating: .proportion(1), count: 5))
         XCTAssertEqual(column(4).displayMode, .tabbed)
         XCTAssertEqual(column(4).activeTileIdx, 1)
@@ -159,7 +160,7 @@ final class NiriScreenArrangementEngineTests: XCTestCase {
         let largeWidths = widths()
 
         switchScreen(to: laptop)
-        XCTAssertEqual(order(), tokens([[1], [2], [7], [3], [4, 5], [6]]))
+        XCTAssertEqual(order(), tokens([[7], [2], [1], [3], [4, 5], [6]]))
         // Rearrange the laptop, then open 8 and close 2.
         engine.root(for: workspaceId)!.insertChild(column(6), at: 0)
         column(3).width = .proportion(0.5)
@@ -167,7 +168,7 @@ final class NiriScreenArrangementEngineTests: XCTestCase {
         close(2)
         let laptopOrder = order()
         let laptopWidths = widths()
-        XCTAssertEqual(laptopOrder, tokens([[6], [1], [7], [3], [4, 5], [8]]))
+        XCTAssertEqual(laptopOrder, tokens([[6], [7], [1], [3], [4, 5], [8]]))
 
         let change = switchScreen(to: large, focused: 8)
 
@@ -239,6 +240,30 @@ final class NiriScreenArrangementEngineTests: XCTestCase {
         buildLargeStrip()
 
         XCTAssertNil(switchScreen(to: large))
+        XCTAssertEqual(order(), tokens([[1, 2], [3], [4, 5], [6]]))
+    }
+
+    func testADisplayChangeDuringALiveMoveStillFitsWidthsToTheNewScreen() {
+        buildLargeStrip()
+        column(3).width = .proportion(0.25)
+        // The strip held a live drop when the display changed, so nothing was captured on departure.
+        let departure = ScreenDeparture(workspaceId: workspaceId, screen: large.identity, arrangement: nil)
+        assign(to: laptop)
+
+        let change = memory.arrive(departure, on: laptop.identity, engine: engine)
+
+        XCTAssertEqual(change, .revalidate)
+        XCTAssertEqual(order(), tokens([[1, 2], [3], [4, 5], [6]]), "the strip is not rearranged")
+        XCTAssertEqual(column(3).width, .proportion(1.0 / 3.0), "a width the laptop does not offer moves to the nearest")
+        XCTAssertTrue(memory.store.screens.isEmpty, "nothing is saved from a strip in the middle of a drag")
+    }
+
+    func testADisplayChangeDuringALiveMoveWithValidWidthsChangesNothing() {
+        buildLargeStrip()
+        let departure = ScreenDeparture(workspaceId: workspaceId, screen: large.identity, arrangement: nil)
+        assign(to: laptop)
+
+        XCTAssertNil(memory.arrive(departure, on: laptop.identity, engine: engine))
         XCTAssertEqual(order(), tokens([[1, 2], [3], [4, 5], [6]]))
     }
 

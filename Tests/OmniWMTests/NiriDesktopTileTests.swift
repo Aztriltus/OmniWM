@@ -139,8 +139,9 @@ final class NiriDesktopTileTests: XCTestCase {
         open(2 ... 2, focused: 1)
         open(3 ... 3, focused: 1)
 
-        // 2 goes under 1; the column is then full, so 3 opens its own column; the tile is left alone.
-        XCTAssertEqual(order(), [[1, 2], [3], [-1, 10]])
+        // 2 goes under 1 (index 0 is the visual bottom, so it comes first); the column is then full, so 3 opens its own
+        // column; the tile is left alone.
+        XCTAssertEqual(order(), [[2, 1], [3], [-1, 10]])
     }
 
     func testATileAloneIsNotLaidOutAsASingleFullScreenWindow() {
