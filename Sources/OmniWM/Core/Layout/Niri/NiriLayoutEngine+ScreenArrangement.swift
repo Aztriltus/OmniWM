@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
+
+import Foundation
+
+/// The strip as it was on the screen being left, captured before the display change touches anything.
+struct ScreenDeparture {
+    let workspaceId: WorkspaceDescriptor.ID
+    let screen: ScreenIdentity?
+    /// Nil while the strip holds a live drop or home spot (an Overview drag); nothing is saved then.
+    let arrangement: NiriLayoutSnapshot?
+}
+
+/// Gives each screen back the arrangement last used on it. Arrangements live in memory only.
+struct ScreenArrangementMemory {
+    private(set) var store = ScreenArrangementStore()
+
+    @MainActor
+    func depart(
+        from screen: ScreenIdentity?,
+        engine: NiriLayoutEngine,
+        workspaceId: WorkspaceDescriptor.ID,
+        focused: WindowToken?
+    ) -> ScreenDeparture {
+        ScreenDeparture(
+            workspaceId: workspaceId,
+            screen: screen,
+            arrangement: engine.layoutSnapshot(in: workspaceId, focused: focused)
+        )
+    }
+
+    /// Rearranges the strip for `screen`, which the strip is now on and whose profile the engine already has.
+    /// Must run inside a sanctioned engine mutation scope. Returns what it did, or nil when the strip is unchanged.
+    @MainActor
+    mutating func arrive(
+        _ departure: ScreenDeparture,
+        on screen: ScreenIdentity?,
+        engine: NiriLayoutEngine
+    ) -> ScreenChange? {
+        let workspaceId = departure.workspaceId
+        guard let root = engine.root(for: workspaceId) else { return nil }
+        let open = Set(root.allWindows.map(\.token))
+        store.forgetScreens(holdingNoneOf: open)
+        let change = ScreenChange.decide(previous: departure.screen, current: screen, known: store.screens)
+        let profile = engine.screenProfile(in: workspaceId)
+        switch change {
+        case .ignore:
+            return nil
+        case .revalidate:
+            guard let current = engine.layoutSnapshot(in: workspaceId, focused: nil),
+                  ScreenArrangement.needsWidthRevalidation(current, for: profile)
+            else { return nil }
+            engine.restoreLayoutSnapshot(ScreenArrangement.revalidatingWidths(current, for: profile), in: workspaceId)
+        case let .switchScreens(outgoing, incoming, arrival):
+            guard let leaving = departure.arrangement else { return nil }
+            let current = ScreenArrangement.droppingClosedWindows(leaving, keeping: open)
+            store.save(current, for: outgoing)
+            let target: NiriLayoutSnapshot = switch arrival {
+            case .restore:
+                store.arrangement(for: incoming).map {
+                    ScreenArrangement.restored($0, current: current, profile: profile)
+                } ?? ScreenArrangement.derived(from: current, for: profile)
+            case .derive:
+                ScreenArrangement.derived(from: current, for: profile)
+            }
+            engine.restoreLayoutSnapshot(target, in: workspaceId)
+            // Undo steps hold the other screen's arrangement.
+            engine.clearLayoutHistory(in: workspaceId)
+        }
+        return change
+    }
+}

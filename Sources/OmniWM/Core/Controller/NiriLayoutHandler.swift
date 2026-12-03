@@ -52,6 +52,7 @@ enum StructuralMutationOutcome: Equatable {
     var overflowReports: [WindowToken: TimeInterval] = [:]
     var isOverflowCheckScheduled = false
     var unshownOverflowMessage: UnshownOverflowMessage?
+    var screenArrangements = ScreenArrangementMemory()
 
     struct NiriLayoutPass {
         let motion: MotionSnapshot

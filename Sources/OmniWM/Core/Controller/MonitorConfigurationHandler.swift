@@ -34,13 +34,17 @@ struct MonitorConfigurationHandler {
 
     func handle(_ event: DisplayConfigurationObserver.DisplayEvent) {
         let currentMonitors = currentMonitorsProvider()
+        // Read the strip before anything below touches it; with no usable display nothing is saved or restored.
+        let departure = Monitor.isUsableConfiguration(currentMonitors)
+            ? controller?.niriLayoutHandler.screenDeparture()
+            : nil
         if case let .disconnected(monitorId) = event,
            Monitor.isUsableConfiguration(currentMonitors),
            !currentMonitors.contains(where: { $0.id == monitorId })
         {
             handleMonitorDisconnect(monitorId: monitorId)
         }
-        applyMonitorConfigurationChanged(currentMonitors: currentMonitors)
+        applyMonitorConfigurationChanged(currentMonitors: currentMonitors, departure: departure)
     }
 
     private func handleMonitorDisconnect(monitorId: Monitor.ID) {
@@ -66,6 +70,7 @@ struct MonitorConfigurationHandler {
 
     func applyMonitorConfigurationChanged(
         currentMonitors: [Monitor],
+        departure: ScreenDeparture? = nil,
         performPostUpdateActions: Bool = true
     ) {
         guard let controller else { return }
@@ -80,6 +85,9 @@ struct MonitorConfigurationHandler {
         guard performPostUpdateActions else { return }
 
         controller.syncMonitorsToNiriEngine()
+        if let departure {
+            controller.niriLayoutHandler.arriveOnScreen(after: departure)
+        }
         controller.surfaceReconciler.noteWorldChanged()
 
         let focusedWsId = controller.workspaceManager.selectedManagedToken
