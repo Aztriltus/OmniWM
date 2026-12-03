@@ -93,7 +93,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 **Replaced:** Command+Option default → Control+Command (2026-12-03) · focus shortcuts → none (2026-12-03) · about 20 shortcuts → about a dozen (2026-12-03)
 
 <details>
-<summary>6 decisions</summary>
+<summary>7 decisions</summary>
 
 | Date | Decision | Why | Turned down |
 | --- | --- | --- | --- |
@@ -103,6 +103,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 | 2026-12-03 | **No keyboard shortcuts for moving focus.** | Owner: "I don't think I'll use focus. Lets drop that feature too". It also removes the clash with Xcode's back and forward keys. Focus is by click, scroll or Overview. | Control+Command+arrows to focus columns and windows. |
 | 2026-12-03 | **Superseded 2026-12-03 by the row above (now about a dozen).** Cut to about 20 shortcuts. | Owner: "make the keyboard shortcuts more UX friendly". The owner has about 30 of 250 bound today and had unbound the Option+arrow focus and move keys. | Keeping the full command list with most unbound. |
 | 2026-12-03 | **Shortcut keys are fixed; only the modifier can change.** *(default)* | Follows from "strip and opinionate". | A rebinding list for every shortcut. |
+| 2026-12-03 | **Move rules:** Shift+Left/Right moves the column when the window is alone in it, otherwise pulls the window out into its own column on that side. Shift+Up/Down moves within a shared column; a lone window joins the column on its left (top or bottom), or the right one if there is none. *(default)* | One pair of keys has to cover moving, stacking and unstacking. | Separate keys for stacking and unstacking. |
 
 </details>
 
@@ -113,7 +114,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 **Replaced:** none
 
 <details>
-<summary>4 decisions</summary>
+<summary>5 decisions</summary>
 
 | Date | Decision | Why | Turned down |
 | --- | --- | --- | --- |
@@ -121,6 +122,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 | 2026-12-03 | **A drag in Overview shows the outcome, not an insertion marker.** | Owner: "it can behave more like showing the outcome rather than just lines for where its gonna drop". | Insertion lines (today's behaviour). |
 | 2026-12-03 | **Overview must be sharp, smooth and built as close to the window system as possible.** | Owner: today's is "blurry, not optimised for trackpad, not intuitive enough to quickly organise"; it "needs to look impressive, smooth, performant, as low level to window manager as possible so it feels native". | Keeping today's small, slow window pictures. |
 | 2026-12-03 | **Choose how Overview is built by a measured trial** of two candidates (sharper pictures in a layer above the screen; shrinking the real windows), with 20 windows on the 4K screen. | Owner: "Sounds good". Upstream found the second unstable, so it needs numbers, not opinion. | Picking either without measuring. |
+| 2026-12-03 | **Overview keeps the layer-above-the-screen design, built on public capture and animation APIs; shrinking the real windows is not built.** Frame times are logged on every close so real use gives the numbers. | Supersedes the plan to prototype both. The owner asked for stability and primitives close to macOS; upstream had already measured shrinking real windows and found flicker and misdirected clicks, and a subagent cannot run the trial on the owner's screen. Revisit only if the logged numbers miss the screen's refresh rate. *(default; narrows the agreed trial)* | Building both candidates and comparing. |
 
 </details>
 
@@ -131,13 +133,14 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 **Replaced:** none
 
 <details>
-<summary>3 decisions</summary>
+<summary>4 decisions</summary>
 
 | Date | Decision | Why | Turned down |
 | --- | --- | --- | --- |
 | 2026-12-03 | **All floating windows live in one desktop tile that the user sizes like a column; inside it they move freely.** | Owner: "Sometimes i can't find it since it sits behind the windows. Maybe lets have a desktop tile that house all the floating windows that users can tile that desktop to the size they want, with the floating windows in it freely adjustable". | Floating windows layered over the tiled strip (today's behaviour); a command to raise them. |
 | 2026-12-03 | **Dialogs and sheets stay over the window they belong to, not in the desktop tile.** *(default)* | A save dialog that jumps to another part of the strip would be worse than today. | Putting every floating window in the tile. |
 | 2026-12-03 | **The desktop tile appears with the first floating window and goes when the last one leaves.** *(default)* | An empty tile wastes strip space. | A permanent desktop tile. |
+| 2026-12-03 | **A window joins the desktop tile only when the user floated it (the float shortcut) or its app is in the floating list and the window would otherwise have tiled.** Everything that floats on its own stays free. *(default)* | Keeps dialogs, panels and utility windows where apps put them. Side effect: a listed app's windows that have no fullscreen button do not join the tile. | Putting every floating window in the tile. |
 
 </details>
 
@@ -148,7 +151,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 **Replaced:** about a dozen settings → three (2026-12-03) → four, adding columns across (2026-12-03) → five, adding opening width (2026-12-03)
 
 <details>
-<summary>5 decisions</summary>
+<summary>6 decisions</summary>
 
 | Date | Decision | Why | Turned down |
 | --- | --- | --- | --- |
@@ -157,6 +160,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 | 2026-12-03 | **Columns across per kind of screen is the fourth setting.** | Owner: "Make it a setting". | Keeping it fixed. |
 | 2026-12-03 | **Opening width per kind of screen is the fifth setting.** | Owner: choosing columns means "2 settings". | Deriving the opening width from columns. |
 | 2026-12-03 | **Move settings to a plain file once the settings page is rebuilt.** *(default)* | The current settings file is a script and needs a 73k-line embedded script runtime to read five values. | Keeping the scripted settings file. |
+| 2026-12-03 | **Settings are a plain JSON file; the embedded script runtime is removed.** A missing or broken file means defaults and is left untouched until a setting changes. | Settles the open question as defaulted; four stored values do not need a scripting language. | Keeping the scripted settings file. |
 
 </details>
 
@@ -167,12 +171,13 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 **Replaced:** none
 
 <details>
-<summary>2 decisions</summary>
+<summary>3 decisions</summary>
 
 | Date | Decision | Why | Turned down |
 | --- | --- | --- | --- |
 | 2026-12-03 | **The menu holds the width options for the screen in use; everything explanatory goes.** No version number, controls grid, help card, App Rules, Advanced or Help entries. | Owner, on upstream's menu: "We need fix tooltip/instructions in the menubar too, and maybe put the columns options here", then approved the mock-up: "Yes, build it". The settings window keeps the same options for all three kinds of screen. | Keeping the controls grid with rewritten help text; options only in the settings window. |
 | 2026-12-03 | **Focus-follows-mouse and move-mouse-to-focused-window are removed as features.** | They were only reachable from the menu tiles being removed, and the owner focuses by click, scroll or Overview. Approved with the menu. | Keeping the tiles. |
+| 2026-12-03 | **Pause tiling uses the tiler's own off switch:** windows stay where they are, shortcuts and gestures stop, and resuming re-tiles. Not remembered across launches. *(default)* | It already existed and is what quitting uses. | Pausing shortcuts only. |
 
 </details>
 
@@ -203,9 +208,10 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 - **The five settings.** Is anything missing that you would change more than once, such as gap size?
 - **Desktop tile details.** Dialogs stay with their window; the tile disappears when empty; a new floating window opens the tile next to the focused column. Right?
 - **Drag snapping per screen.** A drag now snaps to the widths ticked for that screen, not to six fixed fractions. Confirm.
-- **How the opening width is picked.** The owner chose the checkboxes; the control for the opening width is not settled. Draft: a simple choice among the screen's widths.
 - **Defaults.** Halves and thirds on every screen; opening at 100 on Laptop, 50 on Desktop, 33 on Large. Right?
 - **Rows.** Fixed at 2 on Large only. Should rows be a setting too?
 - **Two active screens.** Is tiling only the main one acceptable?
-- **Settings file.** Plain file, or keep the hand-editable scripted file?
 - **Hiding menu-bar icons and window borders.** Both are planned for removal; borders are already off in the owner's settings. Confirm.
+- **Move rules.** Are the Shift+arrow rules what you expect?
+- **Overview without the two-way trial.** Acceptable to build the stable design only and judge it on logged frame times?
+- **A shortcut modifier that includes Shift** makes undo and redo the same key; undo wins. Forbid Shift in the modifier?

@@ -91,16 +91,20 @@ Gestures: three-finger sideways swipe scrolls the strip; three-finger swipe up o
 
 Settings: one window, one page, five rows (start at login, shortcut modifier, halves / thirds / quarters checkboxes with icons for Laptop / Desktop / Large, opening width for each, apps that float). Fixed values: gap 6, animations on.
 
-## Interface today
+## Where the new pieces live
 
-- 250 shortcut commands in `Core/Input/ActionCatalog*.swift`; 94 have default keys. Categories: workspace 53, focus 64, move 12, monitor 11, layout 57, column 29, palette 19, overview 5.
-- 221 settings in 19 pages (`UI/SettingsSection.swift`, `UI/SettingsDetailView.swift`).
-- Settings file: `~/.config/omniwm/settings.luau`, a typed Luau table, hot-reloaded. An older `settings.toml` is converted once at launch and then ignored.
-- Runtime state: `~/.local/state/omniwm/runtime-state.json`.
+| Piece | Files |
+| --- | --- |
+| Screen profiles and widths | `Core/Layout/ScreenProfile.swift`, `Core/Config/ScreenSettings.swift`, `NiriLayoutEngine+ResizeSettle.swift`, `NiriLayoutEngine+ProfileSnap.swift` |
+| Per-screen memory | `Core/Layout/ScreenArrangementMemory.swift`, `NiriLayoutEngine+ScreenArrangement.swift`, `Controller/NiriLayoutHandler+ScreenArrangement.swift`; saved and restored inside `MonitorConfigurationHandler.handle` |
+| Desktop tile | `Core/Layout/DesktopTileGeometry.swift`, `NiriLayoutEngine+DesktopTile.swift`, `Core/Rules/DesktopTileAdmission.swift`, `Controller/WMController+DesktopTile.swift`. The tile is a column (`NiriContainer.isDesktopTile`); members keep mode `.floating` and store `tileFrame` as shares of the tile |
+| Settings | `Core/Config/SettingsFile.swift`, `SettingsStore.swift`, `ShortcutModifier.swift`; fixed values in `Core/Config/FixedSettings.swift`. File: `settings.json` in the config folder |
+| Shortcuts | `Core/Input/ShortcutTable.swift` (the 13, used by registration and the settings list), `Core/Input/Hotkeys.swift`, `NiriLayoutEngine+ShortcutMoves.swift` |
+| Menu and settings window | `UI/StatusBarController.swift`, `UI/SettingsWindowController.swift`, `UI/ScreenOptionsViews.swift` |
 
 ## Strip-down: done
 
-Finished on 2026-12-03 in six commits (`0ee2a960` to `b73bd215`). Source went from about 334k to about 150k lines of Swift; there are no package dependencies. What remains: `OmniWM` (the app library), `OmniWMApp`, `OmniWMLuau` and `OmniWMScriptHost` (only the settings file reader needs them now), `OmniWMLayerCorners`, and the model targets `OmniWMIPC` and `OmniWMAutomation`.
+Finished on 2026-12-03 in six commits (`0ee2a960` to `b73bd215`). Source went from about 334k to about 150k lines of Swift; there are no package dependencies. After the settings rebuild the targets are `OmniWM` (the app library), `OmniWMApp`, `OmniWMLayerCorners` and the tests; source is about 123k lines.
 
 Left behind on purpose, to remove when convenient:
 
@@ -111,8 +115,6 @@ Left behind on purpose, to remove when convenient:
 - Vertical strip orientation.
 
 Known behaviour from the strip: with two active displays every window is tiled onto the main one. The settings window is a plain window and does not tile.
-
-Still to build: the settings page and shortcut list (then a plain settings file, which lets `OmniWMLuau` and `OmniWMScriptHost` go).
 
 ## Build, test, release
 

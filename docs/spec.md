@@ -102,7 +102,7 @@ Status: **Built**
 
 ## Floating windows and the desktop tile
 
-Status: **Planned**
+Status: **Built**, not yet tried by the owner. Dragging into and out of the tile in Overview is partial
 
 - Floating windows live together in one tile on the strip, the desktop tile. Inside it the user moves and resizes each floating window freely.
 - The desktop tile behaves like any other column: it has a width from the same presets, can be resized by dragging, reordered and scrolled to. No tiled window ever covers it, so a floating window cannot end up behind tiled windows.
@@ -113,21 +113,19 @@ Status: **Planned**
 - Dialogs, sheets and other short-lived windows that belong to another window are not put in the desktop tile. They stay over the window they belong to.
 - Known apps have a minimum tiled size so they are never squeezed below what they can draw.
 
-Today: floating windows sit anywhere on the screen, layered with the tiled windows, and can be hidden behind them. Bringing them forward takes a separate command.
 
 ## Shortcuts
 
-Status: **Planned**
+Status: **Built**, not yet tried by the owner
 
 - Every shortcut is one modifier combination plus a single key. The default combination is Control+Command. The user sets the combination once and all shortcuts follow it.
 - Shift plus an arrow moves the column or window in that direction.
 - There are about a dozen shortcuts and their keys are fixed. None of them moves focus.
 - Shortcuts can be paused and resumed.
-- Today: about 250 commands, 94 with default keys, on mixed modifiers.
 
 ## Settings
 
-Status: **Planned**
+Status: **Built**, not yet tried by the owner
 
 | Setting | Options | Default |
 | --- | --- | --- |
@@ -139,11 +137,10 @@ Status: **Planned**
 
 Everything else is decided by the product: gap size, animation, rows per screen, trackpad gestures, and shortcut keys.
 
-Today there are 221 settings across 19 pages.
 
 ## Menu-bar menu
 
-Status: **Planned**
+Status: **Built**, not yet tried by the owner
 
 - The menu names the kind of screen in use and lets the user change that screen's two options on the spot: how it divides, and the opening width.
 - Changing how the screen divides moves any column on a width that was just turned off to the nearest remaining width.
@@ -162,7 +159,7 @@ Status: **Built**. All removed on 2026-12-03.
 
 - Needs Accessibility and Input Monitoring permission to move windows and read shortcuts. Overview needs Screen Recording permission to show windows.
 - Settings stay on the Mac. Nothing about windows or apps leaves it.
-- Target: no network use at all. Today the product still checks for updates once a day.
+- The product makes no network requests.
 
 ## Quality bar
 
@@ -174,4 +171,3 @@ Status: **Built**. All removed on 2026-12-03.
 ## Known issues
 
 - Overview looks soft and updates slowly. Reported by the owner; the capture size and the 5-per-second refresh are confirmed in code.
-- Floating windows can be hidden behind tiled windows. Reported by the owner; not reproduced.
