@@ -1,165 +1,148 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
-import AppKit
+import CoreGraphics
 @testable import OmniWM
 import XCTest
 
+/// The drop resolver against a known strip, in layout coordinates (y up):
+/// A (two rows) | B (one window) | T (tabbed, t1 shown) | desktop tile (f1), with a gap before each column and one
+/// after the last.
 @MainActor
 final class OverviewDropResolutionTests: XCTestCase {
-    private let workspaceId = WorkspaceDescriptor.ID()
-    private let sourceWorkspaceId = WorkspaceDescriptor.ID()
-    private let handle = WindowHandle(id: WindowToken(pid: 492_100, windowId: 71))
-    private let monitor = Monitor(
-        id: .init(displayId: 92_100), displayId: 92_100,
-        frame: CGRect(x: -1600, y: -300, width: 1600, height: 1000),
-        visibleFrame: CGRect(x: -1580, y: -280, width: 1560, height: 960),
-        hasNotch: false, name: "Portrait ASUS"
+    private func handle(_ id: Int) -> WindowHandle {
+        WindowHandle(id: WindowToken(pid: 4_921, windowId: id))
+    }
+
+    private lazy var a1 = handle(1)
+    private lazy var a2 = handle(2)
+    private lazy var b1 = handle(3)
+    private lazy var t1 = handle(4)
+    private lazy var t2 = handle(5)
+    private lazy var f1 = handle(6)
+
+    private lazy var scene = OverviewDropScene(
+        ribbon: CGRect(x: 0, y: 0, width: 1_000, height: 400),
+        columns: [
+            .init(
+                frame: CGRect(x: 20, y: 0, width: 200, height: 400),
+                windows: [
+                    .init(handle: a1, frame: CGRect(x: 20, y: 205, width: 200, height: 195)),
+                    .init(handle: a2, frame: CGRect(x: 20, y: 0, width: 200, height: 195))
+                ],
+                members: [a1, a2]
+            ),
+            .init(
+                frame: CGRect(x: 240, y: 0, width: 200, height: 400),
+                windows: [.init(handle: b1, frame: CGRect(x: 240, y: 0, width: 200, height: 400))],
+                members: [b1]
+            ),
+            .init(
+                frame: CGRect(x: 460, y: 0, width: 200, height: 400),
+                windows: [.init(handle: t1, frame: CGRect(x: 460, y: 0, width: 200, height: 400))],
+                members: [t1, t2],
+                isTabbed: true
+            ),
+            .init(
+                frame: CGRect(x: 680, y: 0, width: 300, height: 400),
+                windows: [.init(handle: f1, frame: CGRect(x: 700, y: 100, width: 100, height: 100))],
+                members: [f1],
+                isDesktopTile: true
+            )
+        ],
+        gaps: [
+            .init(frame: CGRect(x: 0, y: 0, width: 20, height: 400), before: a1),
+            .init(frame: CGRect(x: 220, y: 0, width: 20, height: 400), before: b1),
+            .init(frame: CGRect(x: 440, y: 0, width: 20, height: 400), before: t1),
+            .init(frame: CGRect(x: 660, y: 0, width: 20, height: 400), before: f1),
+            .init(frame: CGRect(x: 980, y: 0, width: 20, height: 400), before: nil)
+        ]
     )
 
-    func testFloatingPlacementUsesDesktopProjectionAtEveryZoomAndStackOffset() throws {
-        for scale: CGFloat in [0.5, 1, 1.5] {
-            var layout = makeLayout(scale: scale)
-            layout.scrollOffset = -45
-            let section = try XCTUnwrap(layout.workspaceSections.first)
-            let size = CGSize(width: 500, height: 320)
-            let desktopCenter = CGPoint(x: 870, y: 510)
-            let point = CGPoint(
-                x: section.visibleFrame.minX + desktopCenter.x * section.contentScale,
-                y: section.visibleFrame.minY + desktopCenter.y * section.contentScale - layout.scrollOffset
-            )
-            let result = layout.resolveDrop(
-                at: point, draggedHandle: handle, sourceWorkspaceId: sourceWorkspaceId,
-                floatingSize: size, monitor: monitor
-            )
-            guard case let .floatingPlacement(destination, frame, preview) = result.target else {
-                return XCTFail("Expected floating placement at scale \(scale)")
-            }
-            XCTAssertEqual(destination, .workspace(workspaceId))
-            let desktopScale = section.visibleFrame.width / monitor.frame.width
-            XCTAssertEqual(
-                frame.minX,
-                monitor.frame.minX + (point.x - section.visibleFrame.minX) / desktopScale - size.width / 2
-            )
-            XCTAssertEqual(
-                frame.minY,
-                monitor.frame.minY + (point.y + layout.scrollOffset - section.visibleFrame.minY) / desktopScale - size
-                    .height / 2
-            )
-            XCTAssertEqual(frame.size, size)
-            XCTAssertEqual(preview.width, size.width * section.contentScale)
-            XCTAssertEqual(preview.midX, point.x)
-            XCTAssertEqual(preview.midY, point.y + layout.scrollOffset)
-            XCTAssertEqual(result.label, "Place floating window")
-        }
+    private func dragging(_ handle: WindowHandle, tileSize: CGSize = CGSize(width: 100, height: 100))
+        -> OverviewDraggedWindow
+    {
+        OverviewDraggedWindow(handle: handle, tileSize: tileSize, grab: CGPoint(x: 0.5, y: 0.5))
     }
 
-    func testFloatingDropIgnoresTiledInsertionAndStripPanning() throws {
-        var layout = makeLayout()
-        var sections = layout.workspaceSections
-        let frame = sections[0].visibleFrame
-        var window = makeWindow(frame: frame)
-        window.isTiled = true
-        sections[0].windows = [window]
-        layout.replaceWorkspaceSections(sections)
-        layout.niriColumnDropZonesByWorkspace[workspaceId] = [
-            OverviewColumnDropZone(workspaceId: workspaceId, insertIndex: 0, frame: frame)
-        ]
-        layout.niriColumnsByWorkspace[workspaceId] = [
-            OverviewNiriColumn(workspaceId: workspaceId, columnIndex: 0, frame: frame, windowHandles: [handle])
-        ]
-        let point = frame.center
-        let before = layout.resolveDrop(
-            at: point, draggedHandle: handle, sourceWorkspaceId: workspaceId,
-            floatingSize: CGSize(width: 400, height: 300), monitor: monitor
+    private func resolve(_ point: CGPoint, dragging handle: WindowHandle) -> NiriOverviewDrop? {
+        OverviewDropResolver.resolve(at: point, dragging: dragging(handle), in: scene)
+    }
+
+    func testGapsMakeANewColumnBeforeTheColumnRightOfThem() {
+        XCTAssertEqual(resolve(CGPoint(x: 10, y: 200), dragging: t2), .newColumn(before: a1.token))
+        XCTAssertEqual(resolve(CGPoint(x: 230, y: 200), dragging: a1), .newColumn(before: b1.token))
+        XCTAssertEqual(resolve(CGPoint(x: 670, y: 50), dragging: a1), .newColumn(before: f1.token))
+        XCTAssertEqual(resolve(CGPoint(x: 990, y: 200), dragging: a1), .newColumn(before: nil))
+    }
+
+    func testUpperAndLowerHalvesJoinTheColumnAboveAndBelowTheWindow() {
+        // Upper half of a1 is above it on screen: niri `.after` in this strip's order; lower half is `.before`.
+        XCTAssertEqual(resolve(CGPoint(x: 100, y: 380), dragging: b1), .beside(target: a1.token, position: .after))
+        XCTAssertEqual(resolve(CGPoint(x: 100, y: 210), dragging: b1), .beside(target: a1.token, position: .before))
+        XCTAssertEqual(resolve(CGPoint(x: 100, y: 20), dragging: b1), .beside(target: a2.token, position: .before))
+        // In the gap between rows the nearest row takes it.
+        XCTAssertEqual(resolve(CGPoint(x: 100, y: 199), dragging: b1), .beside(target: a2.token, position: .after))
+    }
+
+    func testATabbedColumnTakesTheWindowAsATab() {
+        XCTAssertEqual(resolve(CGPoint(x: 560, y: 100), dragging: a1), .beside(target: t1.token, position: .after))
+        XCTAssertNil(resolve(CGPoint(x: 560, y: 100), dragging: t2))
+    }
+
+    func testTheDesktopTileFloatsTheWindowWhereItIsHeld() throws {
+        guard case let .desktopTile(relative) = resolve(CGPoint(x: 830, y: 200), dragging: a1) else {
+            return XCTFail("expected a desktop tile drop")
+        }
+        XCTAssertEqual(relative.minX, 100.0 / 300, accuracy: 0.0001)
+        XCTAssertEqual(relative.minY, 150.0 / 400, accuracy: 0.0001)
+        XCTAssertEqual(relative.width, 100.0 / 300, accuracy: 0.0001)
+        XCTAssertEqual(relative.height, 0.25, accuracy: 0.0001)
+    }
+
+    func testTheDesktopTileKeepsTheWindowInsideIt() throws {
+        let drop = OverviewDropResolver.resolve(
+            at: CGPoint(x: 975, y: 395),
+            dragging: dragging(b1, tileSize: CGSize(width: 200, height: 160)),
+            in: scene
         )
-        layout.panStrip(workspaceId, by: 75)
-        XCTAssertEqual(layout.resolveDrop(
-            at: point, draggedHandle: handle, sourceWorkspaceId: workspaceId,
-            floatingSize: CGSize(width: 400, height: 300), monitor: monitor
-        ), before)
-        guard case .floatingPlacement = before.target else { return XCTFail("Floating drop became insertion") }
+        guard case let .desktopTile(relative) = drop else { return XCTFail("expected a desktop tile drop") }
+        XCTAssertEqual(relative.maxX, 1, accuracy: 0.0001)
+        XCTAssertEqual(relative.maxY, 1, accuracy: 0.0001)
+        XCTAssertEqual(relative.width, 200.0 / 300, accuracy: 0.0001)
     }
 
-    func testOversizedFloatingWindowPreservesSizeAndClipsOnlyPreview() throws {
-        let layout = makeLayout()
-        let section = try XCTUnwrap(layout.workspaceSections.first)
-        let size = CGSize(width: 2000, height: 1400)
-        let result = layout.resolveDrop(
-            at: section.visibleFrame.center, draggedHandle: handle, sourceWorkspaceId: sourceWorkspaceId,
-            floatingSize: size, monitor: monitor
+    func testAFloatingWindowLeavesTheTileForTheStrip() {
+        XCTAssertEqual(resolve(CGPoint(x: 340, y: 300), dragging: f1), .beside(target: b1.token, position: .after))
+        XCTAssertEqual(resolve(CGPoint(x: 450, y: 300), dragging: f1), .newColumn(before: t1.token))
+        guard case .desktopTile = resolve(CGPoint(x: 900, y: 300), dragging: f1) else {
+            return XCTFail("moving inside the tile places it again")
+        }
+    }
+
+    func testBackWhereItCameFromChangesNothing() {
+        // B is alone in its column: its own window and the gaps either side of it are its origin.
+        XCTAssertNil(resolve(CGPoint(x: 340, y: 200), dragging: b1))
+        XCTAssertNil(resolve(CGPoint(x: 230, y: 200), dragging: b1))
+        XCTAssertNil(resolve(CGPoint(x: 450, y: 200), dragging: b1))
+        // a1 shares its column, so the gap beside it does make a new column.
+        XCTAssertEqual(resolve(CGPoint(x: 10, y: 200), dragging: a1), .newColumn(before: a1.token))
+        XCTAssertNil(resolve(CGPoint(x: 100, y: 300), dragging: a1))
+    }
+
+    func testOutsideTheStripIsNoDrop() {
+        XCTAssertNil(resolve(CGPoint(x: 500, y: 450), dragging: a1))
+        XCTAssertNil(resolve(CGPoint(x: -5, y: 200), dragging: a1))
+    }
+
+    func testMovingInsideTheTileNeedsNoNewSolve() {
+        let first = NiriOverviewDrop.desktopTile(relativeFrame: CGRect(x: 0.1, y: 0.1, width: 0.2, height: 0.2))
+        let second = NiriOverviewDrop.desktopTile(relativeFrame: CGRect(x: 0.5, y: 0.4, width: 0.2, height: 0.2))
+        XCTAssertEqual(OverviewDragSession.solveKey(first), OverviewDragSession.solveKey(second))
+        XCTAssertNotEqual(
+            OverviewDragSession.solveKey(first),
+            OverviewDragSession.solveKey(.newColumn(before: nil))
         )
-        guard case let .floatingPlacement(_, frame, preview) = result.target else {
-            return XCTFail("Expected floating placement")
-        }
-        XCTAssertEqual(frame.size, size)
-        XCTAssertEqual(frame.origin, monitor.visibleFrame.origin)
-        XCTAssertTrue(section.visibleFrame.contains(preview))
-    }
-
-    func testInvalidAreasAndNoOpMoveHaveExplicitFeedback() throws {
-        let layout = makeLayout()
-        let section = try XCTUnwrap(layout.workspaceSections.first)
-        let points = [CGPoint(x: 2, y: 999), CGPoint(x: -10, y: 200), section.labelFrame.center]
-        for point in points {
-            XCTAssertEqual(layout.resolveDrop(
-                at: point, draggedHandle: handle, sourceWorkspaceId: sourceWorkspaceId,
-                floatingSize: CGSize(width: 500, height: 300), monitor: monitor
-            ), .invalid)
-        }
-        XCTAssertEqual(layout.resolveDrop(
-            at: section.visibleFrame.center, draggedHandle: handle, sourceWorkspaceId: workspaceId,
-            floatingSize: nil, monitor: monitor
-        ), .invalid)
-    }
-
-    func testTiledDropLabelsMatchInsertionAxisAndWorkspaceDestination() throws {
-        var layout = makeLayout()
-        var sections = layout.workspaceSections
-        let frame = sections[0].visibleFrame
-        sections[0].windows = [makeWindow(frame: frame)]
-        layout.replaceWorkspaceSections(sections)
-        layout.niriColumnsByWorkspace[workspaceId] = [
-            OverviewNiriColumn(workspaceId: workspaceId, columnIndex: 0, frame: frame, windowHandles: [handle])
-        ]
-        let source = WindowHandle(id: WindowToken(pid: 492_101, windowId: 72))
-        for orientation: Monitor.Orientation in [.horizontal, .vertical] {
-            sections[0].orientation = orientation
-            layout.replaceWorkspaceSections(sections)
-            let point = CGPoint(x: frame.maxX - 3, y: frame.maxY - 3)
-            XCTAssertEqual(layout.resolveDrop(
-                at: point, draggedHandle: source, sourceWorkspaceId: sourceWorkspaceId,
-                floatingSize: nil, monitor: monitor
-            ).label, orientation == .horizontal ? "Stack above" : "Stack right")
-        }
-        layout.niriColumnDropZonesByWorkspace[workspaceId] = [
-            OverviewColumnDropZone(workspaceId: workspaceId, insertIndex: 0, frame: frame)
-        ]
-        XCTAssertEqual(layout.resolveDrop(
-            at: frame.center, draggedHandle: source, sourceWorkspaceId: sourceWorkspaceId,
-            floatingSize: nil, monitor: monitor
-        ).label, "New column")
-        layout.niriColumnDropZonesByWorkspace = [:]
-        layout.niriColumnsByWorkspace = [:]
-        XCTAssertEqual(layout.resolveDrop(
-            at: frame.center, draggedHandle: source, sourceWorkspaceId: sourceWorkspaceId,
-            floatingSize: nil, monitor: monitor
-        ).label, "Move to workspace Design")
-    }
-
-    private func makeLayout(scale: CGFloat = 1) -> OverviewLayout {
-        OverviewLayoutCalculator(screenFrame: CGRect(origin: .zero, size: monitor.frame.size), scale: scale)
-            .calculateLayout(
-                workspaces: [.init(id: workspaceId, name: "Design", isActive: true)],
-                windows: [:], searchQuery: "", monitorId: monitor.id
-            )
-    }
-
-    private func makeWindow(frame: CGRect) -> OverviewWindowItem {
-        OverviewWindowItem(
-            handle: handle, windowId: handle.id.windowId, workspaceId: workspaceId,
-            title: "Window", appName: "App", appIcon: nil, originalFrame: frame,
-            overviewFrame: frame, matchesSearch: true
-        )
+        XCTAssertNil(OverviewDragSession.solveKey(nil))
     }
 }

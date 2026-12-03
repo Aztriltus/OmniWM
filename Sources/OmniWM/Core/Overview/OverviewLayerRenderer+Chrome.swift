@@ -15,18 +15,10 @@ extension OverviewLayerRenderer {
         chromeSections.removeAll(keepingCapacity: true)
         let workspaceIds = Set(layout.workspaceSections.map(\.workspaceId))
         for id in columnLayers.keys where !workspaceIds.contains(id) { columnLayers.removeValue(forKey: id) }
-        for id in ribbonLayers.keys where !workspaceIds.contains(id) { ribbonLayers.removeValue(forKey: id) }
         for section in layout.workspaceSections {
             let sectionLayer = CALayer()
             workspaceChrome.addSublayer(sectionLayer)
             chromeSections[section.workspaceId] = sectionLayer
-            addRibbon(for: section, frame: layout.backgroundFrame(for: section), to: sectionLayer)
-            let color = section.isActive ? Colors.workspaceLabelActive : Colors.workspaceLabelInactive
-            let label = OverviewRenderer.textLayer(size: 16, color: color)
-            label.string = section.name
-            label.frame = section.labelFrame
-            label.contentsScale = contentsScale
-            sectionLayer.addSublayer(label)
             addColumnChrome(section, layout: layout, to: sectionLayer)
             for control in layout.tabControls(for: section) {
                 guard let window = layout.window(for: control.handle),
@@ -35,9 +27,6 @@ extension OverviewLayerRenderer {
                     newMaskMotion.append(motion)
                 }
                 tabHandles.insert(control.handle)
-            }
-            for pill in layout.overflowPills(for: section) {
-                overflowPills.addSublayer(makeOverflowPillLayer(pill))
             }
         }
         for handle in tabControlLayers.keys where !tabHandles.contains(handle) {
@@ -66,59 +55,6 @@ extension OverviewLayerRenderer {
         if layer.superlayer !== card.root { card.root.addSublayer(layer) }
         tabControlLayers[control.handle] = layer
         return nil
-    }
-
-    func addRibbon(for section: OverviewWorkspaceSection, frame: CGRect, to sectionLayer: CALayer) {
-        guard !frame.isEmpty else {
-            ribbonLayers.removeValue(forKey: section.workspaceId)
-            return
-        }
-        let layers = ribbonLayers[section.workspaceId] ?? (wallpaper: CALayer(), shade: CALayer())
-        ribbonLayers[section.workspaceId] = layers
-        let clip = CALayer()
-        clip.frame = section.ribbonFrame.isEmpty ? frame : section.ribbonFrame
-        clip.bounds = clip.frame
-        clip.cornerRadius = Metrics.ribbonCornerRadius
-        clip.masksToBounds = true
-        sectionLayer.addSublayer(clip)
-        let ribbon = layers.wallpaper
-        ribbon.frame = frame
-        ribbon.cornerRadius = Metrics.ribbonCornerRadius
-        ribbon.masksToBounds = true
-        ribbon.backgroundColor = Colors.ribbonFallback
-        ribbon.contentsGravity = .resizeAspectFill
-        if let displayId = section.displayId {
-            let pixelSize = OverviewWallpaperCache.bucketedPixelSize(frame.width * contentsScale)
-            ribbon.contents = wallpaperForDisplay?(displayId, pixelSize)
-        } else {
-            ribbon.contents = nil
-        }
-        clip.addSublayer(ribbon)
-        let shade = layers.shade
-        shade.frame = frame
-        shade.cornerRadius = Metrics.ribbonCornerRadius
-        shade.backgroundColor = section.isActive ? Colors.ribbonShadeActive : Colors.ribbonShadeInactive
-        clip.addSublayer(shade)
-    }
-
-    func makeOverflowPillLayer(_ pill: OverviewOverflowPill) -> CALayer {
-        let leading = pill.orientation == .horizontal ? "←" : "↓"
-        let trailing = pill.orientation == .horizontal ? "→" : "↑"
-        let label = pill.edge == .leading ? "\(leading) \(pill.count)" : "\(pill.count) \(trailing)"
-        return makeControlLayer(frame: pill.frame, label: label)
-    }
-
-    func makeControlLayer(frame: CGRect, label: String) -> CALayer {
-        let layer = CALayer()
-        layer.frame = frame
-        layer.backgroundColor = Colors.overflowPillBackground
-        layer.cornerRadius = min(frame.height / 2, 12)
-        let text = OverviewRenderer.textLayer(size: 12, color: Colors.textWhite, alignment: .center)
-        text.string = label
-        text.frame = CGRect(x: 0, y: (frame.height - 15) / 2, width: frame.width, height: 15)
-        text.contentsScale = contentsScale
-        layer.addSublayer(text)
-        return layer
     }
 
     private func updateTabControlLayer(_ layer: CALayer, control: OverviewTabControl) {
@@ -164,7 +100,8 @@ extension OverviewLayerRenderer {
 
     func updateSearch(_ layout: OverviewLayout, state: OverviewRenderState, caretAnimated: Bool) {
         search.frame = layout.searchBarFrame
-        let text = state.searchQuery.isEmpty ? Self.searchPlaceholder : state.searchQuery
+        search.isHidden = state.searchQuery.isEmpty
+        let text = state.searchQuery
         if searchText.string as? String != text { searchText.string = text }
         searchText.foregroundColor = state.searchQuery.isEmpty ? Colors.textDimmed : Colors.textWhite
         let textWidth = max(0, search.bounds.width - 124)
@@ -177,18 +114,6 @@ extension OverviewLayerRenderer {
             height: rowHeight
         )
         searchText.contentsScale = contentsScale
-        searchStatus.string = layout.searchFeedback(query: state.searchQuery)
-        searchStatus.fontSize = min(11, max(9, rowHeight - 5))
-        searchStatus.frame = CGRect(x: 62, y: 1, width: textWidth, height: rowHeight - 1)
-        searchStatus.contentsScale = contentsScale
-        searchClear.isHidden = state.searchQuery.isEmpty
-        searchClear.frame = CGRect(
-            x: search.bounds.width - 62,
-            y: (search.bounds.height - 16) / 2,
-            width: 62,
-            height: 16
-        )
-        searchClear.contentsScale = contentsScale
         let width = (text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: searchText.fontSize)])
             .width
         caret.frame = CGRect(
@@ -213,48 +138,6 @@ extension OverviewLayerRenderer {
             caret.removeAnimation(forKey: "blink")
             caret.opacity = 1
         }
-    }
-
-    func updateDropTarget(_ layout: OverviewLayout) {
-        dropTarget.path = nil
-        dropTarget.fillColor = Colors.dropTarget
-        guard let target = layout.dragTarget else { return }
-        let rect: CGRect
-        switch target {
-        case let .floatingPlacement(_, _, previewFrame):
-            rect = previewFrame
-            dropTarget.fillColor = nil
-        case let .niriWindowInsert(_, handle, position):
-            guard let window = layout.window(for: handle) else { return }
-            let orientation = layout.workspaceSections.first { $0.workspaceId == window.workspaceId }?
-                .orientation ?? .horizontal
-            rect = orientation == .horizontal
-                ? CGRect(
-                    x: window.overviewFrame.minX,
-                    y: position == .before ? window.overviewFrame.maxY - Metrics.dropLineHeight : window
-                        .overviewFrame.minY,
-                    width: window.overviewFrame.width,
-                    height: Metrics.dropLineHeight
-                )
-                : CGRect(
-                    x: position == .before ? window.overviewFrame.maxX - Metrics.dropLineHeight : window.overviewFrame
-                        .minX,
-                    y: window.overviewFrame.minY,
-                    width: Metrics.dropLineHeight,
-                    height: window.overviewFrame.height
-                )
-        case let .niriColumnInsert(workspaceId, insertIndex):
-            guard let zone = layout.niriColumnDropZonesByWorkspace[workspaceId]?
-                .first(where: { $0.insertIndex == insertIndex }) else { return }
-            guard let section = layout.workspaceSections.first(where: { $0.workspaceId == workspaceId }) else { return }
-            let axis = OverviewRibbonAxis(section.orientation)
-            rect = axis.frame(
-                start: (axis.minimum(zone.frame) + axis.maximum(zone.frame) - Metrics.dropLineWidth) / 2,
-                span: Metrics.dropLineWidth,
-                across: zone.frame
-            ).intersection(section.ribbonFrame)
-        }
-        dropTarget.path = CGPath(rect: rect, transform: nil)
     }
 
     func updateSelectionOutline(_ layout: OverviewLayout, state: OverviewRenderState) {

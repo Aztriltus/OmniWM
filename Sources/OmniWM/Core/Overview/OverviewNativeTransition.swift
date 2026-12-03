@@ -104,12 +104,20 @@ struct OverviewNativeTransition {
         return progress
     }
 
-    static func releaseTarget(progress: Double, velocity: Double) -> Double {
+    /// How far the fingers must carry the zoom, from where they started, for a release to finish it.
+    static let commitFraction = 1.0 / 3.0
+
+    /// Where a released gesture settles. A flick decides by its direction; otherwise the zoom, carried on by its
+    /// momentum, finishes once it is a third of the way from where the gesture began, and springs back before that.
+    static func releaseTarget(progress: Double, velocity: Double, startedAt start: Double = 0) -> Double {
         if progress > 1 { return 1 }
         if progress < 0 { return 0 }
         if velocity >= flickVelocity { return 1 }
         if velocity <= -flickVelocity { return 0 }
-        return progress + velocity * inertia >= 0.5 ? 1 : 0
+        let projected = progress + velocity * inertia
+        return start < 0.5
+            ? (projected >= commitFraction ? 1 : 0)
+            : (projected > 1 - commitFraction ? 1 : 0)
     }
 
     static func compressedResponse(forReleaseVelocity velocity: Double) -> Double {

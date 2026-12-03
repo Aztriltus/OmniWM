@@ -15,15 +15,14 @@ struct OverviewRenderPalette {
     }
 
     private static let backdropDefault = Components(red: 0.05, green: 0.05, blue: 0.08, alpha: 0)
-    private static let normalBorderDefault = Components(red: 0.3, green: 0.3, blue: 0.35, alpha: 0.5)
-    private static let hoveredBorderDefault = Components(red: 0.4, green: 0.6, blue: 1.0, alpha: 1.0)
-    private static let selectedBorderDefault = Components(red: 0.3, green: 0.8, blue: 0.4, alpha: 1.0)
+    private static let normalBorderDefault = Components(red: 1, green: 1, blue: 1, alpha: 0)
+    private static let hoveredBorderDefault = Components(red: 1, green: 1, blue: 1, alpha: 0.28)
 
     static let `default` = OverviewRenderPalette(
         backdrop: cgColor(backdropDefault),
         normalBorder: cgColor(normalBorderDefault),
         hoveredBorder: cgColor(hoveredBorderDefault),
-        selectedBorder: cgColor(selectedBorderDefault)
+        selectedBorder: accentColor()
     )
 
     let backdrop: CGColor
@@ -35,7 +34,12 @@ struct OverviewRenderPalette {
         backdrop = Self.cgColor(backdropColor, fallback: Self.backdropDefault)
         normalBorder = Self.cgColor(Self.normalBorderDefault)
         hoveredBorder = Self.cgColor(Self.hoveredBorderDefault)
-        selectedBorder = Self.cgColor(Self.selectedBorderDefault)
+        selectedBorder = Self.accentColor()
+    }
+
+    /// The system accent colour, so the selection ring matches the rest of macOS.
+    private static func accentColor() -> CGColor {
+        NSColor.controlAccentColor.usingColorSpace(.sRGB)?.cgColor ?? NSColor.controlAccentColor.cgColor
     }
 
     private init(

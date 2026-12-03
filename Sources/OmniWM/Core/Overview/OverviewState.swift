@@ -160,7 +160,6 @@ struct OverviewLayout {
     var scrollOffset: CGFloat
     var scale: CGFloat
     var niriColumnDropZonesByWorkspace: [WorkspaceDescriptor.ID: [OverviewColumnDropZone]]
-    var dragTarget: OverviewDragTarget?
     var niriColumnsByWorkspace: [WorkspaceDescriptor.ID: [OverviewNiriColumn]]
     private(set) var stripPanByWorkspace: [WorkspaceDescriptor.ID: CGFloat]
     private var windowPositionByHandle: [WindowHandle: WindowPosition]
@@ -173,7 +172,6 @@ struct OverviewLayout {
         scrollOffset = 0
         scale = 1.0
         niriColumnDropZonesByWorkspace = [:]
-        dragTarget = nil
         niriColumnsByWorkspace = [:]
         stripPanByWorkspace = [:]
         windowPositionByHandle = [:]
@@ -383,48 +381,6 @@ struct OverviewLayout {
         }
     }
 
-    func columnDropZone(at point: CGPoint) -> OverviewColumnDropZone? {
-        let adjustedPoint = CGPoint(x: point.x, y: point.y + scrollOffset)
-        for (_, zones) in niriColumnDropZonesByWorkspace {
-            for zone in zones where zone.frame.contains(adjustedPoint) {
-                guard workspaceSections.first(where: { $0.workspaceId == zone.workspaceId })?
-                    .ribbonFrame.contains(adjustedPoint) == true else { continue }
-                return zone
-            }
-        }
-        return nil
-    }
-
-    func insertPosition(for window: OverviewWindowItem, at point: CGPoint) -> InsertPosition {
-        let adjustedPoint = CGPoint(x: point.x, y: point.y + scrollOffset)
-        let orientation = workspaceSections.first { $0.workspaceId == window.workspaceId }?.orientation ?? .horizontal
-        return orientation == .horizontal
-            ? (adjustedPoint.y > window.overviewFrame.midY ? .before : .after)
-            : (adjustedPoint.x > window.overviewFrame.midX ? .before : .after)
-    }
-
-    func resolveDragTarget(at point: CGPoint, draggedHandle: WindowHandle?) -> OverviewDragTarget? {
-        if let zone = columnDropZone(at: point) {
-            return .niriColumnInsert(
-                workspaceId: zone.workspaceId,
-                insertIndex: zone.insertIndex
-            )
-        }
-
-        if let window = windowAt(point: point) {
-            guard window.handle != draggedHandle else { return nil }
-            if !window.isNativeFullscreen, niriColumn(containing: window.handle, in: window.workspaceId) != nil {
-                return .niriWindowInsert(
-                    workspaceId: window.workspaceId,
-                    targetHandle: window.handle,
-                    position: insertPosition(for: window, at: point)
-                )
-            }
-        }
-
-        return nil
-    }
-
     func window(for handle: WindowHandle) -> OverviewWindowItem? {
         guard let position = windowPositionByHandle[handle],
               workspaceSections.indices.contains(position.sectionIndex),
@@ -436,25 +392,42 @@ struct OverviewLayout {
     }
 }
 
+struct OverviewDragArrangement {
+    let monitorId: Monitor.ID
+    let dragged: WindowHandle
+    /// Every window's frame in the outcome, the dragged one included at its slot.
+    var frames: [WindowHandle: CGRect]
+    /// Where the dragged window is drawn now: at the pointer, at the size it would get.
+    var draggedFrame: CGRect
+}
+
+extension OverviewLayout {
+    func applying(_ arrangement: OverviewDragArrangement) -> OverviewLayout {
+        var layout = self
+        layout.replaceWorkspaceSections(workspaceSections.map { section in
+            var section = section
+            for index in section.windows.indices {
+                let handle = section.windows[index].handle
+                if handle == arrangement.dragged {
+                    section.windows[index].overviewFrame = arrangement.draggedFrame
+                    section.windows[index].isDisplayed = true
+                } else if let frame = arrangement.frames[handle] {
+                    section.windows[index].overviewFrame = frame
+                }
+            }
+            return section
+        })
+        return layout
+    }
+}
+
 struct OverviewNiriColumn: Equatable {
     let workspaceId: WorkspaceDescriptor.ID
     let columnIndex: Int
     var frame: CGRect
     let windowHandles: [WindowHandle]
     var isTabbed = false
-}
-
-enum OverviewDragTarget: Equatable {
-    case floatingPlacement(destination: OverviewFloatingDestination, frame: CGRect, previewFrame: CGRect)
-    case niriWindowInsert(
-        workspaceId: WorkspaceDescriptor.ID,
-        targetHandle: WindowHandle,
-        position: InsertPosition
-    )
-    case niriColumnInsert(
-        workspaceId: WorkspaceDescriptor.ID,
-        insertIndex: Int
-    )
+    var isDesktopTile = false
 }
 
 struct OverviewColumnDropZone: Equatable {

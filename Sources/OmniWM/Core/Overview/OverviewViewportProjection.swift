@@ -11,6 +11,9 @@ final class OverviewViewportProjection {
     private weak var wmController: WMController?
     private let overviewSnapshot: OverviewSnapshot
     private(set) var layoutsByMonitor: [Monitor.ID: OverviewLayout] = [:]
+    /// While a window is dragged: where every window would be if it were dropped now. Hit-testing keeps using
+    /// `layoutsByMonitor`, so the target never chases the windows it moves.
+    var dragArrangement: OverviewDragArrangement?
     var searchQuery = ""
     var scale: CGFloat = 1.0
     var selection: OverviewSelection?
@@ -30,6 +33,40 @@ final class OverviewViewportProjection {
 
     func resetLayouts() {
         layoutsByMonitor = [:]
+        dragArrangement = nil
+    }
+
+    /// The layout drawn on `monitorId`: the projected one, with the outcome of the current drag applied.
+    func displayedLayout(for monitorId: Monitor.ID) -> OverviewLayout? {
+        guard let layout = layoutsByMonitor[monitorId] else { return nil }
+        guard let dragArrangement, dragArrangement.monitorId == monitorId else { return layout }
+        return layout.applying(dragArrangement)
+    }
+
+    /// Overview frames, in this monitor's layout, for the strip as `outcome` describes it. The strip keeps its origin
+    /// the way a committed drop does (`preservingViewport`), so the preview and the committed result line up.
+    func outcomeFrames(
+        on monitorId: Monitor.ID,
+        workspaceId: WorkspaceDescriptor.ID,
+        outcome: NiriOverviewWorkspaceSnapshot
+    ) -> [WindowHandle: CGRect]? {
+        guard let wmController,
+              let monitor = wmController.workspaceManager.monitor(byId: monitorId),
+              let current = layoutsByMonitor[monitorId],
+              let currentStrip = overviewSnapshot.niriSnapshotsByWorkspace[workspaceId]?.strip,
+              let outcomeStrip = outcome.strip
+        else { return nil }
+        var snapshots = overviewSnapshot.niriSnapshotsByWorkspace
+        snapshots[workspaceId] = outcome
+        var stripPans = current.stripPanByWorkspace
+        let origin = currentStrip.viewportPosition - (current.stripPanByWorkspace[workspaceId] ?? 0)
+        stripPans[workspaceId] = outcomeStrip.viewportPosition - origin
+        let layout = projectedLayout(for: monitor, niriSnapshotsByWorkspace: snapshots, stripPans: stripPans)
+        var frames: [WindowHandle: CGRect] = [:]
+        for window in layout.allWindows {
+            frames[window.handle] = window.overviewFrame
+        }
+        return frames
     }
 
     private enum ScrollTuning {
@@ -80,7 +117,6 @@ final class OverviewViewportProjection {
                 screenFrame: viewportFrame
             )
             restoreTabPreviews(from: previousLayouts[monitor.id], in: &layout)
-            layout.dragTarget = previousLayouts[monitor.id]?.dragTarget
             layoutsByMonitor[monitor.id] = layout
         }
 
@@ -118,7 +154,7 @@ final class OverviewViewportProjection {
         }
     }
 
-    private func projectedLayout(
+    func projectedLayout(
         for monitor: Monitor,
         niriSnapshotsByWorkspace: [WorkspaceDescriptor.ID: NiriOverviewWorkspaceSnapshot],
         stripPans: [WorkspaceDescriptor.ID: CGFloat]
@@ -289,22 +325,6 @@ final class OverviewViewportProjection {
         guard var layout = layoutsByMonitor[monitorId] else { return }
         mutate(&layout)
         layoutsByMonitor[monitorId] = layout
-    }
-
-    func setDragTarget(_ target: OverviewDragTarget?, for monitorId: Monitor.ID) {
-        for id in layoutsByMonitor.keys {
-            mutateLayout(for: id) { layout in
-                layout.dragTarget = id == monitorId ? target : nil
-            }
-        }
-    }
-
-    func clearDragTargets() {
-        for monitorId in layoutsByMonitor.keys {
-            mutateLayout(for: monitorId) { layout in
-                layout.dragTarget = nil
-            }
-        }
     }
 
     func viewportFrame(for monitorId: Monitor.ID) -> CGRect {

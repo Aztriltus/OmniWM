@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
+
+import CoreGraphics
+
+/// How large and how often each Overview picture is captured. Pure, so the numbers are testable.
+///
+/// A picture is captured at the size it is drawn times the backing scale, never larger than the window's own pixels,
+/// rounded up to a 64-pixel step so tiny size changes never restart a capture. A capture is re-requested only when the
+/// drawn size outgrows it (by more than an eighth) or shrinks well below it (to under half), so a zoom or a drag
+/// enlargement gets fresh pixels and nothing churns while the pointer moves.
+enum OverviewCapturePolicy {
+    struct PixelSize: Equatable {
+        let width: Int
+        let height: Int
+
+        var bytes: Int {
+            width * height * 4
+        }
+    }
+
+    enum Heat: Equatable {
+        /// Under the pointer, being dragged, or every window during the open and close zoom.
+        case hot
+        /// Everything else at rest.
+        case resting
+    }
+
+    static let pixelStep = 64
+    static let growThreshold = 1.125
+    static let shrinkThreshold = 0.5
+    static let restingFramesPerSecond = 20
+    static let pressuredFramesPerSecond = 10
+    static let minimumBudgetBytes = 256 * 1_024 * 1_024
+    static let maximumBudgetBytes = 1_024 * 1_024 * 1_024
+    /// Screens' worth of full-resolution pictures the budget holds: the on-screen windows at full size during the zoom
+    /// plus every parked window at its drawn size, with room for frames in flight.
+    static let budgetScreens = 8
+
+    /// The pixel size to request for a picture drawn at `drawnSize` points.
+    static func requestedPixels(drawnSize: CGSize, backingScale: CGFloat, windowSize: CGSize) -> PixelSize {
+        let scale = max(1, backingScale.isFinite ? backingScale : 1)
+        let full = CGSize(width: max(1, windowSize.width) * scale, height: max(1, windowSize.height) * scale)
+        let drawn = CGSize(
+            width: min(full.width, max(1, drawnSize.width) * scale),
+            height: min(full.height, max(1, drawnSize.height) * scale)
+        )
+        return PixelSize(
+            width: min(Int(ceil(full.width)), roundedUp(drawn.width)),
+            height: min(Int(ceil(full.height)), roundedUp(drawn.height))
+        )
+    }
+
+    /// Whether a running capture at `current` must be re-requested to serve `wanted`.
+    static func needsReRequest(current: PixelSize, wanted: PixelSize) -> Bool {
+        let widthRatio = Double(wanted.width) / Double(max(1, current.width))
+        let heightRatio = Double(wanted.height) / Double(max(1, current.height))
+        let ratio = max(widthRatio, heightRatio)
+        return ratio > growThreshold || ratio < shrinkThreshold
+    }
+
+    static func framesPerSecond(heat: Heat, displayRefreshRate: Int, underMemoryPressure: Bool) -> Int {
+        let display = max(30, min(240, displayRefreshRate))
+        if underMemoryPressure { return heat == .hot ? min(display, 30) : pressuredFramesPerSecond }
+        switch heat {
+        case .hot: return display
+        case .resting: return min(display, restingFramesPerSecond)
+        }
+    }
+
+    /// Bytes of pictures Overview may keep for a display of `displayPixels`.
+    static func budgetBytes(displayPixels: PixelSize) -> Int {
+        let (screens, overflow) = displayPixels.bytes.multipliedReportingOverflow(by: budgetScreens)
+        guard !overflow else { return maximumBudgetBytes }
+        return min(maximumBudgetBytes, max(minimumBudgetBytes, screens))
+    }
+
+    private static func roundedUp(_ value: CGFloat) -> Int {
+        let pixels = max(1, Int(ceil(value)))
+        return (pixels + pixelStep - 1) / pixelStep * pixelStep
+    }
+}

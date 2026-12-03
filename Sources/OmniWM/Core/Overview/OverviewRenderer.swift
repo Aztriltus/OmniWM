@@ -17,6 +17,8 @@ struct OverviewRenderState {
     let progress: Double
     let bounds: CGRect
     let palette: OverviewRenderPalette
+    /// Drawn above the others, unclipped by the strip, following the pointer.
+    let draggedWindowHandle: WindowHandle?
 
     init(
         searchQuery: String,
@@ -26,8 +28,10 @@ struct OverviewRenderState {
         progress: Double,
         bounds: CGRect,
         palette: OverviewRenderPalette,
-        selection: OverviewSelection? = nil
+        selection: OverviewSelection? = nil,
+        draggedWindowHandle: WindowHandle? = nil
     ) {
+        self.draggedWindowHandle = draggedWindowHandle
         self.searchQuery = searchQuery
         self.selection = selection ?? selectedWindowHandle.map(OverviewSelection.window)
         self.hoveredWindowHandle = hoveredWindowHandle

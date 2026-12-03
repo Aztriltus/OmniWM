@@ -11,7 +11,10 @@ final class OverviewController {
     private let environment: OverviewEnvironment
 
     private(set) var state: OverviewState = .closed {
-        didSet { if state.isOpen != oldValue.isOpen { onVisibilityChanged?() } }
+        didSet {
+            if state.isOpen != oldValue.isOpen { onVisibilityChanged?() }
+            if state.isAnimating != oldValue.isAnimating { updateFrameClock() }
+        }
     }
 
     var onVisibilityChanged: (() -> Void)?
@@ -31,6 +34,8 @@ final class OverviewController {
     private var presentation: OverviewPresentation
 
     private let thumbnailCapture: OverviewThumbnailCapture
+    private let stills: OverviewStillCapture
+    let recorder: OverviewSessionRecorder
     let windowSession: OverviewWindowSession
     private(set) var animator: OverviewAnimator?
 
@@ -43,6 +48,9 @@ final class OverviewController {
     var onActivateWorkspace: ((WorkspaceDescriptor.ID) -> Bool)?
     var onCloseWindow: ((WindowHandle) -> Bool)?
     private let wallpaperCache = OverviewWallpaperCache()
+    private var stillsPending = false
+    private var onStillsReady: (() -> Void)?
+    private var openGeneration: UInt64 = 0
     var isOpen: Bool {
         state.isOpen
     }
@@ -89,7 +97,11 @@ final class OverviewController {
             structuralActions: structuralActions,
             mutationSession: mutationSession
         )
-        thumbnailCapture = previewCapture ?? OverviewThumbnailCapture()
+        thumbnailCapture = previewCapture ?? OverviewThumbnailCapture(
+            maximumRetainedBytes: OverviewCapturePolicy.budgetBytes(displayPixels: Self.largestDisplayPixels())
+        )
+        stills = OverviewStillCapture()
+        recorder = OverviewSessionRecorder()
         input = OverviewInputHandler(
             projection: projection,
             windowSession: windowSession,
@@ -153,11 +165,31 @@ extension OverviewController {
         return outcome
     }
 
+    /// The longest a keyboard open waits for the full-resolution stills before zooming anyway.
+    static let stillsWaitLimit: Duration = .milliseconds(120)
+
     func open() {
         guard beginOpening() else { return }
         activateForInteraction()
-        if motionPolicy.animationsEnabled {
+        guard motionPolicy.animationsEnabled else { return }
+        // The zoom starts at full size, so it waits (briefly) for the full-size stills rather than upscaling.
+        let generation = openGeneration
+        var started = false
+        let start = { [weak self] in
+            guard let self, !started, generation == openGeneration, case .opening = state,
+                  animator?.isTracking != true, animator?.isAnimating != true
+            else { return }
+            started = true
             animator?.startOpenAnimation(displayIds: windowSession.displayIds)
+        }
+        if stillsPending {
+            onStillsReady = start
+            Task { @MainActor in
+                try? await Task.sleep(for: Self.stillsWaitLimit)
+                start()
+            }
+        } else {
+            start()
         }
     }
 
@@ -184,7 +216,86 @@ extension OverviewController {
 
         updateWindowDisplays()
         windowSession.showWindows()
+        beginMeasuredSession()
         return true
+    }
+
+    private func beginMeasuredSession() {
+        openGeneration &+= 1
+        let monitor = projection.activeInteractionMonitorId.flatMap { wmController?.workspaceManager.monitor(byId: $0) }
+            ?? wmController?.workspaceManager.monitors.first
+        let screen = NSScreen.screens.first { $0.displayId == monitor?.displayId }
+        let scale = screen?.backingScaleFactor ?? 2
+        let size = monitor.map { CGSize(width: $0.frame.width * scale, height: $0.frame.height * scale) } ?? .zero
+        recorder.begin(
+            windowCount: overviewSnapshot.windows.count,
+            displaySize: size,
+            refreshRate: screen?.maximumFramesPerSecond ?? 60
+        )
+        takeStills()
+        updateFrameClock()
+    }
+
+    /// Full-resolution stills of every window on screen and drawn-size stills of the parked ones, taken before the
+    /// zoom so it never shows an upscaled picture.
+    func takeStills(forClosing closing: Bool = false) {
+        guard let wmController else { return }
+        var requests: [OverviewPreviewRequest] = []
+        for monitor in wmController.workspaceManager.monitors {
+            guard let layout = projection.layoutsByMonitor[monitor.id] else { continue }
+            let viewport = OverviewLayoutCalculator.viewportFrame(for: monitor.frame)
+            let scale = NSScreen.screens.first { $0.displayId == monitor.displayId }?.backingScaleFactor ?? 2
+            for window in layout.allWindows where window.isDisplayed {
+                let drawn = OverviewThumbnailSizing.drawnSize(for: window, viewportFrame: viewport, transitioning: true)
+                let windowSize = window.originalFrame.size.hasFinitePositiveDimensions()
+                    ? window.originalFrame.size : drawn
+                let pixels = OverviewCapturePolicy.requestedPixels(
+                    drawnSize: drawn, backingScale: scale, windowSize: windowSize
+                )
+                requests.append(OverviewPreviewRequest(
+                    handle: window.handle, pixelWidth: pixels.width, pixelHeight: pixels.height
+                ))
+            }
+        }
+        if !closing { stillsPending = !requests.isEmpty }
+        stills.capture(
+            requests,
+            deliver: { [weak self] handle, frame in
+                guard let self, state.isOpen, overviewSnapshot.windows[handle] != nil else { return }
+                thumbnailCapture.offerStill(frame, for: handle)
+            },
+            completion: { [weak self] in
+                guard let self, !closing else { return }
+                stillsPending = false
+                if let milliseconds = stills.lastBatchMilliseconds { recorder.stills(milliseconds: milliseconds) }
+                let ready = onStillsReady
+                onStillsReady = nil
+                ready?()
+            }
+        )
+    }
+
+    private func updateFrameClock() {
+        if state.isAnimating {
+            let displayId = projection.activeInteractionMonitorId
+                .flatMap { wmController?.workspaceManager.monitor(byId: $0)?.displayId }
+            recorder.startFrameClock(on: NSScreen.screens.first { $0.displayId == displayId } ?? NSScreen.main)
+        } else {
+            recorder.stopFrameClock()
+        }
+    }
+
+    private static func largestDisplayPixels() -> OverviewCapturePolicy.PixelSize {
+        let largest = NSScreen.screens.max {
+            $0.frame.width * $0.frame.height * $0.backingScaleFactor < $1.frame.width * $1.frame.height * $1
+                .backingScaleFactor
+        }
+        guard let largest else { return OverviewCapturePolicy.PixelSize(width: 3_840, height: 2_160) }
+        let scale = largest.backingScaleFactor
+        return OverviewCapturePolicy.PixelSize(
+            width: Int(largest.frame.width * scale),
+            height: Int(largest.frame.height * scale)
+        )
     }
 
     func resumeOpening() {
@@ -272,6 +383,8 @@ extension OverviewController {
         projection.settleRestFrames(targetWindow: resolvedTargetWindow)
         state = .closing(targetWindow: resolvedTargetWindow)
         updateWindowDisplays()
+        // The zoom back ends at full size: fresh full-size stills replace the card-size frames as they arrive.
+        if animated, motionPolicy.animationsEnabled { takeStills(forClosing: true) }
 
         if animated && motionPolicy.animationsEnabled {
             animator?.startCloseAnimation(
@@ -302,6 +415,8 @@ extension OverviewController {
     ) {
         guard state.isOpen, let wmController else { return }
         environment.onCachedProjectionRefreshed(affectedWorkspaceIds)
+        // A committed drop's preview gives way to the committed layout, which is the same arrangement.
+        if !drag.isActive { projection.dragArrangement = nil }
         let workspaceManager = wmController.workspaceManager
         let selected = selectedHandle ?? projection.selectedWindowHandle
         let preservesViewport = preservingViewport && selected.map {
@@ -349,18 +464,26 @@ extension OverviewController {
             return
         }
         let screens = NSScreen.screens
+        var hot: Set<WindowHandle> = []
+        if let hovered = windowSession.hoveredHandle { hot.insert(hovered) }
+        if let dragged = drag.draggedHandle { hot.insert(dragged) }
+        let transitioning = state.isAnimating || animator?.isTracking == true
+        thumbnailCapture.holdsSharperPictures = transitioning
+        let underPressure = thumbnailCapture.coordinator.isUnderMemoryPressure
         let projections: [OverviewPreviewProjection] = wmController.workspaceManager.monitors.compactMap { monitor in
-            guard let layout = projection.layoutsByMonitor[monitor.id] else { return nil }
+            guard let layout = projection.displayedLayout(for: monitor.id) else { return nil }
+            let screen = screens.first { $0.displayId == monitor.displayId }
             return OverviewPreviewProjection(
                 layout: layout,
                 viewportFrame: OverviewLayoutCalculator.viewportFrame(for: monitor.frame),
-                backingScaleFactor: screens.first(where: { $0.displayId == monitor.displayId })?.backingScaleFactor ?? 1
+                backingScaleFactor: screen?.backingScaleFactor ?? 1,
+                refreshRate: screen?.maximumFramesPerSecond ?? 60,
+                transitioning: transitioning,
+                hotHandles: hot,
+                underMemoryPressure: underPressure
             )
         }
-        var requests = OverviewThumbnailSizing.captureRequests(projections: projections)
-        if let request = windowSession.dragPreviewRequest, represented.contains(request.handle) {
-            requests.append(request)
-        }
+        let requests = OverviewThumbnailSizing.captureRequests(projections: projections)
         thumbnailCapture.reconcile(represented: represented, visible: requests, prioritizing: selectedWindowHandle)
     }
 
@@ -374,7 +497,11 @@ extension OverviewController {
         let rememberedZoom = Double(projection.scale)
         focusSession.completeCloseTransition(targetWindow: targetWindow) {
             animator?.settle(at: 0)
+            stills.cancel()
+            stillsPending = false
+            onStillsReady = nil
             state = .closed
+            recorder.end()
             wmController?.overviewZoom = rememberedZoom
             cleanup()
             endOwnedSession()
@@ -465,5 +592,10 @@ extension OverviewController {
 
     var hasActiveDragSession: Bool {
         drag.isActive
+    }
+
+    /// A drag began or ended: the dragged window's picture runs hot while it is held.
+    func dragDidChange() {
+        updatePreviewVisibility()
     }
 }

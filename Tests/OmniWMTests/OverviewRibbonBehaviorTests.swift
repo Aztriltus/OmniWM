@@ -10,181 +10,6 @@ import XCTest
 final class OverviewRibbonBehaviorTests: XCTestCase {
     private let screen = CGRect(x: 0, y: 0, width: 1000, height: 800)
 
-    func testWallpaperCoversCardsBeyondBothDesktopEdgesWithoutChangingProjection() throws {
-        let fixture = makeFixture(frames: [
-            CGRect(x: -500, y: 100, width: 200, height: 500),
-            CGRect(x: 1100, y: 100, width: 200, height: 500)
-        ])
-        let layout = makeLayout(fixture)
-        let section = try XCTUnwrap(layout.workspaceSections.first)
-        let renderer = makeRenderer(layout)
-        let wallpaper = try XCTUnwrap(renderer.ribbonLayers[fixture.workspaceId]?.wallpaper)
-
-        XCTAssertLessThan(wallpaper.frame.minX, section.visibleFrame.minX)
-        XCTAssertGreaterThan(wallpaper.frame.maxX, section.visibleFrame.maxX)
-        XCTAssertLessThan(wallpaper.frame.width, section.ribbonFrame.width)
-        XCTAssertEqual(section.visibleFrame.width, 425)
-        XCTAssertEqual(section.contentScale, 0.425)
-        XCTAssertEqual(OverviewRenderGeometry.restAnchor(for: section)?.overviewBounds, section.visibleFrame)
-        XCTAssertEqual(wallpaper.contentsGravity, .resizeAspectFill)
-        XCTAssertTrue(wallpaper.masksToBounds)
-        try assertBackgroundCoversVisibleContent(layout, renderer: renderer)
-    }
-
-    func testWallpaperFollowsPanAndShrinksAfterColumnsAreRemoved() throws {
-        let fixture = makeFixture(frames: [
-            CGRect(x: -500, y: 100, width: 200, height: 500),
-            CGRect(x: 1100, y: 100, width: 200, height: 500)
-        ])
-        var layout = makeLayout(fixture)
-        let baseline = try XCTUnwrap(layout.workspaceSections.first)
-        let renderer = makeRenderer(layout)
-        let wallpaper = try XCTUnwrap(renderer.ribbonLayers[fixture.workspaceId]?.wallpaper)
-        let initialFrame = wallpaper.frame
-
-        XCTAssertTrue(layout.panStrip(fixture.workspaceId, by: 60))
-        updateRenderer(renderer, layout: layout)
-        XCTAssertEqual(wallpaper.frame.minX - initialFrame.minX, 60)
-        XCTAssertEqual(wallpaper.frame.maxX - initialFrame.maxX, 60)
-        try assertBackgroundCoversVisibleContent(layout, renderer: renderer)
-
-        let remaining = Fixture(
-            workspaceId: fixture.workspaceId,
-            handles: [fixture.handles[0]],
-            windows: fixture.windows.filter { $0.key == fixture.handles[0] },
-            snapshot: NiriOverviewWorkspaceSnapshot(
-                workspaceId: fixture.workspaceId,
-                columns: Array(fixture.snapshot.columns.prefix(1)),
-                strip: fixture.snapshot.strip
-            )
-        )
-        let reduced = makeLayout(remaining, pans: layout.stripPanByWorkspace)
-        updateRenderer(renderer, layout: reduced)
-        XCTAssertTrue(renderer.ribbonLayers[fixture.workspaceId]?.wallpaper === wallpaper)
-        XCTAssertLessThan(wallpaper.frame.width, initialFrame.width)
-        XCTAssertEqual(wallpaper.frame.maxX, baseline.visibleFrame.maxX)
-        XCTAssertEqual(reduced.workspaceSections.first?.visibleFrame, baseline.visibleFrame)
-        XCTAssertEqual(reduced.workspaceSections.first?.contentScale, baseline.contentScale)
-        try assertBackgroundCoversVisibleContent(reduced, renderer: renderer)
-    }
-
-    func testWallpaperIncludesColumnChromeWhenCardsAreViewportAnchored() throws {
-        let fixture = makeFixture(frames: [CGRect(x: 100, y: 100, width: 700, height: 500)])
-        let column = try XCTUnwrap(fixture.snapshot.columns.first)
-        var tile = try XCTUnwrap(column.tiles.first)
-        tile.isViewportAnchored = true
-        let anchored = Fixture(
-            workspaceId: fixture.workspaceId, handles: fixture.handles, windows: fixture.windows,
-            snapshot: NiriOverviewWorkspaceSnapshot(
-                workspaceId: fixture.workspaceId,
-                columns: [NiriOverviewColumnSnapshot(
-                    index: column.index, widthWeight: column.widthWeight, preferredWidth: column.preferredWidth,
-                    tiles: [tile], stripFrame: CGRect(x: -900, y: 0, width: 1000, height: 800)
-                )],
-                strip: fixture.snapshot.strip
-            )
-        )
-        let layout = makeLayout(anchored)
-        let section = try XCTUnwrap(layout.workspaceSections.first)
-        let renderer = makeRenderer(layout)
-        XCTAssertTrue(section.visibleFrame.contains(try XCTUnwrap(layout.allWindows.first).overviewFrame))
-        let wallpaper = try XCTUnwrap(renderer.ribbonLayers[fixture.workspaceId]?.wallpaper)
-        let clip = try XCTUnwrap(wallpaper.superlayer)
-        XCTAssertLessThan(wallpaper.frame.minX, section.ribbonFrame.minX)
-        XCTAssertEqual(wallpaper.frame.intersection(clip.bounds).minX, section.ribbonFrame.minX)
-        try assertBackgroundCoversVisibleContent(layout, renderer: renderer)
-    }
-
-    func testWallpaperResolutionUsesUnclippedWidthWithinCacheLimit() throws {
-        let cases: [(CGFloat, Int)] = [(2000, 2048), (10000, 4096)]
-        for (distance, expectedSize) in cases {
-            let fixture = makeFixture(frames: [
-                CGRect(x: -distance, y: 100, width: 400, height: 500),
-                CGRect(x: distance, y: 100, width: 400, height: 500)
-            ])
-            var layout = makeLayout(fixture)
-            layout.replaceWorkspaceSections(layout.workspaceSections.map { section in
-                var section = section
-                section.displayId = 991
-                return section
-            })
-            let renderer = OverviewLayerRenderer()
-            var requestedDisplays: [CGDirectDisplayID] = []
-            var requestedSizes: [Int] = []
-            renderer.wallpaperForDisplay = { displayId, size in
-                requestedDisplays.append(displayId)
-                requestedSizes.append(size)
-                return nil
-            }
-            updateRenderer(renderer, layout: layout)
-
-            XCTAssertEqual(requestedDisplays, [991])
-            XCTAssertEqual(requestedSizes, [expectedSize])
-            try assertBackgroundCoversVisibleContent(layout, renderer: renderer)
-        }
-    }
-
-    func testSearchAndTabPreviewKeepExpandedWallpaperBounds() throws {
-        let fixture = makeFixture(frames: [
-            CGRect(x: -400, y: 100, width: 400, height: 500),
-            CGRect(x: -400, y: 100, width: 1600, height: 500)
-        ], tabbed: true)
-        var layout = makeLayout(fixture)
-        let renderer = makeRenderer(layout)
-        let wallpaper = try XCTUnwrap(renderer.ribbonLayers[fixture.workspaceId]?.wallpaper)
-        let baseline = wallpaper.frame
-        let section = try XCTUnwrap(layout.workspaceSections.first)
-        XCTAssertGreaterThan(baseline.maxX, section.visibleFrame.maxX)
-
-        layout.revealTab(fixture.handles[1])
-        updateRenderer(renderer, layout: layout)
-        XCTAssertEqual(wallpaper.frame, baseline)
-        try assertBackgroundCoversVisibleContent(layout, renderer: renderer)
-        for query in ["Window 1", "Window 2", "Missing"] {
-            let filtered = makeLayout(fixture, query: query)
-            updateRenderer(renderer, layout: filtered)
-            XCTAssertEqual(wallpaper.frame, baseline)
-            try assertBackgroundCoversVisibleContent(filtered, renderer: renderer)
-        }
-    }
-
-    func testVerticalPanKeepsWallpaperHeightAndWorkspaceSpacing() throws {
-        let fixture = makeFixture(frames: [
-            CGRect(x: -350, y: -900, width: 1400, height: 300),
-            CGRect(x: -350, y: 300, width: 1400, height: 300),
-            CGRect(x: -350, y: 1500, width: 1400, height: 300)
-        ], orientation: .vertical)
-        var layout = makeLayout(fixture)
-        let section = try XCTUnwrap(layout.workspaceSections.first)
-        let contentHeight = layout.totalContentHeight
-        let renderer = makeRenderer(layout)
-        let wallpaper = try XCTUnwrap(renderer.ribbonLayers[fixture.workspaceId]?.wallpaper)
-        let baseline = wallpaper.frame
-        XCTAssertGreaterThan(baseline.width, section.visibleFrame.width)
-        XCTAssertEqual(baseline.height, section.visibleFrame.height)
-
-        XCTAssertTrue(layout.panStrip(fixture.workspaceId, by: 100 * section.contentScale))
-        updateRenderer(renderer, layout: layout)
-        XCTAssertEqual(wallpaper.frame, baseline)
-        XCTAssertEqual(layout.workspaceSections.first?.sectionFrame, section.sectionFrame)
-        XCTAssertEqual(layout.totalContentHeight, contentHeight)
-        try assertBackgroundCoversVisibleContent(layout, renderer: renderer)
-    }
-
-    func testEmptyAndFloatingWorkspacesKeepDesktopSizedWallpaper() throws {
-        let empty = makeFixture(frames: [])
-        let floating = makeFixture(
-            frames: [], floatingFrame: CGRect(x: -1000, y: 100, width: 3000, height: 500)
-        )
-        for layout in [makeLayout(empty), makeLayout(floating)] {
-            let section = try XCTUnwrap(layout.workspaceSections.first)
-            let renderer = makeRenderer(layout)
-            XCTAssertEqual(renderer.ribbonLayers[section.workspaceId]?.wallpaper.frame, section.visibleFrame)
-            XCTAssertEqual(renderer.ribbonLayers[section.workspaceId]?.shade.frame, section.visibleFrame)
-            try assertBackgroundCoversVisibleContent(layout, renderer: renderer)
-        }
-    }
-
     func testShortStripClippedAtLeadingEdgeCanPanWhileFloatingCardStaysFixed() throws {
         let fixture = makeFixture(
             frames: [CGRect(x: -700, y: 100, width: 200, height: 500)],
@@ -398,7 +223,6 @@ final class OverviewRibbonBehaviorTests: XCTestCase {
         picker.menu.performActionForItem(at: 1)
         XCTAssertEqual(selected, [fixture.handles[9]])
         XCTAssertEqual(layout.searchResultCount, 4)
-        XCTAssertEqual(layout.searchFeedback(query: "Window 1"), "4 results")
     }
 
     func testRenderedChevronCentersSelectTabsAtEveryControlWidth() throws {
@@ -457,16 +281,13 @@ final class OverviewRibbonBehaviorTests: XCTestCase {
         }
     }
 
-    func testSearchFeedbackIncludesNoMatchStateAndLeavesRibbonGeometryStable() {
+    func testSearchLeavesStripGeometryStable() {
         let fixture = makeFixture(frames: [CGRect(x: 100, y: 100, width: 600, height: 500)])
         let before = makeLayout(fixture)
         let filtered = makeLayout(fixture, query: "Missing")
         XCTAssertEqual(filtered.searchResultCount, 0)
-        XCTAssertEqual(filtered.searchFeedback(query: "Missing"), "No matching windows")
-        XCTAssertEqual(before.searchFeedback(query: ""), "1 window")
         XCTAssertEqual(before.workspaceSections.map(\.visibleFrame), filtered.workspaceSections.map(\.visibleFrame))
         XCTAssertEqual(before.searchBarFrame, filtered.searchBarFrame)
-        XCTAssertEqual(before.searchClearFrame, filtered.searchClearFrame)
     }
 
     func testModelAndRendererRejectHitsOutsideTiledAndFloatingClips() throws {
@@ -577,6 +398,10 @@ final class OverviewRibbonBehaviorTests: XCTestCase {
         )
     }
 
+    private func descendants(of layer: CALayer) -> [CALayer] {
+        (layer.sublayers ?? []).flatMap { [$0] + descendants(of: $0) }
+    }
+
     private func makeRenderer(_ layout: OverviewLayout) -> OverviewLayerRenderer {
         let renderer = OverviewLayerRenderer()
         updateRenderer(renderer, layout: layout)
@@ -590,41 +415,6 @@ final class OverviewRibbonBehaviorTests: XCTestCase {
         )
         renderer.updateLayout(layout, state: state, caretAnimated: false, update: .immediate)
         renderer.updatePresentation(layout, state: state)
-    }
-
-    private func assertBackgroundCoversVisibleContent(
-        _ layout: OverviewLayout,
-        renderer: OverviewLayerRenderer,
-        file: StaticString = #filePath,
-        line: UInt = #line
-    ) throws {
-        for section in layout.workspaceSections {
-            let layers = try XCTUnwrap(renderer.ribbonLayers[section.workspaceId], file: file, line: line)
-            let clip = try XCTUnwrap(layers.wallpaper.superlayer, file: file, line: line)
-            XCTAssertTrue(layers.shade.superlayer === clip, file: file, line: line)
-            XCTAssertTrue(clip.masksToBounds, file: file, line: line)
-            XCTAssertEqual(clip.frame, section.ribbonFrame, file: file, line: line)
-            XCTAssertEqual(clip.bounds, section.ribbonFrame, file: file, line: line)
-            XCTAssertEqual(layers.wallpaper.frame, layers.shade.frame, file: file, line: line)
-            let visibleBackground = layers.wallpaper.frame.intersection(clip.bounds)
-            XCTAssertTrue(section.ribbonFrame.contains(visibleBackground), file: file, line: line)
-            for window in section.windows where window.isDisplayed {
-                let visible = window.overviewFrame.intersection(section.clipFrame(for: window))
-                if !visible.isNull, !visible.isEmpty {
-                    XCTAssertTrue(visibleBackground.contains(visible), file: file, line: line)
-                }
-            }
-            for column in layout.niriColumnsByWorkspace[section.workspaceId] ?? [] {
-                let visible = column.frame.intersection(section.ribbonFrame)
-                if !visible.isNull, !visible.isEmpty {
-                    XCTAssertTrue(visibleBackground.contains(visible), file: file, line: line)
-                }
-            }
-        }
-    }
-
-    private func descendants(of layer: CALayer) -> [CALayer] {
-        (layer.sublayers ?? []).flatMap { [$0] + descendants(of: $0) }
     }
 
     private func makeView(_ layout: OverviewLayout) -> (OverviewView, NSPanel) {

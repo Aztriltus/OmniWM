@@ -21,16 +21,15 @@ final class OverviewView: NSView {
     var onWindowSelected: ((WindowHandle) -> Void)?
     var onWindowClosed: ((WindowHandle) -> Void)?
     var onTabSelected: ((WindowHandle) -> Void)?
-    var onClearSearch: (() -> Void)?
     var onStripPan: ((CGPoint, CGFloat) -> Void)?
     var onWorkspaceSelected: ((WorkspaceDescriptor.ID) -> Void)?
-    var onOverflowPillPressed: ((OverviewOverflowPill) -> Void)?
     var onDismiss: (() -> Void)?
     var onScroll: ((CGFloat) -> Void)?
     var onScrollEvent: ((OverviewScrollInput.Event) -> Void)?
     var onDragBegin: ((WindowHandle, CGPoint) -> Void)?
     var onDragUpdate: ((CGPoint) -> Void)?
     var onDragEnd: ((CGPoint) -> Void)?
+    var onHoverChanged: ((WindowHandle?) -> Void)?
 
     private var trackingArea: NSTrackingArea?
     private var rightDragPoint: CGPoint?
@@ -141,6 +140,10 @@ final class OverviewView: NSView {
         needsDisplay = true
     }
 
+    func moveDraggedWindow(_ handle: WindowHandle, to frame: CGRect) {
+        layerRenderer.moveDraggedWindow(handle, to: frame)
+    }
+
     func updatePreview(_ frame: OverviewPreviewFrame?, for handle: WindowHandle, animated: Bool = true) {
         layerRenderer.updatePreview(frame, for: handle, animated: animated)
     }
@@ -204,15 +207,7 @@ final class OverviewView: NSView {
         let viewPoint = convert(event.locationInWindow, from: nil)
         let point = camera.scenePoint(at: viewPoint)
         camera.reset()
-        if !searchQuery.isEmpty, layout.searchClearFrame.contains(viewPoint) {
-            onClearSearch?()
-            return
-        }
         let layoutPoint = layerRenderer.layoutPoint(at: point, layout: layout)
-        if let pill = layout.overflowPill(at: layoutPoint) {
-            onOverflowPillPressed?(pill)
-            return
-        }
         if let control = layerRenderer.tabControl(at: point, layout: layout) {
             if let handle = control.steppedHandle(at: point) {
                 onTabSelected?(handle)
@@ -351,6 +346,7 @@ extension OverviewView {
         hoveredWindowHandle = nextHoveredHandle
         closeButtonHovered = nextCloseButtonHovered
         layerRenderer.updateHover(from: previous, layout: layout, state: renderState)
+        if previous != nextHoveredHandle { onHoverChanged?(nextHoveredHandle) }
     }
 
     func magnify(_ pinch: OverviewPinch) {
@@ -372,10 +368,8 @@ extension OverviewView {
     private func pinchTarget(at point: CGPoint) -> WindowHandle? {
         guard bounds.contains(point) else { return nil }
         let scene = camera.scenePoint(at: point)
-        let layoutPoint = layerRenderer.layoutPoint(at: scene, layout: layout)
         guard !layout.searchBarFrame.contains(point),
               layerRenderer.tabControl(at: scene, layout: layout) == nil,
-              layout.overflowPill(at: layoutPoint) == nil,
               let hit = layerRenderer.windowHit(at: scene, layout: layout), !hit.isCloseButton
         else { return nil }
         return hit.window.handle
@@ -407,7 +401,8 @@ extension OverviewView {
             progress: presentationProgress,
             bounds: bounds,
             palette: palette,
-            selection: selection
+            selection: selection,
+            draggedWindowHandle: isDragging ? dragCandidateHandle : nil
         )
     }
 }

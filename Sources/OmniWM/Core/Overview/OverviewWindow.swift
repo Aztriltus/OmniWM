@@ -20,20 +20,22 @@ final class OverviewWindow: NSPanel {
     var onWindowSelected: ((Monitor.ID, WindowHandle) -> Void)?
     var onWindowClosed: ((Monitor.ID, WindowHandle) -> Void)?
     var onTabSelected: ((Monitor.ID, WindowHandle) -> Void)?
-    var onClearSearch: ((Monitor.ID) -> Void)?
     var isTabPickerOpen: Bool {
         overlayView.isTabPickerOpen
     }
 
     var onStripPan: ((Monitor.ID, CGPoint, CGFloat) -> Void)?
     var onWorkspaceSelected: ((Monitor.ID, WorkspaceDescriptor.ID) -> Void)?
-    var onOverflowPillPressed: ((Monitor.ID, OverviewOverflowPill) -> Void)?
     var onDismiss: ((Monitor.ID) -> Void)?
     var onScroll: ((Monitor.ID, CGFloat) -> Void)?
     var onScrollEvent: ((Monitor.ID, OverviewScrollInput.Event) -> Void)?
     var onDragBegin: ((Monitor.ID, WindowHandle, CGPoint) -> Void)?
     var onDragUpdate: ((Monitor.ID, CGPoint) -> Void)?
     var onDragEnd: ((Monitor.ID, CGPoint) -> Void)?
+    var onHoverChanged: ((WindowHandle?) -> Void)? {
+        get { overlayView.onHoverChanged }
+        set { overlayView.onHoverChanged = newValue }
+    }
     var previewForHandle: ((WindowHandle) -> OverviewPreviewFrame?)? {
         get { overlayView.layerRenderer.previewForHandle }
         set { overlayView.layerRenderer.previewForHandle = newValue }
@@ -75,20 +77,11 @@ final class OverviewWindow: NSPanel {
         animationBehavior = .none
         acceptsMouseMovedEvents = true
 
+        // The real wallpaper, dimmed, is drawn by the overlay itself: no blur behind the windows.
         let bounds = CGRect(origin: .zero, size: monitor.frame.size)
-        let container = NSView(frame: bounds)
-        let glass = NSGlassEffectView(frame: bounds)
-        glass.style = .regular
-        glass.appearance = NSAppearance(named: .darkAqua)
-        glass.wantsLayer = true
-        glass.layer?.opacity = 0
-        glass.autoresizingMask = [.width, .height]
         overlayView.frame = bounds
         overlayView.autoresizingMask = [.width, .height]
-        container.addSubview(glass)
-        container.addSubview(overlayView)
-        overlayView.layerRenderer.glassLayer = glass.layer
-        contentView = container
+        contentView = overlayView
     }
 
     private func bindOverlayEvents() {
@@ -104,10 +97,6 @@ final class OverviewWindow: NSPanel {
         overlayView.onWorkspaceSelected = { [weak self] workspaceId in
             guard let self else { return }
             self.onWorkspaceSelected?(self.monitor.id, workspaceId)
-        }
-        overlayView.onOverflowPillPressed = { [weak self] pill in
-            guard let self else { return }
-            self.onOverflowPillPressed?(self.monitor.id, pill)
         }
         overlayView.onDismiss = { [weak self] in
             guard let self else { return }
@@ -136,10 +125,6 @@ final class OverviewWindow: NSPanel {
     }
 
     private func bindRibbonEvents() {
-        overlayView.onClearSearch = { [weak self] in
-            guard let self else { return }
-            self.onClearSearch?(self.monitor.id)
-        }
         overlayView.onTabSelected = { [weak self] handle in
             guard let self else { return }
             self.onTabSelected?(self.monitor.id, handle)
@@ -204,6 +189,10 @@ final class OverviewWindow: NSPanel {
 
     func updatePreview(_ frame: OverviewPreviewFrame?, for handle: WindowHandle, animated: Bool = true) {
         overlayView.updatePreview(frame, for: handle, animated: animated)
+    }
+
+    func moveDraggedWindow(_ handle: WindowHandle, to frame: CGRect) {
+        overlayView.moveDraggedWindow(handle, to: frame)
     }
 
     func installAnimation(_ transition: OverviewNativeTransition, completion: OverviewAnimationCompletion) -> Bool {

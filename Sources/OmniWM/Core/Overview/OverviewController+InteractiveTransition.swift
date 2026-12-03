@@ -65,6 +65,8 @@ extension OverviewController {
             resumeOpening()
             focusSession.pendingDismissReason = dismissal.reason
             focusSession.pendingFocusTargetWindow = dismissal.targetWindow
+            // The fingers are zooming back towards full size.
+            takeStills(forClosing: true)
         case .closing:
             let reason = focusSession.pendingDismissReason
             let targetWindow = focusSession.pendingFocusTargetWindow

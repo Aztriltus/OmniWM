@@ -21,7 +21,7 @@ final class OverviewThumbnailCapture {
     private final class Source {
         let id: UInt64
         let generation: UInt64
-        let request: OverviewPreviewRequest
+        var request: OverviewPreviewRequest
         var stopsAfterFirstFrame = false
         let requestedAt = CACurrentMediaTime()
         var status = Status.queued
@@ -64,6 +64,8 @@ final class OverviewThumbnailCapture {
     let maximumRetainedBytes: Int
     private var stopsAfterFirstFrame = false
     private(set) var isPresenting = false
+    /// While the zoom runs, a live frame never replaces a sharper still: the card is drawn up to full size.
+    var holdsSharperPictures = false
     var onPreview: @MainActor (WindowHandle, OverviewPreviewFrame?) -> Void = { _, _ in }
     var onReadinessChange: @MainActor () -> Void = {}
     var onCaptureStarted: @MainActor () -> Void = {}
@@ -132,6 +134,7 @@ final class OverviewThumbnailCapture {
         if usesStrictCoverage { discardInsufficientPreviews(for: requests.values) }
         adoptSharedPreviews(for: &requests) { firstFrameOnly || firstFrameHandles.contains($0) }
         retireStaleSources(for: requests, firstFrameOnly: firstFrameOnly, firstFrameHandles: firstFrameHandles)
+        if !usesStrictCoverage { reconfigureRunningSources(for: requests) }
         guard !requests.isEmpty, hasCaptureAccess() else {
             for source in sources.values { retire(source) }
             sources.removeAll()
@@ -177,6 +180,51 @@ final class OverviewThumbnailCapture {
             }
             if usesStrictCoverage || firstFrameOnly || live { source.stopsAfterFirstFrame = !live }
         }
+    }
+
+    /// A running stream follows its card: bigger when the card grows past it, smaller when it shrinks well below,
+    /// faster while hot. Small size changes keep the stream as it is.
+    private func reconfigureRunningSources(for requests: [ObjectIdentifier: OverviewPreviewRequest]) {
+        for (key, source) in sources {
+            guard let wanted = requests[key], wanted.token == source.request.token else { continue }
+            let resize = OverviewCapturePolicy.needsReRequest(current: source.request.pixelSize, wanted: wanted.pixelSize)
+            guard resize || wanted.framesPerSecond != source.request.framesPerSecond else { continue }
+            let next = resize ? wanted : OverviewPreviewRequest(
+                handle: wanted.handle,
+                pixelWidth: source.request.pixelWidth,
+                pixelHeight: source.request.pixelHeight,
+                framesPerSecond: wanted.framesPerSecond
+            )
+            if source.status == .queued {
+                source.request = next
+            } else if source.status == .running, let control = source.control as? OverviewPreviewStreamReconfigurable {
+                source.request = next
+                control.reconfigure(to: next)
+            }
+        }
+    }
+
+    /// A one-off picture taken on open. It replaces the cached picture unless that one is already as sharp.
+    func offerStill(_ frame: OverviewPreviewFrame, for handle: WindowHandle) {
+        guard isPresenting else { return }
+        if let cached = previewCache[handle], cached.token == handle.token,
+           cached.frame.surface.width * cached.frame.surface.height >= frame.surface.width * frame.surface.height
+        {
+            return
+        }
+        if coordinator.enforcesBudget {
+            guard coordinator.admitPreview(frame, replacing: handle, in: self, prioritizingPresentation: true)
+            else { return }
+        } else {
+            coordinator.invalidateBudgetEstimate()
+        }
+        previewCache[handle] = CachedPreview(
+            frame: frame,
+            token: handle.token,
+            lastRequestedUse: coordinator.nextUse(),
+            capturedAt: coordinator.nextUse()
+        )
+        onPreview(handle, frame)
     }
 
     func remove(handle: WindowHandle) {
@@ -349,6 +397,13 @@ extension OverviewThumbnailCapture {
                 return
             }
             source.firstFrameReservation = nil
+        }
+        if holdsSharperPictures, let cached = previewCache[source.request.handle], cached.token == source.request.token,
+           cached.frame.surface.width * cached.frame.surface.height > frame.surface.width * frame.surface.height
+        {
+            source.published = true
+            completeFirstFrame(source)
+            return
         }
         if usesStrictCoverage || coordinator.enforcesBudget {
             guard coordinator.admitPreview(

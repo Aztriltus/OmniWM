@@ -5,10 +5,6 @@ import AppKit
 import QuartzCore
 
 extension OverviewLayerRenderer {
-    var ribbonMotionLayers: [CALayer] {
-        ribbonLayers.values.flatMap { [$0.wallpaper, $0.shade] }
-    }
-
     var columnMotionLayers: [CALayer] {
         columnLayers.values.flatMap { $0.values.flatMap { [$0] + ($0.sublayers ?? []) } }
     }
@@ -24,10 +20,6 @@ extension OverviewLayerRenderer {
                 || tabControlLayers.values.contains(where: {
                     $0.animation(forKey: "overview.position") != nil || $0.animation(forKey: "overview.bounds") != nil
                 })
-                || ribbonLayers.values.contains(where: {
-                    $0.wallpaper.animation(forKey: "overview.position") != nil
-                        || $0.wallpaper.animation(forKey: "overview.bounds") != nil
-                })
         )
     }
 
@@ -39,7 +31,7 @@ extension OverviewLayerRenderer {
         for layers in windowLayers.values { layers.cancelAnimation() }
         for mask in ribbonMasks.values { OverviewLayerMotion.remove(from: mask) }
         for control in tabMotionLayers { OverviewLayerMotion.remove(from: control) }
-        for layer in columnMotionLayers + ribbonMotionLayers { OverviewLayerMotion.remove(from: layer) }
+        for layer in columnMotionLayers { OverviewLayerMotion.remove(from: layer) }
     }
 
     func freezingReflow(in layout: OverviewLayout) -> OverviewLayout {
@@ -47,7 +39,7 @@ extension OverviewLayerRenderer {
         var frozen = layout
         frozen.scrollOffset = -OverviewLayerMotion.displayedFrame(of: content).minY
         OverviewRenderer.withoutAnimation {
-            for control in tabMotionLayers + columnMotionLayers + ribbonMotionLayers {
+            for control in tabMotionLayers + columnMotionLayers {
                 control.frame = OverviewLayerMotion.displayedFrame(of: control)
                 OverviewLayerMotion.remove(from: control)
             }
@@ -138,16 +130,18 @@ extension OverviewLayerRenderer {
                 layers.updateGeometry(window, frame: frame, state: state, anchored: anchored)
                 layers.root.opacity = 0
             }
-            layers.root.isHidden = !window.isDisplayed || !OverviewRenderGeometry.shouldRender(
+            let isDragged = window.handle == state.draggedWindowHandle
+            layers.root.zPosition = isDragged ? 1 : 0
+            layers.root.isHidden = !isDragged && (!window.isDisplayed || !OverviewRenderGeometry.shouldRender(
                 frame: activeTransition != nil
                     ? (window.restFrame ?? window.originalFrame).union(window.overviewFrame)
                     : (reflowTransition == nil ? frame : layers.displayedFrame.union(frame)),
                 visibleContentRect: visible
-            ) || (transition == nil && !section.containsInRibbon(window.overviewFrame))
+            ) || (transition == nil && !section.containsInRibbon(window.overviewFrame)))
             let maskMotion = updateRibbonMask(
                 for: window,
                 layers: layers,
-                clip: section.clipFrame(for: window),
+                clip: isDragged ? .zero : section.clipFrame(for: window),
                 frame: frame,
                 pass: (pass.replacing, state.progress)
             )

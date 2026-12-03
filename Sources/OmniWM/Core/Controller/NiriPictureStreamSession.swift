@@ -74,7 +74,8 @@ final class NiriPictureStreamSession {
             }
             completion {
                 try OverviewNativePreviewStream(
-                    window: window, pixelWidth: request.pixelWidth, pixelHeight: request.pixelHeight, output: output
+                    window: window, pixelWidth: request.pixelWidth, pixelHeight: request.pixelHeight,
+                    framesPerSecond: 5, output: output
                 )
             }
         }

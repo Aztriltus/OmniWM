@@ -14,40 +14,12 @@ final class OverviewWindowSession {
     var onLayoutsUpdated: (() -> Void)?
     var previewForHandle: ((WindowHandle) -> OverviewPreviewFrame?)?
     var wallpaperForDisplay: ((CGDirectDisplayID, Int) -> CGImage?)?
-    private var dragPreview: (handle: WindowHandle, ghost: OverviewDragGhost)?
+    /// The window under the pointer; its picture refreshes at the display's rate.
+    private(set) var hoveredHandle: WindowHandle?
 
-    var dragPreviewRequest: OverviewPreviewRequest? {
-        guard let dragPreview else { return nil }
-        let scale = dragPreview.ghost.backingScaleFactor
-        return OverviewPreviewRequest(
-            handle: dragPreview.handle,
-            pixelWidth: Int(ceil(dragPreview.ghost.frame.width * scale)),
-            pixelHeight: Int(ceil(dragPreview.ghost.frame.height * scale))
-        )
-    }
-
-    func beginDragPreview(for handle: WindowHandle, originalFrame: CGRect, cursorLocation: CGPoint) {
-        endDragPreview()
-        let ghost = OverviewDragGhost(originalFrame: originalFrame, ownedWindowRegistry: ownedWindowRegistry)
-        dragPreview = (handle, ghost)
-        ghost.updatePreview(previewForHandle?(handle))
-        ghost.showAt(cursorLocation: cursorLocation)
-        onLayoutsUpdated?()
-    }
-
-    func updateDragPreviewPosition(cursorLocation: CGPoint) {
-        dragPreview?.ghost.moveTo(cursorLocation: cursorLocation)
-    }
-
-    func updateDragPreviewFeedback(_ text: String, isValid: Bool) {
-        dragPreview?.ghost.updateFeedback(text, isValid: isValid)
-    }
-
-    func endDragPreview() {
-        guard let dragPreview else { return }
-        self.dragPreview = nil
-        dragPreview.ghost.destroy()
-        onLayoutsUpdated?()
+    /// Moves the dragged window to the pointer without touching any other window.
+    func moveDraggedWindow(_ handle: WindowHandle, to frame: CGRect, on monitorId: Monitor.ID) {
+        windows.first { $0.monitorId == monitorId }?.moveDraggedWindow(handle, to: frame)
     }
 
     private var windows: [OverviewWindow] = []
@@ -96,9 +68,6 @@ final class OverviewWindowSession {
                 self?.projection.activeInteractionMonitorId = monitorId
                 controller?.activateWorkspace(workspaceId)
             }
-            window.onOverflowPillPressed = { [weak controller] monitorId, pill in
-                controller?.input.pageStrip(pill, on: monitorId)
-            }
             window.onDismiss = { [weak controller, weak self] monitorId in
                 self?.projection.activeInteractionMonitorId = monitorId
                 controller?.input.dismissToSelection(animated: true)
@@ -118,6 +87,11 @@ final class OverviewWindowSession {
             window.onDragEnd = { [weak controller] monitorId, point in
                 controller?.drag.endDrag(on: monitorId, at: point)
             }
+            window.onHoverChanged = { [weak self] handle in
+                guard let self, hoveredHandle != handle else { return }
+                hoveredHandle = handle
+                onLayoutsUpdated?()
+            }
 
             windows.append(window)
             windowsByDisplayId[monitor.displayId] = window
@@ -125,10 +99,6 @@ final class OverviewWindowSession {
     }
 
     private func bindRibbonEvents(_ window: OverviewWindow, controller: OverviewController) {
-        window.onClearSearch = { [weak controller, weak self] monitorId in
-            self?.projection.activeInteractionMonitorId = monitorId
-            controller?.input.updateSearchQuery("")
-        }
         window.onTabSelected = { [weak controller] monitorId, handle in
             controller?.input.selectTab(handle, on: monitorId)
         }
@@ -193,7 +163,7 @@ final class OverviewWindowSession {
     }
 
     func closeWindows() {
-        endDragPreview()
+        hoveredHandle = nil
         magnificationWindow = nil
         for window in windows {
             ownedWindowRegistry.unregister(surfaceId: "overview-\(String(describing: window.monitorId))")
@@ -211,7 +181,7 @@ final class OverviewWindowSession {
         on monitorId: Monitor.ID? = nil
     ) {
         for window in windows {
-            let layout = projection.layoutsByMonitor[window.monitorId] ?? .init()
+            let layout = projection.displayedLayout(for: window.monitorId) ?? .init()
             window.updateLayout(
                 layout,
                 state: state,
@@ -227,7 +197,6 @@ final class OverviewWindowSession {
     }
 
     func updatePreview(_ frame: OverviewPreviewFrame?, for handle: WindowHandle) {
-        if dragPreview?.handle === handle { dragPreview?.ghost.updatePreview(frame) }
         for window in windows where projection.layoutsByMonitor[window.monitorId]?.window(for: handle) != nil {
             window.updatePreview(frame, for: handle, animated: motionPolicy.animationsEnabled)
         }

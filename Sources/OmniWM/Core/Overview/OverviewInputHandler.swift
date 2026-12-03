@@ -118,6 +118,11 @@ final class OverviewInputHandler {
     private func performAction(_ action: KeyAction, controller: OverviewController) {
         switch action {
         case .dismissSelection:
+            // Escape during a drag puts everything back and keeps Overview open.
+            if controller.hasActiveDragSession {
+                controller.drag.cancelDrag()
+                return
+            }
             dismissToSelection(animated: true)
         case .activateSelection:
             activateSelectedWindow()

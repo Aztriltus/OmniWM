@@ -180,21 +180,4 @@ extension OverviewLayout {
             count + section.windows.lazy.filter(\.matchesSearch).count
         }
     }
-
-    var searchClearFrame: CGRect {
-        CGRect(x: searchBarFrame.maxX - 62, y: searchBarFrame.minY, width: 62, height: searchBarFrame.height)
-    }
-
-    func searchFeedback(query: String) -> String {
-        let count = searchResultCount
-        if query.isEmpty {
-            return String(localized: LocalizedStringResource(
-                "\(count) windows", bundle: .omniWM
-            ))
-        }
-        if count == 0 { return String(localized: "No matching windows") }
-        return String(localized: LocalizedStringResource(
-            "\(count) results", bundle: .omniWM
-        ))
-    }
 }

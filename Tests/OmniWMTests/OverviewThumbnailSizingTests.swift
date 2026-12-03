@@ -15,8 +15,9 @@ final class OverviewThumbnailSizingTests: XCTestCase {
 
         XCTAssertEqual(requests.count, 1)
         XCTAssertEqual(requests.first?.handle, handle)
-        XCTAssertEqual(requests.first?.pixelWidth, 201)
-        XCTAssertEqual(requests.first?.pixelHeight, 161)
+        // 100.25 × 80.25 points at 2× is 201 × 161 pixels, rounded up to the 64-pixel step.
+        XCTAssertEqual(requests.first?.pixelWidth, 256)
+        XCTAssertEqual(requests.first?.pixelHeight, 192)
     }
 
     func testScrollingStartsOnlyCardsIntersectingTheViewport() {
@@ -40,9 +41,47 @@ final class OverviewThumbnailSizingTests: XCTestCase {
 
         let requests = OverviewThumbnailSizing.captureRequests(projections: [projection])
 
-        XCTAssertEqual(requests.first?.pixelWidth, 100)
-        XCTAssertEqual(requests.first?.pixelHeight, 80)
+        XCTAssertEqual(requests.first?.pixelWidth, 128)
+        XCTAssertEqual(requests.first?.pixelHeight, 128)
         XCTAssertEqual(projection.layout.window(for: handle)?.originalFrame.width, 1200)
+    }
+
+    func testDuringTheZoomStreamsRunHotAtCardSizeAndTheStillCoversTheFullSize() throws {
+        let handle = WindowHandle(id: WindowToken(pid: 1, windowId: 1))
+        let resting = projection(handle: handle, frame: CGRect(x: 20, y: 20, width: 100, height: 80), scale: 2)
+        var zooming = resting
+        zooming.transitioning = true
+
+        let request = OverviewThumbnailSizing.captureRequests(projections: [zooming]).first
+        let window = try XCTUnwrap(zooming.layout.window(for: handle))
+
+        XCTAssertEqual(request?.pixelWidth, 256)
+        XCTAssertEqual(request?.pixelHeight, 192)
+        XCTAssertEqual(request?.framesPerSecond, 60)
+        // The window starts on screen at 1200 × 900 points, so its still is taken at that size.
+        XCTAssertEqual(
+            OverviewThumbnailSizing.drawnSize(for: window, viewportFrame: zooming.viewportFrame, transitioning: true),
+            CGSize(width: 1_200, height: 900)
+        )
+        var parked = window
+        parked.restFrame = CGRect(x: 2_000, y: 0, width: 1_200, height: 900)
+        XCTAssertEqual(
+            OverviewThumbnailSizing.drawnSize(for: parked, viewportFrame: zooming.viewportFrame, transitioning: true),
+            CGSize(width: 200, height: 160)
+        )
+        XCTAssertEqual(OverviewThumbnailSizing.captureRequests(projections: [resting]).first?.framesPerSecond, 20)
+    }
+
+    func testTheHoveredWindowRunsHotAtRest() {
+        let handle = WindowHandle(id: WindowToken(pid: 1, windowId: 1))
+        var hovered = projection(handle: handle, frame: CGRect(x: 20, y: 20, width: 100, height: 80), scale: 2)
+        hovered.hotHandles = [handle]
+        hovered.refreshRate = 120
+
+        let request = OverviewThumbnailSizing.captureRequests(projections: [hovered]).first
+
+        XCTAssertEqual(request?.framesPerSecond, 120)
+        XCTAssertEqual(request?.pixelWidth, 256)
     }
 
     private func projection(handle: WindowHandle, frame: CGRect, scale: CGFloat = 1) -> OverviewPreviewProjection {

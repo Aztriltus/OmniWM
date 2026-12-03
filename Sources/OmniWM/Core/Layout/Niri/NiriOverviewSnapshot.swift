@@ -19,6 +19,7 @@ struct NiriOverviewColumnSnapshot: Equatable {
     var stripFrame: CGRect?
     var isTabbed = false
     var activeToken: WindowToken?
+    var isDesktopTile = false
 }
 
 struct NiriOverviewStripGeometry: Equatable {
@@ -183,7 +184,7 @@ extension NiriLayoutEngine {
             index: column.durableIndex, widthWeight: 1, preferredWidth: rect.width,
             tiles: tiles,
             stripFrame: overviewLocalFrame(rect, context: context, viewPosition: viewPosition),
-            isTabbed: false, activeToken: nil
+            isTabbed: false, activeToken: nil, isDesktopTile: true
         )
     }
 

@@ -41,7 +41,8 @@ extension OverviewLayoutGeometry {
                     columnIndex: column.index,
                     frame: frame,
                     windowHandles: members.map(\.handle),
-                    isTabbed: column.isTabbed
+                    isTabbed: column.isTabbed,
+                    isDesktopTile: column.isDesktopTile
                 ))
             }
         }

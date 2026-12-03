@@ -154,7 +154,11 @@ final class OverviewAnimator {
         }
         gesture.released = true
         self.gesture = gesture
-        let target = OverviewNativeTransition.releaseTarget(progress: gesture.progress, velocity: gesture.velocity)
+        let target = OverviewNativeTransition.releaseTarget(
+            progress: gesture.progress,
+            velocity: gesture.velocity,
+            startedAt: OverviewNativeTransition.rubberBand(gesture.baseline)
+        )
         TrackpadScrollTrace.record(.overviewMotion(
             action: timestamp == nil ? "cancelled" : "released", progress: gesture.progress,
             velocity: gesture.velocity, target: target

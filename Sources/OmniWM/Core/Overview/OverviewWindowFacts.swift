@@ -83,7 +83,8 @@ final class OverviewWindowFacts {
             guard !tiles.isEmpty else { return nil }
             return NiriOverviewColumnSnapshot(
                 index: column.index, widthWeight: column.widthWeight, preferredWidth: column.preferredWidth,
-                tiles: tiles, stripFrame: column.stripFrame, isTabbed: column.isTabbed, activeToken: column.activeToken
+                tiles: tiles, stripFrame: column.stripFrame, isTabbed: column.isTabbed, activeToken: column.activeToken,
+                isDesktopTile: column.isDesktopTile
             )
         }
         guard !columns.isEmpty else { return nil }

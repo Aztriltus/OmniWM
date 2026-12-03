@@ -31,11 +31,17 @@ final class OverviewWindowLayer {
     init() {
         root.backgroundColor = Colors.windowBackground
         root.cornerRadius = Metrics.windowCornerRadius
+        root.shadowColor = CGColor(gray: 0, alpha: 1)
+        root.shadowOffset = CGSize(width: 0, height: -6)
+        root.shadowRadius = 16
         root.addSublayer(thumbnailClip)
         thumbnailClip.cornerRadius = Metrics.windowCornerRadius - 1
         thumbnailClip.masksToBounds = true
         thumbnailClip.addSublayer(thumbnail)
         thumbnail.contentsGravity = .resize
+        // Pictures are captured near the size they are drawn; whatever shrinking remains is filtered, never sampled.
+        thumbnail.minificationFilter = .trilinear
+        thumbnail.magnificationFilter = .linear
         root.addSublayer(dimming)
         dimming.backgroundColor = Colors.windowDimmed
         dimming.cornerRadius = Metrics.windowCornerRadius
@@ -99,6 +105,19 @@ final class OverviewWindowLayer {
         updateThumbnailGeometry()
         dimming.frame = root.bounds
         dimming.isHidden = window.matchesSearch
+        // A soft shadow at rest. While the zoom or a reflow is moving the card its explicit path would lag the
+        // animated bounds, so the shadow waits until the card has landed.
+        if transition == nil {
+            root.shadowPath = CGPath(
+                roundedRect: root.bounds,
+                cornerWidth: Metrics.windowCornerRadius,
+                cornerHeight: Metrics.windowCornerRadius,
+                transform: nil
+            )
+            root.shadowOpacity = 0.32
+        } else {
+            root.shadowOpacity = 0
+        }
         closeButton.frame = CGRect(
             x: root.bounds.maxX - Metrics.closeButtonSize - Metrics.closeButtonPadding,
             y: root.bounds.maxY - Metrics.closeButtonSize - Metrics.closeButtonPadding,
@@ -203,6 +222,8 @@ final class OverviewWindowLayer {
     }
 
     private func updateCaption(_ window: OverviewWindowItem, emphasized: Bool) {
+        // Title and icon appear only for the window under the pointer or selected.
+        info.isHidden = !emphasized
         appName.isHidden = !emphasized && !window.isNativeFullscreen
         let caption = if window.isNativeFullscreen {
             emphasized ? emphasizedFullscreenCaption : Self.fullScreenCaption
