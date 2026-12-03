@@ -142,10 +142,10 @@ extension NiriLayoutEngine {
     ) {
         assertSanctionedMutation()
         guard let before = columnScreenSpan(column, context: context, state: state) else { return }
-        beginManualPrimarySpanResize(column, in: context.workspaceId, orientation: context.orientation)
+        beginManualPrimarySpanResize(column, in: context.workspaceId, geometry: context.sizingGeometry)
         let horizontal = context.orientation == .horizontal
         let startSpan = horizontal ? column.cachedWidth : column.cachedHeight
-        applyPrimarySpanResize(stretch.span, to: column, orientation: context.orientation)
+        applyPrimarySpanResize(stretch.span, to: column, geometry: context.sizingGeometry)
 
         let landingDrift = columnScreenSpan(column, context: context, state: state).map { after in
             towardTrailingEdge ? after.lowerBound - before.lowerBound : after.upperBound - before.upperBound

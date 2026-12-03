@@ -45,8 +45,7 @@ extension IPCCommandArgumentKind {
             "<left|right|up|down>"
         case .workspaceNumber,
              .columnIndex,
-             .windowIndex,
-             .visibleContainerCount:
+             .windowIndex:
             "<number>"
         case .sizeChange:
             "<size-change>"
@@ -106,10 +105,6 @@ public struct IPCCommandArgumentDescriptor: Codable, Equatable, Sendable {
     static let windowIndex = Self(
         kind: .windowIndex,
         summary: "One-based window index within the focused column."
-    )
-    static let visibleContainerCount = Self(
-        kind: .visibleContainerCount,
-        summary: "Number of columns that fit on screen, from 1 to 5, or 0 for Off."
     )
     static let sizeChange = Self(
         kind: .sizeChange,

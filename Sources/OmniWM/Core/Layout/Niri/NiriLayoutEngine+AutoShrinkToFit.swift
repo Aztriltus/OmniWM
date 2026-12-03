@@ -77,7 +77,7 @@ extension NiriLayoutEngine {
             geometry: NiriShrinkToFitGeometry(
                 context.workingFrame, gaps: context.gaps, orientation: context.orientation
             ),
-            defaultVisibleCount: visibleContainerCount,
+            defaultVisibleCount: screenProfile.visibleColumnCount,
             columnCount: columnCount,
             paused: paused
         )
@@ -132,7 +132,7 @@ extension NiriLayoutEngine {
 
     private static func autoFitVisibleCount(on monitor: inout NiriMonitor, input: AutoFitInput) -> Int {
         guard monitor.containsWorkspace(input.workspaceId) else { return input.defaultVisibleCount }
-        return monitor.resolvedSettings?.visibleContainerCount ?? input.defaultVisibleCount
+        return monitor.resolvedSettings?.screenProfile.visibleColumnCount ?? input.defaultVisibleCount
     }
 
     private func autoFitRun(
@@ -209,8 +209,8 @@ extension NiriLayoutEngine {
         guard let state = states[context.workspaceId], !state.autoFitRequested else { return false }
         let monitor = state.attachedMonitorId.flatMap { monitors[$0] }
         let count = monitor?.containsWorkspace(context.workspaceId) == true
-            ? monitor?.resolvedSettings?.visibleContainerCount ?? visibleContainerCount
-            : visibleContainerCount
+            ? monitor?.resolvedSettings?.screenProfile.visibleColumnCount ?? screenProfile.visibleColumnCount
+            : screenProfile.visibleColumnCount
         let expectedBasis = NiriAutoFitBasis(
             geometry: NiriShrinkToFitGeometry(
                 context.workingFrame, gaps: context.gaps, orientation: context.orientation

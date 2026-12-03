@@ -58,57 +58,7 @@ private struct GlobalNiriSettingsSection: View {
     @State private var windowTilingSettingsProbe = WindowTilingSettingsProbe()
 
     var body: some View {
-        let spanMode = Binding<NiriDefaultSpanSettingsSection.Mode>(
-            get: {
-                if settings.niri.defaultContainerPrimarySpan != nil { return .custom }
-                return settings.niri.opensNewWindowsAtAppWidth ? .app : .auto
-            },
-            set: { mode in
-                settings.niri.opensNewWindowsAtAppWidth = mode == .app
-                settings.niri.defaultContainerPrimarySpan = mode == .custom
-                    ? (settings.niri.defaultContainerPrimarySpan ?? 0.5)
-                    : nil
-                controller.applyNiriDefaultSpanSettings()
-            }
-        )
-        let defaultContainerPrimarySpanPercent = Binding(
-            get: { Int(((settings.niri.defaultContainerPrimarySpan ?? 0.5) * 100).rounded()) },
-            set: { newPercent in
-                settings.niri.defaultContainerPrimarySpan = Double(min(100, max(5, newPercent))) / 100.0
-                controller.updateNiriConfig(defaultContainerPrimarySpan: settings.niri.defaultContainerPrimarySpan)
-            }
-        )
-        let presets = settings.niri.containerPrimarySpanPresets
-
         Section("Niri Layout") {
-            SettingsSliderRow(
-                field: .init(.niriVisibleContainerCount, .niriFitToVisibleContainerCount),
-                label: String(localized: "Visible Containers"),
-                value: Binding(
-                    get: { settings.niri.fitToVisibleContainerCount ? Double(settings.niri.visibleContainerCount) : 0 },
-                    set: { newValue in
-                        settings.niri.fitToVisibleContainerCount = newValue > 0
-                        if newValue > 0 {
-                            settings.niri.visibleContainerCount = Int(newValue)
-                        }
-                    }
-                ),
-                range: 0 ... 5,
-                step: 1,
-                valueText: settings.niri.fitToVisibleContainerCount
-                    ? "\(settings.niri.visibleContainerCount)"
-                    : String(localized: "Off"),
-                valueWidth: 32
-            )
-            .id("Visible Containers")
-            .onChange(of: settings.niri.fitToVisibleContainerCount ? settings.niri.visibleContainerCount : 0) {
-                controller.applyNiriVisibleContainerSettings()
-            }
-
-            SettingsCaption(
-                localized: "With fewer columns than this number, columns grow to fill the display. Off keeps their own widths in horizontal strips and heights in vertical strips."
-            )
-
             Toggle("Infinite Loop Navigation", isOn: Bindable(settings.niri).infiniteLoop)
                 .id("Infinite Loop Navigation")
                 .settingsField(.niriInfiniteLoop)
@@ -273,77 +223,11 @@ private struct GlobalNiriSettingsSection: View {
             )
         }
 
-        NiriDefaultSpanSettingsSection(
-            allowsGlobal: false,
-            mode: spanMode,
-            percent: defaultContainerPrimarySpanPercent
-        )
-
         NiriKeptSizesSettingsSection(settings: settings, controller: controller)
-
-        Section("Container Primary Span Presets") {
-            ForEach(presets.indices, id: \.self) { index in
-                LabeledContent("Preset \(index + 1)") {
-                    HStack {
-                        TextField("Preset \(index + 1)", value: Binding(
-                            get: { Int(presets[index] * 100) },
-                            set: { newPercent in
-                                editPresets(keeping: presets.indices.map(Optional.some)) {
-                                    $0[index] = Double(min(100, max(5, newPercent))) / 100.0
-                                }
-                            }
-                        ), format: .number)
-                            .labelsHidden()
-                            .textFieldStyle(.roundedBorder)
-                            .frame(width: 48)
-                            .multilineTextAlignment(.trailing)
-                            .accessibilityLabel("Preset \(index + 1) primary span")
-                        Text("%")
-                            .foregroundStyle(.secondary)
-                        Button(role: .destructive) {
-                            editPresets(keeping: presets.indices.filter { $0 != index }.map(Optional.some)) {
-                                $0.remove(at: index)
-                            }
-                        } label: {
-                            Label("Remove preset \(index + 1)", systemImage: "minus.circle")
-                                .labelStyle(.iconOnly)
-                        }
-                        .buttonStyle(.borderless)
-                        .help("Remove preset \(index + 1)")
-                        .disabled(settings.niri.containerPrimarySpanPresets.count <= 2)
-                    }
-                }
-                .settingsField(.niriContainerPrimarySpanPresets, index: index)
-            }
-
-            HStack {
-                Button("Add Preset") {
-                    editPresets(keeping: presets.indices.map(Optional.some) + [nil]) { $0.append(0.5) }
-                }
-                .id("Add Preset")
-                Button("Reset Cycle Presets") {
-                    settings.niri.containerPrimarySpanPresets = NiriSettings.defaultContainerPrimarySpanPresets
-                    controller.updateNiriConfig(containerPrimarySpanPresets: settings.niri.containerPrimarySpanPresets)
-                }
-                .id("Reset Cycle Presets")
-            }
-            .settingsField(.niriContainerPrimarySpanPresets)
-            SettingsCaption(localized: "Span-cycling commands use these presets in order. Duplicates are allowed.")
-        }
-        .id(settings.niri.containerPrimarySpanPresets.count)
     }
 }
 
 extension GlobalNiriSettingsSection {
-    private func editPresets(keeping rows: [Int?], _ edit: (inout [Double]) -> Void) {
-        var presets = settings.niri.containerPrimarySpanPresets
-        edit(&presets)
-        settings.editList(at: ["niri", "containerPrimarySpanPresets"], keeping: rows) {
-            settings.niri.containerPrimarySpanPresets = presets
-        }
-        controller.updateNiriConfig(containerPrimarySpanPresets: settings.niri.containerPrimarySpanPresets)
-    }
-
     private var windowTilingNote: some View {
         VStack(alignment: .leading, spacing: 6) {
             Label(
@@ -363,93 +247,12 @@ extension GlobalNiriSettingsSection {
     }
 }
 
-struct NiriDefaultSpanSettingsSection: View {
-    enum Mode {
-        case useGlobal
-        case auto
-        case app
-        case custom
-    }
-
-    let allowsGlobal: Bool
-    var row: String?
-    @Binding var mode: Mode
-    @Binding var percent: Int
-
-    var body: some View {
-        Section("Default New Container Primary Span") {
-            Picker("Span Mode", selection: $mode) {
-                if allowsGlobal {
-                    Text("Use Global").tag(Mode.useGlobal)
-                }
-                Text("Auto").tag(Mode.auto)
-                Text("App’s Own Size").tag(Mode.app)
-                Text("Custom").tag(Mode.custom)
-            }
-            .id("Span Mode")
-            .pickerStyle(.segmented)
-            .frame(maxWidth: allowsGlobal ? 460 : 360)
-            .settingsField(
-                allowsGlobal ? .monitorNiriOverrides : .niriDefaultContainerPrimarySpan,
-                row: row,
-                leaf: "defaultContainerPrimarySpan"
-            )
-
-            if mode == .custom {
-                LabeledContent("Custom Span") {
-                    HStack {
-                        TextField("Custom Span", value: $percent, format: .number)
-                            .id("Custom Span")
-                            .labelsHidden()
-                            .textFieldStyle(.roundedBorder)
-                            .frame(width: 48)
-                            .multilineTextAlignment(.trailing)
-                        Text("%")
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .settingsField(
-                    allowsGlobal ? .monitorNiriOverrides : .niriDefaultContainerPrimarySpan,
-                    row: row,
-                    leaf: "defaultContainerPrimarySpan"
-                )
-            }
-
-            switch mode {
-            case .useGlobal:
-                SettingsCaption(localized: "Follows the span setting for All Displays.")
-            case .auto:
-                SettingsCaption(
-                    localized: "Auto divides the primary axis by the Visible Containers setting, or uses Preset 1 when that is Off."
-                )
-            case .app:
-                SettingsCaption(
-                    localized: "A new window keeps its app’s width in a horizontal strip or height in a vertical strip. A window with an opening-size rule keeps its rule."
-                )
-            case .custom:
-                SettingsCaption(
-                    localized: "New or claimed containers start at this primary span until you resize them."
-                )
-            }
-        }
-        .id("Default New Container Primary Span")
-    }
-}
-
 private struct NiriKeptSizesSettingsSection: View {
     @Bindable var settings: SettingsStore
     @Bindable var controller: WMController
 
     var body: some View {
         Section("Kept Sizes") {
-            Toggle("Keep Existing Window Sizes", isOn: Bindable(settings.niri).keepExistingWindowWidth)
-                .id("Keep Existing Window Sizes")
-                .settingsField(.niriKeepExistingWindowWidth)
-
-            SettingsCaption(
-                localized: "A window already open when OmniWM first tiles it keeps its width in a horizontal strip or height in a vertical strip."
-            )
-
             Toggle("Keep Size When Pulling Out or Gathering", isOn: Bindable(settings.niri).keepSizeOnUnstack)
                 .id("Keep Size When Pulling Out or Gathering")
                 .settingsField(.niriKeepSizeOnUnstack)
@@ -459,24 +262,6 @@ private struct NiriKeptSizesSettingsSection: View {
 
             SettingsCaption(
                 localized: "A window moved out of a stack, or gathered into a new column, takes the size of the column it came from."
-            )
-
-            Toggle(
-                "Keep Sizes When Moving a Workspace to Another Display",
-                isOn: Bindable(settings.niri).keepSizesOnDisplayMove
-            )
-            .id("Keep Sizes When Moving a Workspace to Another Display")
-            .settingsField(.niriKeepSizesOnDisplayMove)
-            .onChange(of: settings.niri.keepSizesOnDisplayMove) {
-                controller.applyNiriStripPolicies()
-            }
-
-            Toggle("Keep Sizes When Layout Settings Change", isOn: Bindable(settings.niri).keepSizesOnSettingsChange)
-                .id("Keep Sizes When Layout Settings Change")
-                .settingsField(.niriKeepSizesOnSettingsChange)
-
-            SettingsCaption(
-                localized: "Changing Visible Containers or the default span leaves open columns as they are."
             )
         }
         .id("Kept Sizes")

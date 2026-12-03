@@ -60,32 +60,15 @@ enum SettingsListIdentity {
     }
 
     static func match(path: [String], old: [SettingsLuauValue], new: [SettingsLuauValue]) -> [Int?] {
-        let positional = old.count == new.count && usesEditablePositions(path)
         var positions: [SettingsLuauValue: [Int]] = [:]
         var matches = [Int?](repeating: nil, count: new.count)
         for index in old.indices.reversed() {
-            if positional, old[index] == new[index] {
-                matches[index] = index
-                continue
-            }
             positions[key(for: old[index], in: path), default: []].append(index)
         }
         for index in new.indices where matches[index] == nil {
             matches[index] = positions[key(for: new[index], in: path)]?.popLast()
         }
-        if positional, matches.contains(nil) {
-            let used = Set(matches.compactMap { $0 })
-            var remaining = old.indices.filter { !used.contains($0) }.makeIterator()
-            for index in matches.indices where matches[index] == nil {
-                matches[index] = remaining.next()
-            }
-        }
         return matches
-    }
-
-    private static func usesEditablePositions(_ path: [String]) -> Bool {
-        path == ["niri", "containerPrimarySpanPresets"] ||
-            false
     }
 
     static func key(for row: SettingsLuauValue, in path: [String]) -> SettingsLuauValue {

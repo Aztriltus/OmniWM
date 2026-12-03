@@ -13,6 +13,7 @@ final class SettingsStore {
     let monitors = MonitorConfigurationSettings()
     let gaps = GapSettings()
     let niri = NiriSettings()
+    let screens = ScreenSettings()
     let gestures = GestureSettings()
     let workspaces = WorkspaceSettings()
 
@@ -98,6 +99,7 @@ final class SettingsStore {
         monitors.onChange = { [weak self] in self?.scheduleSave() }
         gaps.onChange = { [weak self] in self?.layoutConfigurationDidChange() }
         niri.onChange = { [weak self] in self?.scheduleSave() }
+        screens.onChange = { [weak self] in self?.scheduleSave() }
         gestures.onChange = { [weak self] in
             self?.scheduleSave()
             self?.notifyTrackpadAvailabilityIfChanged()
@@ -228,6 +230,7 @@ extension SettingsStore {
         gaps.apply(export.gaps)
 
         niri.apply(export.niri, baseline: SettingsStore.defaultExport.niri)
+        screens.apply(export.screens)
 
         overview.apply(export.overview, baseline: SettingsStore.defaultExport.overview)
 

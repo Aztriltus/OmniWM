@@ -53,24 +53,14 @@ enum SettingsSearchIndex {
         setting("Bottom", section: .layouts, tab: "spacing", anchor: "Bottom"),
         setting("Keep Outer Margins in Full Screen", section: .layouts, tab: "spacing", anchor: "Outer Margins"),
         setting("Niri Layout", section: .layouts, tab: "niri", anchor: "Niri Layout"),
-        setting("Visible Containers", section: .layouts, tab: "niri", anchor: "Visible Containers"),
         setting("Infinite Loop Navigation", section: .layouts, tab: "niri", anchor: "Infinite Loop Navigation"),
         setting("Center Focused Column", section: .layouts, tab: "niri", anchor: "Center Focused Column"),
         setting("Always Center Single Column", section: .layouts, tab: "niri", anchor: "Always Center Single Column"),
         setting("Keep Strip Ends on Screen", section: .layouts, tab: "niri", anchor: "Keep Strip Ends on Screen"),
         setting("Kept Sizes", section: .layouts, tab: "niri", anchor: "Kept Sizes"),
-        setting("Keep Existing Window Sizes", section: .layouts, tab: "niri", anchor: "Keep Existing Window Sizes"),
         setting(
             "Keep Size When Pulling Out or Gathering", section: .layouts, tab: "niri",
             anchor: "Keep Size When Pulling Out or Gathering"
-        ),
-        setting(
-            "Keep Sizes When Moving a Workspace to Another Display", section: .layouts, tab: "niri",
-            anchor: "Keep Sizes When Moving a Workspace to Another Display"
-        ),
-        setting(
-            "Keep Sizes When Layout Settings Change", section: .layouts, tab: "niri",
-            anchor: "Keep Sizes When Layout Settings Change"
         ),
         setting(
             "Focus Clicked Windows Without Scrolling", section: .layouts, tab: "niri",
@@ -91,22 +81,6 @@ enum SettingsSearchIndex {
         setting("Peripheral Vision", section: .layouts, tab: "niri", anchor: "Peripheral Vision"),
         setting("Undo", section: .layouts, tab: "niri", anchor: "Undo"),
         setting("Redo", section: .layouts, tab: "niri", anchor: "Redo"),
-        setting(
-            "Default New Container Primary Span",
-            section: .layouts,
-            tab: "niri",
-            anchor: "Default New Container Primary Span"
-        ),
-        setting("Span Mode", section: .layouts, tab: "niri", anchor: "Span Mode"),
-        setting("Custom Span", section: .layouts, tab: "niri", anchor: "Custom Span"),
-        setting(
-            "Container Primary Span Presets",
-            section: .layouts,
-            tab: "niri",
-            anchor: "Container Primary Span Presets"
-        ),
-        setting("Add Preset", section: .layouts, tab: "niri", anchor: "Add Preset"),
-        setting("Reset Cycle Presets", section: .layouts, tab: "niri", anchor: "Reset Cycle Presets"),
         setting("Overview", section: .overview, anchor: "Overview"),
         setting("Enable Overview", section: .overview, anchor: "Enable Overview"),
         setting("Layout", section: .overview, anchor: "Layout"),

@@ -250,10 +250,14 @@ extension NiriLayoutEngine {
         guard !columns.isEmpty else { return false }
 
         for projectedColumn in columns {
-            beginManualPrimarySpanResize(projectedColumn.column, in: workspaceId, orientation: orientation)
+            beginManualPrimarySpanResize(
+                projectedColumn.column,
+                in: workspaceId,
+                geometry: NiriSizingGeometry(workingFrame: workingFrame, gaps: gaps, orientation: orientation)
+            )
         }
 
-        let resolvedWidth = configuredContainerResetPrimarySpan(in: workspaceId)
+        let resolvedWidth = resolvedContainerResetPrimarySpan(in: workspaceId)
         switch orientation {
         case .horizontal:
             let targetPixels = (workingFrame.width - gaps) * resolvedWidth.proportion - gaps

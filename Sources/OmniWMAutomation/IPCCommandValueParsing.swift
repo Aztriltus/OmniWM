@@ -29,9 +29,6 @@ extension IPCCommandArgumentValue {
              .windowIndex:
             guard let value = Int(token), value > 0 else { return nil }
             self = .integer(value)
-        case .visibleContainerCount:
-            guard let value = Int(token), IPCVisibleContainerCounts.range.contains(value) else { return nil }
-            self = .integer(value)
         case .sizeChange:
             guard let change = IPCSizeChange(token: token) else { return nil }
             self = .sizeChange(change)

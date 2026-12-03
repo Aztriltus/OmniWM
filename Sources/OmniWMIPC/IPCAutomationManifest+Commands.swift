@@ -28,7 +28,6 @@ extension IPCAutomationManifest {
         case .direction: .direction
         case .columnIndex: .columnIndex
         case .windowIndex: .windowIndex
-        case .visibleContainerCount: .visibleContainerCount
         case .sizeChange: .sizeChange
         case .workspaceNumber:
             switch command {
@@ -100,7 +99,6 @@ extension IPCAutomationManifest {
         .sizing(.setContainerPrimarySpan): "Set or adjust the focused Niri container primary span.",
         .sizing(.setWindowPrimarySpan): "Set or adjust the focused Niri window primary span.",
         .sizing(.setWindowSecondarySpan): "Set or adjust the focused Niri window secondary span.",
-        .sizing(.setVisibleContainers): "Set how many Niri columns fit on screen, or 0 for Off, as the Visible Containers setting does.",
         .sizing(.balanceSizes): "Balance layout sizes in the active workspace.",
         .swapWorkspaceWithMonitor: "Swap the active workspace with the active workspace on an adjacent monitor.",
         .raiseAllFloatingWindows: "Raise all visible floating windows.",

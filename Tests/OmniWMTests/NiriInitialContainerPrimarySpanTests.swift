@@ -8,18 +8,18 @@ import Foundation
 import XCTest
 
 final class NiriInitialContainerPrimarySpanTests: XCTestCase {
-    func testNilSeedUsesConfiguredDefaultContainerPrimarySpan() throws {
+    func testNilSeedUsesTheScreensOpeningWidth() throws {
         let engine = NiriLayoutEngine()
-        engine.defaultContainerPrimarySpan = 0.6
+        engine.screenProfile = .testing([2, 3], opening: ScreenFraction(2, 3))
         let workspaceId = WorkspaceDescriptor.ID()
         let token = WindowToken(pid: 283, windowId: 0)
 
         let window = engine.addWindow(token: token, to: workspaceId, afterSelection: nil)
         let column = try XCTUnwrap(engine.column(of: window))
 
-        XCTAssertEqual(column.width, .proportion(0.6))
-        XCTAssertEqual(column.height, .proportion(0.6))
-        XCTAssertNil(column.presetWidthIdx)
+        XCTAssertEqual(column.width, .proportion(2.0 / 3.0))
+        XCTAssertEqual(column.height, .proportion(2.0 / 3.0))
+        XCTAssertEqual(column.presetWidthIdx, 2)
         XCTAssertFalse(column.isFullWidth)
         XCTAssertFalse(column.isFullHeight)
         XCTAssertFalse(column.hasManualSingleWindowWidthOverride)
@@ -33,7 +33,7 @@ final class NiriInitialContainerPrimarySpanTests: XCTestCase {
 
         XCTAssertEqual(state.width, .proportion(0.5))
         XCTAssertEqual(state.height, .proportion(0.5))
-        XCTAssertEqual(state.presetWidthIndex, 1)
+        XCTAssertNil(state.presetWidthIndex, "a seeded width knows no screen, so it has no place in a width list")
         XCTAssertFalse(state.isFullWidth)
         XCTAssertFalse(state.isFullHeight)
         XCTAssertNil(state.savedWidth)
@@ -42,9 +42,9 @@ final class NiriInitialContainerPrimarySpanTests: XCTestCase {
         XCTAssertFalse(state.hasManualSingleWindowHeightOverride)
     }
 
-    func testAutomaticInitialProportionSeedsBothAxesFromVisibleContainerCount() throws {
-        let engine = NiriLayoutEngine(visibleContainerCount: 4)
-        engine.defaultContainerPrimarySpan = nil
+    func testOpeningWidthSeedsBothAxes() throws {
+        let engine = NiriLayoutEngine()
+        engine.screenProfile = .opening(visibleColumns: 4)
         let workspaceId = WorkspaceDescriptor.ID()
         let token = WindowToken(pid: 283, windowId: 11)
 
@@ -53,12 +53,11 @@ final class NiriInitialContainerPrimarySpanTests: XCTestCase {
 
         XCTAssertEqual(column.width, .proportion(0.25))
         XCTAssertEqual(column.height, .proportion(0.25))
-        XCTAssertNil(column.presetWidthIdx)
+        XCTAssertEqual(column.presetWidthIdx, 0)
     }
 
     func testInitialPrimaryProportionSurvivesOrientationRotation() throws {
         let engine = NiriLayoutEngine()
-        engine.defaultContainerPrimarySpan = 0.5
         let workspaceId = WorkspaceDescriptor.ID()
         let firstToken = WindowToken(pid: 283, windowId: 12)
         let secondToken = WindowToken(pid: 283, windowId: 13)
@@ -88,14 +87,13 @@ final class NiriInitialContainerPrimarySpanTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(verticalFrames[secondToken]).height, 400)
     }
 
-    func testInitialFullWidthProportionUsesNormalWidthStateAndMatchingPreset() {
+    func testInitialFullWidthProportionUsesNormalWidthState() {
         let engine = NiriLayoutEngine()
-        engine.presetContainerPrimarySpans = [.proportion(0.5), .proportion(1)]
 
         let state = engine.initialContainerSizingState(for: 1)
 
         XCTAssertEqual(state.width, .proportion(1))
-        XCTAssertEqual(state.presetWidthIndex, 1)
+        XCTAssertNil(state.presetWidthIndex)
         XCTAssertFalse(state.isFullWidth)
         XCTAssertNil(state.savedWidth)
         XCTAssertFalse(state.hasManualSingleWindowWidthOverride)
@@ -221,7 +219,6 @@ final class NiriInitialContainerPrimarySpanTests: XCTestCase {
 
     func testSyncAppliesIndependentSeedsToTwoFreshWindows() {
         let engine = NiriLayoutEngine()
-        engine.presetContainerPrimarySpans = [.proportion(0.5), .proportion(1)]
         let workspaceId = WorkspaceDescriptor.ID()
         let halfToken = WindowToken(pid: 283, windowId: 8)
         let fullToken = WindowToken(pid: 283, windowId: 9)

@@ -31,8 +31,8 @@ final class NiriViewportPrecisionTests: XCTestCase {
     }
 
     private func makeFixture(width: CGFloat, gap: CGFloat, visibleCount: Int = 3) -> Fixture {
-        let engine = NiriLayoutEngine(visibleContainerCount: visibleCount)
-        engine.defaultContainerPrimarySpan = nil
+        let engine = NiriLayoutEngine()
+        engine.screenProfile = .opening(visibleColumns: visibleCount)
         let workspaceId = WorkspaceDescriptor.ID()
         let windows = (1 ... 2).map {
             engine.addWindow(token: WindowToken(pid: 615, windowId: $0), to: workspaceId, afterSelection: nil)
@@ -77,7 +77,7 @@ final class NiriViewportPrecisionTests: XCTestCase {
     func testFilledPairExpansionPreservesChosenWidthsAndFullWidthState() {
         for (width, gap): (CGFloat, CGFloat) in [(3440, 8), (1000, 6)] {
             for activeIndex in 0 ... 1 {
-                var fixture = makeFixture(width: width, gap: gap)
+                var fixture = makeFixture(width: width, gap: gap, visibleCount: 2)
                 let columns = fixture.columns
                 let originalSpans = columns.map(\.cachedWidth)
                 fixture.state.activeColumnIndex = activeIndex
@@ -101,7 +101,7 @@ final class NiriViewportPrecisionTests: XCTestCase {
                     state: &fixture.state
                 )
 
-                XCTAssertEqual(columns.map(\.width), [.proportion(1.0 / 3), .proportion(1.0 / 3)])
+                XCTAssertEqual(columns.map(\.width), [.proportion(0.5), .proportion(0.5)])
                 XCTAssertEqual(columns.map(\.cachedWidth), originalSpans)
                 XCTAssertEqual(columns.map(\.isFullWidth), [false, false])
                 XCTAssertEqual(columns.map(\.savedWidth), [nil, nil])
@@ -157,7 +157,7 @@ final class NiriViewportPrecisionTests: XCTestCase {
                 state: &fixture.state
             )
 
-            XCTAssertEqual(columns[0].width, .fixed(400 + pixel))
+            XCTAssertEqual(columns[0].width, .proportion((400 + pixel) / 1000), "kept as a share")
             XCTAssertEqual(columns[0].cachedWidth, 400 + pixel)
             XCTAssertEqual(columns[1].width, .fixed(600 - pixel))
             XCTAssertEqual(columns.map(\.isFullWidth), [false, false])

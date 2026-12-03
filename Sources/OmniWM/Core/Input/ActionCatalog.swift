@@ -161,7 +161,6 @@ enum ActionCatalog {
         appendContainerSpanBindings(&specs)
         appendSpanAdjustmentBindings(&specs)
         appendSplitStructureBindings(&specs)
-        appendVisibleContainerBindings(&specs)
         appendLayoutHistoryBindings(&specs)
         appendLocalShortcutBindings(&specs)
         appendPresentationBindings(&specs)

@@ -10,6 +10,7 @@ struct SettingsExport: Equatable {
     var gaps: Gaps
 
     var niri: Niri
+    var screens = Screens.defaults()
 
     var overview: Overview
 
@@ -60,13 +61,10 @@ struct SettingsExport: Equatable {
     }
 
     struct Niri: Codable, Equatable {
-        var visibleContainerCount: Int
         var infiniteLoop: Bool
         var centerFocusedColumn: CenterFocusedColumn
         var alwaysCenterSingleColumn: Bool
         var singleWindowFit: SingleWindowFit
-        var containerPrimarySpanPresets: [Double]?
-        var defaultContainerPrimarySpan: NiriContainerPrimarySpanOverride?
         var edgeGaps: Bool?
         var resizeStepPercent: Int?
         var moveWindowStacksIntoColumn: Bool?
@@ -74,11 +72,7 @@ struct SettingsExport: Equatable {
         var overscrollVisibleStripPercent: Int?
         var shrinkToFit: Bool?
         var edgePeekPercent: Double?
-        var fitToVisibleContainerCount: Bool?
-        var keepExistingWindowWidth: Bool?
         var keepSizeOnUnstack: Bool?
-        var keepSizesOnDisplayMove: Bool?
-        var keepSizesOnSettingsChange: Bool?
         var keepStripEndsOnScreen: Bool?
     }
 

@@ -47,24 +47,13 @@ extension NiriLayoutHandler {
         }
     }
 
-    func refreshResolvedMonitorSettings(rebalanceChangedSpans: Bool = false) {
+    func refreshResolvedMonitorSettings() {
         guard let controller, let engine = controller.niriEngine else { return }
 
-        var changedSpanMonitors: [Monitor.ID] = []
-        let keepsSizes = controller.settings.niri.keepSizesOnSettingsChange
         controller.workspaceManager.withEngineMutationScope {
             for monitor in controller.workspaceManager.monitors {
-                let resolved = controller.settings.niri.resolved(for: monitor)
-                let previous = engine.effectiveSettings(for: monitor.id)
-                if rebalanceChangedSpans, previous.defaultContainerPrimarySpan != resolved.defaultContainerPrimarySpan {
-                    changedSpanMonitors.append(monitor.id)
-                }
-                if keepsSizes,
-                   previous.visibleContainerCount != resolved.visibleContainerCount
-                   || previous.fitsVisibleContainerCount != resolved.fitsVisibleContainerCount
-                {
-                    engine.holdPrimarySpans(on: monitor.id)
-                }
+                var resolved = controller.settings.niri.resolved(for: monitor)
+                resolved.screenProfile = controller.settings.screens.profile(for: monitor)
                 _ = engine.ensureMonitor(
                     for: monitor.id,
                     monitor: monitor,
@@ -73,39 +62,30 @@ extension NiriLayoutHandler {
                 engine.updateMonitorSettings(resolved, for: monitor.id)
             }
         }
-        for monitorId in changedSpanMonitors {
-            balanceSizesAllWorkspaces(on: monitorId)
-        }
     }
 
     func updateNiriConfig(
-        visibleContainerCount: Int? = nil,
         infiniteLoop: Bool? = nil,
         centerFocusedColumn: CenterFocusedColumn? = nil,
         alwaysCenterSingleColumn: Bool? = nil,
         singleWindowFit: SingleWindowFit? = nil,
         edgeOverscroll: NiriEdgeOverscroll? = nil,
-        containerPrimarySpanPresets: [Double]? = nil,
-        defaultContainerPrimarySpan: Double?? = nil,
         shrinkToFit: Bool? = nil,
         edgePeekShare: CGFloat?? = nil
     ) {
         guard let controller else { return }
         controller.workspaceManager.withEngineMutationScope {
             controller.niriEngine?.updateConfiguration(
-                visibleContainerCount: visibleContainerCount,
                 infiniteLoop: infiniteLoop,
                 centerFocusedColumn: centerFocusedColumn,
                 alwaysCenterSingleColumn: alwaysCenterSingleColumn,
                 singleWindowFit: singleWindowFit,
                 edgeOverscroll: edgeOverscroll,
-                presetContainerPrimarySpans: containerPrimarySpanPresets?.map { .proportion($0) },
-                defaultContainerPrimarySpan: defaultContainerPrimarySpan.map { $0.map { CGFloat($0) } },
                 shrinkToFit: shrinkToFit,
                 edgePeekShare: edgePeekShare
             )
         }
-        refreshResolvedMonitorSettings(rebalanceChangedSpans: defaultContainerPrimarySpan != nil)
+        refreshResolvedMonitorSettings()
         controller.layoutRefreshController.requestRelayout(reason: .layoutConfigChanged)
     }
 
@@ -114,7 +94,7 @@ extension NiriLayoutHandler {
         controller.workspaceManager.withEngineMutationScope {
             controller.niriEngine?.policies = policies
         }
-        refreshResolvedMonitorSettings(rebalanceChangedSpans: true)
+        refreshResolvedMonitorSettings()
         controller.layoutRefreshController.requestRelayout(reason: .layoutConfigChanged)
     }
 }

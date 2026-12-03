@@ -14,7 +14,7 @@ import XCTest
 final class MonitorOverrideLuauTests: XCTestCase {
     private let overrides = [
         "monitorOrientationOverrides": "orientation = \"vertical\"",
-        "monitorNiriOverrides": "visibleContainerCount = 2",
+        "monitorNiriOverrides": "overscrollVisibleStripPercent = 2",
         "monitorGapOverrides": "outerGapTop = 4.0"
     ]
 
@@ -232,7 +232,7 @@ extension MonitorOverrideLuauTests {
             { id = '\(gap)', monitorName = 'Panel', monitorDisplayUUID = '\(uuid)', innerGap = gap(), outerGapTop = 6 },
             { id = '\(sibling)', monitorName = 'Panel', outerGapTop = gap() }, -- other display
           },
-          monitorNiriOverrides = {{ id = '\(niri)', monitorName = 'Panel', visibleContainerCount = 4 }},
+          monitorNiriOverrides = {{ id = '\(niri)', monitorName = 'Panel', overscrollVisibleStripPercent = 4 }},
         }
         """
         try Data(source.utf8).write(to: persistence.fileURL)
@@ -261,7 +261,7 @@ extension MonitorOverrideLuauTests {
             monitors: [],
             layers: [settings.niri.monitorOverrides]
         ).first)
-        XCTAssertEqual(niriTarget.settings(in: settings.niri.monitorOverrides)?.visibleContainerCount, 4)
+        XCTAssertEqual(niriTarget.settings(in: settings.niri.monitorOverrides)?.overscrollVisibleStripPercent, 4)
         niriTarget.store(nil, in: &settings.niri.monitorOverrides)
         expected.monitorNiriSettings = []
         let saved = try Data(contentsOf: persistence.fileURL)

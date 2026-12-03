@@ -152,55 +152,6 @@ final class NiriCentredStripTests: XCTestCase {
         XCTAssertTrue(fixture.engine.viewportEdgeRules(in: fixture.workspaceId).centersFittingStrip)
     }
 
-    func testANewWindowKeepsItsAppsWidthOnlyInAppWidthModeAndWithoutARuleWidth() {
-        let fixture = makeFixture(widths: [0.3])
-        func keeps(hasRuleWidth: Bool = false, keepsExistingWidth: Bool = false) -> Bool {
-            fixture.engine.keepsEnteringWindowWidth(
-                opening: true,
-                hasRuleWidth: hasRuleWidth,
-                keepsExistingWidth: keepsExistingWidth,
-                in: fixture.workspaceId
-            )
-        }
-
-        XCTAssertFalse(keeps())
-        XCTAssertFalse(keeps(keepsExistingWidth: true))
-
-        fixture.engine.policies.opensNewWindowsAtAppWidth = true
-        XCTAssertTrue(keeps())
-        XCTAssertFalse(keeps(hasRuleWidth: true))
-    }
-
-    func testAnExistingWindowKeepsItsWidthOnlyWithItsOwnSwitch() {
-        let fixture = makeFixture(widths: [0.3])
-        func keeps(hasRuleWidth: Bool = false, keepsExistingWidth: Bool) -> Bool {
-            fixture.engine.keepsEnteringWindowWidth(
-                opening: false,
-                hasRuleWidth: hasRuleWidth,
-                keepsExistingWidth: keepsExistingWidth,
-                in: fixture.workspaceId
-            )
-        }
-
-        fixture.engine.policies.opensNewWindowsAtAppWidth = true
-        XCTAssertFalse(keeps(keepsExistingWidth: false))
-
-        fixture.engine.policies.opensNewWindowsAtAppWidth = false
-        XCTAssertTrue(keeps(keepsExistingWidth: true))
-        XCTAssertTrue(keeps(hasRuleWidth: true, keepsExistingWidth: true))
-    }
-
-    func testAnOpeningWindowIsTakenOnlyOnce() {
-        let fixture = makeFixture(widths: [0.3])
-        let token = WindowToken(pid: 977, windowId: 1)
-        XCTAssertFalse(fixture.engine.takeOpeningWindow(token))
-
-        fixture.engine.noteOpeningWindow(token)
-
-        XCTAssertTrue(fixture.engine.takeOpeningWindow(token))
-        XCTAssertFalse(fixture.engine.takeOpeningWindow(token))
-    }
-
     func testACentredStripStartsOnAWholePixelOnANonRetinaDisplay() {
         let stripSpan: CGFloat = 901
         let viewSpan: CGFloat = 1_500
@@ -218,23 +169,5 @@ final class NiriCentredStripTests: XCTestCase {
             gap: gap,
             scale: 1
         ))
-    }
-
-    func testAKeptWidthIsCappedToTheDisplay() {
-        let fixture = makeFixture(widths: [0.3])
-        func kept(_ width: CGFloat) -> ProportionalSize? {
-            fixture.engine.keptContainerSizingState(
-                primarySpan: width,
-                in: fixture.workspaceId,
-                workingSpan: fixture.frame.width,
-                gaps: fixture.gap,
-                orientation: .horizontal
-            )?.width
-        }
-
-        let requested: CGFloat = 640
-        XCTAssertEqual(kept(requested), .fixed(requested))
-        XCTAssertEqual(kept(fixture.frame.width * 2), .fixed(fixture.frame.width - fixture.gap * 2))
-        XCTAssertNil(kept(0))
     }
 }

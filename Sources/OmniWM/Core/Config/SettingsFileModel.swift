@@ -8,6 +8,7 @@ struct SettingsFileModel: Codable, Equatable {
     var focus: SettingsExport.Focus
     var gaps: SettingsExport.Gaps
     var niri: SettingsExport.Niri
+    var screens: SettingsExport.Screens
     var overview: SettingsExport.Overview
     var gestures: SettingsExport.Gestures
     var statusBar: SettingsExport.StatusBar
@@ -62,6 +63,7 @@ extension SettingsFileModel {
         niri = try container.decode(SettingsExport.Niri.self, forKey: .niri)
         niri.edgeGaps = niri.edgeGaps ?? true
         niri.moveWindowStacksIntoColumn = niri.moveWindowStacksIntoColumn ?? true
+        screens = try container.decodeIfPresent(SettingsExport.Screens.self, forKey: .screens) ?? .defaults()
         overview = try container.decode(SettingsExport.Overview.self, forKey: .overview)
         gestures = try container.decode(SettingsExport.Gestures.self, forKey: .gestures)
         statusBar = try container.decode(SettingsExport.StatusBar.self, forKey: .statusBar)
@@ -87,6 +89,7 @@ extension SettingsFileModel {
         focus.edgeNavigationInterval = FocusSettings.normalizedEdgeNavigationInterval(focus.edgeNavigationInterval)
         gaps = export.gaps
         niri = export.niri
+        screens = export.screens
         overview = export.overview
         gestures = export.gestures
         statusBar = export.statusBar
@@ -105,6 +108,7 @@ extension SettingsFileModel {
             focus: focus,
             gaps: gaps,
             niri: niri,
+            screens: screens,
             overview: overviewForExport(),
             hotkeyBindings: hotkeys,
             appRules: appRules,

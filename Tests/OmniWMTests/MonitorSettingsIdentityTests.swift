@@ -20,21 +20,21 @@ final class MonitorSettingsIdentityTests: XCTestCase {
                 monitorName: first.name,
                 monitorDisplayUUID: displayUUIDA,
                 monitorDisplayId: 2,
-                visibleContainerCount: 1
+                overscrollVisibleStripPercent: 1
             ),
             MonitorNiriSettings(
                 monitorName: second.name,
                 monitorDisplayUUID: displayUUIDB,
                 monitorDisplayId: 3,
-                visibleContainerCount: 4
+                overscrollVisibleStripPercent: 4
             )
         ]
         let settings = makeSettingsStore()
 
         settings.applyExport(export)
 
-        XCTAssertEqual(settings.niri.settings(for: first)?.visibleContainerCount, 1)
-        XCTAssertEqual(settings.niri.settings(for: second)?.visibleContainerCount, 4)
+        XCTAssertEqual(settings.niri.settings(for: first)?.overscrollVisibleStripPercent, 1)
+        XCTAssertEqual(settings.niri.settings(for: second)?.overscrollVisibleStripPercent, 4)
         XCTAssertEqual(settings.niri.monitorOverrides, export.monitorNiriSettings)
     }
 
@@ -46,7 +46,7 @@ final class MonitorSettingsIdentityTests: XCTestCase {
             MonitorNiriSettings(
                 monitorName: monitor.name,
                 monitorDisplayId: monitor.displayId,
-                visibleContainerCount: 1
+                overscrollVisibleStripPercent: 1
             )
         ]
         let settings = makeSettingsStore()
@@ -66,7 +66,7 @@ final class MonitorSettingsIdentityTests: XCTestCase {
             MonitorNiriSettings(
                 monitorName: secondary.name,
                 monitorDisplayId: primary.displayId,
-                visibleContainerCount: 2
+                overscrollVisibleStripPercent: 2
             )
         ]
         let root = makeTemporaryRoot()
@@ -383,7 +383,7 @@ final class MonitorSettingsIdentityTests: XCTestCase {
                 monitorName: "Wrong",
                 monitorDisplayUUID: displayUUIDB,
                 monitorDisplayId: 7,
-                visibleContainerCount: 1
+                overscrollVisibleStripPercent: 1
             ),
             for: monitor
         )
@@ -412,7 +412,7 @@ final class MonitorSettingsIdentityTests: XCTestCase {
                 id: recordId,
                 monitorName: "Display",
                 monitorDisplayId: 7,
-                visibleContainerCount: 2
+                overscrollVisibleStripPercent: 2
             )
         ]
         var stable = legacy
@@ -422,7 +422,7 @@ final class MonitorSettingsIdentityTests: XCTestCase {
                 monitorName: "Display",
                 monitorDisplayUUID: displayUUIDA,
                 monitorDisplayId: 7,
-                visibleContainerCount: 2
+                overscrollVisibleStripPercent: 2
             )
         ]
 

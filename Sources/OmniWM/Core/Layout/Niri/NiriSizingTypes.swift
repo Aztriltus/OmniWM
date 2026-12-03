@@ -41,6 +41,18 @@ enum ProportionalSize: Codable, Equatable, Sendable {
     }
 
     static let `default` = ProportionalSize.proportion(1.0)
+
+    /// The share of the screen that resolves to `span` points: the inverse of
+    /// `(availableSpace - gaps) * share - gaps`, so widths are kept as shares, never pixels.
+    static func share(ofSpan span: CGFloat, availableSpace: CGFloat, gaps: CGFloat) -> CGFloat {
+        let proportionalSpan = availableSpace - gaps
+        guard proportionalSpan > 0, span.isFinite else { return 1 }
+        return ((span + gaps) / proportionalSpan).clamped(to: 0.01 ... 1)
+    }
+
+    static func proportion(ofSpan span: CGFloat, availableSpace: CGFloat, gaps: CGFloat) -> ProportionalSize {
+        .proportion(share(ofSpan: span, availableSpace: availableSpace, gaps: gaps))
+    }
 }
 
 enum WeightedSize: Codable, Equatable, Sendable {

@@ -109,9 +109,7 @@ extension CommandHandler {
         case .resetWindowSecondarySpan:
             controller.niriLayoutHandler.resetWindowSecondarySpan()
         case let .resizeContainerPrimarySpan(grow):
-            controller.niriLayoutHandler.setContainerPrimarySpan(
-                niriResizeChange(grow: grow, controller: controller)
-            )
+            controller.niriLayoutHandler.stepContainerPrimarySpan(wider: grow)
         case let .resizeWindowPrimarySpan(grow):
             controller.niriLayoutHandler.setWindowPrimarySpan(
                 niriResizeChange(grow: grow, controller: controller)
@@ -128,8 +126,6 @@ extension CommandHandler {
             controller.niriLayoutHandler.setWindowSecondarySpan(change)
         case .balanceSizes:
             controller.niriLayoutHandler.balanceSizes()
-        case let .setVisibleContainers(count):
-            return controller.setVisibleContainerCount(count) ? .executed : .noChange
         case .undo:
             stepLayoutHistory(undo: true, controller: controller)
         case .redo:

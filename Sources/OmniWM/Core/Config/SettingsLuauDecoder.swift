@@ -56,7 +56,13 @@ struct SettingsLuauDecoder: Decoder, SingleValueDecodingContainer {
         ],
         ["statusBar"]: ["showWorkspaceName", "useWorkspaceId", "showLayout"],
         ["appRules"]: ["assignToWorkspace", "assignToWorkspaceForAllWindows", "scratchpad"],
-        ["hotkeys"]: ["modeKey"]
+        ["hotkeys"]: ["modeKey"],
+        ["niri"]: [
+            "visibleContainerCount", "fitToVisibleContainerCount", "containerPrimarySpanPresets",
+            "defaultContainerPrimarySpan", "keepExistingWindowWidth", "keepSizesOnDisplayMove",
+            "keepSizesOnSettingsChange"
+        ],
+        ["monitorNiriOverrides"]: ["visibleContainerCount", "fitToVisibleContainerCount", "defaultContainerPrimarySpan"]
     ]
 
     private func isRetiredSetting(_ key: String) -> Bool {

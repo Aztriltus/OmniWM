@@ -12,8 +12,6 @@ extension IPCSizingCommand {
             try writer.encode(sizeChange: change)
         case let .setWindowSecondarySpan(change):
             try writer.encode(sizeChange: change)
-        case let .setVisibleContainers(count):
-            try writer.encode(integer: count, field: .visibleContainerCount)
         case .cycleSizeForward,
              .cycleSizeBackward,
              .cycleWindowPrimarySpanForward,

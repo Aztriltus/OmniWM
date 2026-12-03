@@ -146,8 +146,9 @@ extension NiriLayoutEngine {
         )
         let currentSpan = horizontal ? column.cachedWidth : column.cachedHeight
         guard span != currentSpan else { return false }
-        beginManualPrimarySpanResize(column, in: resize.workspaceId, orientation: resize.orientation)
-        applyPrimarySpanResize(span, to: column, orientation: resize.orientation)
+        let geometry = NiriSizingGeometry(workingFrame: context.monitorFrame, gaps: gap, orientation: resize.orientation)
+        beginManualPrimarySpanResize(column, in: resize.workspaceId, geometry: geometry)
+        applyPrimarySpanResize(span, to: column, geometry: geometry)
         if leadingEdge, let originalOffset = resize.originalViewOffset {
             viewportState { state in
                 state.jumpOffset(to: originalOffset + span - originalSpan)
@@ -156,15 +157,16 @@ extension NiriLayoutEngine {
         return true
     }
 
+    /// Shows `span` points now and stores it as the matching share of the screen.
     func applyPrimarySpanResize(
-        _ span: CGFloat, to column: NiriContainer, orientation: Monitor.Orientation
+        _ span: CGFloat, to column: NiriContainer, geometry: NiriSizingGeometry
     ) {
-        switch orientation {
+        switch geometry.orientation {
         case .horizontal:
             column.widthAnimation = nil
             column.targetWidth = nil
             column.cachedWidth = span
-            column.width = .fixed(span)
+            column.width = geometry.proportion(ofPrimarySpan: span)
             column.presetWidthIdx = nil
             column.isFullWidth = false
             column.savedWidth = nil
@@ -173,7 +175,7 @@ extension NiriLayoutEngine {
             column.heightAnimation = nil
             column.targetHeight = nil
             column.cachedHeight = span
-            column.height = .fixed(span)
+            column.height = geometry.proportion(ofPrimarySpan: span)
             column.isFullHeight = false
             column.savedHeight = nil
             column.hasManualSingleWindowHeightOverride = true

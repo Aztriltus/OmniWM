@@ -24,7 +24,7 @@ extension WMController {
 
     func updateMonitorNiriSettings() {
         guard niriEngine != nil else { return }
-        niriLayoutHandler.refreshResolvedMonitorSettings(rebalanceChangedSpans: true)
+        niriLayoutHandler.refreshResolvedMonitorSettings()
         layoutRefreshController.requestRelayout(reason: .monitorSettingsChanged)
     }
 
@@ -62,47 +62,23 @@ extension WMController {
     }
 
     func updateNiriConfig(
-        visibleContainerCount: Int? = nil,
         infiniteLoop: Bool? = nil,
         centerFocusedColumn: CenterFocusedColumn? = nil,
         alwaysCenterSingleColumn: Bool? = nil,
         singleWindowFit: SingleWindowFit? = nil,
         edgeOverscroll: NiriEdgeOverscroll? = nil,
-        containerPrimarySpanPresets: [Double]? = nil,
-        defaultContainerPrimarySpan: Double?? = nil,
         shrinkToFit: Bool? = nil,
         edgePeekShare: CGFloat?? = nil
     ) {
         niriLayoutHandler.updateNiriConfig(
-            visibleContainerCount: visibleContainerCount,
             infiniteLoop: infiniteLoop,
             centerFocusedColumn: centerFocusedColumn,
             alwaysCenterSingleColumn: alwaysCenterSingleColumn,
             singleWindowFit: singleWindowFit,
             edgeOverscroll: edgeOverscroll,
-            containerPrimarySpanPresets: containerPrimarySpanPresets,
-            defaultContainerPrimarySpan: defaultContainerPrimarySpan,
             shrinkToFit: shrinkToFit,
             edgePeekShare: edgePeekShare
         )
-    }
-
-    func setVisibleContainerCount(_ count: Int) -> Bool {
-        let niri = settings.niri
-        if count == 0 {
-            guard niri.fitToVisibleContainerCount else { return false }
-            niri.fitToVisibleContainerCount = false
-        } else {
-            guard !niri.fitToVisibleContainerCount || niri.visibleContainerCount != count else { return false }
-            niri.visibleContainerCount = count
-            niri.fitToVisibleContainerCount = true
-        }
-        applyNiriVisibleContainerSettings()
-        return true
-    }
-
-    func rebalanceNiriSizesForVisibleContainerCountChange(on monitorId: Monitor.ID? = nil) {
-        niriLayoutHandler.balanceSizesAllWorkspaces(on: monitorId, onlyAutomaticSpans: true)
     }
 
     var niriEngine: NiriLayoutEngine? {

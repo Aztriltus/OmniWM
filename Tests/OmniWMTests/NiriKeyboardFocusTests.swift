@@ -496,7 +496,7 @@ final class NiriKeyboardFocusTests: XCTestCase {
                 }
             )
         )
-        controller.settings.niri.visibleContainerCount = 3
+        controller.settings.screens.useEverywhere(.opening(visibleColumns: 3))
         controller.settings.niri.infiniteLoop = false
         controller.settings.niri.centerFocusedColumn = .never
         controller.motionPolicy.animationsEnabled = true

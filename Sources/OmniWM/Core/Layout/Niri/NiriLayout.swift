@@ -129,6 +129,12 @@ extension NiriLayoutEngine {
         )
         applyEdgePeekCaps(in: workspaceId, workingFrame: context.area.workingFrame, gap: context.primaryGap)
         if animationTime == nil {
+            storePrimarySpansAsShares(
+                in: workspaceId,
+                geometry: NiriSizingGeometry(
+                    workingFrame: context.area.workingFrame, gaps: context.primaryGap, orientation: context.orientation
+                )
+            )
             reconcilePrimarySpanFit(
                 in: workspaceId,
                 workingFrame: context.area.workingFrame,

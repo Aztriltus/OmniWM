@@ -17,13 +17,10 @@ final class LayoutSectionsSettingsExportTests: XCTestCase {
             "outer": .record(["left": .integer(0), "right": .integer(0), "top": .integer(0), "bottom": .integer(0)])
         ]))
         XCTAssertEqual(tree["niri"], .record([
-            "visibleContainerCount": .integer(2),
             "infiniteLoop": .boolean(false),
             "centerFocusedColumn": .string("never"),
             "alwaysCenterSingleColumn": .boolean(false),
             "singleWindowFit": .string("fill"),
-            "containerPrimarySpanPresets": .list([.number(1.0 / 3), .number(0.5), .number(2.0 / 3)]),
-            "defaultContainerPrimarySpan": .number(0.5),
             "edgeGaps": .boolean(true),
             "resizeStepPercent": .integer(5),
             "moveWindowStacksIntoColumn": .boolean(true),
@@ -31,12 +28,16 @@ final class LayoutSectionsSettingsExportTests: XCTestCase {
             "overscrollVisibleStripPercent": .integer(5),
             "shrinkToFit": .boolean(false),
             "edgePeekPercent": SettingsLuauFixture.number(BuiltInSettingsDefaults.niriEdgePeekPercent),
-            "fitToVisibleContainerCount": .boolean(false),
-            "keepExistingWindowWidth": .boolean(false),
             "keepSizeOnUnstack": .boolean(false),
-            "keepSizesOnDisplayMove": .boolean(false),
-            "keepSizesOnSettingsChange": .boolean(false),
             "keepStripEndsOnScreen": .boolean(false)
+        ]))
+        func screen(_ divisions: [Int64], _ openingWidth: String) -> SettingsLuauValue {
+            .record(["divisions": .list(divisions.map { .integer($0) }), "openingWidth": .string(openingWidth)])
+        }
+        XCTAssertEqual(tree["screens"], .record([
+            "laptop": screen([2, 3], "1"),
+            "desktop": screen([2, 3], "1/2"),
+            "large": screen([2, 3], "1/3")
         ]))
         XCTAssertEqual(try SettingsLuauFixture.decode(data), defaults)
     }
@@ -62,27 +63,13 @@ final class LayoutSectionsSettingsExportTests: XCTestCase {
             "gaps": ["size", "fullscreenUsesOuterGaps"],
             "gaps.outer": ["left", "right", "top", "bottom"],
             "niri": [
-                "visibleContainerCount", "infiniteLoop", "centerFocusedColumn",
+                "infiniteLoop", "centerFocusedColumn",
                 "alwaysCenterSingleColumn", "singleWindowFit"
             ]
         ]
         for (section, keys) in sections {
             try SettingsLuauFixture.assertRequiredFields(keys, in: section)
         }
-    }
-
-    func testOptionalNiriSizingFieldsStayAbsentWithoutCodecDefaults() throws {
-        var export = SettingsExport.defaults()
-        export.niri.containerPrimarySpanPresets = nil
-        export.niri.defaultContainerPrimarySpan = nil
-        let data = try SettingsLuauDocument.initialSource(export)
-        let tree = try SettingsLuauFixture.fields(in: data)
-        let niriNode = try XCTUnwrap(tree["niri"])
-        guard case let .record(niri) = niriNode else { return XCTFail("Expected niri table") }
-
-        XCTAssertNil(niri["containerPrimarySpanPresets"])
-        XCTAssertNil(niri["defaultContainerPrimarySpan"])
-        XCTAssertEqual(try SettingsLuauFixture.decode(data), SettingsExport.defaults())
     }
 
     @MainActor
@@ -145,11 +132,7 @@ final class LayoutSectionsSettingsExportTests: XCTestCase {
             export: WritableKeyPath<SettingsExport.Niri, Bool?>,
             setting: ReferenceWritableKeyPath<NiriSettings, Bool>
         )] = [
-            ("fitToVisibleContainerCount", \.fitToVisibleContainerCount, \.fitToVisibleContainerCount),
-            ("keepExistingWindowWidth", \.keepExistingWindowWidth, \.keepExistingWindowWidth),
             ("keepSizeOnUnstack", \.keepSizeOnUnstack, \.keepSizeOnUnstack),
-            ("keepSizesOnDisplayMove", \.keepSizesOnDisplayMove, \.keepSizesOnDisplayMove),
-            ("keepSizesOnSettingsChange", \.keepSizesOnSettingsChange, \.keepSizesOnSettingsChange),
             ("keepStripEndsOnScreen", \.keepStripEndsOnScreen, \.keepStripEndsOnScreen)
         ]
         let source = String(decoding: try SettingsLuauDocument.initialSource(.defaults()), as: UTF8.self)
@@ -181,39 +164,75 @@ final class LayoutSectionsSettingsExportTests: XCTestCase {
     }
 
     @MainActor
-    func testDefaultSpanRoundTripsAsAutoAppWidthOrAClampedCustomSpan() throws {
-        let source = String(decoding: try SettingsLuauDocument.initialSource(.defaults()), as: UTF8.self)
-        let defaultLine = "defaultContainerPrimarySpan = 0.5,\n"
-        XCTAssertTrue(source.contains(defaultLine))
-        func loaded(_ line: String) throws -> NiriSettings {
-            let settings = NiriSettings()
-            let edited = source.replacingOccurrences(of: defaultLine, with: line)
-            settings.apply(try SettingsLuauDocument(Data(edited.utf8)).export.niri, baseline: .defaults())
-            return settings
-        }
-
-        let app = try loaded("defaultContainerPrimarySpan = \"app\",\n")
-        XCTAssertTrue(app.opensNewWindowsAtAppWidth)
-        XCTAssertNil(app.defaultContainerPrimarySpan)
-        XCTAssertEqual(app.export().defaultContainerPrimarySpan, .app)
+    func testScreenProfilesRoundTripAndApplyToTheStore() throws {
         var export = SettingsExport.defaults()
-        export.niri.defaultContainerPrimarySpan = .app
+        export.screens.large = .init(divisions: [2, 3, 4], openingWidth: ScreenFraction(1, 4))
         let encoded = try SettingsLuauDocument.initialSource(export)
-        XCTAssertTrue(String(decoding: encoded, as: UTF8.self).contains("defaultContainerPrimarySpan = \"app\""))
-        XCTAssertEqual(try SettingsLuauFixture.decode(encoded), export)
+        let text = String(decoding: encoded, as: UTF8.self)
+        XCTAssertTrue(text.contains("openingWidth = \"1/4\""), text)
+        let decoded = try SettingsLuauFixture.decode(encoded)
+        XCTAssertEqual(decoded, export)
 
-        let auto = try loaded("defaultContainerPrimarySpan = \"auto\",\n")
-        XCTAssertFalse(auto.opensNewWindowsAtAppWidth)
-        XCTAssertNil(auto.defaultContainerPrimarySpan)
-        XCTAssertNil(auto.export().defaultContainerPrimarySpan)
+        let settings = ScreenSettings()
+        settings.apply(decoded.screens)
+        XCTAssertEqual(settings.large.widths.map(\.description), ["1/4", "1/3", "1/2", "2/3", "3/4", "1"])
+        XCTAssertEqual(settings.large.openingWidth, ScreenFraction(1, 4))
+        XCTAssertEqual(settings.large.rows, 2)
+        XCTAssertEqual(settings.export(), export.screens)
+    }
 
-        let custom = try loaded("defaultContainerPrimarySpan = 0.6,\n")
-        XCTAssertFalse(custom.opensNewWindowsAtAppWidth)
-        XCTAssertEqual(custom.defaultContainerPrimarySpan, 0.6)
-        XCTAssertEqual(custom.export().defaultContainerPrimarySpan, .custom(0.6))
+    @MainActor
+    func testScreenProfilesAreNormalisedOnLoad() throws {
+        var fields = try SettingsLuauFixture.fields()
+        fields["screens"] = .record([
+            "laptop": .record(["divisions": .list([.integer(5), .integer(4), .integer(4)])]),
+            "desktop": .record(["divisions": .list([]), "openingWidth": .string("3/4")]),
+            "large": .record(["divisions": .list([.integer(2)]), "openingWidth": .number(1.0 / 3)])
+        ])
+        let decoded = try SettingsLuauFixture.decode(SettingsLuauFixture.source(fields))
+        let settings = ScreenSettings()
+        settings.apply(decoded.screens)
 
-        let tooWide = try loaded("defaultContainerPrimarySpan = 1.5,\n")
-        XCTAssertEqual(tooWide.defaultContainerPrimarySpan, NiriSettings.validatedDefaultContainerPrimarySpan(1.5))
+        XCTAssertEqual(settings.laptop.divisions.values, [4], "unknown and repeated divisions are dropped")
+        XCTAssertEqual(settings.laptop.openingWidth, .whole, "laptop opens full width by default")
+        XCTAssertEqual(settings.desktop.divisions.values, [2, 3], "an empty set falls back to halves and thirds")
+        XCTAssertEqual(settings.desktop.openingWidth, ScreenFraction(2, 3), "3/4 is not a width there; nearest wins")
+        XCTAssertEqual(settings.large.openingWidth, ScreenFraction(1, 2), "1/3 written as a number, then the nearest half")
+    }
+
+    func testAnUnreadableOpeningWidthIsRejected() throws {
+        var fields = try SettingsLuauFixture.fields()
+        fields["screens"] = .record(["desktop": .record([
+            "divisions": .list([.integer(2)]), "openingWidth": .string("half")
+        ])])
+        XCTAssertThrowsError(try SettingsLuauFixture.decode(SettingsLuauFixture.source(fields)))
+    }
+
+    func testOlderFilesWithoutScreensOrWithRetiredSpanSettingsStillLoad() throws {
+        var fields = try SettingsLuauFixture.fields()
+        fields.removeValue(forKey: "screens")
+        guard case var .record(niri)? = fields["niri"] else { return XCTFail("Expected niri table") }
+        niri["visibleContainerCount"] = .integer(3)
+        niri["fitToVisibleContainerCount"] = .boolean(true)
+        niri["containerPrimarySpanPresets"] = .list([.number(0.25), .number(0.5)])
+        niri["defaultContainerPrimarySpan"] = .string("app")
+        niri["keepExistingWindowWidth"] = .boolean(true)
+        niri["keepSizesOnDisplayMove"] = .boolean(true)
+        niri["keepSizesOnSettingsChange"] = .boolean(true)
+        fields["niri"] = .record(niri)
+        fields["monitorNiriOverrides"] = .list([.record([
+            "id": .string(UUID().uuidString),
+            "monitorName": .string("Panel"),
+            "visibleContainerCount": .integer(4),
+            "fitToVisibleContainerCount": .boolean(true),
+            "defaultContainerPrimarySpan": .number(0.4),
+            "infiniteLoop": .boolean(true)
+        ])])
+
+        let decoded = try SettingsLuauFixture.decode(SettingsLuauFixture.source(fields))
+        XCTAssertEqual(decoded.niri, SettingsExport.defaults().niri)
+        XCTAssertEqual(decoded.screens, SettingsExport.Screens.defaults())
+        XCTAssertEqual(decoded.monitorNiriSettings.first?.infiniteLoop, true)
     }
 
     @MainActor

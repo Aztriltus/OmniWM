@@ -178,12 +178,10 @@ final class ObservedMinimumSizeClampTests: XCTestCase {
         controller.settings.gaps.outerGapRight = 0
         controller.settings.gaps.outerGapTop = 0
         controller.settings.gaps.outerGapBottom = 0
-        controller.settings.niri.defaultContainerPrimarySpan = 1.0 / 3.0
-        controller.settings.niri.visibleContainerCount = 3
+        controller.settings.screens.useEverywhere(.opening(visibleColumns: 3))
         controller.niriLayoutHandler.enableNiriLayout()
         let engine = try XCTUnwrap(controller.niriEngine)
-        engine.defaultContainerPrimarySpan = 1.0 / 3.0
-        engine.visibleContainerCount = 3
+        engine.screenProfile = .opening(visibleColumns: 3)
         var tokens = [fixture.token]
         for index in 1 ... 2 {
             let token = WindowToken(pid: fixture.token.pid + pid_t(index), windowId: fixture.token.windowId + index)

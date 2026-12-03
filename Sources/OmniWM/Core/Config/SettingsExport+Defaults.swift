@@ -11,6 +11,7 @@ extension SettingsExport {
             focus: Focus.defaults(),
             gaps: Gaps.defaults(),
             niri: Niri.defaults(),
+            screens: Screens.defaults(),
             overview: Overview.defaults(),
             hotkeyBindings: HotkeyBindingRegistry.defaults(),
             appRules: BuiltInSettingsDefaults.appRules,
@@ -53,13 +54,10 @@ extension SettingsExport.Gaps {
 extension SettingsExport.Niri {
     static func defaults() -> Self {
         Self(
-            visibleContainerCount: 2,
             infiniteLoop: false,
             centerFocusedColumn: .never,
             alwaysCenterSingleColumn: false,
             singleWindowFit: .fullScreen,
-            containerPrimarySpanPresets: BuiltInSettingsDefaults.niriContainerPrimarySpanPresets,
-            defaultContainerPrimarySpan: 0.5,
             edgeGaps: true,
             resizeStepPercent: BuiltInSettingsDefaults.niriResizeStepPercent,
             moveWindowStacksIntoColumn: true,
@@ -67,11 +65,7 @@ extension SettingsExport.Niri {
             overscrollVisibleStripPercent: 5,
             shrinkToFit: false,
             edgePeekPercent: BuiltInSettingsDefaults.niriEdgePeekPercent,
-            fitToVisibleContainerCount: false,
-            keepExistingWindowWidth: false,
             keepSizeOnUnstack: false,
-            keepSizesOnDisplayMove: false,
-            keepSizesOnSettingsChange: false,
             keepStripEndsOnScreen: false
         )
     }

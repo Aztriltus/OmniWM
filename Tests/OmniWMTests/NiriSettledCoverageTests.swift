@@ -35,6 +35,12 @@ final class NiriSettledCoverageTests: NiriInteractionTestCase {
         -(traceWorkingFrame.height - traceGap - traceSelectedSpan)
     }
 
+    /// A released drag settles on the nearest screen width; the trace's selected span is nearest 1/2.
+    private var traceSettledTrailingOffset: CGFloat {
+        let settledSpan = (traceWorkingFrame.height - traceGap) / 2 - traceGap
+        return -(traceWorkingFrame.height - traceGap - settledSpan)
+    }
+
     func testTraceGeometrySelectsTrailingFitAndIsIdempotent() {
         let source = monitorContext(
             displayId: 3,
@@ -259,7 +265,7 @@ final class NiriSettledCoverageTests: NiriInteractionTestCase {
         )
 
         XCTAssertNil(engine.interactiveResize)
-        XCTAssertEqual(state.viewOffset, traceTrailingOffset)
+        XCTAssertEqual(state.viewOffset, traceSettledTrailingOffset)
 
         let layout = engine.calculateCombinedLayoutUsingPools(
             in: workspaceId,
@@ -344,7 +350,7 @@ final class NiriSettledCoverageTests: NiriInteractionTestCase {
                 state: &state
             )
         )
-        XCTAssertEqual(state.viewOffset, traceTrailingOffset)
+        XCTAssertEqual(state.viewOffset, traceSettledTrailingOffset)
 
         state.jumpOffset(to: -traceGap)
         windows[0].sizingMode = .maximized

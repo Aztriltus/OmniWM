@@ -57,13 +57,11 @@ public enum IPCCommandArgumentKind: String, Codable, CaseIterable, Equatable, Se
     case workspaceNumber = "workspace-number"
     case columnIndex = "column-index"
     case windowIndex = "window-index"
-    case visibleContainerCount = "visible-container-count"
     case sizeChange = "size-change"
 
     public var literalValues: [String]? {
         switch self {
         case .direction: IPCDirection.allCases.map(\.rawValue)
-        case .visibleContainerCount: IPCVisibleContainerCounts.range.map(String.init)
         case .workspaceNumber,
              .columnIndex,
              .windowIndex,

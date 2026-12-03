@@ -466,7 +466,7 @@ final class NiriProjectionCommandTests: XCTestCase {
             maxSize: .zero,
             isFixed: false
         )
-        constrained.engine.visibleContainerCount = 3
+        constrained.engine.screenProfile = .opening(visibleColumns: 3)
         let peer = constrained.engine.addWindow(
             token: WindowToken(pid: 743, windowId: 4), to: constrained.workspaceId, afterSelection: nil
         )
@@ -477,7 +477,7 @@ final class NiriProjectionCommandTests: XCTestCase {
             engine: constrained.engine, workspaceId: constrained.workspaceId,
             selectedWindow: constrained.a, orientation: .horizontal
         )
-        let originalWidth = try XCTUnwrap(before[constrained.a.token]).width
+        let originalWidth = constrained.column.cachedWidth
         XCTAssertTrue(
             constrained.engine.interactiveResizeBegin(
                 windowId: constrained.a.id,
@@ -489,18 +489,18 @@ final class NiriProjectionCommandTests: XCTestCase {
         )
         XCTAssertTrue(
             constrained.engine.interactiveResizeUpdate(
-                currentLocation: CGPoint(x: -400, y: 0),
+                currentLocation: CGPoint(x: -100, y: 0),
                 monitorFrame: workingFrame,
                 gaps: LayoutGaps(horizontal: gap, vertical: gap)
             )
         )
-        guard case let .fixed(chosenWidth) = constrained.column.width else {
-            return XCTFail("Expected a chosen pixel width after resizing")
+        guard case let .proportion(chosenShare) = constrained.column.width else {
+            return XCTFail("Expected a chosen share of the screen after resizing")
         }
-        XCTAssertLessThan(chosenWidth, 1100)
-        XCTAssertEqual(constrained.column.cachedWidth, originalWidth - 400)
-        XCTAssertEqual(peerColumn.cachedWidth, try XCTUnwrap(before[peer.token]).width)
-        XCTAssertEqual(peerColumn.width, .fixed(400))
+        XCTAssertLessThan((workingFrame.width - gap) * chosenShare - gap, 1100)
+        XCTAssertEqual(constrained.column.cachedWidth, originalWidth - 100, accuracy: 1e-9)
+        XCTAssertEqual(peerColumn.cachedWidth, try XCTUnwrap(before[peer.token]).width, accuracy: 1e-9)
+        XCTAssertEqual(peerColumn.width, .proportion((400 + gap) / (workingFrame.width - gap)))
         XCTAssertEqual(
             constrained.engine.projectedWidthBounds(
                 for: constrained.column, workspaceId: constrained.workspaceId
@@ -701,7 +701,7 @@ final class NiriProjectionCommandTests: XCTestCase {
     func testBalancePreservesHiddenOnlyColumnsAndExcludedMembers() throws {
         for orientation in [Monitor.Orientation.horizontal, .vertical] {
             let fixture = try makeMixedColumnFixture(orientation: orientation)
-            fixture.engine.visibleContainerCount = 2
+            fixture.engine.screenProfile = .opening(visibleColumns: 2)
             fixture.hidden.constraints = WindowSizeConstraints(
                 minSize: CGSize(width: 1100, height: 700),
                 maxSize: .zero,

@@ -132,7 +132,8 @@ extension NiriLayoutEngine {
         context: NiriInteractionContext,
         state: inout ViewportState
     ) {
-        guard !presetContainerPrimarySpans.isEmpty,
+        let presetCount = presetContainerPrimarySpans(in: context.workspaceId).count
+        guard presetCount > 0,
               let before = settledScreenSpan(of: column, context: context, state: state)
         else {
             column.centreCycle = nil
@@ -147,7 +148,7 @@ extension NiriLayoutEngine {
             orientation: context.orientation
         ) ? $0 : nil }
             ?? startCentreCycle(column, centre: (before.lowerBound + before.upperBound) / 2, index: index, context)
-        let next = cycle.nextPresetStop(forwards: forwards, presetCount: presetContainerPrimarySpans.count)
+        let next = cycle.nextPresetStop(forwards: forwards, presetCount: presetCount)
         setContainerPrimarySpan(
             column,
             to: presetSpec(next, for: column, context: context),
@@ -198,7 +199,7 @@ extension NiriLayoutEngine {
         var nearestDistance = CGFloat.infinity
         var widestNarrower: Int?
         var widestSpan = -CGFloat.infinity
-        for presetIndex in presetContainerPrimarySpans.indices {
+        for presetIndex in presetContainerPrimarySpans(in: context.workspaceId).indices {
             let span = spanPixels(presetSpec(presetIndex, for: column, context: context), for: column, context: context)
             let distance = abs(span - pixels)
             if distance < nearestDistance {
@@ -228,11 +229,8 @@ extension NiriLayoutEngine {
         for column: NiriContainer,
         context: NiriInteractionContext
     ) -> ProportionalSize {
-        NiriSizeChange(presetContainerPrimarySpans[presetIndex]).primarySpanSpec(
-            currentPixels: context.orientation == .horizontal ? column.settledWidth : column.settledHeight,
-            axisSpan: context.primarySpan,
-            gaps: context.gaps
-        )
+        // The screen's widths are exact shares; going through a percentage would round them.
+        presetContainerPrimarySpans(in: context.workspaceId)[presetIndex].asProportionalSize
     }
 
     private func spanPixels(

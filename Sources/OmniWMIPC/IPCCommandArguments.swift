@@ -9,7 +9,6 @@ enum IPCCommandIntegerField {
     case slotNumber
     case columnIndex
     case windowIndex
-    case visibleContainerCount
 }
 
 enum IPCCommandCodingKeys: String, CodingKey {
@@ -26,9 +25,6 @@ extension KeyedDecodingContainer where Key == IPCCommandCodingKeys {
         case .workspaceNumber: return try workspaceArguments(for: name)
         case .columnIndex: return try [.integer(decode(IPCColumnIndexArguments.self, forKey: .arguments).columnIndex)]
         case .windowIndex: return try [.integer(decode(IPCWindowIndexArguments.self, forKey: .arguments).windowIndex)]
-        case .visibleContainerCount:
-            return try [.integer(decode(IPCVisibleContainerCountArguments.self, forKey: .arguments)
-                    .visibleContainerCount)]
         }
     }
 
@@ -80,8 +76,6 @@ struct IPCCommandArgumentWriter {
             try container.encode(IPCColumnIndexArguments(columnIndex: value), forKey: .arguments)
         case .windowIndex:
             try container.encode(IPCWindowIndexArguments(windowIndex: value), forKey: .arguments)
-        case .visibleContainerCount:
-            try container.encode(IPCVisibleContainerCountArguments(visibleContainerCount: value), forKey: .arguments)
         }
     }
 
@@ -120,8 +114,4 @@ private struct IPCWorkspaceOnMonitorArguments: Codable, Equatable, Sendable {
 
 private struct IPCSizeChangeArguments: Codable, Equatable, Sendable {
     let change: IPCSizeChange
-}
-
-private struct IPCVisibleContainerCountArguments: Codable, Equatable, Sendable {
-    let visibleContainerCount: Int
 }

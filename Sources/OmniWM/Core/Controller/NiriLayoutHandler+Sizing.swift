@@ -169,6 +169,18 @@ extension NiriLayoutHandler {
     }
 
     @discardableResult
+    func stepContainerPrimarySpan(wider: Bool, target: WindowTarget = .focused) -> Bool {
+        performWindowSizing(on: target) { engine, windowNode, context, state in
+            guard let column = engine.findColumn(containing: windowNode, in: context.workspaceId) else { return nil }
+            var stepped = false
+            fittingVisibleColumns(around: column, engine: engine, context: context, state: &state) { state in
+                stepped = engine.stepContainerPrimarySpan(column, wider: wider, context: context, state: &state)
+            }
+            return stepped ? .containerPrimarySpanChanged : nil
+        }
+    }
+
+    @discardableResult
     func setContainerPrimarySpan(_ change: NiriSizeChange, target: WindowTarget = .focused) -> Bool {
         performWindowSizing(on: target) { engine, windowNode, context, state in
             guard let column = engine.findColumn(containing: windowNode, in: context.workspaceId) else { return nil }
@@ -234,44 +246,6 @@ extension NiriLayoutHandler {
             recordLayoutOperation(.sizesBalanced, in: wsId)
             requestLayoutCommandRelayout(in: wsId)
             startScrollAnimationIfNeeded(for: wsId, state: state, engine: engine)
-        }
-    }
-
-    func balanceSizesAllWorkspaces(on monitorId: Monitor.ID? = nil, onlyAutomaticSpans: Bool = false) {
-        guard let controller, let engine = controller.niriEngine,
-              !controller.settings.niri.keepSizesOnSettingsChange
-        else { return }
-        var changed: Set<WorkspaceDescriptor.ID> = []
-        for descriptor in controller.workspaceManager.workspaces {
-            if let monitorId, controller.workspaceManager.monitorId(for: descriptor.id) != monitorId { continue }
-            if onlyAutomaticSpans,
-               engine.effectiveSettings(in: descriptor.id).defaultContainerPrimarySpan != nil { continue }
-            withNiriWorkspaceContext(for: descriptor.id) {
-                engine, wsId, motion, state, _, workingFrame, gaps, orientation in
-                guard engine.balanceSizes(
-                    in: wsId,
-                    motion: motion,
-                    workingFrame: workingFrame,
-                    gaps: gaps,
-                    orientation: orientation
-                ) else { return }
-                engine.recoverSettledCoverage(
-                    context: .init(
-                        workspaceId: wsId,
-                        motion: motion,
-                        workingFrame: workingFrame,
-                        gaps: gaps,
-                        orientation: orientation
-                    ),
-                    state: &state
-                )
-                changed.insert(wsId)
-                recordLayoutOperation(.sizesBalanced, in: wsId)
-                startScrollAnimationIfNeeded(for: wsId, state: state, engine: engine)
-            }
-        }
-        if !changed.isEmpty {
-            controller.layoutRefreshController.requestLayoutCommandRelayout(affectedWorkspaceIds: changed)
         }
     }
 

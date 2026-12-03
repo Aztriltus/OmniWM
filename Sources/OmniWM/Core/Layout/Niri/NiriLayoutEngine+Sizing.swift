@@ -143,19 +143,16 @@ extension NiriLayoutEngine {
             workingAreaHeight: context.workingFrame.height,
             gaps: context.gaps
         )
+        let presets = presetContainerPrimarySpans(in: context.workspaceId)
         let nextIndex = column.nextHeightPresetIndex(
             forwards: forwards,
             currentHeight: currentHeight,
-            presets: presetContainerPrimarySpans,
+            presets: presets,
             availableSpan: context.workingFrame.height,
             gaps: context.gaps
         )
 
-        let newHeight = NiriSizeChange(presetContainerPrimarySpans[nextIndex]).primarySpanSpec(
-            currentPixels: currentHeight,
-            axisSpan: context.workingFrame.height,
-            gaps: context.gaps
-        )
+        let newHeight = presets[nextIndex].asProportionalSize
         applyContainerHeight(
             column,
             height: newHeight,
@@ -228,8 +225,9 @@ extension NiriLayoutEngine {
         state: inout ViewportState
     ) {
         assertSanctionedMutation()
-        guard !presetContainerPrimarySpans.isEmpty else { return }
-        beginManualPrimarySpanResize(column, in: context.workspaceId, orientation: context.orientation)
+        let presets = presetContainerPrimarySpans(in: context.workspaceId)
+        guard !presets.isEmpty else { return }
+        beginManualPrimarySpanResize(column, in: context.workspaceId, geometry: context.sizingGeometry)
         if context.orientation == .vertical {
             toggleContainerHeight(
                 column,
@@ -249,16 +247,13 @@ extension NiriLayoutEngine {
 
         let nextIdx = nextContainerWidthPresetIndex(
             column,
+            presets: presets,
             currentPixels: previousWidth,
             forwards: forwards,
             context: context
         )
 
-        let newWidth = NiriSizeChange(presetContainerPrimarySpans[nextIdx]).primarySpanSpec(
-            currentPixels: previousWidth,
-            axisSpan: context.workingFrame.width,
-            gaps: context.gaps
-        )
+        let newWidth = presets[nextIdx].asProportionalSize
 
         applyColumnWidth(
             column,
@@ -277,7 +272,7 @@ extension NiriLayoutEngine {
         state: inout ViewportState
     ) {
         assertSanctionedMutation()
-        beginManualPrimarySpanResize(column, in: context.workspaceId, orientation: context.orientation)
+        beginManualPrimarySpanResize(column, in: context.workspaceId, geometry: context.sizingGeometry)
         switch context.orientation {
         case .horizontal:
             applyColumnWidth(column, width: span, presetIndex: presetIndex, context: context, state: &state)
@@ -288,14 +283,15 @@ extension NiriLayoutEngine {
 
     private func nextContainerWidthPresetIndex(
         _ column: NiriContainer,
+        presets: [PresetSize],
         currentPixels: CGFloat,
         forwards: Bool,
         context: NiriInteractionContext
     ) -> Int {
-        let presetCount = presetContainerPrimarySpans.count
+        let presetCount = presets.count
 
         let nextIdx: Int
-        if !column.isFullWidth, let currentIdx = column.presetWidthIdx {
+        if !column.isFullWidth, let currentIdx = column.presetWidthIdx, currentIdx < presetCount {
             if forwards {
                 nextIdx = (currentIdx + 1) % presetCount
             } else {
@@ -318,7 +314,7 @@ extension NiriLayoutEngine {
             }
 
             if forwards {
-                nextIdx = presetContainerPrimarySpans.firstIndex { preset in
+                nextIdx = presets.firstIndex { preset in
                     currentTile + 1 < column.resolvedWidthPixels(
                         preset.asProportionalSize,
                         availableSpan: context.workingFrame.width,
@@ -327,7 +323,7 @@ extension NiriLayoutEngine {
                     )
                 } ?? 0
             } else {
-                let matchingIndex = presetContainerPrimarySpans.lastIndex { preset in
+                let matchingIndex = presets.lastIndex { preset in
                     column.resolvedWidthPixels(
                         preset.asProportionalSize,
                         availableSpan: context.workingFrame.width,
@@ -348,7 +344,7 @@ extension NiriLayoutEngine {
         state: inout ViewportState
     ) {
         assertSanctionedMutation()
-        beginManualPrimarySpanResize(column, in: context.workspaceId, orientation: context.orientation)
+        beginManualPrimarySpanResize(column, in: context.workspaceId, geometry: context.sizingGeometry)
         let horizontal = context.orientation == .horizontal
         let currentSpec = horizontal
             ? (column.isFullWidth ? .proportion(1) : column.width)
@@ -375,16 +371,53 @@ extension NiriLayoutEngine {
         } else {
             currentPixels = column.currentHeightForSizing(workingAreaHeight: axisSpan, gaps: context.gaps)
         }
-        let newSpan = change.primarySpanSpec(
+        var newSpan = change.primarySpanSpec(
             currentPixels: currentPixels,
             axisSpan: axisSpan,
             gaps: context.gaps
         )
+        if case let .fixed(pixels) = newSpan {
+            newSpan = context.sizingGeometry.proportion(ofPrimarySpan: pixels)
+        }
         if horizontal {
             applyColumnWidth(column, width: newSpan, presetIndex: nil, context: context, state: &state)
         } else {
             applyContainerHeight(column, height: newSpan, context: context, state: &state)
         }
+    }
+
+    /// Steps the column to the next wider or narrower width of its screen; at either end it stays put.
+    @discardableResult
+    func stepContainerPrimarySpan(
+        _ column: NiriContainer,
+        wider: Bool,
+        context: NiriInteractionContext,
+        state: inout ViewportState
+    ) -> Bool {
+        assertSanctionedMutation()
+        let horizontal = context.orientation == .horizontal
+        let geometry = context.sizingGeometry
+        let isFull = horizontal ? column.isFullWidth : column.isFullHeight
+        let spec: ProportionalSize = isFull ? .proportion(1) : (horizontal ? column.width : column.height)
+        let share: CGFloat = switch spec {
+        case let .proportion(proportion): proportion
+        case let .fixed(pixels): ProportionalSize.share(
+                ofSpan: pixels, availableSpace: geometry.primarySpan, gaps: geometry.gaps
+            )
+        }
+        let profile = screenProfile(in: context.workspaceId)
+        guard let target = wider ? profile.nextWider(than: Double(share)) : profile.nextNarrower(than: Double(share))
+        else { return false }
+        beginManualPrimarySpanResize(column, in: context.workspaceId, geometry: geometry)
+        let span = ProportionalSize.proportion(CGFloat(target.value))
+        if horizontal {
+            applyColumnWidth(
+                column, width: span, presetIndex: profile.widths.firstIndex(of: target), context: context, state: &state
+            )
+        } else {
+            applyContainerHeight(column, height: span, context: context, state: &state)
+        }
+        return true
     }
 
     func toggleContainerFullPrimarySpan(
@@ -394,7 +427,7 @@ extension NiriLayoutEngine {
         restoresViewport: Bool = true
     ) {
         assertSanctionedMutation()
-        beginManualPrimarySpanResize(column, in: context.workspaceId, orientation: context.orientation)
+        beginManualPrimarySpanResize(column, in: context.workspaceId, geometry: context.sizingGeometry)
         if !restoresViewport { discardFullSpanViewportRestore(in: context.workspaceId) }
         let restore = restoresViewport ? prepareFullSpanViewportRestore(for: column, context: context, state: state) :
             nil

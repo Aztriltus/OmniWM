@@ -310,6 +310,7 @@ extension MouseEventHandler {
             engine.clearInteractiveResize()
             return false
         }
+        engine.settleInteractiveResizeOnScreenWidth(context: context, state: &state)
         engine.clearInteractiveResize()
         keepCentredResizeInPlace(window, primary, context: context, state: &state)
         return true

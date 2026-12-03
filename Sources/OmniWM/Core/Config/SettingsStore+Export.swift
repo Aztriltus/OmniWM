@@ -8,6 +8,7 @@ extension SettingsStore {
             focus: focus.export(),
             gaps: gaps.export(),
             niri: niri.export(),
+            screens: screens.export(),
             overview: overview.export(),
             hotkeyBindings: hotkeyBindings,
             appRules: appRules,

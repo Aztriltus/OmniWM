@@ -389,7 +389,7 @@ final class NiriEdgePeekTests: XCTestCase {
             gaps: fixture.gap,
             orientation: .horizontal
         )
-        fixture.engine.presetContainerPrimarySpans = [.proportion(1.0 / 3.0), .proportion(0.5)]
+        fixture.engine.screenProfile = .testing([2, 3])
         last.presetWidthIdx = 0
 
         fixture.engine.toggleContainerPrimarySpan(last, forwards: true, context: context, state: &fixture.state)
@@ -458,8 +458,7 @@ final class NiriEdgePeekTests: XCTestCase {
                         fixture.focus(index, from: index - 1)
                     }
                 }
-                let presets = NiriLayoutEngine.defaultPresetContainerPrimarySpans
-                fixture.engine.presetContainerPrimarySpans = presets
+                let presets = fixture.engine.presetContainerPrimarySpans(in: fixture.workspaceId)
                 for press in 1 ... (presets.count * 2) {
                     fixture.engine.toggleContainerPrimarySpan(
                         fixture.column(target),
@@ -560,7 +559,7 @@ final class NiriEdgePeekTests: XCTestCase {
         let before = fixture.span(of: 1)
 
         let nextPreset: CGFloat = 1
-        fixture.engine.presetContainerPrimarySpans = [.proportion(0.5), .proportion(nextPreset)]
+        fixture.engine.screenProfile = .testing([2])
         fixture.column(1).presetWidthIdx = 0
         fixture.engine.cycleColumnSpanAroundCentre(fixture.column(1), context: fixture.context, state: &fixture.state)
 

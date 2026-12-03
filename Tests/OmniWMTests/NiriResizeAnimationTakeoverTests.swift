@@ -131,9 +131,7 @@ final class NiriResizeAnimationTakeoverTests: NiriInteractionTestCase {
     @MainActor
     private func makeFixture() throws -> Fixture {
         let controller = WindowAdmissionTestSupport.controller(prefix: "NiriResizeAnimationTakeoverTests")
-        controller.settings.niri.visibleContainerCount = 3
-        controller.settings.niri.fitToVisibleContainerCount = true
-        controller.settings.niri.defaultContainerPrimarySpan = nil
+        controller.settings.screens.useEverywhere(.opening(visibleColumns: 3))
         let monitor = Monitor(
             id: .init(displayId: 51_061), displayId: 51_061,
             frame: CGRect(x: 0, y: 0, width: 1200, height: 900),
@@ -142,8 +140,8 @@ final class NiriResizeAnimationTakeoverTests: NiriInteractionTestCase {
         )
         controller.workspaceManager.applyMonitorConfigurationChange([monitor])
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
-        let engine = NiriLayoutEngine(visibleContainerCount: 3)
-        engine.defaultContainerPrimarySpan = nil
+        let engine = NiriLayoutEngine()
+        engine.screenProfile = .opening(visibleColumns: 3)
         controller.niriEngine = engine
         controller.syncMonitorsToNiriEngine()
         let geometry = controller.niriInteractionGeometry(for: monitor)

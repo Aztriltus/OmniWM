@@ -10,14 +10,9 @@ final class NiriLayoutEngine {
         case inheritSource
     }
 
-    static let defaultPresetContainerPrimarySpanValues: [CGFloat] = [1.0 / 3.0, 0.5, 2.0 / 3.0]
-    static let defaultPresetContainerPrimarySpans: [PresetSize] = defaultPresetContainerPrimarySpanValues
-        .map { .proportion($0) }
     static let defaultPresetWindowSecondarySpanValues: [CGFloat] = [1.0 / 3.0, 0.5, 2.0 / 3.0]
     static let defaultPresetWindowSecondarySpans: [PresetSize] = defaultPresetWindowSecondarySpanValues
         .map { .proportion($0) }
-    private static let presetMatchTolerance: CGFloat = 0.001
-
     var monitors: [Monitor.ID: NiriMonitor] = [:]
 
     var states: [WorkspaceDescriptor.ID: NiriWorkspaceState] = [:]
@@ -28,7 +23,6 @@ final class NiriLayoutEngine {
 
     var excludedTokensByWorkspace: [WorkspaceDescriptor.ID: Set<WindowToken>] = [:]
 
-    var visibleContainerCount: Int
     var infiniteLoop: Bool
 
     var centerFocusedColumn: CenterFocusedColumn = .never
@@ -47,6 +41,7 @@ final class NiriLayoutEngine {
 
     var interactiveResize: InteractiveResize?
     var interactiveMove: InteractiveMove?
+    /// Windows the user just opened, as opposed to ones found already open; only these fill rows.
     var openingWindows: Set<WindowToken> = []
     var fullSpanViewportRestoreCount = 0
     var liveColumnMove: LiveColumnMove?
@@ -122,7 +117,13 @@ final class NiriLayoutEngine {
         }
     }
 
-    var presetContainerPrimarySpans: [PresetSize] = NiriLayoutEngine.defaultPresetContainerPrimarySpans
+    /// The profile used for a strip that is not on a known screen.
+    var screenProfile = ScreenProfile.defaults(for: .desktop) {
+        didSet {
+            if oldValue.widths != screenProfile.widths { resetAllPresetWidthIndices() }
+        }
+    }
+
     var presetWindowSecondarySpans: [PresetSize] = NiriLayoutEngine.defaultPresetWindowSecondarySpans {
         didSet {
             if oldValue != presetWindowSecondarySpans {
@@ -140,10 +141,7 @@ final class NiriLayoutEngine {
         didSet { refreshEdgePeeksPossible() }
     }
 
-    var defaultContainerPrimarySpan: CGFloat? = 0.5
-
-    init(visibleContainerCount: Int = 2, infiniteLoop: Bool = false) {
-        self.visibleContainerCount = max(1, min(5, visibleContainerCount))
+    init(infiniteLoop: Bool = false) {
         self.infiniteLoop = infiniteLoop
     }
 
@@ -297,14 +295,11 @@ final class NiriLayoutEngine {
     }
 
     func updateConfiguration(
-        visibleContainerCount: Int? = nil,
         infiniteLoop: Bool? = nil,
         centerFocusedColumn: CenterFocusedColumn? = nil,
         alwaysCenterSingleColumn: Bool? = nil,
         singleWindowFit: SingleWindowFit? = nil,
         edgeOverscroll: NiriEdgeOverscroll? = nil,
-        presetContainerPrimarySpans: [PresetSize]? = nil,
-        defaultContainerPrimarySpan: CGFloat?? = nil,
         shrinkToFit: Bool? = nil,
         edgePeekShare: CGFloat?? = nil
     ) {
@@ -314,9 +309,6 @@ final class NiriLayoutEngine {
         }
         if let edgePeekShare {
             self.edgePeekShare = edgePeekShare
-        }
-        if let max = visibleContainerCount {
-            self.visibleContainerCount = max.clamped(to: 1 ... 5)
         }
         if let loop = infiniteLoop {
             self.infiniteLoop = loop
@@ -333,23 +325,12 @@ final class NiriLayoutEngine {
         if let singleWindowFit {
             self.singleWindowFit = singleWindowFit
         }
-        // Double optional distinguishes "no config change" from "set Auto/nil".
-        if let defaultContainerPrimarySpan {
-            self.defaultContainerPrimarySpan = defaultContainerPrimarySpan?.clamped(to: 0.05 ... 1.0)
-        }
-
-        if let presets = presetContainerPrimarySpans, !presets.isEmpty {
-            self.presetContainerPrimarySpans = presets
-            resetAllPresetWidthIndices()
-        }
     }
 
-    private func resetAllPresetWidthIndices() {
+    func resetAllPresetWidthIndices() {
         for state in states.values {
-            for child in state.root.children {
-                if let column = child as? NiriContainer {
-                    column.presetWidthIdx = nil
-                }
+            for column in state.root.columns {
+                column.presetWidthIdx = nil
             }
         }
     }
@@ -362,40 +343,26 @@ extension NiriLayoutEngine {
         resolvedContainerResetPrimarySpan(for: monitorContaining(workspace: workspaceId))
     }
 
+    /// The opening width of the screen's profile, and its place in the profile's widths.
     func resolvedContainerResetPrimarySpan(
         for monitorId: Monitor.ID?
     ) -> (proportion: CGFloat, presetWidthIdx: Int?) {
-        let settings = monitorId.map(effectiveSettings(for:)) ?? globalResolvedSettings()
-        if settings.defaultContainerPrimarySpan == nil, !settings.fitsVisibleContainerCount,
-           case let .proportion(span)? = presetContainerPrimarySpans.first?.kind
-        {
-            return (span, 0)
-        }
-        return configuredContainerResetPrimarySpan(settings)
+        let profile = (monitorId.map(effectiveSettings(for:)) ?? globalResolvedSettings()).screenProfile
+        return (CGFloat(profile.openingWidth.value), profile.widths.firstIndex(of: profile.openingWidth))
     }
 
-    func configuredContainerResetPrimarySpan(
-        in workspaceId: WorkspaceDescriptor.ID
-    ) -> (proportion: CGFloat, presetWidthIdx: Int?) {
-        configuredContainerResetPrimarySpan(effectiveSettings(in: workspaceId))
+    func screenProfile(in workspaceId: WorkspaceDescriptor.ID) -> ScreenProfile {
+        effectiveSettings(in: workspaceId).screenProfile
     }
 
-    private func configuredContainerResetPrimarySpan(
-        _ settings: ResolvedNiriSettings
-    ) -> (proportion: CGFloat, presetWidthIdx: Int?) {
-        if let defaultSpan = settings.defaultContainerPrimarySpan {
-            let span = CGFloat(defaultSpan)
-            return (span, matchingPresetIndex(for: span))
-        }
-        return (1.0 / CGFloat(settings.visibleContainerCount), nil)
+    /// The widths a column steps through on the screen this strip is on.
+    func presetContainerPrimarySpans(in workspaceId: WorkspaceDescriptor.ID) -> [PresetSize] {
+        screenProfile(in: workspaceId).widths.map { .proportion(CGFloat($0.value)) }
     }
 
     func initialContainerSizingState(for proportion: CGFloat) -> NiriContainerSizingState {
         precondition(proportion.isFinite && (0.05 ... 1.0).contains(proportion))
-        return initialContainerSizingState(
-            for: proportion,
-            presetWidthIndex: matchingPresetIndex(for: proportion)
-        )
+        return initialContainerSizingState(for: proportion, presetWidthIndex: nil)
     }
 
     private func initialContainerSizingState(
@@ -480,12 +447,5 @@ extension NiriLayoutEngine {
             savedHeight: column.savedHeight,
             hasManualSingleWindowHeightOverride: column.hasManualSingleWindowHeightOverride
         )
-    }
-
-    private func matchingPresetIndex(for width: CGFloat) -> Int? {
-        presetContainerPrimarySpans.firstIndex { preset in
-            guard case let .proportion(presetWidth) = preset.kind else { return false }
-            return abs(presetWidth - width) <= Self.presetMatchTolerance
-        }
     }
 }

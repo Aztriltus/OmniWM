@@ -24,7 +24,7 @@ final class NiriSingleWindowOverrideTransitionTests: NiriInteractionTestCase {
         fixture.engine.removeWindow(token: fixture.neighbor.token, in: fixture.workspaceId)
 
         XCTAssertFalse(fixture.column.hasManualSingleWindowWidthOverride)
-        XCTAssertEqual(fixture.column.width, .fixed(900))
+        XCTAssertEqual(fixture.column.width, .proportion(900 / workingFrame.width), "kept as a share")
         XCTAssertEqual(layout(fixture.engine, in: fixture.workspaceId)[fixture.survivor.token], customFrame)
     }
 
@@ -44,7 +44,7 @@ final class NiriSingleWindowOverrideTransitionTests: NiriInteractionTestCase {
 
         XCTAssertEqual(result.removedTokens, [fixture.neighbor.token])
         XCTAssertFalse(fixture.column.hasManualSingleWindowHeightOverride)
-        XCTAssertEqual(fixture.column.height, .fixed(700))
+        XCTAssertEqual(fixture.column.height, .proportion(700 / workingFrame.height), "kept as a share")
         let frames = fixture.engine.calculateLayout(
             state: state,
             workspaceId: fixture.workspaceId,
@@ -62,7 +62,7 @@ final class NiriSingleWindowOverrideTransitionTests: NiriInteractionTestCase {
         _ = removeWindows([fixture.neighbor.token], from: fixture.engine, in: fixture.workspaceId)
 
         XCTAssertTrue(fixture.column.hasManualSingleWindowWidthOverride)
-        XCTAssertEqual(fixture.column.width, .fixed(900))
+        XCTAssertEqual(fixture.column.width, .proportion(900 / workingFrame.width), "kept as a share")
         let frame = try XCTUnwrap(layout(fixture.engine, in: fixture.workspaceId)[fixture.survivor.token])
         XCTAssertEqual(frame.width, 900)
     }
@@ -81,8 +81,6 @@ final class NiriSingleWindowOverrideTransitionTests: NiriInteractionTestCase {
         let global = fixture.engine.globalResolvedSettings()
         fixture.engine.updateMonitorSettings(
             ResolvedNiriSettings(
-                visibleContainerCount: global.visibleContainerCount,
-                defaultContainerPrimarySpan: global.defaultContainerPrimarySpan,
                 centerFocusedColumn: global.centerFocusedColumn,
                 alwaysCenterSingleColumn: global.alwaysCenterSingleColumn,
                 singleWindowFit: customFit,

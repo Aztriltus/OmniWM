@@ -51,7 +51,6 @@ extension NiriLayoutHandler {
     private func sizingStateForMissingWindow(
         _ token: WindowToken, pass: NiriLayoutPass, controller: WMController
     ) -> NiriContainerSizingState? {
-        if let kept = keptPrimarySpanSizingState(for: token, pass: pass) { return kept }
         if let detached = controller.workspaceManager.restoreIntent(for: token)?.detachedNiriContainerSizingState {
             return detached
         }
@@ -59,47 +58,6 @@ extension NiriLayoutHandler {
             return pass.engine.initialContainerSizingState(for: CGFloat(initial))
         }
         return nil
-    }
-
-    private func keptPrimarySpanSizingState(
-        for token: WindowToken,
-        pass: NiriLayoutPass
-    ) -> NiriContainerSizingState? {
-        guard let controller else { return nil }
-        return keptPrimarySpanSizingState(
-            for: token, engine: pass.engine, in: pass.wsId,
-            geometry: NiriSizingGeometry(workingFrame: pass.insetFrame, gaps: pass.gap, orientation: pass.orientation),
-            controller: controller
-        )
-    }
-
-    func keptPrimarySpanSizingState(
-        for token: WindowToken,
-        engine: NiriLayoutEngine,
-        in workspaceId: WorkspaceDescriptor.ID,
-        geometry: NiriSizingGeometry,
-        controller: WMController
-    ) -> NiriContainerSizingState? {
-        guard controller.settings.niri.readsObservedWindowWidths else { return nil }
-        let opening = engine.takeOpeningWindow(token)
-        guard engine.keepsEnteringWindowWidth(
-                  opening: opening,
-                  hasRuleWidth: controller.workspaceManager.admissionHints(for: token)?
-                      .initialNiriContainerPrimarySpan != nil,
-                  keepsExistingWidth: controller.settings.niri.keepExistingWindowWidth,
-                  in: workspaceId
-              ),
-              let entry = controller.workspaceManager.entry(for: token),
-              let frame = controller.axEventHandler.observedFrame(for: entry)
-        else { return nil }
-        return engine.keptContainerSizingState(
-            primarySpan: geometry.orientation == .horizontal ? frame.width : frame.height,
-            in: workspaceId,
-            workingSpan: geometry.orientation == .horizontal ? geometry.workingFrame.width : geometry.workingFrame
-                .height,
-            gaps: geometry.gaps,
-            orientation: geometry.orientation
-        )
     }
 
     private func unpositionedPlacements(

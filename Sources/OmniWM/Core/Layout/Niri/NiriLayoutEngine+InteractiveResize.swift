@@ -330,30 +330,19 @@ extension NiriLayoutEngine {
             return
         }
 
+        let context = NiriInteractionContext(
+            workspaceId: resize.workspaceId,
+            motion: motion,
+            workingFrame: workingFrame,
+            gaps: gaps,
+            orientation: resize.orientation
+        )
+        settleInteractiveResizeOnScreenWidth(context: context, state: &state)
         interactiveResize = nil
         if let windowNode = findNode(by: resize.windowId, in: resize.workspaceId) as? NiriWindow {
-            ensureSelectionVisible(
-                node: windowNode,
-                context: .init(
-                    workspaceId: resize.workspaceId,
-                    motion: motion,
-                    workingFrame: workingFrame,
-                    gaps: gaps,
-                    orientation: resize.orientation
-                ),
-                state: &state
-            )
+            ensureSelectionVisible(node: windowNode, context: context, state: &state)
             if resize.originalContainerSpan != nil {
-                recoverSettledCoverage(
-                    context: .init(
-                        workspaceId: resize.workspaceId,
-                        motion: motion,
-                        workingFrame: workingFrame,
-                        gaps: gaps,
-                        orientation: resize.orientation
-                    ),
-                    state: &state
-                )
+                recoverSettledCoverage(context: context, state: &state)
             }
         }
 

@@ -332,7 +332,7 @@ extension AXEventHandler {
             return
         }
 
-        if effectivePlacementOrigin == .liveCreate, controller?.settings.niri.readsObservedWindowWidths == true {
+        if effectivePlacementOrigin == .liveCreate {
             controller?.niriEngine?.noteOpeningWindow(candidate.token)
         }
         trackPreparedCreate(candidate)

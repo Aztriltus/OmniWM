@@ -234,8 +234,8 @@ final class NiriShrinkToFitTests: XCTestCase {
 
     func testThreeColumnsShareTheChangeAroundTheMiddleOne() throws {
         let fixture = try makeFixture(shrinkToFit: false)
-        fixture.controller.settings.niri.visibleContainerCount = 3
-        fixture.controller.updateNiriConfig(visibleContainerCount: 3)
+        fixture.controller.settings.screens.useEverywhere(.opening(visibleColumns: 3))
+        fixture.controller.updateMonitorNiriSettings()
         try fixture.addWindow()
         for index in 0 ..< 3 {
             XCTAssertTrue(fixture.setSpan(.setProportion(100.0 / 3), onColumn: index))

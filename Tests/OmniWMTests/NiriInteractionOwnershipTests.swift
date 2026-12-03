@@ -225,7 +225,7 @@ final class NiriInteractionOwnershipTests: NiriInteractionTestCase {
 
         let expectedWidth = frame.width - 120
         XCTAssertEqual(column.cachedWidth, expectedWidth)
-        XCTAssertEqual(column.width, .fixed(expectedWidth))
+        XCTAssertEqual(column.width, .proportion(expectedWidth / workingFrame.width), "kept as a share")
         XCTAssertTrue(column.hasManualSingleWindowWidthOverride)
     }
 

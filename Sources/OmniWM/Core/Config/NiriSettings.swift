@@ -22,56 +22,7 @@ final class NiriSettings {
         }
     }
 
-    var containerPrimarySpanPresets = NiriSettings.validatedContainerPrimarySpanPresets(
-        NiriSettings.defaults.containerPrimarySpanPresets ?? BuiltInSettingsDefaults
-            .niriContainerPrimarySpanPresets
-    ) {
-        didSet { onChange?() }
-    }
-
-    var defaultContainerPrimarySpan = NiriSettings.validatedDefaultContainerPrimarySpan(
-        NiriSettings.defaults.defaultContainerPrimarySpan?.customSpan
-    ) {
-        didSet {
-            let validated = NiriSettings.validatedDefaultContainerPrimarySpan(defaultContainerPrimarySpan)
-            if validated != defaultContainerPrimarySpan {
-                defaultContainerPrimarySpan = validated
-                return
-            }
-            onChange?()
-        }
-    }
-
-    var opensNewWindowsAtAppWidth = NiriSettings.defaults.defaultContainerPrimarySpan == .app {
-        didSet { onChange?() }
-    }
-
-    var visibleContainerCount = NiriSettings.defaults.visibleContainerCount {
-        didSet { onChange?() }
-    }
-
-    var fitToVisibleContainerCount = NiriSettings.defaults.fitToVisibleContainerCount ?? false {
-        didSet { onChange?() }
-    }
-
-    var keepExistingWindowWidth = NiriSettings.defaults.keepExistingWindowWidth ?? false {
-        didSet { onChange?() }
-    }
-
-    var readsObservedWindowWidths: Bool {
-        keepExistingWindowWidth || opensNewWindowsAtAppWidth
-            || monitorOverrides.contains { $0.defaultContainerPrimarySpan == .app }
-    }
-
     var keepSizeOnUnstack = NiriSettings.defaults.keepSizeOnUnstack ?? false {
-        didSet { onChange?() }
-    }
-
-    var keepSizesOnDisplayMove = NiriSettings.defaults.keepSizesOnDisplayMove ?? false {
-        didSet { onChange?() }
-    }
-
-    var keepSizesOnSettingsChange = NiriSettings.defaults.keepSizesOnSettingsChange ?? false {
         didSet { onChange?() }
     }
 
@@ -151,14 +102,10 @@ final class NiriSettings {
 
     func export() -> SettingsExport.Niri {
         SettingsExport.Niri(
-            visibleContainerCount: visibleContainerCount,
             infiniteLoop: infiniteLoop,
             centerFocusedColumn: centerFocusedColumn,
             alwaysCenterSingleColumn: alwaysCenterSingleColumn,
             singleWindowFit: singleWindowFit,
-            containerPrimarySpanPresets: containerPrimarySpanPresets,
-            defaultContainerPrimarySpan: defaultContainerPrimarySpan.map { .custom($0) }
-                ?? (opensNewWindowsAtAppWidth ? .app : nil),
             edgeGaps: edgeGaps,
             resizeStepPercent: resizeStepPercent,
             moveWindowStacksIntoColumn: moveWindowStacksIntoColumn,
@@ -166,17 +113,12 @@ final class NiriSettings {
             overscrollVisibleStripPercent: overscrollVisibleStripPercent,
             shrinkToFit: shrinkToFit,
             edgePeekPercent: edgePeekPercent,
-            fitToVisibleContainerCount: fitToVisibleContainerCount,
-            keepExistingWindowWidth: keepExistingWindowWidth,
             keepSizeOnUnstack: keepSizeOnUnstack,
-            keepSizesOnDisplayMove: keepSizesOnDisplayMove,
-            keepSizesOnSettingsChange: keepSizesOnSettingsChange,
             keepStripEndsOnScreen: keepStripEndsOnScreen
         )
     }
 
     func apply(_ niri: SettingsExport.Niri, baseline: SettingsExport.Niri) {
-        visibleContainerCount = niri.visibleContainerCount
         infiniteLoop = niri.infiniteLoop
         centerFocusedColumn = niri.centerFocusedColumn
         alwaysCenterSingleColumn = niri.alwaysCenterSingleColumn
@@ -192,18 +134,7 @@ final class NiriSettings {
         )
         resizeStepPercent = niri.resizeStepPercent ?? baseline.resizeStepPercent ?? BuiltInSettingsDefaults
             .niriResizeStepPercent
-        containerPrimarySpanPresets = NiriSettings.validatedContainerPrimarySpanPresets(
-            niri.containerPrimarySpanPresets ?? baseline.containerPrimarySpanPresets ?? NiriSettings
-                .defaultContainerPrimarySpanPresets
-        )
-        defaultContainerPrimarySpan = NiriSettings
-            .validatedDefaultContainerPrimarySpan(niri.defaultContainerPrimarySpan?.customSpan)
-        opensNewWindowsAtAppWidth = niri.defaultContainerPrimarySpan == .app
-        fitToVisibleContainerCount = niri.fitToVisibleContainerCount ?? baseline.fitToVisibleContainerCount ?? false
-        keepExistingWindowWidth = niri.keepExistingWindowWidth ?? baseline.keepExistingWindowWidth ?? false
         keepSizeOnUnstack = niri.keepSizeOnUnstack ?? baseline.keepSizeOnUnstack ?? false
-        keepSizesOnDisplayMove = niri.keepSizesOnDisplayMove ?? baseline.keepSizesOnDisplayMove ?? false
-        keepSizesOnSettingsChange = niri.keepSizesOnSettingsChange ?? baseline.keepSizesOnSettingsChange ?? false
         keepStripEndsOnScreen = niri.keepStripEndsOnScreen ?? baseline.keepStripEndsOnScreen ?? false
     }
 
@@ -224,14 +155,7 @@ final class NiriSettings {
     }
 
     func resolved(override: MonitorNiriSettings?) -> ResolvedNiriSettings {
-        let defaultSpan: Double? = if let spanOverride = override?.defaultContainerPrimarySpan {
-            spanOverride.customSpan
-        } else {
-            defaultContainerPrimarySpan
-        }
-        return ResolvedNiriSettings(
-            visibleContainerCount: override?.visibleContainerCount ?? visibleContainerCount,
-            defaultContainerPrimarySpan: defaultSpan,
+        ResolvedNiriSettings(
             centerFocusedColumn: override?.centerFocusedColumn ?? centerFocusedColumn,
             alwaysCenterSingleColumn: override?.alwaysCenterSingleColumn ?? alwaysCenterSingleColumn,
             singleWindowFit: override?.singleWindowFit ?? singleWindowFit,
@@ -240,10 +164,7 @@ final class NiriSettings {
                 allowed: override?.allowOverscroll ?? allowOverscroll,
                 visibleStripPercent: override?.overscrollVisibleStripPercent ?? overscrollVisibleStripPercent
             ),
-            edgePeekShare: edgePeekShare(override: override),
-            fitsVisibleContainerCount: override?.fitToVisibleContainerCount ?? fitToVisibleContainerCount,
-            opensNewWindowsAtAppWidth: override?.defaultContainerPrimarySpan.map { $0 == .app }
-                ?? opensNewWindowsAtAppWidth
+            edgePeekShare: edgePeekShare(override: override)
         )
     }
 
@@ -251,21 +172,5 @@ final class NiriSettings {
         let percent = override?.edgePeekPercent ?? edgePeekPercent
         guard percent > 0 else { return nil }
         return CGFloat(percent) / 100
-    }
-
-    nonisolated static let defaultContainerPrimarySpanPresets: [Double] = BuiltInSettingsDefaults
-        .niriContainerPrimarySpanPresets
-
-    static func validatedContainerPrimarySpanPresets(_ presets: [Double]) -> [Double] {
-        let result = presets.map { min(1.0, max(0.05, $0)) }
-        if result.count < 2 {
-            return defaultContainerPrimarySpanPresets
-        }
-        return result
-    }
-
-    static func validatedDefaultContainerPrimarySpan(_ width: Double?) -> Double? {
-        guard let width else { return nil }
-        return min(1.0, max(0.05, width))
     }
 }

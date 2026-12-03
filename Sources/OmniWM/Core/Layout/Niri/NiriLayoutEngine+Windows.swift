@@ -102,6 +102,15 @@ extension NiriLayoutEngine {
             return windowNode
         }
 
+        let opening = openingWindows.remove(token) != nil
+        if opening, placement == nil, containerSizingState == nil,
+           let focusedNode = focusedToken.flatMap({ state.nodesByToken[$0] })
+           ?? selectedNodeId.flatMap({ root.findNode(by: $0) as? NiriWindow }),
+           let windowNode = addWindowUnderFocusedRow(token, below: focusedNode, in: workspaceId)
+        {
+            return windowNode
+        }
+
         let referenceColumn: NiriContainer? = if let focusedToken,
                                                  let focusedNode = state.nodesByToken[focusedToken],
                                                  let col = column(of: focusedNode)
@@ -134,6 +143,28 @@ extension NiriLayoutEngine {
         return windowNode
     }
 
+    /// On a screen with 2 rows, a new window goes under the focused one while its column has room.
+    private func addWindowUnderFocusedRow(
+        _ token: WindowToken,
+        below focusedNode: NiriWindow,
+        in workspaceId: WorkspaceDescriptor.ID
+    ) -> NiriWindow? {
+        let rows = screenProfile(in: workspaceId).rows
+        guard let column = column(of: focusedNode),
+              !column.isTabbed,
+              column.windowNodes.count < rows,
+              let state = states[workspaceId]
+        else { return nil }
+        let windowNode = NiriWindow(token: token)
+        column.insertAfter(windowNode, reference: focusedNode)
+        state.index(windowNode)
+        return windowNode
+    }
+
+    func noteOpeningWindow(_ token: WindowToken) {
+        openingWindows.insert(token)
+    }
+
     func workspaceIds(containing token: WindowToken) -> [WorkspaceDescriptor.ID] {
         states.compactMap { $0.value.nodesByToken[token] != nil ? $0.key : nil }
     }
@@ -154,6 +185,7 @@ extension NiriLayoutEngine {
         let wasSingleWindow = singleWindowLayoutContext(in: workspaceId) != nil
 
         cancelInteractions(for: Set([node.id]), in: workspaceId)
+        openingWindows.remove(token)
         column.adjustActiveTileIdxForRemoval(of: node)
         node.remove()
         state.unindex(node)
@@ -266,6 +298,9 @@ extension NiriLayoutEngine {
         sizing: NiriContainerSizingState?,
         restore: PersistedNiriPlacement?
     ) -> NiriWindow {
+        if restore != nil {
+            openingWindows.remove(token)
+        }
         let window = addWindow(
             token: token,
             to: target.workspaceId,

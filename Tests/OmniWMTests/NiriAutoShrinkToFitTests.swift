@@ -57,13 +57,11 @@ final class NiriAutoShrinkToFitTests: XCTestCase {
         )
         let controller = fixture.controller
         controller.motionPolicy.animationsEnabled = false
-        controller.settings.niri.fitToVisibleContainerCount = true
-        controller.settings.niri.defaultContainerPrimarySpan = 0.5
         controller.settings.niri.centerFocusedColumn = .never
         controller.settings.niri.edgePeekPercent = 0
         controller.settings.niri.shrinkToFit = shrinkToFit
         controller.updateNiriConfig(
-            centerFocusedColumn: .never, defaultContainerPrimarySpan: 0.5,
+            centerFocusedColumn: .never,
             shrinkToFit: shrinkToFit, edgePeekShare: .some(nil)
         )
         controller.applyNiriStripPolicies()
@@ -456,8 +454,8 @@ final class NiriAutoShrinkToFitTests: XCTestCase {
         learnMinimumWidth(workingWidth * 0.37, for: fixture.tokens[1], fixture: fixture)
         fixture.controller.niriLayoutHandler.balanceSizes()
         try focusColumn(1, fixture)
-        fixture.controller.settings.niri.visibleContainerCount = 3
-        fixture.controller.updateNiriConfig(visibleContainerCount: 3)
+        fixture.controller.settings.screens.useEverywhere(.opening(visibleColumns: 3))
+        fixture.controller.updateMonitorNiriSettings()
         _ = try settledFrames(fixture)
 
         fixture.controller.niriLayoutHandler.balanceSizes()
@@ -806,12 +804,8 @@ final class NiriAutoShrinkToFitTests: XCTestCase {
             handles: tokens.map { try XCTUnwrap(controller.workspaceManager.handle(for: $0)) }
         )
         _ = try layoutFrames(fixture)
-        controller.settings.niri.visibleContainerCount = visibleContainerCount
-        controller.settings.niri.defaultContainerPrimarySpan = nil
-        controller.updateNiriConfig(
-            visibleContainerCount: visibleContainerCount,
-            defaultContainerPrimarySpan: .some(nil)
-        )
+        controller.settings.screens.useEverywhere(.opening(visibleColumns: visibleContainerCount))
+        controller.updateMonitorNiriSettings()
         let engine = try XCTUnwrap(controller.niriEngine)
         let first = try XCTUnwrap(engine.findNode(for: tokens[0], in: workspaceId))
         _ = controller.workspaceManager.commitWorkspaceSelection(
@@ -850,9 +844,9 @@ final class NiriAutoShrinkToFitTests: XCTestCase {
     }
 
     private func setVisibleContainerCount(_ count: Int, _ fixture: Fixture) {
-        fixture.controller.settings.niri.visibleContainerCount = count
-        fixture.controller.updateNiriConfig(visibleContainerCount: count)
-        fixture.controller.rebalanceNiriSizesForVisibleContainerCountChange()
+        fixture.controller.settings.screens.useEverywhere(.opening(visibleColumns: count))
+        fixture.controller.updateMonitorNiriSettings()
+        fixture.controller.niriLayoutHandler.balanceSizes()
     }
 
     private func relayout(_ fixture: Fixture) throws -> WorkspaceLayoutPlan {

@@ -93,7 +93,6 @@ package struct IPCCommandForm: Sendable {
         .init(.sizing(.setContainerPrimarySpan), arguments: [.sizeChange]),
         .init(.sizing(.setWindowPrimarySpan), arguments: [.sizeChange]),
         .init(.sizing(.setWindowSecondarySpan), arguments: [.sizeChange]),
-        .init(.sizing(.setVisibleContainers), arguments: [.visibleContainerCount]),
         .init(.sizing(.balanceSizes)),
         .init(.swapWorkspaceWithMonitor, arguments: [.direction]),
         .init(.raiseAllFloatingWindows),
