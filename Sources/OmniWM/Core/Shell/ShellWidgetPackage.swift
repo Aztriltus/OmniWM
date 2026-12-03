@@ -186,7 +186,7 @@ actor ShellWidgetPackage {
     var resourceRestores: [ShellServiceID: ShellResourceID] = [:]
     var resourceWork: [ResourceWork] = []
     var resourceWorker: Task<Void, Never>?
-    let queue = DispatchSerialQueue(label: "com.barut.OmniWM.shell.package", qos: .userInitiated)
+    let queue = DispatchSerialQueue(label: "com.zacheryng.ZmniWM.shell.package", qos: .userInitiated)
     let outbox: ShellWidgetOutbox
     let store: ShellStore
     var storeProfile = ShellDefaults.profile

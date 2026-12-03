@@ -501,15 +501,12 @@ class CompilerMetadataTests(unittest.TestCase):
             arguments = ["builtin", "--", "/toolchain/usr/bin/swiftc", "-module-name", module, f"@{file_list}", "-c"]
             tasks.append(task(["SwiftDriver Compilation", module], arguments, str(root)))
         write_store(scratch, tasks)
-        library = root / "Frameworks/GhosttyKit.xcframework/macos-arm64"
         calls = []
 
         def run(arguments, **kwargs):
             calls.append(arguments)
             self.assertEqual(kwargs["check"], True)
-            if arguments[0].endswith("ghostty-preflight.sh"):
-                return subprocess.CompletedProcess(arguments, 0, stdout=f"{library}\n")
-            self.assertEqual(kwargs["env"]["LIBRARY_PATH"], f"{library}:/existing/libraries")
+            self.assertEqual(kwargs["env"]["LIBRARY_PATH"], "/existing/libraries")
             if arguments[1] != "build":
                 self.assertEqual(kwargs["cwd"], str(root))
                 for path, outputs in json.loads(Path(arguments[-1]).read_text()).items():
@@ -526,11 +523,11 @@ class CompilerMetadataTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
             found, calls, source = self.extraction(root, localized=True)
-            self.assertEqual(calls[1], [
+            self.assertEqual(calls[0], [
                 "/custom swiftly/bin/swift", "build", "--build-system", "swiftbuild", "--arch", "arm64",
                 "--configuration", "debug", "--product", "OmniWM", "--scratch-path", str(root / ".build/localization"),
             ])
-            self.assertEqual([call[0] for call in calls[2:]], ["/toolchain/usr/bin/swiftc"] * 2)
+            self.assertEqual([call[0] for call in calls[1:]], ["/toolchain/usr/bin/swiftc"] * 2)
             self.assertEqual(len(found), 1)
             data = json.loads(found[0].read_text())
             self.assertEqual(data["source"], str(source))
@@ -547,13 +544,11 @@ class CompilerMetadataTests(unittest.TestCase):
             root = Path(temporary).resolve()
             failure = subprocess.CalledProcessError(1, ["swift", "build"])
             with patch.object(localization, "ROOT", root), \
-                    patch.object(localization.subprocess, "run", side_effect=[
-                        subprocess.CompletedProcess([], 0, stdout="/ghostty\n"), failure,
-                    ]) as run:
+                    patch.object(localization.subprocess, "run", side_effect=[failure]) as run:
                 with self.assertRaises(subprocess.CalledProcessError) as raised:
                     localization.compiler_stringsdata()
             self.assertIs(raised.exception, failure)
-            self.assertEqual(run.call_count, 2)
+            self.assertEqual(run.call_count, 1)
 
 
 if __name__ == "__main__":

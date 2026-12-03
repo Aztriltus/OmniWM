@@ -177,7 +177,7 @@ actor ConfigScriptLoader {
     static let heapLimit = 32 << 20
     static let cpuBudget: UInt64 = 100_000_000
 
-    private let queue = DispatchSerialQueue(label: "com.barut.OmniWM.config.luau", qos: .userInitiated)
+    private let queue = DispatchSerialQueue(label: "com.zacheryng.ZmniWM.config.luau", qos: .userInitiated)
     nonisolated let store: ConfigScriptStore
 
     nonisolated var unownedExecutor: UnownedSerialExecutor {

@@ -2,12 +2,12 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DEV_APP_NAME="${OMNIWM_DEV_APP_NAME:-OmniWM Dev}"
-DEV_BUNDLE_ID="com.barut.OmniWM.dev"
-DEV_IDENTITY="${OMNIWM_SIGNING_IDENTITY:-OmniWM Dev}"
+DEV_APP_NAME="${OMNIWM_DEV_APP_NAME:-ZmniWM Dev}"
+DEV_BUNDLE_ID="com.zacheryng.ZmniWM.dev"
+DEV_IDENTITY="${OMNIWM_SIGNING_IDENTITY:-ZmniWM Dev}"
 INSTALL_DIR="${OMNIWM_DEV_INSTALL_DIR:-$HOME/Applications}"
-RELEASE_APP="${OMNIWM_RELEASE_APP:-/Applications/OmniWM.app}"
-RELEASE_BUNDLE_ID="com.barut.OmniWM"
+RELEASE_APP="${OMNIWM_RELEASE_APP:-/Applications/ZmniWM.app}"
+RELEASE_BUNDLE_ID="com.zacheryng.ZmniWM"
 DEV_APP="$INSTALL_DIR/$DEV_APP_NAME.app"
 
 fail() {
@@ -64,16 +64,16 @@ JAVASCRIPT
 wait_for_no_other_omniwm() {
   local keep_pid="${1:-0}" pids status attempt
   for ((attempt = 0; attempt < 40; attempt++)); do
-    if pids="$(pgrep -x OmniWM)"; then
+    if pids="$(pgrep -f '/ZmniWM[^/]*\.app/Contents/MacOS/OmniWM$')"; then
       [ "$pids" = "$keep_pid" ] && return 0
     else
       status=$?
       [ "$status" -eq 1 ] && return 0
-      fail "could not inspect running OmniWM processes"
+      fail "could not inspect running ZmniWM processes"
     fi
     sleep 0.25
   done
-  fail "an OmniWM process is still running; quit it manually and try again"
+  fail "a ZmniWM process is still running; quit it manually and try again"
 }
 
 seed_settings() {
@@ -82,8 +82,8 @@ seed_settings() {
     /*) ;;
     *) config_base="$HOME/.config" ;;
   esac
-  local source="$config_base/omniwm/settings.luau"
-  local destination="$config_base/omniwm-dev"
+  local source="$config_base/zmniwm/settings.luau"
+  local destination="$config_base/zmniwm-dev"
   if [ ! -e "$destination" ]; then
     mkdir -p "$destination"
     if [ -f "$source" ]; then

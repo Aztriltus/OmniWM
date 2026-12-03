@@ -164,29 +164,6 @@ final class WMController {
     let mediaController = MediaController()
     @ObservationIgnored
     let calendarController = CalendarController()
-    @ObservationIgnored
-    private(set) lazy var quakeTerminalController: QuakeTerminalController = .init(
-        settings: settings,
-        motionPolicy: motionPolicy,
-        captureRestoreTarget: { [weak self] in
-            guard let self else { return nil }
-            return self.captureQuakeTerminalRestoreTarget()
-        },
-        restoreFocusTarget: { [weak self] target in
-            self?.restoreQuakeTerminalFocus(to: target)
-        },
-        focusedWindowScreenProvider: { [weak self] in
-            self?.focusedManagedWindowScreenForQuakeTerminal()
-        }
-    )
-    @ObservationIgnored
-    var appliedQuakeTerminalSelection: QuakeTerminalProvider?
-    @ObservationIgnored
-    lazy var kittyQuickAccessTerminal = makeKittyQuickAccessTerminal()
-
-    @ObservationIgnored
-    lazy var footQuickAccessTerminal = makeFootQuickAccessTerminal()
-
     @ObservationIgnored let appTheming = AppThemingHost()
     @ObservationIgnored
     lazy var commandPaletteController: CommandPaletteController = .init(motionPolicy: motionPolicy)

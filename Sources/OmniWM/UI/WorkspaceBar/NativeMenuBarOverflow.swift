@@ -36,7 +36,7 @@ struct NativeMenuBarOverflow: Equatable, Sendable {
 @MainActor
 final class NativeMenuBarOverflowWatcher {
     nonisolated static let agentBundleID = "com.apple.MenuBarAgent"
-    private static let queue = DispatchQueue(label: "com.barut.OmniWM.nativeMenuBarOverflow", qos: .userInitiated)
+    private static let queue = DispatchQueue(label: "com.zacheryng.ZmniWM.nativeMenuBarOverflow", qos: .userInitiated)
 
     var overflow = NativeMenuBarOverflow()
     var onChange: (() -> Void)?

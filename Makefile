@@ -3,21 +3,13 @@
 include Scripts/dev-tools.env
 
 NIX_BUILD := nix --extra-experimental-features "nix-command flakes" build
-GHOSTTYKIT := Frameworks/GhosttyKit.xcframework
 DEV_TOOLS := $(if $(OMNIWM_DEV_TOOLS),$(OMNIWM_DEV_TOOLS),$(CURDIR)/.cache/flake-tools)
 SWIFTFORMAT := $(DEV_TOOLS)/bin/swiftformat
 SWIFTLINT := $(DEV_TOOLS)/bin/swiftlint
 LUAU_CHECK := $(DEV_TOOLS)/bin/luau-check
-SWIFT_WITH_GHOSTTY = LIBRARY_PATH="$$(./Scripts/ghostty-preflight.sh print-library-dir)$${LIBRARY_PATH:+:$$LIBRARY_PATH}"
 SWIFT := $(or $(SWIFTLY_HOME_DIR),$(HOME)/.swiftly)/bin/swift
 
 setup: setup-tools
-	@if [ -e "$(GHOSTTYKIT)" ] && ! readlink "$(GHOSTTYKIT)" | grep -q '^/nix/store/'; then \
-		./Scripts/ghostty-preflight.sh verify || { echo "error: $(GHOSTTYKIT) does not match this checkout. It was preserved; move it aside before make setup." >&2; exit 1; }; \
-	else \
-		mkdir -p Frameworks && $(NIX_BUILD) .#ghosttykit -o "$(GHOSTTYKIT)"; \
-	fi
-	./Scripts/ghostty-preflight.sh verify
 
 setup-tools:
 	$(NIX_BUILD) .#default -o .cache/flake-tools
@@ -58,8 +50,7 @@ lint-fix: check-tool-versions
 	"$(SWIFTLINT)" lint
 
 build:
-	./Scripts/ghostty-preflight.sh verify
-	$(SWIFT_WITH_GHOSTTY) "$(SWIFT)" build --arch arm64
+	swift build --arch arm64
 
 localization-check: build
 	python3 Scripts/localization.py check
@@ -80,10 +71,9 @@ use-release:
 
 test-dev-tools:
 	python3 -m unittest discover -s Tests/DevToolingTests
-	python3 -m unittest discover -s Tests/KittyControlTests
 
 test-shards:
-	PATH="$(DEV_TOOLS)/bin:$$PATH" $(SWIFT_WITH_GHOSTTY) python3 Scripts/test_shards.py --swift "$(SWIFT)"$(if $(SHARDS), --shards $(SHARDS))
+	PATH="$(DEV_TOOLS)/bin:$$PATH" python3 Scripts/test_shards.py --swift "$(SWIFT)"$(if $(SHARDS), --shards $(SHARDS))
 
 energy-profile:
 	./Scripts/energy-profile.sh

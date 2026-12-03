@@ -5,7 +5,6 @@ extension SettingsStore {
     func isCommandFeatureEnabled(_ command: HotkeyCommand) -> Bool {
         switch command {
         case .presentation(.overview): overview.enabled
-        case .presentation(.quakeTerminal): quakeTerminal.enabled
         default: true
         }
     }

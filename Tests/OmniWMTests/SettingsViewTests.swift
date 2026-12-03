@@ -62,7 +62,7 @@ final class SettingsViewTests: XCTestCase {
             settings: settings,
             controller: controller,
             windowCornerPreferences: cornerPreferences,
-            updateCoordinator: nil,
+           
             navigation: navigation
         ))
         let window = NSWindow(

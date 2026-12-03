@@ -118,7 +118,7 @@ private final class WiFiEvents: NSObject, CWEventDelegate, Sendable {
 
 @MainActor
 final class WiFiMonitor: NSObject, ShellDeviceSource, CLLocationManagerDelegate {
-    private static let reader = DispatchQueue(label: "com.barut.OmniWM.shell.wifi", qos: .utility)
+    private static let reader = DispatchQueue(label: "com.zacheryng.ZmniWM.shell.wifi", qos: .utility)
     private static let events: [CWEventType] = [.powerDidChange, .ssidDidChange, .linkDidChange, .linkQualityDidChange]
 
     private(set) var value: ShellWiFi?

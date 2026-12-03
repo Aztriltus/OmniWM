@@ -84,7 +84,6 @@
 {"arguments":[],"commandWords":["open-settings"],"layoutCompatibility":"shared","name":"open-settings","path":"command open-settings","summary":"Open OmniWM Settings, or bring it forward if it's open."}
 {"arguments":[],"commandWords":["toggle-workspace-bar"],"layoutCompatibility":"shared","name":"toggle-workspace-bar","path":"command toggle-workspace-bar","summary":"Toggle runtime workspace bar visibility."}
 {"arguments":[],"commandWords":["hidden-bar","panel"],"layoutCompatibility":"shared","name":"hidden-bar-panel","path":"command hidden-bar panel","summary":"Toggle the hidden-bar items panel."}
-{"arguments":[],"commandWords":["toggle-quake-terminal"],"layoutCompatibility":"shared","name":"toggle-quake-terminal","path":"command toggle-quake-terminal","summary":"Toggle the configured Quake terminal."}
 {"arguments":[],"commandWords":["toggle-workspace-layout"],"layoutCompatibility":"shared","name":"toggle-workspace-layout","path":"command toggle-workspace-layout","summary":"Toggle the current workspace between Niri and Dwindle."}
 {"arguments":[{"kind":"layout","summary":"Workspace layout selection."}],"commandWords":["set-workspace-layout"],"layoutCompatibility":"shared","name":"set-workspace-layout","path":"command set-workspace-layout <default|niri|dwindle>","summary":"Set the current workspace layout explicitly."}
 {"arguments":[],"commandWords":["toggle-fullscreen"],"layoutCompatibility":"shared","name":"toggle-fullscreen","path":"command toggle-fullscreen","summary":"Toggle OmniWM-managed fullscreen."}

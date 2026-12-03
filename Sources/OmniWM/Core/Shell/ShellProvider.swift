@@ -35,7 +35,7 @@ actor ShellProvider {
         let cleanupError: String?
     }
 
-    let queue = DispatchSerialQueue(label: "com.barut.OmniWM.shell.provider", qos: .utility)
+    let queue = DispatchSerialQueue(label: "com.zacheryng.ZmniWM.shell.provider", qos: .utility)
     let signals = Signals()
     let actions = ShellProviderActions()
     let inbox: ShellProviderInbox

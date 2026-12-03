@@ -67,7 +67,7 @@ final class ShellDropIngress {
         self.resources = resources
         self.report = report
         readerQueue = OperationQueue()
-        readerQueue.name = "com.barut.OmniWM.shell.promises"
+        readerQueue.name = "com.zacheryng.ZmniWM.shell.promises"
         readerQueue.qualityOfService = .utility
         readerQueue.maxConcurrentOperationCount = 2
     }

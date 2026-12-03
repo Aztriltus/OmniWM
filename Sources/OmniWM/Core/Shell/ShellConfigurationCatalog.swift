@@ -19,7 +19,7 @@ struct ShellConfigurationCatalog: Equatable, Sendable {
 }
 
 actor ShellConfigurationCatalogLoader {
-    let queue = DispatchSerialQueue(label: "com.barut.OmniWM.shell.catalog", qos: .utility)
+    let queue = DispatchSerialQueue(label: "com.zacheryng.ZmniWM.shell.catalog", qos: .utility)
     nonisolated var unownedExecutor: UnownedSerialExecutor {
         queue.asUnownedSerialExecutor()
     }

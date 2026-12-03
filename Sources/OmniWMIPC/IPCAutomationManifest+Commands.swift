@@ -137,7 +137,6 @@ extension IPCAutomationManifest {
         .openSettings: "Open OmniWM Settings, or bring it forward if it's open.",
         .presentation(.workspaceBar): "Toggle runtime workspace bar visibility.",
         .presentation(.hiddenBar): "Toggle the hidden-bar items panel.",
-        .presentation(.quakeTerminal): "Toggle the configured Quake terminal.",
         .workspaceLayout(.toggle): "Toggle the current workspace between Niri and Dwindle.",
         .workspaceLayout(.set): "Set the current workspace layout explicitly.",
         .fullscreen(.managed): "Toggle OmniWM-managed fullscreen.",

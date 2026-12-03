@@ -21,7 +21,7 @@ actor ShellSettingsPreviewRenderer {
     }
 
     static let shared = ShellSettingsPreviewRenderer()
-    private let queue = DispatchSerialQueue(label: "com.barut.OmniWM.settings.preview", qos: .userInitiated)
+    private let queue = DispatchSerialQueue(label: "com.zacheryng.ZmniWM.settings.preview", qos: .userInitiated)
 
     nonisolated var unownedExecutor: UnownedSerialExecutor {
         queue.asUnownedSerialExecutor()

@@ -7,7 +7,6 @@ struct SettingsDetailView: View {
     @Bindable var settings: SettingsStore
     @Bindable var controller: WMController
     @Bindable var windowCornerPreferences: GlobalWindowCornerPreferences
-    let updateCoordinator: (any AppUpdateCoordinating)?
     @Bindable var navigation: SettingsNavigationModel
 
     var body: some View {
@@ -40,7 +39,7 @@ struct SettingsDetailView: View {
     private var contentView: some View {
         switch navigation.section {
         case .general:
-            GeneralSettingsTab(settings: settings, controller: controller, updateCoordinator: updateCoordinator)
+            GeneralSettingsTab(settings: settings, controller: controller)
         case .appearance:
             AppearanceSettingsPage(
                 settings: settings,
@@ -75,8 +74,6 @@ struct SettingsDetailView: View {
             CommandPaletteSettingsTab(settings: settings)
         case .launcher:
             LauncherSettingsPage(settings: settings, controller: controller, navigation: navigation)
-        case .quakeTerminal:
-            QuakeTerminalSettingsTab(settings: settings, controller: controller)
         case .diagnostics:
             DiagnosticsSettingsTab(controller: controller)
         case .advanced:

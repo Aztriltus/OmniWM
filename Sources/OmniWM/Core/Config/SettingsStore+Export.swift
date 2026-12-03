@@ -33,7 +33,6 @@ extension SettingsStore {
             monitorDwindleSettings: dwindle.monitorOverrides,
             monitorGapSettings: gaps.monitorOverrides.filter(\.hasOverrides),
             preventSleepEnabled: preventSleepEnabled,
-            updateChecksEnabled: updateChecksEnabled,
             ipcEnabled: ipcEnabled,
             gestures: gestures.export(),
             statusBar: statusBar.export(),
@@ -48,7 +47,6 @@ extension SettingsStore {
             launcher: launcher,
             commandPalette: commandPalette.export(),
             clipboard: clipboard.export(),
-            quakeTerminal: quakeTerminal.export(),
             appTheming: appTheming.export(),
             tabRailAppIcons: tabRailAppIcons,
             shellPermissions: shellPermissions.export()
@@ -57,7 +55,6 @@ extension SettingsStore {
 
     func applyServiceSettings(_ export: SettingsExport) {
         preventSleepEnabled = export.preventSleepEnabled
-        updateChecksEnabled = export.updateChecksEnabled
         ipcEnabled = export.ipcEnabled
         gestures.apply(export.gestures)
         statusBar.apply(export.statusBar)
@@ -73,7 +70,6 @@ extension SettingsStore {
         launcher = export.launcher
         commandPalette.apply(export.commandPalette)
 
-        quakeTerminal.apply(export.quakeTerminal, baseline: SettingsStore.defaultExport.quakeTerminal)
 
         tabRailAppIcons = export.tabRailAppIcons
         shellPermissions.apply(export.shellPermissions)

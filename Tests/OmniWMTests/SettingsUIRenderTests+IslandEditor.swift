@@ -66,7 +66,7 @@ import XCTest
         ) -> some View {
             SettingsView(
                 settings: fixture.settings, controller: fixture.controller,
-                windowCornerPreferences: fixture.corners, updateCoordinator: nil, navigation: navigation
+                windowCornerPreferences: fixture.corners, navigation: navigation
             )
             .environment(\.shellDesktopEditorReady, ShellDesktopEditorObserver { editor in
                 if state == .dirtyDraft {

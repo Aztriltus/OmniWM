@@ -28,7 +28,7 @@ final class ShellIslandConfigWriter: Sendable {
     }
 
     let shellDirectory: URL
-    private let queue = DispatchSerialQueue(label: "com.barut.OmniWM.shell.configuration", qos: .utility)
+    private let queue = DispatchSerialQueue(label: "com.zacheryng.ZmniWM.shell.configuration", qos: .utility)
     private let state = Mutex(State())
     private let writeFile: (@Sendable (Data, URL) throws -> Void)?
     private let confirm: Confirmation?

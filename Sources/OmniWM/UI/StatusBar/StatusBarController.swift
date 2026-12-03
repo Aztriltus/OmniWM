@@ -13,7 +13,6 @@ final class StatusBarController: NSObject {
     private let hiddenBarController: HiddenBarController
     private let settings: SettingsStore
     private let cliManager: AppCLIManager?
-    private let updateCoordinator: (any AppUpdateCoordinating)?
     private let statusItemDefaults: UserDefaults
     private let recordingPulseKey = "omniwm.recordingPulse"
     private weak var controller: WMController?
@@ -31,13 +30,11 @@ final class StatusBarController: NSObject {
         controller: WMController,
         hiddenBarController: HiddenBarController,
         cliManager: AppCLIManager? = nil,
-        updateCoordinator: (any AppUpdateCoordinating)? = nil,
         statusItemDefaults: UserDefaults = .standard
     ) {
         self.hiddenBarController = hiddenBarController
         self.settings = settings
         self.cliManager = cliManager
-        self.updateCoordinator = updateCoordinator
         self.statusItemDefaults = statusItemDefaults
         self.controller = controller
         super.init()
@@ -61,10 +58,6 @@ final class StatusBarController: NSObject {
         let model = StatusMenuModel(settings: settings, controller: controller)
         model.ipcMenuEnabled = cliManager != nil
         model.cliManager = cliManager
-        model.updateCoordinator = updateCoordinator
-        model.checkForUpdatesAction = { [weak self] in
-            self?.updateCoordinator?.checkForUpdatesManually()
-        }
         let host = StatusMenuHost(model: model, controller: controller)
         host.isExemptWindow = { [weak hiddenBarController] in
             hiddenBarController?.statusItems.ownsStatusItemWindow($0) == true
@@ -145,7 +138,6 @@ final class StatusBarController: NSObject {
         SettingsWindowController.shared.show(
             settings: settings,
             controller: controller,
-            updateCoordinator: updateCoordinator,
             section: section,
             anchor: anchor
         )

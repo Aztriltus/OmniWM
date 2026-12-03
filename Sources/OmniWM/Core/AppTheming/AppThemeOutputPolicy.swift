@@ -44,7 +44,7 @@ struct AppThemeOutputPolicy: Equatable, Sendable {
             home.appendingPathComponent(".config", isDirectory: true),
             home.appendingPathComponent("Library/Application Support", isDirectory: true)
         ]
-        let omniwm = ["omniwm", "omniwm-dev"].flatMap { name in
+        let omniwm = ["zmniwm", "zmniwm-dev", "omniwm", "omniwm-dev"].flatMap { name in
             [configHome, stateHome, home.appendingPathComponent(".config", isDirectory: true)]
                 .map { $0.appendingPathComponent(name, isDirectory: true) }
         }

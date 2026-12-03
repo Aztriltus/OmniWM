@@ -145,7 +145,6 @@ final class IPCCommandWireShapeTests: XCTestCase {
         #"{"name":"toggle-native-fullscreen"}"#,
         #"{"name":"toggle-overview"}"#,
         #"{"name":"toggle-system-stats"}"#,
-        #"{"name":"toggle-quake-terminal"}"#,
         #"{"name":"toggle-workspace-bar"}"#,
         #"{"name":"hidden-bar-panel"}"#,
         #"{"name":"volume-up"}"#,

@@ -13,7 +13,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 **Replaced:** none
 
 <details>
-<summary>6 decisions</summary>
+<summary>8 decisions</summary>
 
 | Date | Decision | Why | Turned down |
 | --- | --- | --- | --- |
@@ -22,6 +22,8 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 | 2026-12-03 | **Keep tabbed columns and Overview.** | Owner picked both when asked which extras they use. | Dropping them with the other extras. |
 | 2026-12-03 | **Drop the drop-down terminal and the command palette.** | Owner did not pick them. The terminal brings an embedded Ghostty build and a nix setup step; the palette brings most of the shell runtime and the launcher. | Keeping either. |
 | 2026-12-03 | **Opinionate instead of customising.** | Owner: "We should strip and opinionate rather than making it customisable". | Offering a setting wherever upstream had one. |
+| 2026-12-03 | **Design bar for everything built:** progressive disclosure, few words, ease of use first, smooth animation, and the lowest-level macOS primitives that are stable. | Owner's goal for the build: "progressive disclosure, no slop, less words prioritise ease of use, performant, smooth animations and low-level primitives as close to macOS as possible for stability". | Feature-rich screens; explanatory copy; private or fragile system calls where a stable one exists. |
+| 2026-12-03 | **The drop-down terminal and its embedded Ghostty build are removed first, ahead of the planned order.** | The app cannot be built without that binary, which needs nix, and nix is not installed. The feature was already decided out. | Installing nix to build a feature that is being deleted. |
 | 2026-12-03 | **Build the new behaviour before deleting anything.** *(default)* | The new behaviour is small and useful at once; deletion is the risky part and is easier to check against a working app. | Stripping first, then building on the smaller codebase. |
 
 </details>
@@ -165,11 +167,12 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 **Replaced:** none
 
 <details>
-<summary>2 decisions</summary>
+<summary>3 decisions</summary>
 
 | Date | Decision | Why | Turned down |
 | --- | --- | --- | --- |
 | 2026-12-03 | **The fork is named ZmniWM.** | Owner's choice. | None discussed. |
+| 2026-12-03 | **Only the app's name, bundle id and storage folders change; internal module and type names stay OmniWM.** *(default)* | Renaming the module would touch about 2,000 files for nothing the user can see. Settings live in their own folder so the installed upstream app is untouched, and the two refuse to run together. | Renaming every target and type. |
 | 2026-12-03 | **Remove the updater first and give the fork its own name and bundle id.** *(default)* | The updater installs upstream releases, which would overwrite the fork. A separate identity lets it sit beside the installed OmniWM. | Leaving the update check on. |
 
 </details>

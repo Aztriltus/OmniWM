@@ -35,7 +35,7 @@ final class PresentationActionContractTests: XCTestCase {
 
     func testPresentationRegistrationKeepsInterleavedWorkspaceLayoutOrder() {
         let expectedTail = [
-            "toggleWorkspaceBarVisibility", "toggleHiddenBarPanel", "toggleQuakeTerminal",
+            "toggleWorkspaceBarVisibility", "toggleHiddenBarPanel",
             "toggleWorkspaceLayout", "toggleOverview", "toggleSystemStats"
         ]
         XCTAssertEqual(Array(ActionCatalog.allSpecs().suffix(expectedTail.count).map(\.id)), expectedTail)
@@ -122,13 +122,6 @@ private struct PresentationExpectation {
                 id: "toggleSystemStats",
                 title: "Toggle System Stats",
                 binding: .unassigned
-            ),
-            PresentationExpectation(
-                ipc: .quakeTerminal,
-                command: .presentation(.quakeTerminal),
-                id: "toggleQuakeTerminal",
-                title: "Toggle Quake Terminal",
-                binding: KeyBinding(keyCode: UInt32(kVK_ANSI_Grave), modifiers: UInt32(optionKey))
             ),
             PresentationExpectation(
                 ipc: .workspaceBar,

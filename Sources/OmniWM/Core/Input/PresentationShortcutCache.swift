@@ -44,7 +44,8 @@ final class PresentationShortcutCache {
     }
 
     private func matchesLocalBindings(_ settingsBindings: borrowing [HotkeyBinding]) -> Bool {
-        let saved = bindings.span
+        let savedArray = bindings
+        let saved = savedArray.span
         let settings = settingsBindings.span
         var localIndex = 0
         for index in settings.indices where settings[index].command.isPresentationLocal {
@@ -55,7 +56,8 @@ final class PresentationShortcutCache {
     }
 
     private func matchesOverviewToggleChords(_ effectiveBindings: borrowing [HotkeyBinding]) -> Bool {
-        let saved = overviewToggleChords.span
+        let savedArray = overviewToggleChords
+        let saved = savedArray.span
         let effective = effectiveBindings.span
         var chordIndex = 0
         for index in effective.indices where effective[index].command == .presentation(.overview) {

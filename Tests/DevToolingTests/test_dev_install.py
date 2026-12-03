@@ -28,10 +28,10 @@ class DevInstallTests(unittest.TestCase):
         self.write_command(tools / "sleep", "exit 0\n")
         self.write_command(tools / "open", 'touch "$OMNIWM_TEST_ROOT/opened"\n')
         self.config = self.root / "config"
-        self.release_config = self.config / "omniwm"
+        self.release_config = self.config / "zmniwm"
         self.release_config.mkdir(parents=True)
-        self.dev_config = self.config / "omniwm-dev"
-        self.dev_app = self.root / "Applications" / "OmniWM Dev.app"
+        self.dev_config = self.config / "zmniwm-dev"
+        self.dev_app = self.root / "Applications" / "ZmniWM Dev.app"
         self.environment = {
             **os.environ,
             "PATH": f"{tools}:{os.environ['PATH']}",

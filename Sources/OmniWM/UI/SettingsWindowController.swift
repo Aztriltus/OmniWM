@@ -23,15 +23,12 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     func show(
         settings: SettingsStore,
         controller: WMController,
-        updateCoordinator: (any AppUpdateCoordinating)? = nil,
         section: SettingsSection? = nil,
         anchor: String? = nil,
         presentMonitorSetup: Bool = false,
         appRuleDraft: AppRuleDraft? = nil,
         launcherRequest: LauncherEditorRequest? = nil
     ) {
-        let updateCoordinator = updateCoordinator ?? controller.statusBarController?.settingsMenuModel?
-            .updateCoordinator
         windowCornerPreferences.refresh()
         controller.workspaceBarManager.updateShellPermissions(settings, reloadingManagedPolicy: true)
         if presentMonitorSetup {
@@ -76,7 +73,6 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
                     settings: settings,
                     controller: controller,
                     windowCornerPreferences: windowCornerPreferences,
-                    updateCoordinator: updateCoordinator,
                     navigation: navigation
                 )
             }

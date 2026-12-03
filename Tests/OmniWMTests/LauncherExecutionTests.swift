@@ -87,7 +87,7 @@ final class LauncherExecutionTests: XCTestCase {
         entry.path = "~/scripts/build.nu"
         entry.arguments = ["a b", "x'y", "雪"]
         entry.shell = .nushell
-        entry.terminal = .builtIn
+        entry.terminal = .terminal
         export.launcher.entries = [entry]
         export.launcher.appFolders = ["~/Tools"]
         export.launcher.cliFolders = ["~/bin"]

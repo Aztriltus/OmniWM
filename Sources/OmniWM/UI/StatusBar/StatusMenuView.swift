@@ -218,14 +218,6 @@ struct StatusMenuPrimaryView: View {
                         model.openShellFolder()
                     }
                 }
-                if model.isMenuItemVisible(.checkForUpdates), model.checkForUpdatesAction != nil {
-                    MenuActionRow(
-                        icon: StatusMenuItem.checkForUpdates.icon,
-                        label: StatusMenuItem.checkForUpdates.title
-                    ) {
-                        model.checkForUpdates()
-                    }
-                }
                 MenuDivider()
             }
         }

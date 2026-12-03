@@ -786,21 +786,6 @@ final class SettingsFileModelTests: XCTestCase {
                 "gestures.workspaceSwipeEdgeBehavior"
             ),
             (
-                "position = \"\(QuakeTerminalPosition.center.rawValue)\"",
-                "position = \"corner\"",
-                "quakeTerminal.position"
-            ),
-            (
-                "backgroundEffect = \"\(QuakeTerminalBackgroundEffect.standardBlur.rawValue)\"",
-                "backgroundEffect = \"futureGlass\"",
-                "backgroundEffect"
-            ),
-            (
-                "monitorMode = \"\(QuakeTerminalMonitorMode.focusedWindow.rawValue)\"",
-                "monitorMode = \"everywhere\"",
-                "monitorMode"
-            ),
-            (
                 "workspaceSwipeFingerCount = 3,\n",
                 "workspaceSwipeFingerCount = 5,\n",
                 "gestures.workspaceSwipeFingerCount"

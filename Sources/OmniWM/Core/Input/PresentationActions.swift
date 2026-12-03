@@ -16,10 +16,6 @@ extension IPCPresentationCommand {
                 "command.presentation.systemStats", defaultValue: "Toggle System Stats", table: "Commands",
                 bundle: .omniWM
             )
-        case .quakeTerminal: LocalizedStringResource(
-                "command.presentation.quakeTerminal", defaultValue: "Toggle Quake Terminal", table: "Commands",
-                bundle: .omniWM
-            )
         case .workspaceBar: LocalizedStringResource(
                 "command.presentation.workspaceBar", defaultValue: "Toggle Workspace Bar", table: "Commands",
                 bundle: .omniWM
@@ -44,10 +40,6 @@ extension IPCPresentationCommand {
             id = "toggleSystemStats"
             keywords = ["stats", "system", "cpu", "memory", "gpu", "disk", "fetch"]
             binding = .unassigned
-        case .quakeTerminal:
-            id = "toggleQuakeTerminal"
-            keywords = ["quake", "terminal"]
-            binding = KeyBinding(keyCode: UInt32(kVK_ANSI_Grave), modifiers: UInt32(optionKey))
         case .workspaceBar:
             id = "toggleWorkspaceBarVisibility"
             keywords = ["workspace bar", "bar"]

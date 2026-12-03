@@ -1391,7 +1391,7 @@ final class WindowRuleEngineTests: XCTestCase {
         }
     }
 
-    func testFootQuakePanelStaysUnmanagedUnderABroadBundleTileRule() {
+    func testFootFloatingPanelStaysUnmanagedUnderABroadBundleTileRule() {
         let token = WindowToken(pid: 84_101, windowId: 84_102)
         let panelFacts = WindowRuleFacts(
             appName: "foot",

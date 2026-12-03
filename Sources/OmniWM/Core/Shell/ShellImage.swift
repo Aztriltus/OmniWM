@@ -107,7 +107,7 @@ actor ShellImagePreparation {
         let frames: ShellImageFrames
     }
 
-    private let queue = DispatchSerialQueue(label: "com.barut.OmniWM.shell.images", qos: .utility)
+    private let queue = DispatchSerialQueue(label: "com.zacheryng.ZmniWM.shell.images", qos: .utility)
     private var entries: [URL: Prepared] = [:]
 
     nonisolated var unownedExecutor: UnownedSerialExecutor {

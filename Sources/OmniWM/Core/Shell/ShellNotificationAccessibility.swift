@@ -7,7 +7,7 @@ import Foundation
 actor ShellNotificationAccessibility {
     typealias MenuBarAccess = @MainActor @Sendable (Bool) -> Bool
 
-    private static let queue = DispatchSerialQueue(label: "com.barut.OmniWM.shell.notification-actions", qos: .utility)
+    private static let queue = DispatchSerialQueue(label: "com.zacheryng.ZmniWM.shell.notification-actions", qos: .utility)
     private let menuBarAccess: MenuBarAccess
 
     init(menuBarAccess: @escaping MenuBarAccess = { _ in false }) {

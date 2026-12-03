@@ -173,7 +173,7 @@ struct HostedWindowMetadata: Equatable, Sendable {
 }
 
 extension HostedWindowMetadata {
-    static let settingsAppID = Bundle.main.bundleIdentifier ?? "com.barut.OmniWM"
+    static let settingsAppID = Bundle.main.bundleIdentifier ?? "com.zacheryng.ZmniWM"
     static let settingsIcon = "gearshape"
 }
 

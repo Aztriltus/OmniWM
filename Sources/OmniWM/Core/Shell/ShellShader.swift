@@ -158,7 +158,7 @@ actor ShellShaderPreparation {
         let pipeline: any MTLRenderPipelineState
     }
 
-    private let queue = DispatchSerialQueue(label: "com.barut.OmniWM.shell.shaders", qos: .utility)
+    private let queue = DispatchSerialQueue(label: "com.zacheryng.ZmniWM.shell.shaders", qos: .utility)
     private var entries: [URL: Prepared] = [:]
 
     nonisolated var unownedExecutor: UnownedSerialExecutor {
@@ -199,7 +199,7 @@ final class ShellShaderLibrary {
     private var entries: [URL: Entry] = [:]
     private var assets: [ShellAsset: AssetEntry] = [:]
     private let preparation = ShellShaderPreparation()
-    private static let compileQueue = DispatchSerialQueue(label: "com.barut.OmniWM.shell.shader-source", qos: .utility)
+    private static let compileQueue = DispatchSerialQueue(label: "com.zacheryng.ZmniWM.shell.shader-source", qos: .utility)
 
     var files: [URL] {
         Array(Set(entries.keys).union(assets.keys.map(\.url)).union(assets.values.compactMap { $0.revision?.url }))

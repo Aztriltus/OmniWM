@@ -19,7 +19,7 @@
 - (BOOL)associateWithParameters:(id)parameters error:(NSError **)error;
 @end
 
-NSString *const OmniWMWiFiErrorDomain = @"com.barut.OmniWM.wifi";
+NSString *const OmniWMWiFiErrorDomain = @"com.zacheryng.ZmniWM.wifi";
 
 static const NSInteger OmniWMWiFiCoreWLANXPCService = 5;
 

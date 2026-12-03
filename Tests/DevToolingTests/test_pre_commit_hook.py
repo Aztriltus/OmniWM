@@ -97,16 +97,16 @@ class PreCommitHookTests(unittest.TestCase):
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
         repo, git = self.make_repo()
-        url = f"http://127.0.0.1:{server.server_port}/v9.9.9/GhosttyKit.zip"
-        (repo / "Scripts/dev-tools.env").write_text(f"OMNIWM_GHOSTTY_DOWNLOAD_URL={url}\n")
+        url = f"http://127.0.0.1:{server.server_port}/v9.9.9/Tool.zip"
+        (repo / "Scripts/dev-tools.env").write_text(f"OMNIWM_TOOL_DOWNLOAD_URL={url}\n")
         git("add", "Scripts/dev-tools.env")
 
         result = self.commit(git)
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("OMNIWM_GHOSTTY_DOWNLOAD_URL is not downloadable (HTTP 404)", result.stderr)
+        self.assertIn("OMNIWM_TOOL_DOWNLOAD_URL is not downloadable (HTTP 404)", result.stderr)
         self.assertIn("pre-commit: warning", result.stderr)
-        self.assertEqual(git("show", "HEAD:Scripts/dev-tools.env").stdout, f"OMNIWM_GHOSTTY_DOWNLOAD_URL={url}\n")
+        self.assertEqual(git("show", "HEAD:Scripts/dev-tools.env").stdout, f"OMNIWM_TOOL_DOWNLOAD_URL={url}\n")
 
     def test_swift_checks_read_the_staged_content(self):
         self.require_tools("swiftformat", "swiftlint")

@@ -122,7 +122,7 @@ import XCTest
             let ready = DrawerEditorReady()
             let root = SettingsView(
                 settings: fixture.settings, controller: fixture.controller,
-                windowCornerPreferences: fixture.corners, updateCoordinator: nil, navigation: navigation
+                windowCornerPreferences: fixture.corners, navigation: navigation
             )
             .environment(\.shellDesktopEditorReady, ShellDesktopEditorObserver { editor in
                 ready.finish(editor)

@@ -10,7 +10,7 @@ actor WiFiSettingsJoiner {
     private static let handoffSeconds: TimeInterval = 8
     private static let retryInterval = Duration.milliseconds(200)
     private static let messagingTimeout: Float = 0.2
-    private let queue = DispatchSerialQueue(label: "com.barut.OmniWM.shell.wifi.settings", qos: .userInitiated)
+    private let queue = DispatchSerialQueue(label: "com.zacheryng.ZmniWM.shell.wifi.settings", qos: .userInitiated)
     private let connectTitle = Bundle(path: "/System/Library/PrivateFrameworks/WiFiSettingsKit.framework")?
         .localizedString(forKey: "Connect", value: "Connect", table: nil) ?? "Connect"
 

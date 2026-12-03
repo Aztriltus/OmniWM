@@ -17,7 +17,7 @@ actor FileSearchEngine {
     static let shared = FileSearchEngine()
 
     nonisolated let ioQueue = DispatchSerialQueue(
-        label: "com.barut.OmniWM.launcher.files",
+        label: "com.zacheryng.ZmniWM.launcher.files",
         qos: .userInteractive
     )
 
@@ -27,11 +27,11 @@ actor FileSearchEngine {
 
     private nonisolated let requestSerial = Atomic<UInt64>(0)
     private nonisolated let scoringQueue = DispatchQueue(
-        label: "com.barut.OmniWM.launcher.files.scoring",
+        label: "com.zacheryng.ZmniWM.launcher.files.scoring",
         qos: .userInitiated
     )
     private nonisolated let suggestionsQueue = DispatchQueue(
-        label: "com.barut.OmniWM.launcher.files.suggestions",
+        label: "com.zacheryng.ZmniWM.launcher.files.suggestions",
         qos: .utility
     )
 

@@ -19,7 +19,6 @@ final class AppThemeService {
 
     nonisolated static let ghosttySelectionReview = "ghostty-config"
 
-    @ObservationIgnored var onGhosttyThemesChanged: (() -> Void)?
     @ObservationIgnored var onRunFinished: (() -> Void)?
     @ObservationIgnored let settings: AppThemingSettings
     @ObservationIgnored let engine: AppThemeEngine
@@ -59,7 +58,7 @@ final class AppThemeService {
         currentTargets.set(targets: targets)
     }
 
-    private nonisolated static let queue = DispatchQueue(label: "com.barut.OmniWM.app-theming", qos: .userInitiated)
+    private nonisolated static let queue = DispatchQueue(label: "com.zacheryng.ZmniWM.app-theming", qos: .userInitiated)
 
     nonisolated static func performOnWorkerQueue(_ work: @escaping @Sendable () -> Void) {
         queue.async(execute: work)
@@ -205,7 +204,6 @@ final class AppThemeService {
         if let target = report.reviewAgain.first { reviewAgain = target }
         if let failure = report.selectionProblem { problem = failure }
         isRunning = false
-        if report.ghosttyThemesChanged { onGhosttyThemesChanged?() }
         if rerun {
             rerun = false
             schedule()

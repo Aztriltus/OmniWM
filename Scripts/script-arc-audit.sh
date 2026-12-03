@@ -42,7 +42,6 @@ trap 'rm -rf "$fixture"' EXIT
 if ! cmp -s "$fixture/libScriptARC.dylib" "$library"; then
     mv -f "$fixture/libScriptARC.dylib" "$library"
 fi
-export LIBRARY_PATH="$(./Scripts/ghostty-preflight.sh print-library-dir)${LIBRARY_PATH:+:$LIBRARY_PATH}"
 "$swiftly_bin/swift" build "${build_flags[@]}" -c "$configuration" --product script-arc-audit --scratch-path "$scratch/products"
 binary_dir="$scratch/products/out/Products/$product_configuration"
 export SWIFT_DETERMINISTIC_HASHING=1

@@ -478,24 +478,6 @@ final class AppThemeServiceTests: XCTestCase {
     }
 
     @MainActor
-    func testGhosttySelectionEditAlsoReloadsTheQuakeTerminal() throws {
-        try sandbox.write("theme = catppuccin\n", to: ".config/ghostty/config")
-        let settings = AppThemingSettings()
-        settings.values.ghostty.enabled = true
-        let service = sandbox.service(settings, fake) { true }
-        var quakeReloads = 0
-        service.onGhosttyThemesChanged = { quakeReloads += 1 }
-        service.paletteDidChange(theme(background: .black))
-        XCTAssertEqual(quakeReloads, 1)
-        let changes = try service.ghosttySelectionChanges()
-        service.applyGhosttySelection(changes)
-        XCTAssertEqual(service.results["ghostty"]?.outcome, .unchanged)
-        XCTAssertEqual(quakeReloads, 2)
-        service.applyNow()
-        XCTAssertEqual(quakeReloads, 2)
-    }
-
-    @MainActor
     func testTurningAnAppOnReloadsItEvenWhenItsFilesAlreadyMatch() throws {
         let configHome = sandbox.policy.configHome
         var enabled = SettingsExport.AppTheming()

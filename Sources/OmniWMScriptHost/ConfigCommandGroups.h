@@ -70,7 +70,6 @@ constexpr std::array commandGroups{
     CommandGroup{"toggleFullscreen", 17},
     CommandGroup{"toggleNativeFullscreen", 24},
     CommandGroup{"toggleOverview", 15},
-    CommandGroup{"toggleQuakeTerminal", 21},
     CommandGroup{"toggleShortcutPause", 21},
     CommandGroup{"toggleSplit", 12},
     CommandGroup{"toggleSystemStats", 19},

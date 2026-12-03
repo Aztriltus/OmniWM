@@ -179,7 +179,7 @@ final class ShellHTTPService: Sendable {
         configuration.timeoutIntervalForResource = Self.timeoutLimit
         if let protocolClasses { configuration.protocolClasses = protocolClasses }
         let delegateQueue = OperationQueue()
-        delegateQueue.name = "com.barut.OmniWM.shell.http.delegate"
+        delegateQueue.name = "com.zacheryng.ZmniWM.shell.http.delegate"
         delegateQueue.maxConcurrentOperationCount = 1
         delegateQueue.underlyingQueue = driver.queue
         session = URLSession(configuration: configuration, delegate: driver, delegateQueue: delegateQueue)
@@ -255,7 +255,7 @@ final class ShellHTTPService: Sendable {
 
 extension ShellHTTPService {
     fileprivate final class Driver: NSObject, URLSessionDataDelegate, Sendable {
-        let queue = DispatchSerialQueue(label: "com.barut.OmniWM.shell.http", qos: .utility)
+        let queue = DispatchSerialQueue(label: "com.zacheryng.ZmniWM.shell.http", qos: .utility)
         private let state = Mutex(DriverState())
         private let ledger: ShellServiceLedger
         private let deadlineDelay: @Sendable (Double) -> Double

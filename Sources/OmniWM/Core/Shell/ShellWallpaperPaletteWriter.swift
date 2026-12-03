@@ -14,7 +14,7 @@ final class ShellWallpaperPaletteWriter {
     nonisolated static let store = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/com.apple.wallpaper/Store", isDirectory: true)
     static let recheckInterval: TimeInterval = 60
-    private nonisolated static let queue = DispatchQueue(label: "com.barut.OmniWM.shell.wallpaper", qos: .utility)
+    private nonisolated static let queue = DispatchQueue(label: "com.zacheryng.ZmniWM.shell.wallpaper", qos: .utility)
 
     private final class Record: @unchecked Sendable {
         var generation: UInt64 = 0

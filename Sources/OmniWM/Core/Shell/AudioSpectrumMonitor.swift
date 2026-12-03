@@ -61,7 +61,7 @@ actor AudioSpectrumEngine {
     private static let reportEvery = 8
     private static let tempoEvery = 30
 
-    private let queue = DispatchSerialQueue(label: "com.barut.OmniWM.shell.spectrum", qos: .utility)
+    private let queue = DispatchSerialQueue(label: "com.zacheryng.ZmniWM.shell.spectrum", qos: .utility)
     private let capture: AudioSpectrumCapture
     private let deliver: @Sendable (Int, ShellSpectrum) -> Void
     private var version = 0

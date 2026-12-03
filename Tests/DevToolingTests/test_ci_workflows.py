@@ -174,9 +174,6 @@ class CIWorkflowTests(unittest.TestCase):
                 scripts.mkdir()
                 script = scripts / "ci-build-tests.sh"
                 shutil.copy2(ROOT / "Scripts" / script.name, script)
-                preflight = scripts / "ghostty-preflight.sh"
-                preflight.write_text("#!/bin/bash\necho /fixture/GhosttyKit\n")
-                preflight.chmod(0o755)
                 swift = directory / "swift"
                 swift.write_text(textwrap.dedent('''\
                     #!/bin/bash
@@ -201,7 +198,7 @@ class CIWorkflowTests(unittest.TestCase):
                 )
                 self.assertEqual(result.returncode, status, result.stdout + result.stderr)
                 invocation = ("build --build-tests --build-system swiftbuild --arch arm64 --scratch-path "
-                              ".build/localization (/fixture/GhosttyKit:/fixture/extra)")
+                              ".build/localization (/fixture/extra)")
                 self.assertEqual((directory / "build-calls").read_text().splitlines(),
                                  [invocation] * (1 if keep_cache else 2))
                 self.assertEqual(marker.exists(), keep_cache)

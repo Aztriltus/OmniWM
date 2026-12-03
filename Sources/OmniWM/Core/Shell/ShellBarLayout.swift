@@ -4,8 +4,8 @@
 import Foundation
 
 extension Notification.Name {
-    static let shellConfigDidChange = Notification.Name("com.barut.OmniWM.shellConfigDidChange")
-    static let shellWidgetsDidChange = Notification.Name("com.barut.OmniWM.shellWidgetsDidChange")
+    static let shellConfigDidChange = Notification.Name("com.zacheryng.ZmniWM.shellConfigDidChange")
+    static let shellWidgetsDidChange = Notification.Name("com.zacheryng.ZmniWM.shellWidgetsDidChange")
 }
 
 struct ShellBarLayout: Equatable, Sendable {

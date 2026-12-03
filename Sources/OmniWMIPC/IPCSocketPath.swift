@@ -13,7 +13,7 @@ public enum IPCSocketPath {
         }
 
         return URL.applicationSupportDirectory
-            .appendingPathComponent("com.barut.OmniWM", isDirectory: true)
+            .appendingPathComponent("com.zacheryng.ZmniWM", isDirectory: true)
             .appendingPathComponent("ipc.sock", isDirectory: false)
             .path
     }

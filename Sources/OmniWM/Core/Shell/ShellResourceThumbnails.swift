@@ -36,7 +36,7 @@ actor ShellResourceThumbnails {
         var task: Task<Void, Never>?
     }
 
-    private let queue = DispatchSerialQueue(label: "com.barut.OmniWM.shell.thumbnails", qos: .utility)
+    private let queue = DispatchSerialQueue(label: "com.zacheryng.ZmniWM.shell.thumbnails", qos: .utility)
     private let store: ShellResourceStore
     private let produce: Produce
     private let completed: @Sendable (Completion) -> Void

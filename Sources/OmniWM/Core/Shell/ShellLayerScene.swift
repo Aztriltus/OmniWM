@@ -99,7 +99,7 @@ struct ShellLayerPaint: Sendable {
 }
 
 final class ShellLayerScene: @unchecked Sendable {
-    static let engineQueue = DispatchSerialQueue(label: "com.barut.OmniWM.shell.engine", qos: .userInteractive)
+    static let engineQueue = DispatchSerialQueue(label: "com.zacheryng.ZmniWM.shell.engine", qos: .userInteractive)
 
     struct Progress {
         let fill: CALayer

@@ -155,7 +155,7 @@ void omni_now_playing_run(void *interpreter, void *code) {
         fflush(stdout);
         exit(1);
     }
-    queue = dispatch_queue_create("com.barut.OmniWM.now-playing", DISPATCH_QUEUE_SERIAL);
+    queue = dispatch_queue_create("com.zacheryng.ZmniWM.now-playing", DISPATCH_QUEUE_SERIAL);
     input = [NSMutableData data];
     registerForNotifications(queue);
     const char *names[] = {

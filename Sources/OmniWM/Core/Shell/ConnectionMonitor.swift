@@ -80,7 +80,7 @@ struct ShellConnection: Equatable, Sendable, ShellValueWritable {
 
 @MainActor
 final class ConnectionMonitor: ShellDeviceSource {
-    private static let queue = DispatchQueue(label: "com.barut.OmniWM.shell.connection", qos: .utility)
+    private static let queue = DispatchQueue(label: "com.zacheryng.ZmniWM.shell.connection", qos: .utility)
 
     private(set) var value: ShellConnection?
     var onChange: ((ShellConnection?) -> Void)?

@@ -385,7 +385,7 @@ final class NativeMenuBarHiderTests: XCTestCase {
     }
 
     func testProtectedHostsAndOwnBundleStayUnchanged() throws {
-        let own = Bundle.main.bundleIdentifier ?? "com.barut.OmniWM"
+        let own = Bundle.main.bundleIdentifier ?? "com.zacheryng.ZmniWM"
         let protected = HiddenBarSettingsPolicy.protectedSystemHostBundleIDs.union([own])
         let fixture = try fixture(Dictionary(uniqueKeysWithValues: protected.map { ($0, true) }))
         let original = fixture.data

@@ -26,7 +26,7 @@ extension IPCAutomationManifest {
         .init(
             path: "shell profile <name>",
             name: .profile,
-            summary: "Switch the shell to a profile folder in ~/.config/omniwm/shell.",
+            summary: "Switch the shell to a profile folder in ~/.config/zmniwm/shell.",
             arguments: ["name"]
         ),
         .init(

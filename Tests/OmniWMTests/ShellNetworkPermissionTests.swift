@@ -302,7 +302,7 @@ final class ShellNetworkPermissionTests: XCTestCase {
 
     func testManagedPolicyReadsOnlyForcedValuesAndFailsClosedOnInvalidOnes() {
         XCTAssertEqual(ShellManagedPolicy(reading: ManagedPreferences(values: [:])), ShellManagedPolicy())
-        XCTAssertNil(ShellAppManagedPreferences(domain: "com.barut.OmniWM.tests.\(UUID().uuidString)")
+        XCTAssertNil(ShellAppManagedPreferences(domain: "com.zacheryng.ZmniWM.tests.\(UUID().uuidString)")
             .forcedValue(ShellManagedPolicy.Key.allowedHosts.rawValue))
         let valid = ShellManagedPolicy(reading: ManagedPreferences(values: [
             "ShellNetworkAllowedHosts": ["API.Example.", "lrclib.net"],

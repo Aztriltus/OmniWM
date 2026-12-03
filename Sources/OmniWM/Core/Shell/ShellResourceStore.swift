@@ -64,7 +64,7 @@ actor ShellResourceStore {
     static let attachmentLimit = 32
     nonisolated let catalog: ShellResourceCatalog
     nonisolated let directory: URL
-    let queue = DispatchSerialQueue(label: "com.barut.OmniWM.shell.resources", qos: .utility)
+    let queue = DispatchSerialQueue(label: "com.zacheryng.ZmniWM.shell.resources", qos: .utility)
     let writeFile: @Sendable (Data, URL) throws -> Void
     let persistenceCompleted: @Sendable (ShellResourcePersistenceResult) -> Void
     var records: [ShellResourceID: Record] = [:]

@@ -204,8 +204,8 @@ private final class WiFiNetworkEvents: NSObject, CWEventDelegate, Sendable {
 @MainActor
 final class WiFiNetworksMonitor: NSObject, ShellDeviceSource {
     static let rescan = DispatchTimeInterval.seconds(10)
-    private static let reader = DispatchQueue(label: "com.barut.OmniWM.shell.wifi.networks", qos: .utility)
-    static let radio = DispatchQueue(label: "com.barut.OmniWM.shell.wifi.radio", qos: .userInitiated)
+    private static let reader = DispatchQueue(label: "com.zacheryng.ZmniWM.shell.wifi.networks", qos: .utility)
+    static let radio = DispatchQueue(label: "com.zacheryng.ZmniWM.shell.wifi.radio", qos: .userInitiated)
     private static let events: [CWEventType] = [.powerDidChange, .ssidDidChange, .scanCacheUpdated]
 
     typealias Lists = (known: [ShellWiFiNetwork], other: [ShellWiFiNetwork])

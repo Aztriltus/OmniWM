@@ -80,7 +80,9 @@ struct ShellArcMorph {
 
     private func progress(at step: Int) -> CGFloat {
         let fraction = Double(step) / Double(steps)
-        return spring?.state(at: fraction * duration).progress ?? curve?.value(at: fraction) ?? fraction
+        if let spring { return CGFloat(spring.state(at: fraction * duration).progress) }
+        if let curve { return CGFloat(curve.value(at: fraction)) }
+        return CGFloat(fraction)
     }
 }
 

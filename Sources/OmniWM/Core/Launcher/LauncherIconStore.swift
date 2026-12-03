@@ -24,7 +24,7 @@ final class LauncherIconStore {
     }
 
     private let renderQueue = DispatchQueue(
-        label: "com.barut.OmniWM.launcher.icons",
+        label: "com.zacheryng.ZmniWM.launcher.icons",
         qos: .utility
     )
     @ObservationIgnored private var applicationBoxes: [Key: ImageBox] = [:]

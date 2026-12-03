@@ -6,7 +6,6 @@ enum StatusMenuItem: String, CaseIterable, Identifiable {
     case settings
     case appRules
     case openShellFolder
-    case checkForUpdates
     case advanced
     case diagnostics
     case helpLinks

@@ -38,7 +38,7 @@ extension SettingsLuauError {
 
 actor SettingsLuauEvaluator {
     static let shared = SettingsLuauEvaluator()
-    private let queue = DispatchSerialQueue(label: "com.barut.OmniWM.settings.luau", qos: .userInitiated)
+    private let queue = DispatchSerialQueue(label: "com.zacheryng.ZmniWM.settings.luau", qos: .userInitiated)
     nonisolated var unownedExecutor: UnownedSerialExecutor {
         queue.asUnownedSerialExecutor()
     }

@@ -132,7 +132,6 @@ package struct IPCCommandForm: Sendable {
         .init(.openSettings),
         .init(.presentation(.workspaceBar)),
         .init(.presentation(.hiddenBar), words: ["hidden-bar", "panel"]),
-        .init(.presentation(.quakeTerminal)),
         .init(.workspaceLayout(.toggle)),
         .init(.workspaceLayout(.set), arguments: [.layout]),
         .init(.fullscreen(.managed)),

@@ -174,7 +174,7 @@ struct AppThemingCustomEditor: View {
             TextField(
                 title,
                 text: path,
-                prompt: Text(verbatim: save ? "~/.config/app/omniwm.conf" : "~/.config/omniwm/app-themes/app.conf")
+                prompt: Text(verbatim: save ? "~/.config/app/omniwm.conf" : "~/.config/zmniwm/app-themes/app.conf")
             )
             Button("Choose…") {
                 if let url = choose(save: save, current: path.wrappedValue) {

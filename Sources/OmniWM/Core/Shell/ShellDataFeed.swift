@@ -8,7 +8,7 @@ import IOKit.ps
 @MainActor
 final class ShellDataFeed {
     static let weatherRetry = Duration.seconds(5 * 60)
-    static let slowSampler = DispatchQueue(label: "com.barut.OmniWM.shell.sampler", qos: .utility)
+    static let slowSampler = DispatchQueue(label: "com.zacheryng.ZmniWM.shell.sampler", qos: .utility)
     nonisolated static let sampledKeys: [ShellDataKey] = [
         .cpu,
         .memory,

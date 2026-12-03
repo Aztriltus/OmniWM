@@ -20,7 +20,7 @@ actor DockBadgeReader {
     }
 
     private nonisolated let queue = DispatchSerialQueue(
-        label: "com.barut.OmniWM.dock-badges",
+        label: "com.zacheryng.ZmniWM.dock-badges",
         qos: .utility
     )
 

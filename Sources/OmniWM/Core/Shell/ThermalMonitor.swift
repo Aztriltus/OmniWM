@@ -127,7 +127,7 @@ final class ShellSMC: Sendable {
 @MainActor
 final class ThermalMonitor: ShellDeviceSource {
     static let interval = DispatchTimeInterval.seconds(2)
-    private nonisolated static let queue = DispatchQueue(label: "com.barut.OmniWM.shell.thermal", qos: .utility)
+    private nonisolated static let queue = DispatchQueue(label: "com.zacheryng.ZmniWM.shell.thermal", qos: .utility)
     private struct Sensors: Sendable {
         let smc: ShellSMC?
         let keys: [(key: UInt32, sensor: ShellSMC.Sensor)]

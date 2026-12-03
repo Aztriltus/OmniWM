@@ -330,10 +330,10 @@ final class WelcomePresentationTests: XCTestCase {
     }
 
     func testEachControlKeepsTheWelcomeOpenAndRoutesToItsSettingsSection() throws {
-        XCTAssertEqual(WelcomeFeature.allCases.map(\.destination), [nil, .hotkeys, .quakeTerminal, .network])
+        XCTAssertEqual(WelcomeFeature.allCases.map(\.destination), [nil, .hotkeys, .network])
         let fixture = Fixture()
         defer { fixture.cleanup() }
-        let sections: [SettingsSection] = [.styles, .hotkeys, .quakeTerminal, .network]
+        let sections: [SettingsSection] = [.styles, .hotkeys, .network]
 
         fixture.reopen()
         for section in sections {
@@ -348,7 +348,6 @@ final class WelcomePresentationTests: XCTestCase {
         let bindings = HotkeyBindingRegistry.defaults()
         let menu = try displayString("openMenuAnywhere", in: bindings)
         let palette = try displayString("openCommandPalette", in: bindings)
-        let quake = try displayString("toggleQuakeTerminal", in: bindings)
 
         XCTAssertEqual(
             content(.barMenus, bindings),
@@ -365,13 +364,6 @@ final class WelcomePresentationTests: XCTestCase {
             )
         )
         XCTAssertEqual(
-            content(.quakeTerminal, bindings),
-            WelcomeFeatureContent(
-                shortcut: .assigned(quake),
-                detail: "A terminal that drops down over any app, on any Space. Choose Ghostty, Kitty or foot. Press \(quake) to try it now."
-            )
-        )
-        XCTAssertEqual(
             content(.widgetPermissions, bindings),
             WelcomeFeatureContent(
                 shortcut: nil,
@@ -383,7 +375,7 @@ final class WelcomePresentationTests: XCTestCase {
     func testUnassignedOrMissingShortcutsShowUnassignedWithoutTryIt() throws {
         let unassigned = HotkeySettingsDisplayModel.displayString(for: HotkeyTrigger.unassigned)
         let cleared = HotkeyBindingRegistry.defaults().map { binding in
-            ["openMenuAnywhere", "openCommandPalette", "toggleQuakeTerminal"].contains(binding.id)
+            ["openMenuAnywhere", "openCommandPalette"].contains(binding.id)
                 ? HotkeyBinding(id: binding.id, command: binding.command, trigger: .unassigned)
                 : binding
         }
@@ -403,27 +395,7 @@ final class WelcomePresentationTests: XCTestCase {
                     detail: "Search windows, apps, files, the clipboard, app menus and OmniWM commands."
                 )
             )
-            XCTAssertEqual(
-                content(.quakeTerminal, bindings),
-                WelcomeFeatureContent(
-                    shortcut: .unassigned(unassigned),
-                    detail: "A terminal that drops down over any app, on any Space. Choose Ghostty, Kitty or foot."
-                )
-            )
         }
-    }
-
-    func testDisabledQuakeKeepsItsBindingAndPointsToItsSettings() throws {
-        let bindings = HotkeyBindingRegistry.defaults()
-        let quake = try displayString("toggleQuakeTerminal", in: bindings)
-
-        XCTAssertEqual(
-            WelcomeFeature.quakeTerminal.content(bindings: bindings, quakeEnabled: false),
-            WelcomeFeatureContent(
-                shortcut: .assigned(quake),
-                detail: "A terminal that drops down over any app, on any Space. Choose Ghostty, Kitty or foot. Turn it on in Quake Terminal Settings."
-            )
-        )
     }
 
     func testContentFitsTheMinimumWindowSize() {
@@ -444,7 +416,7 @@ final class WelcomePresentationTests: XCTestCase {
     }
 
     private func content(_ feature: WelcomeFeature, _ bindings: [HotkeyBinding]) -> WelcomeFeatureContent {
-        feature.content(bindings: bindings, quakeEnabled: true)
+        feature.content(bindings: bindings)
     }
 
     private func displayString(_ id: String, in bindings: [HotkeyBinding]) throws -> String {

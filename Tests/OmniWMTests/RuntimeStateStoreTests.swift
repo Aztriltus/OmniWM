@@ -109,12 +109,12 @@ final class RuntimeStateStoreTests: XCTestCase {
         let directory = makeDirectory()
         let calls = Mutex<[(String?, Bool)]>([])
         let store = RuntimeStateStore(directory: directory) { state, url in
-            calls.withLock { $0.append((state.updaterSkippedReleaseTag, Thread.isMainThread)) }
+            calls.withLock { $0.append((state.launchOverlayPlayedVersion, Thread.isMainThread)) }
             try RuntimeStateStore.writeState(state, to: url)
         }
-        store.updaterSkippedReleaseTag = "first"
-        store.updaterSkippedReleaseTag = "second"
-        store.updaterSkippedReleaseTag = "latest"
+        store.launchOverlayPlayedVersion = "first"
+        store.launchOverlayPlayedVersion = "second"
+        store.launchOverlayPlayedVersion = "latest"
 
         await store.waitForPendingSave()
 
@@ -122,7 +122,7 @@ final class RuntimeStateStoreTests: XCTestCase {
         XCTAssertEqual(writes.count, 1)
         XCTAssertEqual(writes.first?.0, "latest")
         XCTAssertEqual(writes.first?.1, false)
-        XCTAssertEqual(try persistedState(store).updaterSkippedReleaseTag, "latest")
+        XCTAssertEqual(try persistedState(store).launchOverlayPlayedVersion, "latest")
         let permissions = try FileManager.default.attributesOfItem(atPath: store.fileURL.path)[.posixPermissions]
         XCTAssertEqual((permissions as? NSNumber)?.intValue, 0o600)
     }
@@ -131,28 +131,28 @@ final class RuntimeStateStoreTests: XCTestCase {
         let directory = makeDirectory()
         try Data("blocked".utf8).write(to: directory)
         let store = RuntimeStateStore(directory: directory)
-        store.updaterSkippedReleaseTag = "retry"
+        store.launchOverlayPlayedVersion = "retry"
         await store.waitForPendingSave()
         XCTAssertFalse(FileManager.default.fileExists(atPath: store.fileURL.path))
 
         try FileManager.default.removeItem(at: directory)
         store.flushNow()
 
-        XCTAssertEqual(try persistedState(store).updaterSkippedReleaseTag, "retry")
+        XCTAssertEqual(try persistedState(store).launchOverlayPlayedVersion, "retry")
     }
 
     func testImmediateSaveRemainsSynchronousAndRetryableAfterFailure() throws {
         let directory = makeDirectory()
         try Data("blocked".utf8).write(to: directory)
         let store = RuntimeStateStore(directory: directory, deferSaves: false)
-        store.updaterSkippedReleaseTag = "retry"
+        store.launchOverlayPlayedVersion = "retry"
         XCTAssertFalse(FileManager.default.fileExists(atPath: store.fileURL.path))
 
         try FileManager.default.removeItem(at: directory)
         store.flushNow()
-        XCTAssertEqual(try persistedState(store).updaterSkippedReleaseTag, "retry")
-        store.updaterSkippedReleaseTag = "immediate"
-        XCTAssertEqual(try persistedState(store).updaterSkippedReleaseTag, "immediate")
+        XCTAssertEqual(try persistedState(store).launchOverlayPlayedVersion, "retry")
+        store.launchOverlayPlayedVersion = "immediate"
+        XCTAssertEqual(try persistedState(store).launchOverlayPlayedVersion, "immediate")
     }
 
     func testUpdatesDuringWriteCoalesceToLatestSnapshot() async throws {
@@ -166,7 +166,7 @@ final class RuntimeStateStoreTests: XCTestCase {
         var starts = started.makeAsyncIterator()
         let store = RuntimeStateStore(directory: directory) { state, url in
             let first = writes.withLock { values in
-                values.append(state.updaterSkippedReleaseTag ?? "")
+                values.append(state.launchOverlayPlayedVersion ?? "")
                 return values.count == 1
             }
             if first {
@@ -175,15 +175,15 @@ final class RuntimeStateStoreTests: XCTestCase {
             }
             try RuntimeStateStore.writeState(state, to: url)
         }
-        store.updaterSkippedReleaseTag = "first"
+        store.launchOverlayPlayedVersion = "first"
         _ = await starts.next()
-        store.updaterSkippedReleaseTag = "superseded"
-        store.updaterSkippedReleaseTag = "latest"
+        store.launchOverlayPlayedVersion = "superseded"
+        store.launchOverlayPlayedVersion = "latest"
         releaseFirst.signal()
         await store.waitForPendingSave()
 
         XCTAssertEqual(writes.withLock { $0 }, ["first", "latest"])
-        XCTAssertEqual(try persistedState(store).updaterSkippedReleaseTag, "latest")
+        XCTAssertEqual(try persistedState(store).launchOverlayPlayedVersion, "latest")
     }
 
     func testOldAcknowledgmentCannotClearRestoredValueAfterSynchronousFlush() async throws {
@@ -197,7 +197,7 @@ final class RuntimeStateStoreTests: XCTestCase {
         var starts = started.makeAsyncIterator()
         let store = RuntimeStateStore(directory: directory) { state, url in
             let first = writes.withLock { values in
-                values.append(state.updaterSkippedReleaseTag ?? "")
+                values.append(state.launchOverlayPlayedVersion ?? "")
                 return values.count == 1
             }
             if first {
@@ -206,17 +206,17 @@ final class RuntimeStateStoreTests: XCTestCase {
             }
             try RuntimeStateStore.writeState(state, to: url)
         }
-        store.updaterSkippedReleaseTag = "A"
+        store.launchOverlayPlayedVersion = "A"
         _ = await starts.next()
-        store.updaterSkippedReleaseTag = "B"
+        store.launchOverlayPlayedVersion = "B"
         releaseFirst.signal()
         store.flushNow()
-        XCTAssertEqual(try persistedState(store).updaterSkippedReleaseTag, "B")
-        store.updaterSkippedReleaseTag = "A"
+        XCTAssertEqual(try persistedState(store).launchOverlayPlayedVersion, "B")
+        store.launchOverlayPlayedVersion = "A"
         await store.waitForPendingSave()
 
         XCTAssertEqual(writes.withLock { $0 }, ["A", "B", "A"])
-        XCTAssertEqual(try persistedState(store).updaterSkippedReleaseTag, "A")
+        XCTAssertEqual(try persistedState(store).launchOverlayPlayedVersion, "A")
     }
 
     func testFailureDoesNotDiscardNewerPendingSnapshot() async throws {
@@ -229,22 +229,22 @@ final class RuntimeStateStoreTests: XCTestCase {
         }
         var starts = started.makeAsyncIterator()
         let store = RuntimeStateStore(directory: directory) { state, url in
-            attempts.withLock { $0.append(state.updaterSkippedReleaseTag ?? "") }
-            if state.updaterSkippedReleaseTag == "fail" {
+            attempts.withLock { $0.append(state.launchOverlayPlayedVersion ?? "") }
+            if state.launchOverlayPlayedVersion == "fail" {
                 continuation.yield(())
                 releaseFailure.wait()
                 throw CocoaError(.fileWriteUnknown)
             }
             try RuntimeStateStore.writeState(state, to: url)
         }
-        store.updaterSkippedReleaseTag = "fail"
+        store.launchOverlayPlayedVersion = "fail"
         _ = await starts.next()
-        store.updaterSkippedReleaseTag = "latest"
+        store.launchOverlayPlayedVersion = "latest"
         releaseFailure.signal()
         await store.waitForPendingSave()
 
         XCTAssertEqual(attempts.withLock { $0 }, ["fail", "latest"])
-        XCTAssertEqual(try persistedState(store).updaterSkippedReleaseTag, "latest")
+        XCTAssertEqual(try persistedState(store).launchOverlayPlayedVersion, "latest")
     }
 
     private func makeDirectory() -> URL {

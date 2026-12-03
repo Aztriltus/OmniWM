@@ -81,7 +81,6 @@ toggle-fullscreen
 toggle-native-fullscreen
 toggle-overview
 toggle-system-stats
-toggle-quake-terminal
 toggle-workspace-bar
 hidden-bar-panel
 volume-up

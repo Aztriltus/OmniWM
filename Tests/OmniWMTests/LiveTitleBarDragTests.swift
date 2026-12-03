@@ -234,7 +234,6 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
     func testStripPolicySettingsReachTheEngine() throws {
         let fixture = try makeFixture(pid: 938_091)
         let settings = fixture.controller.settings
-        settings.quakeTerminal.enabled = false
         fixture.controller.applyPersistedSettings(settings, startServices: false)
         XCTAssertEqual(fixture.engine.policies, NiriStripPolicies(fitsVisibleContainerCount: false))
 
@@ -260,7 +259,6 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
     func testPeeksFollowTheirPercentage() throws {
         let fixture = try makeFixture(pid: 938_191)
         let settings = fixture.controller.settings
-        settings.quakeTerminal.enabled = false
         let percent: Double = 3
         settings.niri.edgePeekPercent = percent
 

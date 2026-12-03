@@ -64,7 +64,7 @@ struct LauncherSettingsPage: View {
                 .settingsField(.launcherTerminal)
                 SettingsCaption(localized: "Used by saved entries and CLI tools unless an entry overrides them.")
                 SettingsCaption(
-                    localized: "Commands open in a fresh session and keep their output visible. The built-in option requires the Ghostty Quake Terminal. Background execution is available per entry."
+                    localized: "Commands open in a fresh session and keep their output visible. Background execution is available per entry."
                 )
             }
             .id("launcher-execution")

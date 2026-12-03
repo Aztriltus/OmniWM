@@ -94,7 +94,7 @@ actor ShellWidgetSourceLoader {
 
     static let sourceLimit = 1 << 20
     static let moduleLimit = 64
-    let queue = DispatchSerialQueue(label: "com.barut.OmniWM.shell.source", qos: .utility)
+    let queue = DispatchSerialQueue(label: "com.zacheryng.ZmniWM.shell.source", qos: .utility)
     nonisolated var unownedExecutor: UnownedSerialExecutor {
         queue.asUnownedSerialExecutor()
     }

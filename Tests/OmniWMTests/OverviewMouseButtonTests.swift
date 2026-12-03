@@ -83,18 +83,15 @@ final class OverviewMouseButtonTests: XCTestCase {
         let originalCount = controller.hotkeys.hotkeyHealthFacts().bindingCount
 
         controller.setOverviewEnabled(false)
-        controller.settings.quakeTerminal.enabled = false
-        controller.setQuakeTerminalEnabled(false)
 
-        XCTAssertEqual(controller.hotkeys.hotkeyHealthFacts().bindingCount, originalCount - 2)
+        XCTAssertEqual(controller.hotkeys.hotkeyHealthFacts().bindingCount, originalCount - 1)
         XCTAssertEqual(controller.commandHandler.performCommand(.presentation(.overview)), .ignoredDisabled)
-        XCTAssertEqual(controller.commandHandler.performCommand(.presentation(.quakeTerminal)), .ignoredDisabled)
         controller.windowActionHandler.toggleOverview()
         XCTAssertFalse(controller.isOverviewOpen())
         XCTAssertEqual(controller.settings.hotkeyBindings, savedBindings)
 
         controller.setOverviewEnabled(true)
-        XCTAssertEqual(controller.hotkeys.hotkeyHealthFacts().bindingCount, originalCount - 1)
+        XCTAssertEqual(controller.hotkeys.hotkeyHealthFacts().bindingCount, originalCount)
     }
 
     func testHyperRoutingYieldsCapturedOverviewSequenceAcrossReassignment() throws {

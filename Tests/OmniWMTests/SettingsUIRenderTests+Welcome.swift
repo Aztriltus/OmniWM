@@ -17,12 +17,11 @@ import XCTest
             try await fixture.prepare()
             do {
                 fixture.settings.hotkeyBindings = HotkeyBindingRegistry.defaults()
-                fixture.settings.quakeTerminal.enabled = false
-                let quakeCommand = HotkeyCommand.presentation(.quakeTerminal)
-                let quake = try XCTUnwrap(fixture.settings.hotkeyBindings.first { $0.command == quakeCommand })
+                let paletteCommand = HotkeyCommand.openCommandPalette
+                let palette = try XCTUnwrap(fixture.settings.hotkeyBindings.first { $0.command == paletteCommand })
                 let configuredTrigger = HotkeyTrigger.chord(KeyBinding(keyCode: UInt32(kVK_F13), modifiers: 0))
-                fixture.settings.updateTrigger(for: quake.id, newTrigger: configuredTrigger)
-                let effective = fixture.settings.hotkeyBindings.filter { $0.command != quakeCommand }
+                fixture.settings.updateTrigger(for: palette.id, newTrigger: configuredTrigger)
+                let effective = fixture.settings.hotkeyBindings.filter { $0.command != paletteCommand }
                 let cases: [(step: WelcomeView.Step, text: [String])] = [
                     (
                         .system, [
@@ -37,7 +36,7 @@ import XCTest
                     (
                         .tour, [
                             String(localized: "Try OmniWM"),
-                            WelcomeFeature.quakeTerminal.title,
+                            WelcomeFeature.commandPalette.title,
                             WelcomeFeature.barMenus.actionTitle,
                             HotkeySettingsDisplayModel.displayString(for: configuredTrigger)
                         ]

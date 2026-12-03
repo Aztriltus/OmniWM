@@ -59,7 +59,6 @@ hyperKeyModifiers = "Control+Option+Shift+Command"
 ipcEnabled = false
 preventSleepEnabled = false
 systemHyperTrigger = "None"
-updateChecksEnabled = true
 workspaceAutoBackAndForth = false
 
 [gestures]
@@ -157,19 +156,6 @@ alpha = 1.0
 blue = 0.4
 green = 0.8
 red = 0.3
-
-[quakeTerminal]
-animationDuration = 0.2
-autoHide = false
-backgroundBlurRadius = 0
-backgroundEffect = "standardBlur"
-enabled = true
-heightPercent = 50.0
-monitorMode = "focusedWindow"
-opacity = 1.0
-position = "center"
-provider = "ghostty"
-widthPercent = 50.0
 
 [routing]
 arrangements = []
@@ -1140,10 +1126,6 @@ id = "toggleWorkspaceBarVisibility"
 [[hotkeys]]
 binding = "Unassigned"
 id = "toggleHiddenBarPanel"
-
-[[hotkeys]]
-binding = "Option+Grave"
-id = "toggleQuakeTerminal"
 
 [[hotkeys]]
 binding = "Option+Shift+L"

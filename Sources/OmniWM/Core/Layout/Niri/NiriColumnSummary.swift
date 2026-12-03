@@ -181,9 +181,10 @@ extension NiriLayoutEngine {
         )
         scratch.relations.reserveCapacity(projected.count)
         for index in projected.indices {
+            let windowsCopy = projected[index].windows
             let relation = index == activeIndex ? .intersecting : viewport.relation(
                 start: scratch.positions[index], span: scratch.spans[index],
-                parks: Self.parksOutsideContent(projected[index].windows.span, selected: state.selectedNodeId),
+                parks: Self.parksOutsideContent(windowsCopy.span, selected: state.selectedNodeId),
                 monitors: scratch.placementMonitors
             )
             scratch.relations.append(relation)

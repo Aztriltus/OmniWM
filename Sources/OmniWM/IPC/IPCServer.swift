@@ -55,7 +55,7 @@ final class IPCServer: IPCServerLifecycle {
     private let bridge: IPCApplicationBridge
     private let authorizationToken: String
     private let connectionRegistry = IPCConnectionRegistry()
-    private let queue = DispatchQueue(label: "com.barut.OmniWM.ipc.server")
+    private let queue = DispatchQueue(label: "com.zacheryng.ZmniWM.ipc.server")
     private let fileManager: FileManager
     private var listenSocket: OwnedFileDescriptor?
     private var acceptSource: DispatchSourceRead?

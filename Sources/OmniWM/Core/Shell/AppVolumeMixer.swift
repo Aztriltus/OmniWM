@@ -179,7 +179,7 @@ actor AppVolumeEngine {
         let listing: Bool
     }
 
-    private let queue = DispatchSerialQueue(label: "com.barut.OmniWM.app-volume")
+    private let queue = DispatchSerialQueue(label: "com.zacheryng.ZmniWM.app-volume")
     private let deliver: @Sendable (AppVolumeReport) -> Void
     private var request = Request(version: 0, volumes: [:], listing: false)
     private var taps: [String: AppVolumeTap] = [:]

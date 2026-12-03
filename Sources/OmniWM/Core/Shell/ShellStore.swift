@@ -95,7 +95,7 @@ actor ShellStore {
     )
     static let shared = ShellStore()
 
-    private let queue = DispatchSerialQueue(label: "com.barut.OmniWM.shell.store", qos: .utility)
+    private let queue = DispatchSerialQueue(label: "com.zacheryng.ZmniWM.shell.store", qos: .utility)
     private nonisolated let inbox = SubmissionInbox()
     nonisolated let directoryURL: URL
     private let now: @Sendable () -> UInt64

@@ -5,7 +5,7 @@ import AppKit
 import Foundation
 
 actor ShellNotificationsWorker {
-    let queue = DispatchSerialQueue(label: "com.barut.OmniWM.shell.notifications", qos: .utility)
+    let queue = DispatchSerialQueue(label: "com.zacheryng.ZmniWM.shell.notifications", qos: .utility)
 
     nonisolated var unownedExecutor: UnownedSerialExecutor {
         queue.asUnownedSerialExecutor()

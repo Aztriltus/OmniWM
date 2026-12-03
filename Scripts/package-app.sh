@@ -4,8 +4,8 @@ set -euo pipefail
 CONFIG="${1:-release}"
 SIGN_AND_NOTARIZE="${2:-true}"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-APP_NAME="${OMNIWM_APP_NAME:-OmniWM}"
-BUNDLE_ID="${OMNIWM_BUNDLE_ID:-com.barut.OmniWM}"
+APP_NAME="${OMNIWM_APP_NAME:-ZmniWM}"
+BUNDLE_ID="${OMNIWM_BUNDLE_ID:-com.zacheryng.ZmniWM}"
 CANARY_TAG="${OMNIWM_CANARY_TAG:-}"
 if [[ -n "$CANARY_TAG" && ! "$CANARY_TAG" =~ ^canary-[0-9]{8}-[0-9]{4}-[0-9]+-[0-9]+$ ]]; then
   echo "package-app: invalid Canary release tag" >&2
@@ -18,7 +18,6 @@ case "$APP_NAME" in
     ;;
 esac
 APP_DIR="$ROOT_DIR/dist/$APP_NAME.app"
-GHOSTTY_LIBRARY_DIR="$("$ROOT_DIR/Scripts/ghostty-preflight.sh" print-library-dir)"
 SWIFT_BUILD_ARGS=(-c "$CONFIG" --arch arm64)
 
 # Signing identity and notarization profile
@@ -29,11 +28,9 @@ ENTITLEMENTS="$ROOT_DIR/OmniWM.entitlements"
 echo "Running release checks..."
 make -C "$ROOT_DIR" release-check
 
-"$ROOT_DIR/Scripts/ghostty-preflight.sh" verify
-
-echo "Building OmniWM arm64 binary ($CONFIG)..."
-LIBRARY_PATH="$GHOSTTY_LIBRARY_DIR${LIBRARY_PATH:+:$LIBRARY_PATH}" swift build "${SWIFT_BUILD_ARGS[@]}"
-BUILD_DIR="$(LIBRARY_PATH="$GHOSTTY_LIBRARY_DIR${LIBRARY_PATH:+:$LIBRARY_PATH}" swift build "${SWIFT_BUILD_ARGS[@]}" --show-bin-path)"
+echo "Building ZmniWM arm64 binary ($CONFIG)..."
+swift build "${SWIFT_BUILD_ARGS[@]}"
+BUILD_DIR="$(swift build "${SWIFT_BUILD_ARGS[@]}" --show-bin-path)"
 EXECUTABLE="$BUILD_DIR/OmniWM"
 CLI_EXECUTABLE="$BUILD_DIR/omniwmctl"
 
@@ -54,7 +51,7 @@ if command -v plutil >/dev/null 2>&1; then
   if [[ -n "$CANARY_TAG" ]]; then
     plutil -replace OMNIWMCanaryTag -string "$CANARY_TAG" "$APP_DIR/Contents/Info.plist"
   fi
-  if [ "$APP_NAME" != "OmniWM" ] || [ "$BUNDLE_ID" != "com.barut.OmniWM" ]; then
+  if [ "$APP_NAME" != "ZmniWM" ] || [ "$BUNDLE_ID" != "com.zacheryng.ZmniWM" ]; then
     plutil -replace CFBundleIdentifier -string "$BUNDLE_ID" "$APP_DIR/Contents/Info.plist"
     plutil -replace CFBundleName -string "$APP_NAME" "$APP_DIR/Contents/Info.plist"
     plutil -replace CFBundleDisplayName -string "$APP_NAME" "$APP_DIR/Contents/Info.plist"

@@ -63,8 +63,9 @@ struct ConfigScriptColumnDetailsIndex {
                 indexFiltered(projected[slot], from: first, excluding: membership, geometry: geometry, engine: engine)
                 continue
             }
+            let windowsCopy = projected[slot].windows
             Self.indexMembers(
-                projected[slot].column, windows: projected[slot].windows.span,
+                projected[slot].column, windows: windowsCopy.span,
                 engine: engine, geometry: geometry, into: &rows
             )
         }

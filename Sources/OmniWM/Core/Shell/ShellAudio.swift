@@ -69,7 +69,7 @@ struct ShellAudioOutput: Equatable, Sendable {
 }
 
 enum ShellAudio {
-    static let privateDeviceUIDPrefix = "com.barut.OmniWM.app-volume."
+    static let privateDeviceUIDPrefix = "com.zacheryng.ZmniWM.app-volume."
 
     static var devicesAddress: AudioObjectPropertyAddress {
         AudioObjectPropertyAddress(

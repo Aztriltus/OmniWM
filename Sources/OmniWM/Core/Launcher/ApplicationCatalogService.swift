@@ -21,11 +21,11 @@ final class ApplicationCatalogService {
     private var pendingFolders: [String]?
     private var fingerprint: ApplicationCatalogFingerprint?
     private nonisolated let buildQueue = DispatchQueue(
-        label: "com.barut.OmniWM.launcher.applications.catalog",
+        label: "com.zacheryng.ZmniWM.launcher.applications.catalog",
         qos: .userInitiated
     )
     private nonisolated let rankingQueue = DispatchQueue(
-        label: "com.barut.OmniWM.launcher.applications.ranking",
+        label: "com.zacheryng.ZmniWM.launcher.applications.ranking",
         qos: .userInitiated
     )
     private nonisolated let rankingSerial = Atomic<UInt64>(0)

@@ -8,7 +8,7 @@ import QuickLookThumbnailing
 import UniformTypeIdentifiers
 
 actor ShellThumbnailProducer {
-    private let queue = DispatchSerialQueue(label: "com.barut.OmniWM.shell.thumbnails.decode", qos: .utility)
+    private let queue = DispatchSerialQueue(label: "com.zacheryng.ZmniWM.shell.thumbnails.decode", qos: .utility)
     private var requests: [UUID: QLThumbnailGenerator.Request] = [:]
     nonisolated var unownedExecutor: UnownedSerialExecutor {
         queue.asUnownedSerialExecutor()

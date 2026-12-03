@@ -154,7 +154,6 @@ enum SystemAPIProbes {
             tests.append(PrivateAPISelfTest("IOPMAssertionCreateWithDescription", .failed, "create=\(createResult)"))
         }
         tests.append(slpsFocusProbe())
-        tests.append(PrivateAPISelfTest("GhosttyKit", .inconclusive, "statically linked; surface lifecycle not probed"))
         return tests
     }
 

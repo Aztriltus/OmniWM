@@ -49,11 +49,8 @@ extension WMController {
 
         setWorkspaceBarEnabled(settings.workspaceBar.enabled)
         setPreventSleepEnabled(settings.preventSleepEnabled)
-        setQuakeTerminalEnabled(settings.quakeTerminal.enabled)
         syncClipboardHistoryService()
 
-        applyKittyQuakeSettings()
-        reloadQuakeTerminalAppearance()
         updateWorkspaceBarSettings()
         updateHiddenBarSettings()
         _ = syncMouseWarpPolicy()

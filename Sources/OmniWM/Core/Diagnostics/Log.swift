@@ -5,7 +5,7 @@ import Foundation
 import os
 
 struct LogChannel: Sendable {
-    private static let subsystem = "com.barut.OmniWM"
+    private static let subsystem = "com.zacheryng.ZmniWM"
 
     private let category: String
     private let logger: Logger

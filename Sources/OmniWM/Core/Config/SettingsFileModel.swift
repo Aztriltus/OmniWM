@@ -25,7 +25,6 @@ struct SettingsFileModel: Codable, Equatable {
     var launcher: LauncherConfiguration
     var commandPalette: SettingsExport.CommandPalette
     var clipboard: SettingsExport.Clipboard
-    var quakeTerminal: SettingsExport.QuakeTerminal
     var appTheming: SettingsExport.AppTheming
     var scratchpads: SettingsExport.Scratchpads
     var appearance: Appearance
@@ -45,7 +44,6 @@ struct SettingsFileModel: Codable, Equatable {
         var hyperKeyModifiers: HyperKeyModifiers
         var defaultLayoutType: LayoutType
         var preventSleepEnabled: Bool
-        var updateChecksEnabled: Bool
         var ipcEnabled: Bool
         var animationsEnabled: Bool
         var animationSpeed: Double?
@@ -74,7 +72,6 @@ extension SettingsFileModel.General {
             hyperKeyModifiers: export.hyperKeyModifiers,
             defaultLayoutType: export.defaultLayoutType,
             preventSleepEnabled: export.preventSleepEnabled,
-            updateChecksEnabled: export.updateChecksEnabled,
             ipcEnabled: export.ipcEnabled,
             animationsEnabled: export.animationsEnabled,
             animationSpeed: AnimationSpeed.normalized(export.animationSpeed),
@@ -124,7 +121,6 @@ extension SettingsFileModel {
         launcher = try container.decodeIfPresent(LauncherConfiguration.self, forKey: .launcher) ?? .init()
         commandPalette = try Self.decodeOptionalTable(.commandPalette, from: container) ?? .init()
         clipboard = try container.decode(SettingsExport.Clipboard.self, forKey: .clipboard)
-        quakeTerminal = try container.decode(SettingsExport.QuakeTerminal.self, forKey: .quakeTerminal)
         appTheming = try Self.decodeOptionalTable(.appTheming, from: container) ?? .init()
         scratchpads = try container.decode(SettingsExport.Scratchpads.self, forKey: .scratchpads)
         appearance = try container.decode(Appearance.self, forKey: .appearance)
@@ -174,7 +170,6 @@ extension SettingsFileModel {
         launcher = export.launcher
         commandPalette = export.commandPalette
         clipboard = export.clipboard
-        quakeTerminal = export.quakeTerminal
         scratchpads = export.scratchpads
         appearance = Appearance(tabRailAppIcons: export.tabRailAppIcons)
         hotkeys = export.hotkeyBindings
@@ -220,7 +215,6 @@ extension SettingsFileModel {
             monitorDwindleSettings: monitorDwindleOverrides,
             monitorGapSettings: monitorGapOverrides,
             preventSleepEnabled: general.preventSleepEnabled,
-            updateChecksEnabled: general.updateChecksEnabled,
             ipcEnabled: general.ipcEnabled,
             gestures: gesturesForExport(),
             statusBar: statusBarForExport(),
@@ -235,7 +229,6 @@ extension SettingsFileModel {
             launcher: launcher,
             commandPalette: commandPalette,
             clipboard: clipboard,
-            quakeTerminal: quakeTerminal,
             appTheming: appTheming,
             tabRailAppIcons: appearance.tabRailAppIcons,
             shellPermissions: shellPermissions

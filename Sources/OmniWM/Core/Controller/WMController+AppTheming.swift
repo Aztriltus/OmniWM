@@ -65,9 +65,6 @@ extension WMController {
         }
         guard appThemeService == nil else { return }
         let service = makeAppThemeService(settings.appTheming, appThemeEngine, reloadsEnabledApps)
-        service.onGhosttyThemesChanged = { [weak self] in
-            self?.reloadQuakeTerminalThemes()
-        }
         service.approve(pendingAppThemeApprovals)
         pendingAppThemeApprovals = []
         workspaceBarManager.offerAppTheme(to: service)
@@ -106,8 +103,4 @@ extension WMController {
         appThemeService?.useThemeWhileShellIsOff(theme, refresh: refresh)
     }
 
-    private func reloadQuakeTerminalThemes() {
-        guard appliedQuakeTerminalSelection == .ghostty else { return }
-        quakeTerminalController.reloadOpacityConfig()
-    }
 }

@@ -22,7 +22,7 @@ final class NativeMenuBarHider {
         }
     }
 
-    private static let logger = Logger(subsystem: "com.barut.OmniWM", category: "HiddenBar")
+    private static let logger = Logger(subsystem: "com.zacheryng.ZmniWM", category: "HiddenBar")
     private let preferences: NativeMenuBarPreferences?
     private let journalURL: URL?
     @ObservationIgnored private var ownership: [String: Ownership] = [:]
@@ -69,7 +69,7 @@ final class NativeMenuBarHider {
             try loadJournal(from: journalURL)
             let configured = Set(HiddenBarSettingsPolicy.normalizedBundleIDs(
                 Array(configuredBundleIDs),
-                additionalProtectedBundleIDs: [Bundle.main.bundleIdentifier ?? "com.barut.OmniWM"]
+                additionalProtectedBundleIDs: [Bundle.main.bundleIdentifier ?? "com.zacheryng.ZmniWM"]
             ))
             let verifiedMenuItemBundleIDs = verifiedMenuItemBundleIDs.intersection(configured)
             guard !configured.isEmpty || !ownership.isEmpty else { return true }
@@ -161,7 +161,7 @@ final class NativeMenuBarHider {
         available = true
         let bundleIDs = HiddenBarSettingsPolicy.normalizedBundleIDs(
             applications.bundleIDs,
-            additionalProtectedBundleIDs: [Bundle.main.bundleIdentifier ?? "com.barut.OmniWM"]
+            additionalProtectedBundleIDs: [Bundle.main.bundleIdentifier ?? "com.zacheryng.ZmniWM"]
         )
         var allowance: [String: Bool] = [:]
         for bundleID in bundleIDs {
