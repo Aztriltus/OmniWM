@@ -74,29 +74,6 @@ final class NiriPortraitRevealIntegrationTests: XCTestCase {
         try assertVisible(target.token, state: state, in: fixture)
     }
 
-    func testWorkspaceBarWorkspaceFocusRelayoutRevealsRememberedPortraitTarget() async throws {
-        let fixture = try await makeFixture(seed: 482_000, animationsEnabled: false)
-        let windows = addExistingColumns(count: 3, seed: 482_100, to: fixture)
-        let target = windows[2]
-        primeLayout(fixture)
-        installViewport(
-            selected: target,
-            activeColumnIndex: 0,
-            rememberedToken: target.token,
-            in: fixture
-        )
-
-        XCTAssertTrue(
-            fixture.controller.windowActionHandler.focusWorkspaceFromBar(id: fixture.workspaceId)
-        )
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-
-        let state = fixture.controller.workspaceManager.niriViewportState(for: fixture.workspaceId)
-        XCTAssertEqual(state.selectedNodeId, target.node.id)
-        XCTAssertEqual(state.activeColumnIndex, 2)
-        try assertVisible(target.token, state: state, in: fixture)
-    }
-
     func testExternalWindowFocusRequestKeepsKeyboardOrigin() async throws {
         let fixture = try await makeFixture(seed: 484_000, animationsEnabled: false)
         let windows = addExistingColumns(count: 2, seed: 484_100, to: fixture)

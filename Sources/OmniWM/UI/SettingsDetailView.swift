@@ -48,12 +48,8 @@ struct SettingsDetailView: View {
             )
         case .menuBar:
             MenuBarSettingsPage(settings: settings, controller: controller)
-        case .workspaces:
-            WorkspacesSettingsTab(settings: settings, controller: controller)
         case .layouts:
             LayoutSettingsPage(settings: settings, controller: controller)
-        case .monitors:
-            MonitorSettingsTab(settings: settings, controller: controller, navigation: navigation)
         case .appRules:
             AppRulesView(settings: settings, controller: controller, editorState: navigation.ruleEditorState)
         case .overview:

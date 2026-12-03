@@ -68,10 +68,7 @@ extension MouseEventHandler {
             cancelLiveDwindleDrag()
             return
         }
-        if !monitor.frame.contains(location) {
-            _ = carryLiveDragAcrossDisplays(at: location)
-            return
-        }
+        if !monitor.frame.contains(location) { return }
         if engine.liveMoveHoldsTarget(at: location) { return }
         let changed = controller.workspaceManager.withEngineMutationScope(in: workspaceId, source: .mouse) {
             engine.liveMoveUpdate(
@@ -98,16 +95,8 @@ extension MouseEventHandler {
         guard let controller, let engine = controller.dwindleEngine,
               engine.liveMoveToken == token, let workspaceId = engine.liveMoveWorkspaceId
         else { return false }
-        var crossesDisplay = false
-        if let location {
-            switch classifyMoveLocation(location, sourceToken: token, sourceWorkspaceId: workspaceId) {
-            case .crossDisplay,
-                 .cancel: crossesDisplay = true
-            case .sourceDisplay: break
-            }
-        }
         return controller.workspaceManager.withEngineMutationScope(in: workspaceId, source: .mouse) {
-            if crossesDisplay || engine.interactiveMove?.token != token {
+            if engine.interactiveMove?.token != token {
                 engine.liveMoveCancel(at: controller.animationClock.now()) != nil
             } else {
                 engine.liveMoveEnd() != nil
@@ -115,12 +104,8 @@ extension MouseEventHandler {
         }
     }
 
-    func cancelLiveDwindleDrag(withinCrossDisplayMove: Bool = false) {
+    func cancelLiveDwindleDrag() {
         guard state.nativeTitleBarDrag?.dwindleLiveDrag == true else { return }
-        if !withinCrossDisplayMove, liveCrossDisplayMove != nil {
-            cancelLiveCrossDisplayMove()
-            return
-        }
         state.nativeTitleBarDrag?.dwindleLiveDrag = false
         state.nativeTitleBarDrag?.canStartLiveDwindleDrag = false
         guard let controller, let engine = controller.dwindleEngine,
@@ -129,7 +114,7 @@ extension MouseEventHandler {
         let restored = controller.workspaceManager.withEngineMutationScope(in: workspaceId, source: .mouse) {
             engine.liveMoveCancel(at: controller.animationClock.now())
         }
-        if restored != nil, !withinCrossDisplayMove, controller.hasStartedServices {
+        if restored != nil, controller.hasStartedServices {
             controller.layoutRefreshController.requestImmediateRelayout(
                 reason: .interactiveGesture, affectedWorkspaceIds: [workspaceId]
             )

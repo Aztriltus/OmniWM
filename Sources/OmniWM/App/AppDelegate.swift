@@ -5,17 +5,6 @@ import AppKit
 import Observation
 import OmniWMIPC
 
-struct MonitorSetupPresentationPolicy {
-    static func shouldAutomaticallyPresent(
-        status: MonitorSetupStatus,
-        monitors: [Monitor]
-    ) -> Bool {
-        status == .notPresented
-            && monitors.count >= 2
-            && monitors.allSatisfy { $0.frame.width > 1 && $0.frame.height > 1 }
-    }
-}
-
 @MainActor @Observable
 public final class AppBootstrapState {
     var settings: SettingsStore?
@@ -46,8 +35,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusBarController: StatusBarController?
     private var runtimeStateStore: RuntimeStateStore?
     private var settingsConfigNoticeController: SettingsConfigNoticeController?
-    private(set) var monitorSetupScreenObserver: NSObjectProtocol?
-    private(set) var monitorSetupEvaluationTask: Task<Void, Never>?
     private var launchPermissionsWindowController: LaunchPermissionsWindowController?
     private var didFinishBootstrap = false
     private var terminationPending = false
@@ -72,7 +59,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             controller.workspaceManager.flushPersistedWindowRestoreCatalogNow()
         }
         AppDelegate.sharedBootstrap?.settings?.flushNow()
-        stopMonitorSetupPresentationObservation()
         runtimeStateStore?.flushNow()
     }
 
@@ -164,63 +150,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         observeConfigNotices(settings, controller: controller)
     }
 
-    func startMonitorSetupPresentationObservation() {
-        guard monitorSetupScreenObserver == nil else { return }
-        monitorSetupScreenObserver = NotificationCenter.default.addObserver(
-            forName: NSApplication.didChangeScreenParametersNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.scheduleMonitorSetupEvaluation()
-            }
-        }
-    }
-
-    func scheduleMonitorSetupEvaluation() {
-        guard monitorSetupScreenObserver != nil else { return }
-        monitorSetupEvaluationTask?.cancel()
-        monitorSetupEvaluationTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(500))
-            guard !Task.isCancelled else { return }
-            self?.evaluateMonitorSetupPresentation()
-        }
-    }
-
-    func evaluateMonitorSetupPresentation(monitors: [Monitor] = Monitor.current()) {
-        guard let bootstrap = AppDelegate.sharedBootstrap,
-              let settings = bootstrap.settings,
-              let controller = bootstrap.controller
-        else { return }
-        let shouldPresent = MonitorSetupPresentationPolicy.shouldAutomaticallyPresent(
-            status: settings.monitorSetupStatus,
-            monitors: monitors
-        )
-        guard shouldPresent else {
-            if settings.monitorSetupStatus != .notPresented {
-                stopMonitorSetupPresentationObservation()
-            }
-            return
-        }
-
-        settings.monitorSetupStatus = .dismissed
-        stopMonitorSetupPresentationObservation()
-        SettingsWindowController.shared.show(
-            settings: settings,
-            controller: controller,
-            presentMonitorSetup: true
-        )
-    }
-
-    func stopMonitorSetupPresentationObservation() {
-        monitorSetupEvaluationTask?.cancel()
-        monitorSetupEvaluationTask = nil
-        if let monitorSetupScreenObserver {
-            NotificationCenter.default.removeObserver(monitorSetupScreenObserver)
-            self.monitorSetupScreenObserver = nil
-        }
-    }
-
     private func presentLaunchConflictAlert(
         reason: LaunchConflictBlockReason,
         rescan: @escaping @MainActor () -> LaunchConflictCheckResult
@@ -282,9 +211,7 @@ extension AppDelegate {
     }
 
     private func beginLaunchPresentation() {
-        startMonitorSetupPresentationObservation()
         settingsConfigNoticeController?.refresh()
-        scheduleMonitorSetupEvaluation()
     }
 
     private func observeConfigNotices(_ settings: SettingsStore, controller: WMController) {

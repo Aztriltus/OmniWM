@@ -129,9 +129,6 @@ final class OverviewWindowSession {
             self?.projection.activeInteractionMonitorId = monitorId
             controller?.input.updateSearchQuery("")
         }
-        window.onNewWorkspace = { [weak controller] monitorId in
-            controller?.createWorkspace(on: monitorId)
-        }
         window.onTabSelected = { [weak controller] monitorId, handle in
             controller?.input.selectTab(handle, on: monitorId)
         }

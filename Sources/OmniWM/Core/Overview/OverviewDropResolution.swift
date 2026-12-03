@@ -5,7 +5,6 @@ import AppKit
 
 enum OverviewFloatingDestination: Equatable {
     case workspace(WorkspaceDescriptor.ID)
-    case newWorkspace(Monitor.ID)
 }
 
 struct OverviewDropResolution: Equatable {
@@ -32,8 +31,6 @@ extension OverviewLayout {
         guard let target = resolveDragTarget(at: point, draggedHandle: draggedHandle) else { return .invalid }
         let label: String
         switch target {
-        case .newWorkspace:
-            label = String(localized: "Create workspace on \(monitor.name)")
         case .niriColumnInsert:
             label = String(localized: "New column")
         case let .niriWindowInsert(workspaceId, _, position):
@@ -43,11 +40,6 @@ extension OverviewLayout {
             } else {
                 label = position == .before ? String(localized: "Stack above") : String(localized: "Stack below")
             }
-        case let .workspaceMove(workspaceId):
-            guard workspaceId != sourceWorkspaceId,
-                  let section = workspaceSections.first(where: { $0.workspaceId == workspaceId })
-            else { return .invalid }
-            label = String(localized: "Move to workspace \(section.name)")
         case .floatingPlacement:
             return .invalid
         }
@@ -60,17 +52,7 @@ extension OverviewLayout {
         let destination: OverviewFloatingDestination
         let visibleFrame: CGRect
         let label: String
-        if let newWorkspaceTarget, newWorkspaceTarget.frame.contains(adjustedPoint) {
-            destination = .newWorkspace(newWorkspaceTarget.monitorId)
-            let scale = newWorkspaceTarget.frame.height / monitor.frame.height
-            visibleFrame = CGRect(
-                x: newWorkspaceTarget.frame.midX - monitor.frame.width * scale / 2,
-                y: newWorkspaceTarget.frame.minY,
-                width: monitor.frame.width * scale,
-                height: newWorkspaceTarget.frame.height
-            )
-            label = String(localized: "Create workspace on \(monitor.name)")
-        } else if let section = workspaceSection(at: point), section.visibleFrame.contains(adjustedPoint) {
+        if let section = workspaceSection(at: point), section.visibleFrame.contains(adjustedPoint) {
             destination = .workspace(section.workspaceId)
             visibleFrame = section.visibleFrame
             label = String(localized: "Place floating window")

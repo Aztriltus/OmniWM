@@ -284,46 +284,6 @@ extension MouseEventHandler {
         endLiveEdgeScroll()
     }
 
-    func publishLiveDragHold(on monitor: Monitor, workspaceId: WorkspaceDescriptor.ID) {
-        guard let controller,
-              let engine = controller.niriEngine,
-              let context = liveColumnContext(for: workspaceId)
-        else {
-            controller?.pointerEdgeBarrier.publishLiveDragHold(nil)
-            return
-        }
-        let viewportState = controller.workspaceManager.niriViewportState(for: workspaceId)
-        publishLiveDragHold(
-            on: monitor,
-            strip: engine.liveColumnStrip(context: context, state: viewportState),
-            context: context,
-            state: viewportState
-        )
-    }
-
-    func publishLiveDragHold(
-        on monitor: Monitor,
-        strip: [LiveColumnMove.StripColumn],
-        context: NiriInteractionContext,
-        state viewportState: ViewportState
-    ) {
-        guard !state.gestureOwnsWindowInteraction, let controller, let engine = controller.niriEngine else { return }
-        guard controller.workspaceManager.monitors.count > 1 else {
-            controller.pointerEdgeBarrier.publishLiveDragHold(nil)
-            return
-        }
-        let scrollingEdge = isLiveEdgeScrolling ? liveDragSession?.edgeScroll?.edge : nil
-        let limits = engine.liveEdgeScrollLimits(strip: strip, context: context, state: viewportState)
-        var held: Set<Direction> = []
-        if scrollingEdge == .trailing || limits.trailing != nil {
-            held.insert(context.orientation == .horizontal ? .right : .up)
-        }
-        if scrollingEdge == .leading || limits.leading != nil {
-            held.insert(context.orientation == .horizontal ? .left : .down)
-        }
-        controller.pointerEdgeBarrier.publishLiveDragHold(.init(monitorId: monitor.id, heldDirections: held))
-    }
-
     func endLiveEdgeScroll() {
         stopLiveEdgeScroll()
         liveDragSession?.edgeScroll?.delayTimer?.invalidate()

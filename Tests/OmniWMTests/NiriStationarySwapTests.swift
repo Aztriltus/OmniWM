@@ -232,7 +232,6 @@ final class NiriStationarySwapTests: XCTestCase {
         controller.settings.niri.edgeGaps = true
         controller.settings.niri.edgePeekPercent = 0
         controller.settings.niri.shrinkToFit = false
-        controller.settings.focus.moveCrossesMonitorAtEdge = false
     }
 
     private func registerCleanup(_ controller: WMController) {

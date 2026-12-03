@@ -37,7 +37,6 @@ extension MouseEventHandler {
             token: token, anchorLocation: drag.location, startFrame: frame, layout: .dwindle
         ))
         state.deferredClickScroll = nil
-        controller.syncLiveDragPointerHold(active: true)
         moveLiveDwindleTabPull(to: drag.location, starting: true)
     }
 
@@ -55,10 +54,7 @@ extension MouseEventHandler {
             return
         }
         livePointer.location = location
-        if !monitor.frame.contains(location) {
-            _ = carryLiveDragAcrossDisplays(at: location)
-            return
-        }
+        if !monitor.frame.contains(location) { return }
         let frame = pull.startFrame.offsetBy(
             dx: location.x - pull.anchorLocation.x, dy: location.y - pull.anchorLocation.y
         )
@@ -98,19 +94,15 @@ extension MouseEventHandler {
         )
     }
 
-    func cancelLiveDwindleTabPull(withinCrossDisplayMove: Bool = false) {
+    func cancelLiveDwindleTabPull() {
         guard liveDragSession?.carriedWindow?.layout == .dwindle else { return }
-        if !withinCrossDisplayMove, liveCrossDisplayMove != nil {
-            cancelLiveCrossDisplayMove()
-            return
-        }
         if let controller, let engine = controller.dwindleEngine,
            let workspaceId = engine.liveMoveWorkspaceId
         {
             controller.workspaceManager.withEngineMutationScope(in: workspaceId, source: .mouse) {
                 _ = engine.liveMoveCancel(at: controller.animationClock.now())
             }
-            if !withinCrossDisplayMove, controller.hasStartedServices {
+            if controller.hasStartedServices {
                 controller.layoutRefreshController.requestImmediateRelayout(
                     reason: .interactiveGesture, affectedWorkspaceIds: [workspaceId]
                 )

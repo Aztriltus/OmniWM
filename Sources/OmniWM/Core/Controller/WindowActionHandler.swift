@@ -32,9 +32,7 @@ final class WindowActionHandler {
         oc.onActivateWindow = { [weak self] handle, workspaceId in
             self?.activateWindowFromOverview(handle: handle, workspaceId: workspaceId)
         }
-        oc.onActivateWorkspace = { [weak self] workspaceId in
-            self?.controller?.workspaceNavigationHandler.activateOverviewWorkspace(workspaceId) ?? false
-        }
+        oc.onActivateWorkspace = { _ in true }
         oc.onCloseWindow = { [weak self] handle in
             self?.closeWindow(handle: handle) ?? false
         }
@@ -87,13 +85,11 @@ final class WindowActionHandler {
 
     func toggleOverview() {
         guard controller?.settings.overview.enabled == true else { return }
-        controller?.layoutRefreshController.workspaceSwipe.cancelAll(reason: "overview")
         overviewController.toggle()
     }
 
     func openOverview() {
         guard controller?.settings.overview.enabled == true else { return }
-        controller?.layoutRefreshController.workspaceSwipe.cancelAll(reason: "overview")
         overviewController.input.beginGestureScrollSuppression()
         overviewController.open()
     }
@@ -116,7 +112,6 @@ final class WindowActionHandler {
 
     func beginOverviewGesture() -> Bool {
         guard controller?.settings.overview.enabled == true else { return false }
-        controller?.layoutRefreshController.workspaceSwipe.cancelAll(reason: "overview")
         return overviewController.beginInteractiveTransition()
     }
 
@@ -249,49 +244,6 @@ final class WindowActionHandler {
             handle: handle,
             destination: .scratchpad(index: index, monitorId: monitorId)
         )
-    }
-
-    @discardableResult
-    func focusWorkspaceFromBar(named name: String) -> Bool {
-        guard let controller else { return false }
-        if let currentWorkspace = controller.activeWorkspace() {
-            controller.workspaceNavigationHandler.saveNiriViewportState(for: currentWorkspace.id)
-        }
-
-        guard let result = controller.workspaceManager.focusWorkspace(named: name) else { return false }
-        return completeWorkspaceFocusFromBar(result, focusOrigin: .keyboardOrProgrammatic)
-    }
-
-    @discardableResult
-    func focusWorkspaceFromBar(
-        id workspaceId: WorkspaceDescriptor.ID,
-        focusOrigin: ManagedFocusOrigin = .keyboardOrProgrammatic
-    ) -> Bool {
-        guard let controller else { return false }
-        if let currentWorkspace = controller.activeWorkspace() {
-            controller.workspaceNavigationHandler.saveNiriViewportState(for: currentWorkspace.id)
-        }
-
-        guard let result = controller.workspaceManager.focusWorkspace(id: workspaceId) else { return false }
-        return completeWorkspaceFocusFromBar(result, focusOrigin: focusOrigin)
-    }
-
-    private func completeWorkspaceFocusFromBar(
-        _ result: (workspace: WorkspaceDescriptor, monitor: Monitor),
-        focusOrigin: ManagedFocusOrigin
-    ) -> Bool {
-        guard let controller else { return false }
-        let focusedToken = controller.resolveAndSetWorkspaceFocusToken(for: result.workspace.id)
-        if let focusedToken {
-            _ = prepareDwindleNavigationTarget(focusedToken, workspaceId: result.workspace.id)
-        }
-        controller.layoutRefreshController
-            .commitWorkspaceTransition(reason: .workspaceTransition) { [weak controller] in
-                if let focusedToken {
-                    controller?.focusWindow(focusedToken, origin: focusOrigin)
-                }
-            }
-        return true
     }
 
     @discardableResult

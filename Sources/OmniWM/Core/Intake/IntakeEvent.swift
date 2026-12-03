@@ -22,8 +22,6 @@ enum IntakeEvent: Sendable {
     case mouseMoved(location: CGPoint, modifiersRawValue: UInt64, windowIdUnderPointer: Int?)
     case mouseScroll(MouseScrollIntake)
     case nativeFullscreenTransitionExpired(originalToken: WindowToken, generation: Int)
-    case pointerEdgeCrossed(target: Monitor.ID)
-    case pointerEdgeOwnershipChanged
     case secureInputStateMayHaveChanged(session: UInt32)
     case systemSleep
     case systemWake

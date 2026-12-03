@@ -67,7 +67,6 @@ final class WMController {
     var isLockScreenActive: Bool = false {
         didSet {
             guard oldValue != isLockScreenActive else { return }
-            publishPointerEdgeTopology()
             if isLockScreenActive {
                 hotkeys.cancelArmedKeyboardMode()
                 layoutRefreshController.suspendForLockScreen()
@@ -129,9 +128,6 @@ final class WMController {
     @ObservationIgnored
     private(set) lazy var mouseEventHandler = MouseEventHandler(controller: self)
     @ObservationIgnored
-    private(set) lazy var mouseWarpHandler = MouseWarpHandler(controller: self)
-    let pointerEdgeBarrier = PointerEdgeBarrier()
-    @ObservationIgnored
     private(set) lazy var axEventHandler = AXEventHandler(controller: self)
     @ObservationIgnored
     private(set) lazy var placementResolver = PlacementResolver(workspaceManager: workspaceManager)
@@ -168,8 +164,6 @@ final class WMController {
     private(set) lazy var focusNotificationDispatcher = FocusNotificationDispatcher(controller: self)
     @ObservationIgnored
     var hasStartedServices = false
-    @ObservationIgnored
-    private(set) var isMouseWarpPolicyEnabled = false
     @ObservationIgnored
     let ownedWindowRegistry: OwnedWindowRegistry
     @ObservationIgnored
@@ -220,7 +214,6 @@ final class WMController {
         workspaceManager = WorkspaceManager(settings: settings)
         focusPolicyEngine = FocusPolicyEngine()
         configureInputRouting()
-        configureMotionCallbacks()
         configureSurfaceCallbacks()
         configureWorldCallbacks()
         configureFocusAndMenuCallbacks()
@@ -334,7 +327,6 @@ extension WMController {
         surfaceScope: SessionSurfaceInvalidationScope
     ) {
         pruneEdgePictures()
-        layoutRefreshController.workspaceSwipe.handleInvalidation(workspaceId: workspaceId, domains: domains)
         surfaceReconciler.noteInvalidation(surfaceScope)
         guard domains.contains(.workspace) || domains.contains(.fullscreen) else { return }
         guard runtimeFrameJobCancellationSuppressionDepth == 0 else { return }
@@ -352,34 +344,4 @@ extension WMController {
             placementResolver.floatingSpawnMonitorId(pid: pid)
         }
     #endif
-
-    @discardableResult
-    func syncMouseWarpPolicy(for monitors: [Monitor]? = nil) -> Bool {
-        let effectiveMonitors = monitors ?? workspaceManager.monitors
-        let shouldEnable = shouldUseMouseWarp(for: effectiveMonitors)
-        if shouldEnable, hasStartedServices, settings.pointer.enabled {
-            pointerEdgeBarrier.start()
-        } else {
-            pointerEdgeBarrier.stop()
-        }
-        publishPointerEdgeTopology()
-        mouseEventHandler.reconcileMouseMoveSubscription()
-        guard shouldEnable != isMouseWarpPolicyEnabled else {
-            return shouldEnable
-        }
-        if shouldEnable {
-            mouseWarpHandler.setup()
-        } else {
-            mouseWarpHandler.cleanup()
-        }
-
-        isMouseWarpPolicyEnabled = shouldEnable
-        return shouldEnable
-    }
-
-    func resetMouseWarpPolicy() {
-        pointerEdgeBarrier.stop()
-        mouseWarpHandler.cleanup()
-        isMouseWarpPolicyEnabled = false
-    }
 }

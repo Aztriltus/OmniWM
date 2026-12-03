@@ -22,9 +22,6 @@ extension MouseEventHandler {
         return TrackpadGestureIntent.Config(
             columnScrollEnabled: settings.gestures.scrollEnabled && !isOverviewOpen,
             columnScrollFingerCount: settings.gestures.fingerCount.rawValue,
-            workspaceSwipeEnabled: settings.gestures.workspaceSwipeEnabled && !isOverviewOpen,
-            workspaceSwipeFingerCount: settings.gestures.workspaceSwipeFingerCount.rawValue,
-            workspaceSwipeAxis: settings.gestures.workspaceSwipeAxis,
             overviewAction: settings.overview.enabled && settings.gestures.overviewGestureEnabled
                 ? overviewState.gestureAction : nil,
             overviewFingerCount: settings.gestures.overviewGestureFingerCount.rawValue,
@@ -58,10 +55,6 @@ extension MouseEventHandler {
             handleInputSuppressionBegan()
             resetHoveredEdgesIfNeeded()
             return
-        }
-        if controller?.pointerEdgeBarrier.ownsCrossings == false {
-            controller?.mouseWarpHandler.handleMouseWarpMoved(at: location)
-            recordMouseWarpSample()
         }
         handleMouseMovedFromTap(
             at: location,
@@ -130,7 +123,6 @@ extension MouseEventHandler {
             return
         }
         guard !isCarryingWindowByGesture else { return }
-        warpDraggedPointer(at: location)
         confirmNativeMouseDrag(at: location, button: button)
         if ownWindowInterruptsDrag(button, at: location) {
             cancelActiveMouseInteraction()
@@ -140,9 +132,6 @@ extension MouseEventHandler {
     }
 
     func dispatchMouseUp(at location: CGPoint, button: MouseButton = .left) {
-        if button == .left, !isCarryingWindowByGesture {
-            releaseEdgeResizeHold()
-        }
         if state.parkingEdgePressButton == button {
             state.parkingEdgePressButton = nil
         }
@@ -358,9 +347,6 @@ extension MouseEventHandler {
         state.nativeTitleBarDragFallbackReleased = false
         state.nativeTitleBarDrag = .init(token: entry.token)
         if let fallbackToken { recheckRetainedNativeResizeCorrection(for: fallbackToken) }
-        if state.nativeCrossDisplayMove?.token != entry.token {
-            captureNativeCrossDisplayMove(for: entry.token)
-        }
         confirmNativeMouseDrag(at: location, button: .left)
         if released { finishNativeTitleBarDragIfNeeded(button: .left) }
     }
@@ -446,7 +432,6 @@ extension MouseEventHandler {
             return
         }
         guard !isCarryingWindowByGesture else { return }
-        warpDraggedPointer(at: location)
         confirmNativeMouseDrag(at: location, button: button)
         if ownWindowInterruptsDrag(button, at: location) {
             cancelActiveMouseInteraction()
@@ -458,11 +443,5 @@ extension MouseEventHandler {
     private func ownWindowInterruptsDrag(_ button: MouseButton, at location: CGPoint) -> Bool {
         !isCapturedInteraction(button) && !isLiveColumnDragActive && liveDragSession?.carriedWindow == nil
             && shouldBlockOwnWindowInput(at: location)
-    }
-
-    private func warpDraggedPointer(at location: CGPoint) {
-        guard state.parkingEdgePressButton == nil else { return }
-        controller?.mouseWarpHandler.handleMouseWarpMoved(at: location)
-        recordMouseWarpSample()
     }
 }

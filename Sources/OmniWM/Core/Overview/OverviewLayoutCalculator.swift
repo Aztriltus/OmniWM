@@ -113,11 +113,6 @@ struct OverviewLayoutCalculator {
             }
         }
 
-        if let monitorId {
-            let frame = context.ribbonFrame(for: context.visibleFrame(top: currentY, scale: context.stripScale))
-            layout.newWorkspaceTarget = OverviewNewWorkspaceTarget(monitorId: monitorId, frame: frame)
-            currentY = frame.minY - context.scaledWorkspaceSectionPadding
-        }
         layout.replaceWorkspaceSections(sections)
         layout.totalContentHeight = context.totalContentHeight(currentY: currentY)
         for (workspaceId, pan) in stripPans {

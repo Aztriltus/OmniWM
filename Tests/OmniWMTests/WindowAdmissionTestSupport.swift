@@ -65,18 +65,6 @@ enum WindowAdmissionTestSupport {
         return controller
     }
 
-    static func workspace(
-        named name: String,
-        layoutType: LayoutType,
-        controller: WMController
-    ) -> WorkspaceDescriptor.ID? {
-        controller.settings.workspaces.configurations.append(
-            WorkspaceConfiguration(name: name, layoutType: layoutType)
-        )
-        controller.workspaceManager.applySettings()
-        return controller.workspaceManager.workspaceId(for: name, createIfMissing: true)
-    }
-
     static func parkedTask() -> Task<Void, Never> {
         Task { @MainActor in
             let (parked, keepOpen) = AsyncStream.makeStream(of: Void.self)

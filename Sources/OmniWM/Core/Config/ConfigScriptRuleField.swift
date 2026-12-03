@@ -14,8 +14,6 @@ enum ConfigScriptRuleField: String, CaseIterable {
     case axRole
     case axSubrole
     case layout
-    case assignToWorkspace
-    case assignToWorkspaceForAllWindows
     case initialContainerPrimarySpan
     case minWidth
     case minHeight
@@ -36,7 +34,6 @@ enum ConfigScriptRuleField: String, CaseIterable {
         switch self {
         case .id: .uuid
         case .layout: .layout
-        case .assignToWorkspaceForAllWindows: .boolean
         case .initialContainerPrimarySpan,
              .minWidth,
              .minHeight: .number
@@ -47,8 +44,7 @@ enum ConfigScriptRuleField: String, CaseIterable {
              .titleSubstring,
              .titleRegex,
              .axRole,
-             .axSubrole,
-             .assignToWorkspace: .string
+             .axSubrole: .string
         }
     }
 
@@ -81,8 +77,6 @@ enum ConfigScriptRuleField: String, CaseIterable {
             axRole: text(.axRole),
             axSubrole: text(.axSubrole),
             layout: layout,
-            assignToWorkspace: text(.assignToWorkspace),
-            assignToWorkspaceForAllWindows: values[.assignToWorkspaceForAllWindows]?.bool_value,
             initialContainerPrimarySpan: values[.initialContainerPrimarySpan]?.number_value,
             minWidth: values[.minWidth]?.number_value,
             minHeight: values[.minHeight]?.number_value,

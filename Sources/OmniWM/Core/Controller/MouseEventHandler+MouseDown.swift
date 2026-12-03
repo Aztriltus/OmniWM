@@ -55,7 +55,6 @@ extension MouseEventHandler {
            modifiers.isDisjoint(with: Self.relevantModifierFlags) || nativeDwindleResize
            || strip.layoutKind == .niri
         {
-            holdEdgeResizeAtThePeek(at: location, modifiers: modifiers, in: strip)
             recordPointerFocusIntent(
                 at: location,
                 strip: strip,
@@ -97,7 +96,6 @@ extension MouseEventHandler {
         let focusIntentToken = exactToken ?? (windowIdUnderPointer == nil
             ? geometricFocusIntentCandidate(at: location, in: strip)
             : nil)
-        captureNativeCrossDisplayMove(for: focusIntentToken)
         captureNativeResizeStart(
             for: focusIntentToken,
             at: location,

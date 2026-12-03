@@ -51,7 +51,6 @@ struct ManagedWindowRuleEffects: Equatable, Sendable {
 
 struct WindowRuleProvenance: Equatable, Sendable {
     var layout: UUID?
-    var workspace: UUID?
     var minWidth: UUID?
     var minHeight: UUID?
     var initialContainerPrimarySpan: UUID?
@@ -71,8 +70,6 @@ struct WindowDecision: Equatable, Sendable {
     let disposition: WindowDecisionDisposition
     let source: WindowDecisionSource
     let layoutDecisionKind: WindowDecisionLayoutKind
-    let workspaceName: String?
-    var assignToWorkspaceForAllWindows = false
     let ruleEffects: ManagedWindowRuleEffects
     let admissionHints: ManagedWindowAdmissionHints
     let ruleProvenance: WindowRuleProvenance

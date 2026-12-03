@@ -5,7 +5,7 @@ import SwiftUI
 
 enum SettingsSection: String, CaseIterable, Identifiable {
     case general, appearance, menuBar
-    case workspaces, layouts, monitors, appRules, overview
+    case layouts, appRules, overview
     case hotkeys, mouseTrackpad, diagnostics, advanced
 
     var id: String {
@@ -56,23 +56,11 @@ enum SettingsSection: String, CaseIterable, Identifiable {
                 "menubar.arrow.up.rectangle",
                 String(localized: "Manage OmniWM’s status item and its menu.")
             )
-        case .workspaces:
-            Presentation(
-                String(localized: "Workspaces"),
-                "rectangle.3.group",
-                String(localized: "Organize workspaces and choose their layouts and home displays.")
-            )
         case .layouts:
             Presentation(
                 String(localized: "Layouts"),
                 "rectangle.split.3x1",
                 String(localized: "Tune window spacing, scrolling columns, and split layouts.")
-            )
-        case .monitors:
-            Presentation(
-                String(localized: "Displays"),
-                "display.2",
-                String(localized: "Set display arrangement, routing, and cross-display behavior.")
             )
         case .appRules:
             Presentation(
@@ -84,7 +72,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
             Presentation(
                 String(localized: "Overview"),
                 "rectangle.grid.2x2",
-                String(localized: "Customize the workspace overview and its controls.")
+                String(localized: "Customize Overview and its controls.")
             )
         case .hotkeys:
             Presentation(
@@ -134,7 +122,7 @@ enum SettingsSectionGroup: String, CaseIterable, Identifiable {
         switch self {
         case .app: [.general, .appearance]
         case .desktop: [.menuBar]
-        case .windows: [.workspaces, .layouts, .monitors, .appRules, .overview]
+        case .windows: [.layouts, .appRules, .overview]
         case .input: [.hotkeys, .mouseTrackpad]
         case .support: [.diagnostics, .advanced]
         }

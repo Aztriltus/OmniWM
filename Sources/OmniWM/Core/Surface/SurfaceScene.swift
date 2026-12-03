@@ -9,7 +9,6 @@ enum SurfaceKind: String, CaseIterable, Hashable, Sendable {
     case parkingEdgeMask
     case niriEdgePicture
     case overview
-    case workspaceSwipe
     case nativeFullscreenPlaceholder
     case tabRail
     case columnModeToast

@@ -527,30 +527,6 @@ final class OverviewRibbonBehaviorTests: XCTestCase {
         XCTAssertEqual(unintendedCallbacks, 0)
     }
 
-    func testNewWorkspaceTargetDispatchesClickAndDropWithoutAddingAWorkspaceToLayout() throws {
-        let fixture = makeFixture(frames: [])
-        let monitorId = Monitor.ID(displayId: 99)
-        var layout = makeLayout(fixture, monitorId: monitorId)
-        let target = try XCTUnwrap(layout.newWorkspaceTarget)
-        layout.scrollOffset = target.frame.midY - screen.midY
-        let point = CGPoint(x: target.frame.midX, y: screen.midY)
-        XCTAssertEqual(layout.workspaceSections.map(\.workspaceId), [fixture.workspaceId])
-        XCTAssertEqual(layout.resolveDragTarget(at: point, draggedHandle: nil), .newWorkspace(monitorId: monitorId))
-        let (view, panel) = makeView(layout)
-        defer { panel.close() }
-        var creates = 0
-        var unrelated = 0
-        view.onNewWorkspace = { creates += 1 }
-        view.onWorkspaceSelected = { _ in unrelated += 1 }
-        view.onWindowSelected = { _ in unrelated += 1 }
-        view.onDismiss = { unrelated += 1 }
-        view.mouseDown(with: try mouseEvent(.leftMouseDown, at: point, in: panel))
-        view.mouseUp(with: try mouseEvent(.leftMouseUp, at: point, in: panel))
-        XCTAssertEqual(creates, 1)
-        XCTAssertEqual(unrelated, 0)
-        XCTAssertEqual(view.layout.workspaceSections.map(\.workspaceId), [fixture.workspaceId])
-    }
-
     private struct Fixture {
         let workspaceId: WorkspaceDescriptor.ID
         let handles: [WindowHandle]

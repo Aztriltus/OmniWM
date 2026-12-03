@@ -21,8 +21,7 @@ struct MouseInputState {
         let monitorId: Monitor.ID
         let fingerCount: Int
         let columnScrollCandidate: Bool
-        let columnScrollAxis: WorkspaceSwipeAxis
-        let workspaceAxis: WorkspaceSwipeAxis?
+        let columnScrollAxis: GestureAxis
         let overviewAction: OverviewGestureAction?
         let windowGestureTarget: WindowToken?
         let startLocation: CGPoint
@@ -139,14 +138,6 @@ struct MouseInputState {
         var issuedTerminalFailureCorrection = false
     }
 
-    struct NativeCrossDisplayMove {
-        let token: WindowToken
-        let workspaceId: WorkspaceDescriptor.ID
-        let startFrame: CGRect
-        var wasDragged = false
-        var releaseLocation: CGPoint?
-    }
-
     struct FocusFollowsMouseSample {
         let location: CGPoint
         let modifiersRawValue: UInt64
@@ -193,7 +184,6 @@ struct MouseInputState {
     var nativeResizeStart: NativeResizeStart?
     var nativeResizeStartRejections: [WindowToken: NativeResizeStartRejection] = [:]
     var nativeResizeCorrectionsByWindowId: [Int: NativeResizeCorrection] = [:]
-    var nativeCrossDisplayMove: NativeCrossDisplayMove?
 
     var lastFocusFollowsMouseTime: Date = .distantPast
     var latestFocusFollowsMouseSample: FocusFollowsMouseSample?
@@ -208,8 +198,6 @@ struct MouseInputState {
     var activeGestureMode: TrackpadGestureMode?
     var gestureFingerCountMismatchSince: TimeInterval?
     var viewportGestureSessionID: AnimationDriver.GestureSessionID?
-    var workspaceSwipeFired = false
-    let workspaceSwipeTracker = SwipeTracker()
     var suppressGestureStartUntilAllTouchesLift = false
     var contactSessions = MultitouchContactSessions()
     var consumedTrackpadSessions: [UInt64: MultitouchContactSession] = [:]

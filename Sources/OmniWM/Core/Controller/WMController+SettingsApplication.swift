@@ -42,8 +42,6 @@ extension WMController {
         setMoveMouseToFocusedWindow(settings.focus.moveMouseToFocusedWindow)
 
 
-        _ = syncMouseWarpPolicy()
-
         if startServices {
             setEnabled(true)
         }

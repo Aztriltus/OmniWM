@@ -42,7 +42,7 @@ extension WMController {
 
         let workspaceId: WorkspaceDescriptor.ID
         let redirectedMonitorId: Monitor.ID?
-        if let name = policy.workspace, context.rung != .workspaceRule {
+        if let name = policy.workspace {
             guard let destination = manager.workspaceId(named: name)
                 ?? settings.workspaces.rawName(matchingPlacementDisplayName: name).flatMap(manager.workspaceId(named:)),
                 let monitor = manager.monitor(for: destination),

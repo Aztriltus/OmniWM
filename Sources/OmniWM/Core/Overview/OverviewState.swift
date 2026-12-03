@@ -91,11 +91,6 @@ struct OverviewOverflowPill: Equatable {
     var orientation: Monitor.Orientation = .horizontal
 }
 
-struct OverviewNewWorkspaceTarget {
-    let monitorId: Monitor.ID
-    let frame: CGRect
-}
-
 struct OverviewDwindleGroup: Equatable {
     let id: DwindleTileId
     let windowHandles: [WindowHandle]
@@ -172,7 +167,6 @@ struct OverviewLayout {
     var scale: CGFloat
     var niriColumnDropZonesByWorkspace: [WorkspaceDescriptor.ID: [OverviewColumnDropZone]]
     var dragTarget: OverviewDragTarget?
-    var newWorkspaceTarget: OverviewNewWorkspaceTarget?
     var niriColumnsByWorkspace: [WorkspaceDescriptor.ID: [OverviewNiriColumn]]
     var dwindleGroupsByWorkspace: [WorkspaceDescriptor.ID: [OverviewDwindleGroup]]
     private(set) var stripPanByWorkspace: [WorkspaceDescriptor.ID: CGFloat]
@@ -187,7 +181,6 @@ struct OverviewLayout {
         scale = 1.0
         niriColumnDropZonesByWorkspace = [:]
         dragTarget = nil
-        newWorkspaceTarget = nil
         niriColumnsByWorkspace = [:]
         dwindleGroupsByWorkspace = [:]
         stripPanByWorkspace = [:]
@@ -421,10 +414,6 @@ struct OverviewLayout {
     }
 
     func resolveDragTarget(at point: CGPoint, draggedHandle: WindowHandle?) -> OverviewDragTarget? {
-        let adjustedPoint = CGPoint(x: point.x, y: point.y + scrollOffset)
-        if let newWorkspaceTarget, newWorkspaceTarget.frame.contains(adjustedPoint) {
-            return .newWorkspace(monitorId: newWorkspaceTarget.monitorId)
-        }
         if let zone = columnDropZone(at: point) {
             return .niriColumnInsert(
                 workspaceId: zone.workspaceId,
@@ -441,11 +430,6 @@ struct OverviewLayout {
                     position: insertPosition(for: window, at: point)
                 )
             }
-            return .workspaceMove(workspaceId: window.workspaceId)
-        }
-
-        if let section = workspaceSection(at: point) {
-            return .workspaceMove(workspaceId: section.workspaceId)
         }
 
         return nil
@@ -472,7 +456,6 @@ struct OverviewNiriColumn: Equatable {
 
 enum OverviewDragTarget: Equatable {
     case floatingPlacement(destination: OverviewFloatingDestination, frame: CGRect, previewFrame: CGRect)
-    case newWorkspace(monitorId: Monitor.ID)
     case niriWindowInsert(
         workspaceId: WorkspaceDescriptor.ID,
         targetHandle: WindowHandle,
@@ -481,9 +464,6 @@ enum OverviewDragTarget: Equatable {
     case niriColumnInsert(
         workspaceId: WorkspaceDescriptor.ID,
         insertIndex: Int
-    )
-    case workspaceMove(
-        workspaceId: WorkspaceDescriptor.ID
     )
 }
 

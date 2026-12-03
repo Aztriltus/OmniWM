@@ -9,29 +9,12 @@ enum ColumnAction: Equatable, Hashable {
     case moveToFirst
     case moveToLast
     case moveToIndex(Int)
-    case moveToWorkspace(Int)
-    case moveToWorkspaceUp
-    case moveToWorkspaceDown
     case toggleTabbed
 }
 
 extension ColumnAction {
     func actionDisplayName() -> LocalizedStringResource {
         switch self {
-        case let .moveToWorkspace(idx): LocalizedStringResource(
-                "command.column.moveToWorkspace", defaultValue: "Move Focused Column to Workspace \(idx + 1)",
-                table: "Commands", bundle: .omniWM
-            )
-        case .moveToWorkspaceUp: LocalizedStringResource(
-                "command.column.moveToWorkspaceUp", defaultValue: "Move Focused Column to Workspace Up",
-                table: "Commands",
-                bundle: .omniWM
-            )
-        case .moveToWorkspaceDown: LocalizedStringResource(
-                "command.column.moveToWorkspaceDown", defaultValue: "Move Focused Column to Workspace Down",
-                table: "Commands",
-                bundle: .omniWM
-            )
         case .moveToFirst: LocalizedStringResource(
                 "command.column.moveToFirst", defaultValue: "Move Focused Column to First Position", table: "Commands",
                 bundle: .omniWM
@@ -59,12 +42,6 @@ extension ColumnAction {
             .column(.moveToLast)
         case .moveToIndex:
             .column(.moveToIndex)
-        case .moveToWorkspace:
-            .column(.moveToWorkspace)
-        case .moveToWorkspaceUp:
-            .column(.moveToWorkspaceUp)
-        case .moveToWorkspaceDown:
-            .column(.moveToWorkspaceDown)
         case .toggleTabbed:
             .column(.toggleTabbed)
         }
@@ -75,9 +52,6 @@ extension ColumnAction {
         case .moveToFirst,
              .moveToLast,
              .moveToIndex,
-             .moveToWorkspace,
-             .moveToWorkspaceUp,
-             .moveToWorkspaceDown,
              .toggleTabbed:
             .niri
         }

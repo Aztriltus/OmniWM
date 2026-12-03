@@ -125,64 +125,7 @@ extension NiriLayoutHandler {
         ) {
             return true
         }
-        if let result = stepMixedLayoutHistory(
-            direction, in: workspaceId, keepingFocus: keepingFocus, engine: engine, controller: controller
-        ) { return result }
-        return stepLayoutHistoryAcrossWorkspaces(
-            direction, in: workspaceId, keepingFocus: keepingFocus, engine: engine, controller: controller
-        )
-    }
-
-    private func stepLayoutHistoryAcrossWorkspaces(
-        _ direction: NiriLayoutHistoryDirection,
-        in workspaceId: WorkspaceDescriptor.ID,
-        keepingFocus: Bool,
-        engine: NiriLayoutEngine,
-        controller: WMController
-    ) -> Bool {
-        guard let entry = engine.peekLayoutHistory(direction, in: workspaceId) else { return false }
-        let transfers = engine.layoutHistoryTransfers(entry, in: workspaceId)
-        let focused = focusedToken(in: workspaceId)
-        guard !transfers.isEmpty, var inverse = engine.layoutSnapshot(in: workspaceId, focused: focused) else {
-            return false
-        }
-        inverse.away = engine.awayParts(for: transfers.bringIn)
-        let drawn = engine.drawnLayout(in: workspaceId)
-        for item in transfers.bringIn {
-            transferWindow(item.token, to: workspaceId)
-        }
-        for away in transfers.sendAway
-            where controller.workspaceManager.activeLayoutKind(for: away.workspaceId) == .niri
-        {
-            for token in away.tokens {
-                transferWindow(token, to: away.workspaceId)
-            }
-        }
-        let broughtBack = transfers.bringIn.last?.token
-        let keyboardFocus = controller.focusedManagedTokenForCommand()
-        let followed = broughtBack != nil ? nil : transfers.sendAway.last { isShownOnADisplay($0.workspaceId) }
-            .flatMap { away in away.tokens.last.map { (token: $0, workspaceId: away.workspaceId) } }
-            .flatMap { followed in !keepingFocus || followed.token == keyboardFocus ? followed : nil }
-        let stepped = applyLayoutHistoryStep(
-            in: workspaceId,
-            drawn: drawn,
-            focusedBefore: focused,
-            keepingFocus: keepingFocus,
-            frontsRestoredWindow: !keepingFocus && followed == nil
-        ) { engine, wsId, _ in
-            engine.commitTransferredLayoutHistoryStep(direction, in: wsId, inverse: inverse).map { step in
-                broughtBack.map { NiriLayoutHistoryStep(focused: $0) } ?? step
-            }
-        }
-        for other in Set(entry.away.map(\.workspaceId) + transfers.bringIn.map(\.from)) {
-            requestLayoutCommandRelayout(in: other)
-        }
-        if stepped, let followed, let window = engine.findNode(for: followed.token, in: followed.workspaceId) {
-            controller.workspaceManager
-                .withNiriViewportState(for: followed.workspaceId) { $0.selectedNodeId = window.id }
-            frontRestoredWindow(window, in: followed.workspaceId, controller: controller)
-        }
-        return stepped
+        return false
     }
 
     func frontRestoredWindow(
@@ -221,13 +164,6 @@ extension NiriLayoutHandler {
         guard let controller, let engine = controller.niriEngine else { return nil }
         let selected = controller.workspaceManager.niriViewportState(for: workspaceId).selectedNodeId
         return selected.flatMap { engine.findNode(by: $0, in: workspaceId) as? NiriWindow }?.token
-    }
-
-    private func transferWindow(_ token: WindowToken, to workspaceId: WorkspaceDescriptor.ID) {
-        guard let controller, let handle = controller.workspaceManager.handle(for: token) else { return }
-        let navigation = controller.workspaceNavigationHandler
-        guard let mutation = navigation.moveWindow(handle: handle, toWorkspaceId: workspaceId).mutation else { return }
-        navigation.finishWorkspaceMove(mutation, focusPolicy: .retainCurrent)
     }
 
     func applyLayoutHistoryStep(

@@ -44,10 +44,6 @@ extension SettingsTableEdit {
         } else {
             rows = orderedRows(node, raw: native, mapping: toSource, previous: previous)
         }
-        var fileOrder: [Int]?
-        if node.model == ["workspaces"], !raw.isEmpty {
-            (rows, fileOrder) = workspaceRows(rows, raw: raw, new: new, table: table)
-        }
         var projected = rows.map { $0.value(raw: raw, old: old, new: new) }
         let identified = SettingsListIdentity.sourceRows(path: node.model, rows: projected)
         let layout = SettingsTableText(document: document, table: table, newline: newline)
@@ -77,43 +73,7 @@ extension SettingsTableEdit {
                 projected[index] = replaced?.value ?? raw[source]
             }
         }
-        return Replacement(text: listText.render(edited, fileOrder: fileOrder), value: .list(projected))
-    }
-
-    private func workspaceRows(
-        _ matched: [ListRow], raw: [SettingsLuauValue], new: [SettingsLuauValue], table: SettingsSourceTable
-    ) -> ([ListRow], [Int]?) {
-        func name(_ value: SettingsLuauValue) -> String {
-            guard case let .string(name) = value["name"] else { return "" }
-            return name
-        }
-        let logical = matched.sorted { ($0.source ?? .max) < ($1.source ?? .max) }
-        let kept = Dictionary(uniqueKeysWithValues: logical.indices.compactMap { index in
-            logical[index].source.map { ($0, index) }
-        })
-        let source = table.items.enumerated().map { $0.element.listIndex ?? $0.offset }
-        var order = source.compactMap { kept[$0] }
-        if kept.count < logical.count {
-            let sorted = zip(source, source.dropFirst()).allSatisfy { !WorkspaceIDPolicy.sortsBefore(
-                name(raw[$1]),
-                name(raw[$0])
-            ) }
-            for index in logical.indices.dropFirst(kept.count) {
-                if sorted {
-                    WorkspaceSettings.insert(index, into: &order) { index in
-                        switch logical[index] {
-                        case let .untouched(source): name(raw[source])
-                        case let .kept(_, _, next),
-                             let .inserted(next): name(new[next])
-                        }
-                    }
-                } else {
-                    order.append(index)
-                }
-            }
-        }
-        if table.items.contains(where: { $0.indexToken != nil }) { return (logical, order) }
-        return (order.map { logical[$0] }, nil)
+        return Replacement(text: listText.render(edited, fileOrder: nil), value: .list(projected))
     }
 
     private func previousIndices(_ node: Node, old: [SettingsLuauValue], new: [SettingsLuauValue]) throws -> [Int?] {

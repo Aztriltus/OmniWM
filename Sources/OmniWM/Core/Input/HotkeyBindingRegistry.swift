@@ -36,39 +36,21 @@ enum HotkeyBindingRegistry {
         return HotkeyBinding(id: id, command: command, trigger: trigger, modeKey: modeKey)
     }
 
-    static func reconcilingWorkspaceNumberBindings(
-        _ bindings: [HotkeyBinding],
-        workspaceNames: [String]
-    ) -> [HotkeyBinding] {
-        let existing = Dictionary(bindings.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let workspaceBindings = Set(workspaceNames.compactMap(WorkspaceIDPolicy.workspaceNumber(from:)))
-            .sorted()
-            .flatMap(ActionCatalog.workspaceNumberSpecs(forWorkspaceNumber:))
-            .map { spec in
-                existing[spec.id] ?? HotkeyBinding(id: spec.id, command: spec.command, binding: spec.defaultBinding)
-            }
-        var result = bindings.filter { bindingsByID[$0.id] != nil }
-        let groups = Dictionary(grouping: workspaceBindings) { rowGroup(of: $0.id) }
-        let insertions = groups.map { group, rows in
-            (index: result.lastIndex { rowGroup(of: $0.id) == group }.map { $0 + 1 } ?? result.count, rows: rows)
-        }
-        for insertion in insertions.sorted(by: { $0.index > $1.index }) {
-            result.insert(contentsOf: insertion.rows, at: insertion.index)
-        }
-        return result
-    }
-
-    private static func rowGroup(of id: String) -> WorkspaceNumberActionKind? {
-        WorkspaceNumberActionKind.parse(id)?.kind.rowGroup
-    }
-
     private static let retiredActionIDs: Set<String> = [
         "openCommandPalette", "openMenuAnywhere", "toggleWorkspaceBarVisibility", "toggleHiddenBarPanel",
-        "toggleSystemStats", "volumeUp", "volumeDown", "volumeMute", "mediaPlayPause", "mediaNext", "mediaPrevious"
+        "toggleSystemStats", "volumeUp", "volumeDown", "volumeMute", "mediaPlayPause", "mediaNext", "mediaPrevious",
+        "workspaceBackAndForth", "moveWindowToWorkspaceUp", "moveWindowToWorkspaceDown", "moveColumnToWorkspaceUp",
+        "moveColumnToWorkspaceDown", "focusWindowOrWorkspaceDown", "focusWindowOrWorkspaceUp",
+        "moveWindowDownOrToWorkspaceDown", "moveWindowUpOrToWorkspaceUp", "toggleWorkspaceLayout", "renameWorkspace",
+        "focusMonitorPrevious", "focusMonitorNext", "focusMonitorLast", "overview.nextDisplay",
+        "overview.previousDisplay"
     ]
 
     private static let retiredActionPrefixes = [
-        "openCommandPalette.", "palette.", "toggleShellWidget.", "openShellApp.", "newShellAppWindow."
+        "openCommandPalette.", "palette.", "toggleShellWidget.", "openShellApp.", "newShellAppWindow.",
+        "switchWorkspace.", "moveToWorkspace.", "moveColumnToWorkspace.", "switchWorkspaceSlot.",
+        "moveToWorkspaceSlot.", "moveWorkspaceToMonitor.", "moveWindowToMonitor.", "swapWorkspaceWithMonitor.",
+        "moveToWorkspaceOnMonitor."
     ]
 
     private static func isRetiredActionID(_ id: String) -> Bool {
@@ -102,10 +84,10 @@ enum HotkeyBindingRegistry {
                 modeKey: overrides[binding.id]?.modeKey
             )
         }
-        let workspaceNumberBindings = persisted
+        let dynamicBindings = persisted
             .filter { bindingsByID[$0.id] == nil }
             .compactMap { makeBinding(id: $0.id, trigger: $0.binding, modeKey: $0.modeKey) }
-        return staticBindings + workspaceNumberBindings
+        return staticBindings + dynamicBindings
     }
 
     static let idsGivenTheirDefaultWhenMissing: Set<String> = ["undo", "redo"]

@@ -26,8 +26,7 @@ final class OverviewStripAutoScrollTests: XCTestCase {
 
     private func makeFixture(
         windowCount: Int = 4,
-        frame: CGRect = CGRect(x: 0, y: 0, width: 1280, height: 900),
-        workspaceCount: Int = 1
+        frame: CGRect = CGRect(x: 0, y: 0, width: 1280, height: 900)
     ) throws -> Fixture {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("OmniWMOverviewStripAutoScrollTests-\(UUID().uuidString)", isDirectory: true)
@@ -42,13 +41,6 @@ final class OverviewStripAutoScrollTests: XCTestCase {
             id: .init(displayId: displayId), displayId: displayId, frame: frame, visibleFrame: frame,
             hasNotch: false, name: "Strip Auto Scroll Monitor"
         )
-        settings.workspaces.configurations = (1 ... workspaceCount).map { index in
-            WorkspaceConfiguration(
-                name: "\(index)",
-                monitorAssignment: .specificDisplay(OutputId(from: monitor)),
-                layoutType: .niri
-            )
-        }
         let controller = WMController(
             settings: settings,
             windowFocusOperations: WindowFocusOperations(
@@ -66,13 +58,6 @@ final class OverviewStripAutoScrollTests: XCTestCase {
         let handle = try populateNiriWindows(
             manager: manager, engine: engine, workspaceId: workspaceId, count: windowCount, firstWindowId: 92_110
         )
-        for index in (1 ... workspaceCount).dropFirst() {
-            _ = try populateNiriWindows(
-                manager: manager, engine: engine,
-                workspaceId: XCTUnwrap(manager.workspaceId(named: "\(index)")),
-                count: windowCount, firstWindowId: 92_110 + index * 100
-            )
-        }
         let stack = createOverviewStack(controller: controller, monitor: monitor)
         return Fixture(
             controller: controller, overview: stack.overview, projection: stack.projection, drag: stack.drag,
@@ -186,34 +171,6 @@ final class OverviewStripAutoScrollTests: XCTestCase {
             ),
             0
         )
-    }
-
-    func testScrolledOverviewMeasuresAVerticalStripWhereItIsDrawn() throws {
-        let fixture = try makeFixture(
-            windowCount: 3, frame: CGRect(x: 0, y: 0, width: 900, height: 1600), workspaceCount: 4
-        )
-        defer { fixture.drag.cancelDrag() }
-        XCTAssertTrue(fixture.projection.adjustScrollOffset(by: -400, on: fixture.monitor.id))
-        let layout = try XCTUnwrap(fixture.projection.layoutsByMonitor[fixture.monitor.id])
-        let band = OverviewLayoutMetrics.dragAutoScrollBand
-        XCTAssertLessThan(layout.scrollOffset, -band)
-        let viewport = fixture.projection.viewportFrame(for: fixture.monitor.id)
-        func drawn(_ section: OverviewWorkspaceSection, y: CGFloat) -> CGPoint {
-            CGPoint(x: section.ribbonFrame.midX, y: y - layout.scrollOffset)
-        }
-        let section = try XCTUnwrap(layout.workspaceSections.first { section in
-            section.orientation == .vertical
-                && section.ribbonFrame.height > band * 2
-                && viewport.contains(drawn(section, y: section.ribbonFrame.midY))
-                && viewport.contains(drawn(section, y: section.ribbonFrame.maxY - 10))
-        })
-        fixture.drag.beginDrag(on: fixture.monitor.id, handle: fixture.handle, startPoint: .zero)
-
-        fixture.drag.updateDrag(on: fixture.monitor.id, at: drawn(section, y: section.ribbonFrame.midY))
-        XCTAssertEqual(try stripVelocity(of: fixture.drag), 0)
-
-        fixture.drag.updateDrag(on: fixture.monitor.id, at: drawn(section, y: section.ribbonFrame.maxY - 10))
-        XCTAssertGreaterThan(try stripVelocity(of: fixture.drag), 0)
     }
 
     private func stripVelocity(of drag: OverviewDragSession) throws -> CGFloat {

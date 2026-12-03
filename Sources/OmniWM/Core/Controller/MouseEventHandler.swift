@@ -13,7 +13,6 @@ final class MouseEventHandler {
     let inputTapThread = InputTapThread()
     var livePointer = LiveDragPointer()
     var liveDragSession: LiveDragSession?
-    var liveCrossDisplayMove: LiveCrossDisplayMove?
     var state = MouseInputState()
     var tapInputs = TapFilterInputs() {
         didSet {
@@ -91,7 +90,6 @@ final class MouseEventHandler {
         clearNativeTitleBarDrag()
         state.nativeResizeCorrectionsByWindowId.removeAll()
         cancelActiveMouseInteraction()
-        releaseEdgeResizeHold()
         tapInputs.capturedInteractionButton = nil
         tapInputs.capturedOtherMouseButton = nil
         tearDownEventTaps()
@@ -183,9 +181,7 @@ final class MouseEventHandler {
     }
 
     func resetForMultitouchSourceReplacement() {
-        controller?.layoutRefreshController.workspaceSwipe.cancelAll(reason: "source-replaced")
         resetGestureState()
-        state.workspaceSwipeTracker.reset()
         clearGestureLatches()
         tapInputs.suppressTrackpadMomentumScroll = false
         state.contactSessions = MultitouchContactSessions()
@@ -244,10 +240,6 @@ final class MouseEventHandler {
         }
         guard let contact = state.consumedTrackpadSessions[senderId] else { return false }
         return state.contactSessions.contains(contact)
-    }
-
-    func recordMouseWarpSample() {
-        performanceCounters?.mouseWarpSamples &+= 1
     }
 
     func recordDroppedTrackpadScroll() {

@@ -77,8 +77,6 @@ enum EventIntakeTrace {
         case .mouseScroll: Identity(kind: "mouse-scroll")
         case let .nativeFullscreenTransitionExpired(token, _):
             Identity(kind: "fullscreen-expired", pid: token.pid, windowId: token.windowId)
-        case .pointerEdgeCrossed: Identity(kind: "pointer-edge-cross")
-        case .pointerEdgeOwnershipChanged: Identity(kind: "pointer-edge-owner")
         case .secureInputStateMayHaveChanged: Identity(kind: "secure-input")
         case .systemSleep: Identity(kind: "sleep")
         case .systemWake: Identity(kind: "wake")

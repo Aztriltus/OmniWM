@@ -28,7 +28,6 @@ extension ConfigScriptEventObservers {
         }
         if kinds.contains(.windowFullscreen) {
             manager.scriptWindowFullscreenObserver = self
-            controller.settings.workspaces.scriptFullscreenObserver = self
             replaceNiri(nil, with: manager.niriEngine)
             replaceDwindle(nil, with: manager.dwindleEngine)
         }
@@ -45,9 +44,6 @@ extension ConfigScriptEventObservers {
         if manager.scriptWindowMinimizeObserver === self { manager.scriptWindowMinimizeObserver = nil }
         if manager.scriptWindowFullscreenObserver === self {
             manager.scriptWindowFullscreenObserver = nil
-            if controller.settings.workspaces.scriptFullscreenObserver === self {
-                controller.settings.workspaces.scriptFullscreenObserver = nil
-            }
             replaceNiri(manager.niriEngine, with: nil)
             replaceDwindle(manager.dwindleEngine, with: nil)
         }

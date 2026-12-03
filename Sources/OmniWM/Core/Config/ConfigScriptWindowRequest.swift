@@ -21,7 +21,6 @@ enum ConfigScriptWindowActionName: Equatable, Sendable {
 
     var integerSelector: IntegerSelector? {
         switch self {
-        case .shared(.moveToWorkspace): .workspace
         case .shared(.moveColumnToIndex): .column
         case .placeInOwnColumn: .ownColumn
         case .shared(.assignToScratchpad): .scratchpad
@@ -30,7 +29,6 @@ enum ConfigScriptWindowActionName: Equatable, Sendable {
     }
 
     enum IntegerSelector {
-        case workspace
         case column
         case ownColumn
         case scratchpad
@@ -38,7 +36,6 @@ enum ConfigScriptWindowActionName: Equatable, Sendable {
         func action(_ index: Int) -> WindowAction? {
             guard index > 0 else { return nil }
             return switch self {
-            case .workspace: WorkspaceTarget(workspaceNumber: index).map { .moveToWorkspace($0) }
             case .column: .moveColumn(.index(index))
             case .ownColumn: .placeInOwnColumn(index)
             case .scratchpad: ScratchpadIndex(index).map { .assignToScratchpad($0) }
@@ -83,10 +80,6 @@ struct ConfigScriptWindowRequest: Equatable, Sendable {
             action = name.integerSelector?.action(index)
         } else if let destination {
             switch (name, words.count) {
-            case (.shared(.moveToWorkspace), 2):
-                let parsed = try ConfigScriptWindowDestination(fields: destination)
-                action = .moveToDisplay(parsed.target, column: parsed.column)
-                check = parsed.fromEdge ? .fromEdge : nil
             case (.shared(.focus), 2):
                 action = .focus
                 check = try .focus(fields: destination)
@@ -94,7 +87,7 @@ struct ConfigScriptWindowRequest: Equatable, Sendable {
                 action = try .setFloatingFrame(FloatingFrameFields(fields: destination))
             default:
                 throw ConfigScriptError(
-                    line: nil, message: "Only move-to-workspace, focus and set-floating-frame take a table."
+                    line: nil, message: "Only focus and set-floating-frame take a table."
                 )
             }
         } else if words.count == 3 {
@@ -141,8 +134,6 @@ struct ConfigScriptWindowRequest: Equatable, Sendable {
 
     private static func action(_ name: ConfigScriptWindowActionName, argument: String) -> WindowAction? {
         switch name {
-        case .shared(.moveToWorkspace):
-            .moveToWorkspace(WorkspaceTarget(resolvingInput: argument))
         case .shared(.moveColumn):
             Direction(rawValue: argument).map { .moveColumn(.direction($0)) }
         case .shared(.setContainerPrimarySpan):

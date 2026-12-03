@@ -10,7 +10,6 @@ import OmniWMIPC
 final class SettingsStore {
     nonisolated static let defaultExport = SettingsExport.defaults()
     let focus = FocusSettings()
-    let pointer = PointerSettings()
     let monitors = MonitorConfigurationSettings()
     let gaps = GapSettings()
     let niri = NiriSettings()
@@ -26,17 +25,12 @@ final class SettingsStore {
     @ObservationIgnored private var lastEffectiveTrackpadAvailability: Bool?
     @ObservationIgnored private(set) var layoutConfigurationRevision: UInt64 = 0
 
-    var onSlideWorkspaceSwitchesChanged: (@MainActor () -> Void)?
     var onShowSecureInputExplanationChanged: (@MainActor (Bool) -> Void)?
     var onExternalSettingsReloaded: (@MainActor () -> Void)?
     var onConfirmedSettingsEdit: (@MainActor () -> Void)?
     var onConfigNoticeChanged: (@MainActor () -> Void)?
     var onConfigScriptNoticeChanged: (@MainActor () -> Void)?
     var onTrackpadGestureAvailabilityChanged: (@MainActor (Bool) -> Void)?
-    var onPointerSettingsChanged: (@MainActor () -> Void)?
-    var onDynamicHotkeysChanged: (@MainActor () -> Void)?
-    var liveWorkspaceNamesForHotkeys: (@MainActor () -> [String])?
-    @ObservationIgnored var lastDynamicHotkeys: (inputs: DynamicHotkeyInputs, result: [HotkeyBinding])?
     private(set) var configNotice: SettingsConfigNotice?
     var tomlImportNotice: TOMLImportNotice?
     @ObservationIgnored var configScriptCallbackError: String?
@@ -115,14 +109,6 @@ final class SettingsStore {
         }
     }
 
-    var slideWorkspaceSwitches = SettingsStore.defaultExport.slideWorkspaceSwitches {
-        didSet { saveChange(\.slideWorkspaceSwitches, from: oldValue) { _ in onSlideWorkspaceSwitchesChanged?() } }
-    }
-
-    var slideWorkspaceSwitchesUntracked: Bool {
-        _slideWorkspaceSwitches
-    }
-
     var showSecureInputExplanation = SettingsStore.defaultExport.showSecureInputExplanation {
         didSet {
             saveChange(\.showSecureInputExplanation, from: oldValue) { onShowSecureInputExplanationChanged?($0) }
@@ -138,10 +124,6 @@ final class SettingsStore {
         didSet { scheduleSave() }
     }
 
-    var monitorSetupStatus = RuntimeStateStore.defaultMonitorSetupStatus {
-        didSet { runtimeState.monitorSetupStatus = monitorSetupStatus }
-    }
-
     init(
         persistence: SettingsFilePersistence = SettingsFilePersistence(),
         runtimeState: RuntimeStateStore = RuntimeStateStore(),
@@ -151,19 +133,16 @@ final class SettingsStore {
         self.persistence = persistence
         self.runtimeState = runtimeState
         self.autosaveEnabled = autosaveEnabled
-        monitorSetupStatus = runtimeState.monitorSetupStatus
 
         focus.onChange = { [weak self] in self?.scheduleSave() }
-        pointer.onChange = { [weak self] in self?.pointerSettingsDidChange() }
         monitors.onChange = { [weak self] in self?.scheduleSave() }
         gaps.onChange = { [weak self] in self?.layoutConfigurationDidChange() }
         niri.onChange = { [weak self] in self?.scheduleSave() }
         dwindle.onChange = { [weak self] in self?.scheduleSave() }
         gestures.onChange = { [weak self] in
-            self?.pointerSettingsDidChange()
+            self?.scheduleSave()
             self?.notifyTrackpadAvailabilityIfChanged()
         }
-        workspaces.onChange = { [weak self] in self?.workspacesDidChange(configuredNamesChanged: $0) }
         borders.onChange = { [weak self] in self?.layoutConfigurationDidChange() }
         overview.onChange = { [weak self] in
             self?.scheduleSave()
@@ -199,10 +178,6 @@ final class SettingsStore {
 
     var settingsWritesBlocked: Bool {
         persistence.settingsWritesBlocked
-    }
-
-    func permitsWorkspaceLayoutEdit(for id: UUID) -> Bool {
-        persistence.permitsWorkspaceLayoutEdit(for: id)
     }
 
     func ensureSettingsFileAvailable() throws {
@@ -292,20 +267,9 @@ extension SettingsStore {
 
         hotkeysEnabled = export.hotkeysEnabled
         focus.apply(export.focus)
-        pointer.margin = export.mouseWarp.margin
-        pointer.enabled = export.mouseWarp.enabled
-        pointer.constrainToArrangement = export.mouseWarp.constrainToArrangement
-        monitors.routingMode = export.routing.mode
-        monitors.arrangements = export.routing.arrangements
-        monitors.ranking = MonitorRanking.normalized(export.monitorRanking)
         gaps.apply(export.gaps)
 
         niri.apply(export.niri, baseline: SettingsStore.defaultExport.niri)
-
-        workspaces.configurations = WorkspaceSettings.normalizedConfigurations(export.workspaceConfigurations)
-        workspaces.defaultLayoutType = export.defaultLayoutType
-        workspaces.autoBackAndForth = export.workspaceAutoBackAndForth
-        workspaces.switchWrapAround = export.workspaceSwitchWrapAround
 
         borders.apply(export.borders)
 
@@ -314,7 +278,7 @@ extension SettingsStore {
 
         hyperKeyModifiersStorage = export.hyperKeyModifiers
         KeySymbolMapper.setHyperKeyModifiers(export.hyperKeyModifiers)
-        hotkeyBindings = withDynamicHotkeys(export.hotkeyBindings)
+        hotkeyBindings = export.hotkeyBindings
         systemHyperTrigger = export.systemHyperTrigger
 
         scratchpadLabels = SettingsStore.normalizedScratchpadLabels(export.scratchpads.labels)
@@ -328,11 +292,6 @@ extension SettingsStore {
         gaps.monitorOverrides = export.monitorGapSettings.filter(\.hasOverrides)
 
         applyServiceSettings(export)
-    }
-
-    private func pointerSettingsDidChange() {
-        scheduleSave()
-        if !restoringFormulaDraft { onPointerSettingsChanged?() }
     }
 
     private func notifyTrackpadAvailabilityIfChanged() {

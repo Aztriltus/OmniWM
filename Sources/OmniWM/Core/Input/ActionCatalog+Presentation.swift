@@ -28,14 +28,6 @@ extension ActionCatalog {
             openSettingsActionSpec,
             setWindowMarkActionSpec,
             removeWindowMarkActionSpec,
-            renameWorkspaceActionSpec,
-            action(
-                id: "toggleWorkspaceLayout",
-                command: .workspace(.toggleLayout),
-                category: .layout,
-                binding: KeyBinding(keyCode: UInt32(kVK_ANSI_L), modifiers: UInt32(optionKey | shiftKey)),
-                keywords: ["layout", "niri", "dwindle"]
-            ),
             IPCPresentationCommand.overview.actionSpec()
         ])
     }
@@ -47,23 +39,6 @@ extension ActionCatalog {
             category: .focus,
             binding: .unassigned,
             keywords: ["float", "floating", "tiled", "focus", "toggle"]
-        )
-    }
-
-    static var renameWorkspaceTitle: LocalizedStringResource {
-        LocalizedStringResource(
-            "command.workspace.rename", defaultValue: "Rename Workspace", table: "Commands", bundle: .omniWM
-        )
-    }
-
-    private static var renameWorkspaceActionSpec: ActionSpec {
-        action(
-            id: "renameWorkspace",
-            command: .renameWorkspace,
-            category: .workspace,
-            binding: .unassigned,
-            visibility: .unassignable,
-            keywords: ["rename", "name", "label", "display name", "workspace"]
         )
     }
 

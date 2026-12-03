@@ -51,7 +51,7 @@ extension ConfigScriptSnapshotWriter {
         if hasPassThrough { flags |= UInt8(OMNI_CONFIG_RULE_PASS_THROUGH) }
         guard string(rule.id), count(position), string(rule.bundleId), string(rule.appNameSubstring),
               string(rule.titleSubstring), string(rule.titleRegex), string(rule.axRole), string(rule.axSubrole),
-              string(rule.effectiveLayoutAction.rawValue), string(rule.assignToWorkspace),
+              string(rule.effectiveLayoutAction.rawValue), string(String?.none),
               writeRuleFlagsAndNumbers(rule, flags: flags), flag(UInt8(report.specificity)),
               string(report.invalidRegexMessage), flag(UInt8(report.validationMessages.count))
         else { return false }
@@ -66,10 +66,6 @@ extension ConfigScriptSnapshotWriter {
 
     private mutating func writeRuleFlagsAndNumbers(_ rule: borrowing AppRule, flags: UInt8) -> Bool {
         var flags = flags
-        if let allWindows = rule.assignToWorkspaceForAllWindows {
-            flags |= UInt8(OMNI_CONFIG_RULE_ASSIGN_ALL_PRESENT)
-            if allWindows { flags |= UInt8(OMNI_CONFIG_RULE_ASSIGN_ALL) }
-        }
         let numbers: InlineArray<4, (UInt8, Double?)> = [
             (UInt8(OMNI_CONFIG_RULE_INITIAL_SPAN), rule.initialContainerPrimarySpan),
             (UInt8(OMNI_CONFIG_RULE_MIN_WIDTH), rule.minWidth),

@@ -49,7 +49,6 @@ struct ActionSpec: Equatable {
 enum ActionCatalog {
     private static let searchLocale = Locale(identifier: Bundle.module.preferredLocalizations.first ?? Locale.current
         .identifier)
-    static let workspaceSlotRange = 1 ... 9
 
     static let digitCodes: [UInt32] = [
         UInt32(kVK_ANSI_1), UInt32(kVK_ANSI_2), UInt32(kVK_ANSI_3),
@@ -80,12 +79,12 @@ enum ActionCatalog {
     static func spec(for command: HotkeyCommand) -> ActionSpec? {
         switch command {
         case let .openApp(bundleID): openAppSpec(bundleID: bundleID)
-        default: specsByCommand[command] ?? workspaceNumberSpec(for: command)
+        default: specsByCommand[command]
         }
     }
 
     static func dynamicSpec(for id: String) -> ActionSpec? {
-        workspaceNumberSpec(for: id) ?? openAppSpec(for: id)
+        openAppSpec(for: id)
     }
 
     static func normalizedSearchTerms(for id: String) -> [String]? {
@@ -158,24 +157,14 @@ enum ActionCatalog {
         var specs: [ActionSpec] = []
 
         appendScratchpadBindings(&specs)
-        appendWorkspaceNumberBindings(&specs)
-        appendWorkspaceSlotBindings(&specs)
-        appendWorkspaceHistoryBinding(&specs)
-        appendWorkspaceCycleBindings(&specs)
         appendDirectionalFocusBindings(&specs)
         appendFocusHistoryBinding(&specs)
         appendTraversalFocusBindings(&specs)
         appendWindowFocusBindings(&specs)
-        appendWorkspaceEdgeFocusBindings(&specs)
         appendCenteringBindings(&specs)
-        appendWorkspaceTransferBindings(&specs)
-        appendColumnWorkspaceBindings(&specs)
         appendDirectionalMoveBindings(&specs)
         appendWindowReorderBindings(&specs)
         appendColumnMembershipBindings(&specs)
-        appendMonitorFocusBindings(&specs)
-        appendWorkspaceMonitorBindings(&specs)
-        appendWindowMonitorBindings(&specs)
         appendFullscreenBindings(&specs)
         appendDirectionalColumnBindings(&specs)
         appendColumnOrderBindings(&specs)
@@ -240,7 +229,6 @@ enum ActionCatalog {
              .move,
              .moveColumn(.left),
              .moveColumn(.right),
-             .monitorFocus,
              .fullscreen,
              .overviewShortcut,
              .raiseAllFloatingWindows,
@@ -249,7 +237,6 @@ enum ActionCatalog {
              .windowState,
              .openSettings,
              .windowMark,
-             .renameWorkspace,
              .presentation,
              .keyboardMode,
              .openApp:
@@ -257,7 +244,6 @@ enum ActionCatalog {
         case let .focusNavigation(action): action.compatibility
         case let .windowMovement(action): action.compatibility
         case let .column(action): action.compatibility
-        case let .workspace(action): action.compatibility
         case let .sizing(action): action.compatibility
         case let .dwindle(action): action.compatibility
         case let .scratchpad(action): action.compatibility
@@ -272,7 +258,6 @@ enum ActionCatalog {
              .showNotice: LocalizedStringResource("Script Shortcuts", bundle: .omniWM)
         case let .focus(direction): focusTitle(direction)
         case let .move(direction): moveTitle(direction)
-        case let .monitorFocus(command): command.actionDisplayName()
         case let .fullscreen(command): command.actionDisplayName()
         case let .moveColumn(direction): moveContainerTitle(direction)
         case let .overviewShortcut(shortcut): shortcut.title
@@ -291,14 +276,12 @@ enum ActionCatalog {
         case let .windowState(command): command.actionDisplayName()
         case .openSettings: openSettingsTitle
         case let .windowMark(action): action.actionDisplayName()
-        case .renameWorkspace: renameWorkspaceTitle
         case let .presentation(command): command.actionDisplayName()
         case let .keyboardMode(command): command.actionDisplayName()
         case let .openApp(bundleID): openAppTitle(bundleID: bundleID)
         case let .focusNavigation(action): action.actionDisplayName()
         case let .windowMovement(action): action.actionDisplayName()
         case let .column(action): action.actionDisplayName()
-        case let .workspace(action): action.actionDisplayName()
         case let .sizing(action): action.actionDisplayName()
         case let .dwindle(action): action.actionDisplayName()
         case let .scratchpad(action): action.actionDisplayName()

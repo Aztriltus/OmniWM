@@ -53,7 +53,6 @@ extension MouseEventHandler {
         else { return false }
         livePointer.location = location
         recordLivePointerSample(location)
-        resumeHandedOverLiveColumnDrag(at: location)
         guard isLiveColumnDragActive else { return false }
         updateLiveColumnDrag(at: location)
         return true
@@ -106,13 +105,12 @@ extension MouseEventHandler {
         else { return false }
 
         finishPendingLiveStackDrop()
-        let layoutStart = liveCrossDisplayMove == nil ? controller.niriLayoutHandler
-            .layoutChangeStartCoveringEveryNiriWorkspace(in: entry.workspaceId) : nil
+        let layoutStart = controller.niriLayoutHandler
+            .layoutChangeStartCoveringEveryNiriWorkspace(in: entry.workspaceId)
         let began = controller.workspaceManager.withNiriViewportState(for: entry.workspaceId) { viewportState in
             engine.liveColumnMoveBegin(
                 windowId: window.id,
                 windowToken: entry.token,
-                canCarry: liveCrossDisplayMove != nil || hasOtherLiveDisplay(than: context),
                 context: context,
                 state: &viewportState
             )
@@ -135,7 +133,6 @@ extension MouseEventHandler {
         {
             holdLiveEdgeZone(startingAt: location, monitorFrame: monitor.frame, orientation: context.orientation)
         }
-        controller.syncLiveDragPointerHold(active: true)
         return true
     }
 
@@ -209,10 +206,6 @@ extension MouseEventHandler {
         }
 
         let workspaceId = move.workspaceId
-        let carriedFrom = move.carry?.originalWorkspaceId
-        let carriedTokens = move.isWholeColumn
-            ? engine.liveDraggedColumn(for: move)?.windowNodes.map(\.token) ?? [token]
-            : [token]
         let releaseFrame = (
             releasedFrame
                 ?? controller.workspaceManager.entry(for: token).flatMap { $0.axRef.flatMap(nativeWindowFrameProvider) }
@@ -233,15 +226,6 @@ extension MouseEventHandler {
             in: workspaceId,
             source: .mouse
         )
-        if let carriedFrom, carriedFrom != workspaceId {
-            controller.finishLiveDragAcrossDisplays(
-                token: token,
-                carrying: carriedTokens,
-                from: carriedFrom,
-                to: workspaceId
-            )
-            traceLiveStrip("release-handed-to-workspace-move", in: workspaceId, at: nil)
-        }
         settleLiveDrop(of: token, in: workspaceId, engine: engine)
         return true
     }
@@ -308,9 +292,6 @@ extension MouseEventHandler {
     }
 
     func recordLiveDragLayoutChange() {
-        if liveCrossDisplayMove?.released == true {
-            recordLiveCrossDisplayMove()
-        }
         controller?.niriLayoutHandler.recordLayoutChange(since: state.liveDragLayoutStart)
         state.liveDragLayoutStart = nil
     }
@@ -331,7 +312,6 @@ extension MouseEventHandler {
     }
 
     private func cancelLiveColumnMove() {
-        returnCarriedLiveColumnDragHome()
         guard let controller,
               let engine = controller.niriEngine,
               let move = engine.liveColumnMove,
@@ -354,9 +334,6 @@ extension MouseEventHandler {
             clearMoveInteractionState()
             livePointer.location = nil
             NSCursor.arrow.set()
-        } else {
-            controller?.pointerEdgeBarrier.publishLiveDragHold(nil)
-            controller?.syncLiveDragPointerHold(active: false)
         }
         endLiveEdgeScroll()
         liveDragSession?.hoverTimer?.invalidate()

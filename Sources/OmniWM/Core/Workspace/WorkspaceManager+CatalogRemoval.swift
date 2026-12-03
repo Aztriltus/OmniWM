@@ -82,6 +82,5 @@ extension WorkspaceManager {
             }
         }
         reconcileConfiguredVisibleWorkspaces()
-        settings.reconcileDynamicHotkeys()
     }
 }

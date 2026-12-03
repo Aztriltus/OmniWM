@@ -106,12 +106,9 @@ final class CommandHandler {
         case let .namedKeyMode(id): return controller.hotkeys.enterNamedKeyMode(id).result
         case let .focus(direction): handler.focusWindow(direction: direction)
         case let .focusNavigation(action): return handler.perform(action, controller: controller)
-        case let .move(direction):
-            handler.moveWindowCrossingMonitors(direction: direction, controller: controller, widening: &changeStart)
-        case let .workspace(action): return handler.perform(action, source: source, controller: controller)
+        case let .move(direction): handler.moveWindow(direction: direction)
         case let .windowMovement(action): return handler.perform(action, controller: controller, widening: &changeStart)
         case let .column(action): return handler.perform(action, controller: controller)
-        case let .monitorFocus(action): return handler.perform(action, controller: controller)
         case let .fullscreen(action): return handler.perform(action, controller: controller)
         case let .moveColumn(direction): handler.moveContainer(direction: direction)
         case let .sizing(action): return handler.perform(action, controller: controller)
@@ -126,7 +123,6 @@ final class CommandHandler {
         case .openSettings: controller.openSettings()
         case let .windowMark(action):
             return handler.performWindowMarkAction(action, for: controller.workspaceManager.nativeManagedFocusToken)
-        case .renameWorkspace: return controller.renameActiveWorkspace()
         case let .presentation(action): return handler.perform(action, controller: controller)
         case let .keyboardMode(command): return controller.performKeyboardModeCommand(command)
         case let .openApp(bundleID): return handler.openApp(bundleID, controller: controller)
@@ -157,13 +153,13 @@ extension CommandHandler {
         return handler as? T
     }
 
-    private func moveWindow(direction: Direction) -> WindowMoveOutcome {
+    private func moveWindow(direction: Direction) {
         switch currentLayoutType() {
         case .dwindle:
-            controller?.dwindleLayoutHandler.moveWindow(direction: direction) ?? .blocked
+            _ = controller?.dwindleLayoutHandler.moveWindow(direction: direction)
         case .niri,
              .defaultLayout:
-            moveWindowInNiri(direction: direction)
+            _ = moveWindowInNiri(direction: direction)
         }
     }
 
@@ -174,19 +170,10 @@ extension CommandHandler {
             if controller.dwindleLayoutHandler.focusNeighbor(direction: direction) {
                 return
             }
-            if controller.settings.focus.crossesMonitorAtEdge,
-               controller.workspaceNavigationHandler.focusMonitor(direction: direction)
-            {
-                return
-            }
             _ = controller.dwindleLayoutHandler.wrapGroupFocus(direction: direction)
         case .niri,
              .defaultLayout:
-            if controller.niriLayoutHandler.focusNeighbor(direction: direction) != true,
-               controller.settings.focus.crossesMonitorAtEdge
-            {
-                _ = controller.workspaceNavigationHandler.focusMonitor(direction: direction)
-            }
+            _ = controller.niriLayoutHandler.focusNeighbor(direction: direction)
         }
     }
 
@@ -309,64 +296,12 @@ extension CommandHandler {
         guard let ws = controller.activeWorkspace() else { return .niri }
         return controller.settings.workspaces.layoutType(for: ws.name)
     }
-
-    func toggleWorkspaceLayout() -> ExternalCommandResult {
-        guard let controller else { return .noChange }
-        guard let workspace = controller.activeWorkspace() else { return .noChange }
-        let workspaceName = workspace.name
-
-        let currentLayout = controller.settings.workspaces.layoutType(for: workspaceName)
-
-        let newLayout: LayoutType = switch currentLayout {
-        case .niri,
-             .defaultLayout: .dwindle
-        case .dwindle: .niri
-        }
-
-        return setWorkspaceLayout(newLayout, forWorkspaceNamed: workspaceName)
-    }
-
-    @discardableResult
-    func setWorkspaceLayout(
-        _ newLayout: LayoutType,
-        forWorkspaceNamed workspaceName: String? = nil
-    ) -> ExternalCommandResult {
-        guard let controller else { return .noChange }
-        let resolvedWorkspaceName = workspaceName ?? controller.activeWorkspace()?.name
-        guard let resolvedWorkspaceName else { return .noChange }
-
-        var configs = controller.settings.workspaces.configurations
-        guard let index = configs.firstIndex(where: { $0.name == resolvedWorkspaceName }) else { return .noChange }
-
-        guard configs[index].layoutType != newLayout else { return .noChange }
-
-        guard controller.settings.permitsWorkspaceLayoutEdit(for: configs[index].id)
-        else { return .workspaceStateConflict }
-        configs[index] = configs[index].with(layoutType: newLayout)
-        controller.settings.workspaces.configurations = configs
-        guard controller.settings.workspaces.configurations == configs else { return .noChange }
-        controller.refreshStatusBar()
-        controller.layoutRefreshController.requestRelayout(reason: .workspaceLayoutToggled)
-        return .executed
-    }
 }
 
 extension CommandHandler {
     enum Source {
         case shortcut
         case ipc
-    }
-
-    private func moveWindowCrossingMonitors(
-        direction: Direction,
-        controller: WMController,
-        widening changeStart: inout NiriLayoutChangeStart?
-    ) {
-        let outcome = moveWindow(direction: direction)
-        if outcome == .atWorkspaceEdge, controller.settings.focus.moveCrossesMonitorAtEdge {
-            changeStart = controller.niriLayoutHandler.coveringEveryNiriWorkspace(changeStart)
-            controller.workspaceNavigationHandler.moveWindowAcrossMonitorAtEdge(direction: direction)
-        }
     }
 
     func performWindowMarkAction(_ action: WindowMarkHotkeyAction, for token: WindowToken?) -> ExternalCommandResult {

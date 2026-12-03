@@ -220,9 +220,7 @@ final class NiriPictureTabRailTests: XCTestCase {
         controller.workspaceManager.applyMonitorConfigurationChange([monitor])
         controller.enableNiriLayout()
         let engine = try XCTUnwrap(controller.niriEngine)
-        let workspaceId = try XCTUnwrap(WindowAdmissionTestSupport.workspace(
-            named: "78", layoutType: .niri, controller: controller
-        ))
+        let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
         for token in [firstToken, secondToken] {
             _ = WindowAdmissionTestSupport.track(token, in: workspaceId, controller: controller)
         }

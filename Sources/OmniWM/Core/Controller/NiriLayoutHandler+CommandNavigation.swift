@@ -76,23 +76,6 @@ extension NiriLayoutHandler {
         }
     }
 
-    func focusWindowOrWorkspaceInNiri(direction: Direction) {
-        guard direction == .down || direction == .up else { return }
-        executeCombinedNavigation(onNoTarget: { [weak self] in
-            self?.controller?.workspaceNavigationHandler.switchWorkspaceRelative(
-                isNext: direction == .down,
-                wrapAround: false
-            )
-        }, { engine, currentNode, context, state in
-            engine.focusTarget(
-                direction: direction,
-                currentSelection: currentNode,
-                context: context,
-                state: &state
-            )
-        })
-    }
-
     func focusColumnFirstInNiri() {
         executeCombinedNavigation { engine, currentNode, context, state in
             engine.focusColumnFirst(
@@ -125,7 +108,6 @@ extension NiriLayoutHandler {
     }
 
     private func executeCombinedNavigation(
-        onNoTarget: (() -> Void)? = nil,
         _ navigationAction: (
             NiriLayoutEngine,
             NiriNode,
@@ -141,7 +123,6 @@ extension NiriLayoutHandler {
 
         var state = controller.workspaceManager.niriViewportState(for: wsId)
         guard let currentNode = navigationSelection(engine: engine, workspaceId: wsId, state: &state) else {
-            onNoTarget?()
             return
         }
 
@@ -159,7 +140,6 @@ extension NiriLayoutHandler {
         guard let newNode = controller.workspaceManager.withEngineMutationScope(label: "focus_navigation", {
             navigationAction(engine, currentNode, context, &state)
         }) else {
-            onNoTarget?()
             return
         }
         controller.niriLayoutHandler.activateNode(

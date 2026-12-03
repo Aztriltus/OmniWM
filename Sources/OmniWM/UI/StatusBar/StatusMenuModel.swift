@@ -116,13 +116,6 @@ final class StatusMenuModel {
                 )
             ),
             ToggleTileSpec(
-                control: .focusCrossesMonitorAtEdge,
-                isOn: Binding(
-                    get: { settings.focus.crossesMonitorAtEdge },
-                    set: { settings.focus.crossesMonitorAtEdge = $0 }
-                )
-            ),
-            ToggleTileSpec(
                 control: .moveMouseToFocusedWindow,
                 isOn: Binding(
                     get: { settings.focus.moveMouseToFocusedWindow },
@@ -132,27 +125,6 @@ final class StatusMenuModel {
                     }
                 )
             ),
-            ToggleTileSpec(
-                control: .focusFollowsWindowToMonitor,
-                isOn: Binding(
-                    get: { settings.focus.followsWindowToMonitor },
-                    set: { settings.focus.followsWindowToMonitor = $0 }
-                )
-            ),
-            ToggleTileSpec(
-                control: .moveCrossesMonitorAtEdge,
-                isOn: Binding(
-                    get: { settings.focus.moveCrossesMonitorAtEdge },
-                    set: { settings.focus.moveCrossesMonitorAtEdge = $0 }
-                )
-            ),
-            ToggleTileSpec(
-                control: .mouseWarpEnabled,
-                isOn: Binding(
-                    get: { settings.pointer.enabled },
-                    set: { settings.pointer.enabled = $0 }
-                )
-            )
         ]
         return tiles
     }

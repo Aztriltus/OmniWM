@@ -19,7 +19,6 @@ final class OverviewWindow: NSPanel {
 
     var onWindowSelected: ((Monitor.ID, WindowHandle) -> Void)?
     var onWindowClosed: ((Monitor.ID, WindowHandle) -> Void)?
-    var onNewWorkspace: ((Monitor.ID) -> Void)?
     var onTabSelected: ((Monitor.ID, WindowHandle) -> Void)?
     var onClearSearch: ((Monitor.ID) -> Void)?
     var isTabPickerOpen: Bool {
@@ -140,10 +139,6 @@ final class OverviewWindow: NSPanel {
         overlayView.onClearSearch = { [weak self] in
             guard let self else { return }
             self.onClearSearch?(self.monitor.id)
-        }
-        overlayView.onNewWorkspace = { [weak self] in
-            guard let self else { return }
-            self.onNewWorkspace?(self.monitor.id)
         }
         overlayView.onTabSelected = { [weak self] handle in
             guard let self else { return }

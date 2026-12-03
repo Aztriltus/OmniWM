@@ -219,8 +219,7 @@ extension AXEventHandler {
                     nativeSpaceMonitorId: createPlacementContext?.nativeSpaceMonitorId,
                     frameMonitorId: controller.placementResolver.monitorForAppKitFrame(appKitFrame)?.id,
                     interactionWorkspaceId: createPlacementContext?.interactionWorkspaceId,
-                    interactionMonitorId: createPlacementContext?.interactionMonitorId,
-                    ruleSkipReason: placement.ruleSkipReason
+                    interactionMonitorId: createPlacementContext?.interactionMonitorId
                 )
             )
         )

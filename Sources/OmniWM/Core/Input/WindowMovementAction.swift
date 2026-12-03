@@ -8,8 +8,6 @@ import OmniWMIPC
 enum WindowMovementAction: Equatable, Hashable {
     case down
     case up
-    case downOrToWorkspaceDown
-    case upOrToWorkspaceUp
     case consumeOrExpelLeft
     case consumeOrExpelRight
     case consumeIntoColumn
@@ -25,14 +23,6 @@ extension WindowMovementAction {
             )
         case .up: LocalizedStringResource(
                 "command.window.reorderUp", defaultValue: "Move Window to Previous Position", table: "Commands",
-                bundle: .omniWM
-            )
-        case .downOrToWorkspaceDown: LocalizedStringResource(
-                "command.window.downOrWorkspaceDown", defaultValue: "Move Window Down or to Workspace Down",
-                table: "Commands", bundle: .omniWM
-            )
-        case .upOrToWorkspaceUp: LocalizedStringResource(
-                "command.window.upOrWorkspaceUp", defaultValue: "Move Window Up or to Workspace Up", table: "Commands",
                 bundle: .omniWM
             )
         case .consumeOrExpelLeft: LocalizedStringResource(
@@ -62,10 +52,6 @@ extension WindowMovementAction {
             .windowMovement(.down)
         case .up:
             .windowMovement(.up)
-        case .downOrToWorkspaceDown:
-            .windowMovement(.downOrToWorkspaceDown)
-        case .upOrToWorkspaceUp:
-            .windowMovement(.upOrToWorkspaceUp)
         case .consumeOrExpelLeft:
             .windowMovement(.consumeOrExpelLeft)
         case .consumeOrExpelRight:
@@ -82,9 +68,7 @@ extension WindowMovementAction {
         case .down,
              .up:
             .shared
-        case .downOrToWorkspaceDown,
-             .upOrToWorkspaceUp,
-             .consumeOrExpelLeft,
+        case .consumeOrExpelLeft,
              .consumeOrExpelRight,
              .consumeIntoColumn,
              .expelFromColumn:

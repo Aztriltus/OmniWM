@@ -32,7 +32,6 @@ struct ConfigScriptWorkspaceID: Equatable, Sendable {
 }
 
 enum ConfigScriptWindowCheck: Equatable, Sendable {
-    case fromEdge
     case focus(targetOf: ConfigScriptWorkspaceID?, nativeFullscreen: Bool)
 
     static func focus(fields: UnsafeBufferPointer<omni_config_field>) throws(ConfigScriptError) -> Self {

@@ -51,14 +51,6 @@ struct AppearanceSettingsPage: View {
                         : String(localized: "Turns OmniWM-authored animations on or off live without relaunching.")
                 )
 
-                Toggle("Slide Workspace Switches", isOn: $settings.slideWorkspaceSwitches)
-                    .id("Slide Workspace Switches")
-                    .disabled(!controller.motionPolicy.animationsEnabled)
-                    .settingsField(.generalSlideWorkspaceSwitches)
-                SettingsCaption(
-                    localized: "Workspace switches from shortcuts slide like a trackpad swipe. Needs Screen Recording."
-                )
-
                 SettingsSliderRow(
                     field: .init(.generalAnimationSpeed),
                     label: String(localized: "Tiling Animation Speed"),
@@ -76,7 +68,7 @@ struct AppearanceSettingsPage: View {
                 .id("Tiling Animation Speed")
                 .disabled(!controller.motionPolicy.animationsEnabled)
                 SettingsCaption(
-                    localized: "1× is the default. Higher values make window and workspace transitions faster."
+                    localized: "1× is the default. Higher values make window transitions faster."
                 )
 
                 AppWindowCornerSettings(preferences: windowCornerPreferences)

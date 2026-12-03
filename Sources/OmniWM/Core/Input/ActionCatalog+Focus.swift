@@ -102,25 +102,6 @@ extension ActionCatalog {
         ])
     }
 
-    static func appendWorkspaceEdgeFocusBindings(_ specs: inout [ActionSpec]) {
-        specs.append(contentsOf: [
-            action(
-                id: "focusWindowOrWorkspaceDown",
-                command: .focusNavigation(.windowOrWorkspaceDown),
-                category: .focus,
-                binding: .unassigned,
-                visibility: .advanced
-            ),
-            action(
-                id: "focusWindowOrWorkspaceUp",
-                command: .focusNavigation(.windowOrWorkspaceUp),
-                category: .focus,
-                binding: .unassigned,
-                visibility: .advanced
-            )
-        ])
-    }
-
     static func appendCenteringBindings(_ specs: inout [ActionSpec]) {
         specs.append(contentsOf: [
             action(

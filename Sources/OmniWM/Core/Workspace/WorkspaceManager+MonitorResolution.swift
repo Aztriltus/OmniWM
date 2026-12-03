@@ -46,7 +46,7 @@ extension WorkspaceManager {
     ) -> Monitor? {
         guard let workspace = descriptor(for: workspaceId) else { return nil }
         guard let description = configuredMonitorDescription(for: workspace.name, context: context) else { return nil }
-        return description.resolveMonitor(sortedMonitors: context.sortedMonitors, ranking: context.monitorRanking)
+        return description.resolveMonitor(sortedMonitors: context.sortedMonitors)
     }
 
     func homeMonitorId(for workspaceId: WorkspaceDescriptor.ID) -> Monitor.ID? {
@@ -77,14 +77,14 @@ extension WorkspaceManager {
     ) -> Monitor? {
         guard let workspace = descriptor(for: workspaceId) else { return nil }
         return effectiveMonitor(
-            for: workspace, sortedMonitors: context.sortedMonitors, ranking: context.monitorRanking,
+            for: workspace, sortedMonitors: context.sortedMonitors,
             description: configuredMonitorDescription(for: workspace.name, context: context),
             visibleMonitorId: visibleMonitorId()
         )
     }
 
     func effectiveMonitor(
-        for workspace: WorkspaceDescriptor, sortedMonitors: [Monitor], ranking: @autoclosure () -> [OutputId],
+        for workspace: WorkspaceDescriptor, sortedMonitors: [Monitor],
         description: @autoclosure () -> MonitorDescription?, visibleMonitorId: @autoclosure () -> Monitor.ID?
     ) -> Monitor? {
         if let runtimeOverride = workspace.runtimeMonitorOverride,
@@ -93,7 +93,7 @@ extension WorkspaceManager {
             return monitor
         }
 
-        if let home = description()?.resolveMonitor(sortedMonitors: sortedMonitors, ranking: ranking()) {
+        if let home = description()?.resolveMonitor(sortedMonitors: sortedMonitors) {
             return home
         }
 

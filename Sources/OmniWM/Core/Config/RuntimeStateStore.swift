@@ -5,23 +5,15 @@ import CoreGraphics
 import Darwin
 import Foundation
 
-enum MonitorSetupStatus: String, Codable, Equatable, Sendable {
-    case notPresented
-    case dismissed
-    case completed
-}
-
 struct RuntimeState: Codable, Equatable, Sendable {
     var windowRestoreCatalog: PersistedWindowRestoreCatalog?
     var screenRecordingPromptDeclined: Bool?
-    var monitorSetupStatus: MonitorSetupStatus?
 }
 
 @MainActor
 final class RuntimeStateStore {
     nonisolated static let defaultDirectoryURL = OmniWMStoragePaths.live.stateDirectory
     nonisolated static let fileName = "runtime-state.json"
-    nonisolated static let defaultMonitorSetupStatus = MonitorSetupStatus.notPresented
     let directoryURL: URL
     let fileURL: URL
 
@@ -106,15 +98,6 @@ final class RuntimeStateStore {
         set {
             guard state.windowRestoreCatalog != newValue else { return }
             state.windowRestoreCatalog = newValue
-            scheduleSave()
-        }
-    }
-
-    var monitorSetupStatus: MonitorSetupStatus {
-        get { state.monitorSetupStatus ?? Self.defaultMonitorSetupStatus }
-        set {
-            guard monitorSetupStatus != newValue else { return }
-            state.monitorSetupStatus = newValue
             scheduleSave()
         }
     }

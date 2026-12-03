@@ -49,7 +49,7 @@ final class NiriResizeAnimationTakeoverTests: NiriInteractionTestCase {
         handler.state.lockedGestureContext = .init(
             workspaceId: fixture.workspaceId, monitorId: fixture.monitor.id,
             fingerCount: 3, columnScrollCandidate: true, columnScrollAxis: .horizontal,
-            workspaceAxis: nil, overviewAction: nil, windowGestureTarget: nil,
+            overviewAction: nil, windowGestureTarget: nil,
             startLocation: .zero, contactSession: nil
         )
         handler.state.viewportGestureSessionID = driver.beginGesture(

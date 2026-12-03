@@ -9,7 +9,6 @@ extension ActionCatalog {
         switch command {
         case .focus: .focus(.spatial)
         case .move: .windowMovement(.spatial)
-        case let .monitorFocus(command): .monitorFocus(command)
         case .moveColumn: .column(.move)
         case .raiseAllFloatingWindows: .raiseAllFloatingWindows
         case .toggleFloatingFocus: .toggleFloatingFocus
@@ -23,7 +22,6 @@ extension ActionCatalog {
              .showNotice,
              .openApp,
              .windowMark,
-             .renameWorkspace,
              .overviewShortcut:
             nil
         case let .windowState(command): .windowState(command)
@@ -31,7 +29,6 @@ extension ActionCatalog {
         case let .focusNavigation(action): action.ipcCommandName()
         case let .windowMovement(action): action.ipcCommandName()
         case let .column(action): action.ipcCommandName()
-        case let .workspace(action): action.ipcCommandName()
         case let .sizing(action): action.ipcCommandName()
         case let .dwindle(action): action.ipcCommandName()
         case let .scratchpad(action): action.ipcCommandName()

@@ -57,6 +57,22 @@ final class WorkspaceNavigationHandler {
         )
     }
 
+    func clearManagedFocusAfterEmptyWorkspaceSwitch() {
+        guard let controller else { return }
+        let canceledRequest = controller.intentLedger.cancelManagedRequest()
+        if let canceledRequest {
+            _ = controller.workspaceManager.cancelManagedFocusRequest(
+                matching: canceledRequest.token,
+                workspaceId: canceledRequest.workspaceId,
+                requestId: canceledRequest.requestId
+            )
+            controller.scratchpadStacking.abortScratchpadStacking(matching: canceledRequest.requestId)
+            controller.intentLedger.discardPendingFocus(canceledRequest.token)
+        }
+        _ = controller.workspaceManager.clearNativeFocusOwner()
+        controller.windowFocusOperations.activateApp(getpid())
+    }
+
     func interactionMonitorId(for controller: WMController) -> Monitor.ID? {
         controller.workspaceManager.interactionMonitorId ?? controller.monitorForInteraction()?.id
     }

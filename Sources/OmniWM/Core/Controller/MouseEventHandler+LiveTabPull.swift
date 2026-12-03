@@ -47,7 +47,6 @@ extension MouseEventHandler {
             .init(token: token, anchorLocation: drag.location, startFrame: startFrame), in: context,
             layoutStart: layoutStart
         )
-        controller.syncLiveDragPointerHold(active: true)
         let location = drag.location
         let towardTrailingSide = context.primaryCoordinate(of: location)
             >= context.primaryCoordinate(of: drag.pressLocation)
@@ -118,13 +117,6 @@ extension MouseEventHandler {
         guard liveDragSession?.carriedWindow != nil else { return }
         moveCarriedWindow(to: location)
         guard let pull = liveDragSession?.carriedWindow, let controller else { return }
-        if liveCrossDisplayMove != nil {
-            let frame = pull.layout == .dwindle ? controller.dwindleEngine?.liveTabMoveFloatingFrame
-                : controller.niriEngine?.liveColumnMove?.floatingFrame
-            _ = finishLiveCrossDisplayMove(token: pull.token, releaseFrame: frame)
-            if pull.layout == .dwindle { endLiveDragSession() }
-            return
-        }
         if pull.layout == .dwindle {
             finishLiveDwindleTabPull()
             return

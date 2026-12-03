@@ -275,7 +275,7 @@ extension WorkspaceManager {
             monitor = effectiveMonitor(for: workspace, context: context, visibleMonitorId: nil)
         } else if let row = descriptor(for: workspace) {
             monitor = effectiveMonitor(
-                for: row, sortedMonitors: projections.sortedMonitors(), ranking: settings.monitors.ranking,
+                for: row, sortedMonitors: projections.sortedMonitors(),
                 description: projections.monitorDescriptionByWorkspaceName()[row.name], visibleMonitorId: nil
             )
         } else {

@@ -97,22 +97,6 @@ final class OverviewDropResolutionTests: XCTestCase {
         XCTAssertTrue(section.visibleFrame.contains(preview))
     }
 
-    func testNewWorkspaceFloatingDropUsesItsDesktopProjection() throws {
-        var layout = makeLayout()
-        let target = try XCTUnwrap(layout.newWorkspaceTarget)
-        layout.scrollOffset = target.frame.midY - 300
-        let result = layout.resolveDrop(
-            at: CGPoint(x: target.frame.midX, y: 300), draggedHandle: handle,
-            sourceWorkspaceId: sourceWorkspaceId, floatingSize: CGSize(width: 500, height: 300), monitor: monitor
-        )
-        guard case let .floatingPlacement(destination, frame, _) = result.target else {
-            return XCTFail("Expected creation and floating placement")
-        }
-        XCTAssertEqual(destination, .newWorkspace(monitor.id))
-        XCTAssertEqual(frame.center, monitor.frame.center)
-        XCTAssertEqual(result.label, "Create workspace on Portrait ASUS")
-    }
-
     func testInvalidAreasAndNoOpMoveHaveExplicitFeedback() throws {
         let layout = makeLayout()
         let section = try XCTUnwrap(layout.workspaceSections.first)

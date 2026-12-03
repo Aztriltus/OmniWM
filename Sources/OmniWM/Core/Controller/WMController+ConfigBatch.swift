@@ -167,8 +167,7 @@ extension WMController {
             return active == workspace || manager.monitorId(for: active) == monitor
         }
 
-        if manager.animationDriver.hasGesture(in: workspace)
-            || layoutRefreshController.workspaceSwipe.flights[monitor] != nil { return true }
+        if manager.animationDriver.hasGesture(in: workspace) { return true }
         if touches(engine.interactiveResize?.workspaceId) || touches(engine.interactiveMove?.workspaceId)
             || touches(engine.liveColumnMove?.workspaceId) || engine
             .isLiveStackDropPending(in: workspace) { return true }
@@ -176,9 +175,6 @@ extension WMController {
             || touches(dwindleEngine.interactiveResize?.workspaceId) { return true }
         let mouse = mouseEventHandler
         if mouse.isTrackpadSwipeSessionActive, mouse.state.lockedGestureContext?.monitorId == monitor { return true }
-        if touches(mouse.state.nativeCrossDisplayMove?.workspaceId)
-            || touches(mouse.liveCrossDisplayMove?.originWorkspaceId)
-            || touches(mouse.liveCrossDisplayMove?.workspaceId) { return true }
         if let token = mouse.liveDragSession?.carriedWindow?.token,
            batchPointerWindow(token, isOn: monitor) { return true }
         if let token = mouse.state.nativeTitleBarDrag?.token, batchPointerWindow(token, isOn: monitor) { return true }

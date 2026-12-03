@@ -11,10 +11,6 @@ enum SettingsTOMLMigration {
         let hotkeys: [PersistedHotkeyBinding]
     }
 
-    private struct LegacyRouting: Decodable {
-        let monitorRoutingOverrides: [MonitorRoutingSettings]
-    }
-
     private struct HotkeyRow {
         let sourceIndex: Int?
         let node: TOMLNode
@@ -47,9 +43,6 @@ enum SettingsTOMLMigration {
 
         if version == 0 {
             applyVersionZeroDefaults(to: &raw)
-        }
-        if version <= 2 {
-            try migrateMonitorRouting(&raw, report: &report)
         }
         guard case let .array(nodes) = legacyHotkeys else { return nil }
         var rows = nodes.enumerated().map { HotkeyRow(sourceIndex: $0.offset, node: $0.element) }
@@ -88,37 +81,6 @@ enum SettingsTOMLMigration {
         })
     }
 
-    private static func migrateMonitorRouting(_ raw: inout [String: TOMLNode], report: inout TOMLImportReport) throws {
-        guard case let .array(rows) = raw["monitorRoutingOverrides"] else {
-            throw DecodingError.dataCorrupted(.init(
-                codingPath: [DynamicCodingKey("monitorRoutingOverrides")],
-                debugDescription: "Expected an array of monitor routing overrides."
-            ))
-        }
-        let data = try TOMLEncoder().encode(["monitorRoutingOverrides": TOMLNode.array(rows)])
-        _ = try TOMLDecoder().decode(LegacyRouting.self, from: data)
-        guard case .table(var routing) = raw["routing"] else {
-            throw DecodingError.dataCorrupted(.init(
-                codingPath: [DynamicCodingKey("routing")],
-                debugDescription: "Cannot migrate monitorRoutingOverrides without a routing table."
-            ))
-        }
-        guard routing["arrangements"] == nil else {
-            throw DecodingError.dataCorrupted(.init(
-                codingPath: [DynamicCodingKey("routing"), DynamicCodingKey("arrangements")],
-                debugDescription: "Cannot migrate monitorRoutingOverrides while routing.arrangements already exists."
-            ))
-        }
-
-        routing["arrangements"] = .array(rows.isEmpty ? [] : [.table([
-            "id": .string(UUID().uuidString),
-            "monitors": .array(rows)
-        ])])
-        raw["routing"] = .table(routing)
-        raw.removeValue(forKey: "monitorRoutingOverrides")
-        report.changed.append("Moved monitorRoutingOverrides to routing.arrangements.")
-    }
-
     private static func migrateHotkeys(_ rows: inout [HotkeyRow], from version: Int, report: inout TOMLImportReport) {
         if version == 0 {
             mapHotkeys(&rows, ids: [
@@ -129,8 +91,7 @@ enum SettingsTOMLMigration {
             addMissingUnassignedHotkeys(ids, to: &rows)
         }
         if version <= 1 {
-            let ids = (1 ... 9).flatMap { ["switchWorkspaceSlot.\($0)", "moveToWorkspaceSlot.\($0)"] }
-            addMissingUnassignedHotkeys(ids + ["closeFocusedWindow"], to: &rows)
+            addMissingUnassignedHotkeys(["closeFocusedWindow"], to: &rows)
         }
         if version <= 3 {
             addMissingUnassignedHotkeys(["setWindowMark", "removeWindowMark"], to: &rows)

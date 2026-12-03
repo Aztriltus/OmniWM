@@ -55,20 +55,6 @@ extension ActionCatalog {
                 binding: .unassigned,
                 visibility: .advanced,
                 keywords: ["move", "reorder", "group", "tab", "column", "container"]
-            ),
-            action(
-                id: "moveWindowDownOrToWorkspaceDown",
-                command: .windowMovement(.downOrToWorkspaceDown),
-                category: .move,
-                binding: .unassigned,
-                visibility: .advanced
-            ),
-            action(
-                id: "moveWindowUpOrToWorkspaceUp",
-                command: .windowMovement(.upOrToWorkspaceUp),
-                category: .move,
-                binding: .unassigned,
-                visibility: .advanced
             )
         ])
     }

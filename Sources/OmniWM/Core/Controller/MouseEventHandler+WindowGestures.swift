@@ -15,20 +15,11 @@ extension MouseEventHandler {
         }
     }
 
-    func workspaceSwipeAxis(for workspace: WorkspaceDescriptor, on monitor: Monitor) -> WorkspaceSwipeAxis? {
-        guard let controller, let config = trackpadGestureConfig else { return nil }
-        let layoutType = controller.settings.workspaces.layoutType(for: workspace.name)
-        let columnScrollAxis = supportsColumnScroll(layoutType, in: controller)
-            ? gestureColumnScrollAxis(workspaceId: workspace.id, monitor: monitor, supportsColumnScroll: true)
-            : nil
-        return TrackpadGestureIntent.effectiveWorkspaceSwipeAxis(config, columnScrollAxis: columnScrollAxis)
-    }
-
     func gestureColumnScrollAxis(
         workspaceId: WorkspaceDescriptor.ID,
         monitor: Monitor,
         supportsColumnScroll: Bool
-    ) -> WorkspaceSwipeAxis {
+    ) -> GestureAxis {
         guard let engine = controller?.niriEngine, supportsColumnScroll else { return .horizontal }
         return resolvedNiriOrientation(engine: engine, workspaceId: workspaceId, monitor: monitor) == .horizontal
             ? .horizontal
@@ -90,8 +81,7 @@ extension MouseEventHandler {
             }
             began = beginNiriResize(window: window, engine: engine, wsId: wsId, at: location, source: .trackpadGesture)
         case (_, .overview),
-             (_, .columnScroll),
-             (_, .workspaceSwitch):
+             (_, .columnScroll):
             return false
         }
         guard began else {

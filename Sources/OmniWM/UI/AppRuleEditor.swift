@@ -5,7 +5,6 @@ import SwiftUI
 
 struct AppRuleDetailView: View {
     @Binding var rule: AppRule
-    let workspaceNames: [String]
     let controller: WMController
     let editorState: AppRulesEditorState
     let onCreateRuleFromSnapshot: (WindowDecisionDebugSnapshot) -> Void
@@ -16,14 +15,12 @@ struct AppRuleDetailView: View {
 
     init(
         rule: Binding<AppRule>,
-        workspaceNames: [String],
         controller: WMController,
         editorState: AppRulesEditorState,
         onCreateRuleFromSnapshot: @escaping (WindowDecisionDebugSnapshot) -> Void,
         onDelete: @escaping () -> Void
     ) {
         _rule = rule
-        self.workspaceNames = workspaceNames
         self.controller = controller
         self.editorState = editorState
         self.onCreateRuleFromSnapshot = onCreateRuleFromSnapshot
@@ -45,7 +42,7 @@ struct AppRuleDetailView: View {
         Form {
             RuleApplicationSection(draft: $draft, row: rule.id.uuidString, controller: controller)
             RuleWindowBehaviorSection(
-                draft: $draft, row: rule.id.uuidString, workspaceNames: workspaceNames, settings: controller.settings
+                draft: $draft, row: rule.id.uuidString, settings: controller.settings
             )
             RuleMinimumSizeSection(draft: $draft, row: rule.id.uuidString)
             RulePassThroughSection(draft: $draft, row: rule.id.uuidString, controller: controller)
@@ -125,7 +122,6 @@ struct AppRuleDetailView: View {
 }
 
 struct AppRuleAddSheet: View {
-    let workspaceNames: [String]
     let controller: WMController
     let onSave: (AppRule) -> Void
     let onCancel: () -> Void
@@ -135,12 +131,10 @@ struct AppRuleAddSheet: View {
 
     init(
         initialDraft: AppRuleDraft,
-        workspaceNames: [String],
         controller: WMController,
         onSave: @escaping (AppRule) -> Void,
         onCancel: @escaping () -> Void
     ) {
-        self.workspaceNames = workspaceNames
         self.controller = controller
         self.onSave = onSave
         self.onCancel = onCancel
@@ -155,7 +149,7 @@ struct AppRuleAddSheet: View {
 
             Form {
                 RuleApplicationSection(draft: $draft, row: nil, controller: controller)
-                RuleWindowBehaviorSection(draft: $draft, workspaceNames: workspaceNames, settings: controller.settings)
+                RuleWindowBehaviorSection(draft: $draft, settings: controller.settings)
                 RuleMinimumSizeSection(draft: $draft)
                 RulePassThroughSection(draft: $draft, controller: controller)
 
@@ -196,7 +190,6 @@ struct AppRuleAddSheet: View {
 struct RuleWindowBehaviorSection: View {
     @Binding var draft: AppRuleDraft
     var row: String?
-    let workspaceNames: [String]
     let settings: SettingsStore
 
     var body: some View {
@@ -212,37 +205,6 @@ struct RuleWindowBehaviorSection: View {
             SettingsCaption(
                 localized: "Settings left on Automatic or off can come from other rules that match the same window."
             )
-
-            Toggle("Assign to Workspace", isOn: assignToWorkspaceEnabled)
-                .onChange(of: draft.assignToWorkspaceEnabled) { _, enabled in
-                    guard enabled else { return }
-                    seedWorkspaceIfNeeded()
-                }
-                .settingsField(.appRules, row: row, leaf: "assignToWorkspace")
-
-            if draft.assignToWorkspaceEnabled {
-                Picker("Workspace", selection: $draft.assignToWorkspace) {
-                    ForEach(workspaceNames, id: \.self) { name in
-                        Text(name).tag(name)
-                    }
-                    if isWorkspaceMissing {
-                        Text("\(draft.assignToWorkspace) (missing)").tag(draft.assignToWorkspace)
-                    }
-                }
-                .disabled(workspaceNames.isEmpty)
-                .settingsField(.appRules, row: row, leaf: "assignToWorkspace")
-
-                if workspaceNames.isEmpty {
-                    SettingsCaption(localized: "No workspaces configured. Add workspaces in Settings.")
-                } else if isWorkspaceMissing {
-                    Text("Workspace \"\(draft.assignToWorkspace)\" no longer exists. Pick another.")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                }
-
-                Toggle("Apply to Every New Matching Window", isOn: $draft.assignToWorkspaceForAllWindows)
-                    .settingsField(.appRules, row: row, leaf: "assignToWorkspaceForAllWindows")
-            }
 
             Toggle("Assign to Scratchpad", isOn: scratchpadEnabled)
                 .settingsField(.appRules, row: row, leaf: "scratchpad")
@@ -323,40 +285,17 @@ struct RuleWindowBehaviorSection: View {
         return String(localized: "\(error). \(range)")
     }
 
-    private var isWorkspaceMissing: Bool {
-        draft.assignToWorkspaceEnabled &&
-            !draft.assignToWorkspace.isEmpty &&
-            !workspaceNames.contains(draft.assignToWorkspace)
-    }
-
-    private var assignToWorkspaceEnabled: Binding<Bool> {
-        Binding(
-            get: { draft.assignToWorkspaceEnabled },
-            set: { enabled in
-                draft.assignToWorkspaceEnabled = enabled
-                if enabled { draft.scratchpadEnabled = false }
-            }
-        )
-    }
-
     private var scratchpadEnabled: Binding<Bool> {
         Binding(
             get: { draft.scratchpadEnabled },
             set: { enabled in
                 draft.scratchpadEnabled = enabled
-                if enabled { draft.assignToWorkspaceEnabled = false }
             }
         )
     }
 
     private func scratchpadSlotName(_ slot: Int) -> String {
         settings.scratchpadLabel(for: slot) ?? String(localized: "Slot \(slot)")
-    }
-
-    private func seedWorkspaceIfNeeded() {
-        if draft.assignToWorkspace.isEmpty, let first = workspaceNames.first {
-            draft.assignToWorkspace = first
-        }
     }
 }
 

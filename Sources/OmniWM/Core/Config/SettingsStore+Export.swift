@@ -6,18 +6,11 @@ extension SettingsStore {
         SettingsExport(
             hotkeysEnabled: hotkeysEnabled,
             focus: focus.export(),
-            mouseWarp: pointer.export(),
-            routing: monitors.export(),
-            monitorRanking: monitors.ranking,
             gaps: gaps.export(),
             niri: niri.export(),
-            workspaceConfigurations: workspaces.configurations,
-            defaultLayoutType: workspaces.defaultLayoutType,
             borders: borders.export(),
             overview: overview.export(),
             keyboardModes: keyboardModes.export(),
-            workspaceAutoBackAndForth: workspaces.autoBackAndForth,
-            workspaceSwitchWrapAround: workspaces.switchWrapAround,
             hotkeyBindings: hotkeyBindings,
             systemHyperTrigger: systemHyperTrigger,
             hyperKeyModifiers: hyperKeyModifiers,
@@ -33,7 +26,6 @@ extension SettingsStore {
             statusMenu: statusMenu.export(),
             animationsEnabled: animationsEnabled,
             animationSpeed: animationSpeed,
-            slideWorkspaceSwitches: slideWorkspaceSwitches,
             showSecureInputExplanation: showSecureInputExplanation,
             language: language,
             tabRailAppIcons: tabRailAppIcons
@@ -46,7 +38,6 @@ extension SettingsStore {
         statusMenu.apply(export.statusMenu)
         animationsEnabled = export.animationsEnabled
         animationSpeed = export.animationSpeed
-        slideWorkspaceSwitches = export.slideWorkspaceSwitches
         showSecureInputExplanation = export.showSecureInputExplanation
         language = export.language
 

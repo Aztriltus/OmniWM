@@ -11,7 +11,6 @@ struct MousePerformanceCounters {
     var scrollEvents: UInt64 = 0
     var buttonEvents: UInt64 = 0
     var droppedTrackpadScrollEvents: UInt64 = 0
-    var mouseWarpSamples: UInt64 = 0
     var retiredMultitouch: MultitouchFrameMailbox.PerformanceSnapshot?
 
     func snapshot(multitouch: MultitouchFrameMailbox.PerformanceSnapshot?) -> MouseEventHandler.PerformanceSnapshot {
@@ -22,7 +21,6 @@ struct MousePerformanceCounters {
             scrollEvents: scrollEvents,
             buttonEvents: buttonEvents,
             droppedTrackpadScrollEvents: droppedTrackpadScrollEvents,
-            mouseWarpSamples: mouseWarpSamples,
             multitouch: mergedMultitouch(with: multitouch)
         )
     }

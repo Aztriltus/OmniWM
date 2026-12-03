@@ -1407,13 +1407,6 @@ final class NiriFusionEdgeResizeTests: NiriInteractionTestCase {
             name: "Niri Live Edge Resize"
         )
         controller.settings.niri.edgePeekPercent = 0
-        controller.settings.workspaces.configurations = [
-            WorkspaceConfiguration(
-                name: "1",
-                monitorAssignment: .specificDisplay(OutputId(from: monitor)),
-                layoutType: .niri
-            )
-        ]
         controller.workspaceManager.applyMonitorConfigurationChange([monitor])
         controller.workspaceManager.applySettings()
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(named: "1"))

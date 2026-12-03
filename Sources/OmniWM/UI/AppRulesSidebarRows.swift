@@ -36,7 +36,6 @@ struct AppRulesSidebarRows {
             rule.titleRegex,
             rule.axRole,
             rule.axSubrole,
-            rule.assignToWorkspace,
             rule.layout?.rawValue
         ]
         .contains { $0?.localizedCaseInsensitiveContains(query) == true }

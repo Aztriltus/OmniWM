@@ -10,7 +10,6 @@ import OmniWMIPC
 final class GestureSettings {
     private nonisolated static let defaults = SettingsExport.Gestures.defaults()
     @ObservationIgnored var onChange: (() -> Void)?
-    @ObservationIgnored var onWorkspaceSwipeEnabledChange: (() -> Void)?
 
     @ObservationIgnored private var isApplying = false
 
@@ -79,26 +78,6 @@ final class GestureSettings {
         didSet { notifyChange() }
     }
 
-    var workspaceSwipeEnabled = GestureSettings.defaults.workspaceSwipeEnabled {
-        didSet {
-            guard oldValue != workspaceSwipeEnabled else { return }
-            onWorkspaceSwipeEnabledChange?()
-            notifyChange()
-        }
-    }
-
-    var workspaceSwipeFingerCount = GestureSettings.defaults.workspaceSwipeFingerCount {
-        didSet { notifyChange() }
-    }
-
-    var workspaceSwipeAxis = GestureSettings.defaults.workspaceSwipeAxis {
-        didSet { notifyChange() }
-    }
-
-    var workspaceSwipeEdgeBehavior = GestureSettings.defaults.workspaceSwipeEdgeBehavior ?? .cycle {
-        didSet { notifyChange() }
-    }
-
     var overviewGestureEnabled = GestureSettings.defaults.overviewGestureEnabled ?? false {
         didSet {
             guard oldValue != overviewGestureEnabled else { return }
@@ -158,18 +137,6 @@ final class GestureSettings {
         }
     }
 
-    var dwindleGroupDragAcrossDisplays = GestureSettings.defaults.dwindleGroupDragAcrossDisplays ?? .group {
-        didSet { notifyChange() }
-    }
-
-    var workspaceSwipeAxisLockedToVertical: Bool {
-        scrollEnabled && workspaceSwipeFingerCount.rawValue == fingerCount.rawValue
-    }
-
-    var effectiveWorkspaceSwipeAxis: WorkspaceSwipeAxis {
-        workspaceSwipeAxisLockedToVertical ? .vertical : workspaceSwipeAxis
-    }
-
     func export() -> SettingsExport.Gestures {
         SettingsExport.Gestures(
             scrollEnabled: scrollEnabled,
@@ -178,10 +145,6 @@ final class GestureSettings {
             fingerCount: fingerCount,
             invertDirection: invertDirection,
             trackpadScrollStyle: trackpadScrollStyle,
-            workspaceSwipeEnabled: workspaceSwipeEnabled,
-            workspaceSwipeFingerCount: workspaceSwipeFingerCount,
-            workspaceSwipeAxis: workspaceSwipeAxis,
-            workspaceSwipeEdgeBehavior: workspaceSwipeEdgeBehavior,
             overviewGestureEnabled: overviewGestureEnabled,
             overviewGestureFingerCount: overviewGestureFingerCount,
             windowMoveEnabled: windowMoveEnabled,
@@ -190,7 +153,6 @@ final class GestureSettings {
             windowResizeFingerCount: windowResizeFingerCount,
             windowMoveSensitivity: windowMoveSensitivity,
             windowGestureSensitivity: windowResizeSensitivity,
-            dwindleGroupDragAcrossDisplays: dwindleGroupDragAcrossDisplays,
             mouseWheelSensitivity: mouseWheelSensitivity
         )
     }
@@ -210,10 +172,6 @@ final class GestureSettings {
         fingerCount = gestures.fingerCount
         invertDirection = gestures.invertDirection
         trackpadScrollStyle = gestures.trackpadScrollStyle
-        workspaceSwipeEnabled = gestures.workspaceSwipeEnabled
-        workspaceSwipeFingerCount = gestures.workspaceSwipeFingerCount
-        workspaceSwipeAxis = gestures.workspaceSwipeAxis
-        workspaceSwipeEdgeBehavior = gestures.workspaceSwipeEdgeBehavior ?? .cycle
         overviewGestureEnabled = gestures.overviewGestureEnabled ?? false
         overviewGestureFingerCount = gestures.overviewGestureFingerCount ?? .four
         windowMoveEnabled = gestures.windowMoveEnabled ?? false
@@ -222,7 +180,6 @@ final class GestureSettings {
         windowResizeFingerCount = gestures.windowResizeFingerCount ?? .three
         windowMoveSensitivity = gestures.windowMoveSensitivity ?? SettingsExport.Gestures.defaultMoveSensitivity
         windowResizeSensitivity = gestures.windowGestureSensitivity ?? SettingsExport.Gestures.defaultResizeSensitivity
-        dwindleGroupDragAcrossDisplays = gestures.dwindleGroupDragAcrossDisplays ?? .group
         isApplying = false
         if export() != previous {
             notifyChange()

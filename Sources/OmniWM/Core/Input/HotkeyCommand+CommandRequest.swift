@@ -13,47 +13,17 @@ extension HotkeyCommand {
         case let .dwindle(command): self.init(ipc: command)
         case let .scratchpad(command): self.init(ipc: command)
         case .toggleFloatingFocus: self = .toggleFloatingFocus
-        case .workspaceLayout(.toggle): self = .workspace(.toggleLayout)
         case let .fullscreen(command): self = .fullscreen(command)
         case let .presentation(command): self = .presentation(command)
         case let .keyboardMode(command): self = .keyboardMode(command)
         case let .windowState(command): self = .windowState(command)
         case .openSettings: self = .openSettings
-        case let .workspace(action): self.init(workspace: action)
-        case let .monitorFocus(action): self = .monitorFocus(action)
-        case let .swapWorkspaceWithMonitor(direction): self = .workspace(.swapWithMonitor(Direction(ipc: direction)))
+        case .workspace,
+             .monitorFocus,
+             .swapWorkspaceWithMonitor,
+             .workspaceLayout: return nil
         case .raiseAllFloatingWindows: self = .raiseAllFloatingWindows
         case .rescueOffscreenWindows: self = .rescueOffscreenWindows
-        case let .workspaceLayout(.set(layout)): self = .workspace(.setLayout(LayoutType(ipc: layout)))
-        }
-    }
-
-    init?(workspace command: IPCWorkspaceCommand) {
-        switch command {
-        case let .switchTo(number):
-            guard let index = IPCWorkspaceCommand.zeroBasedIndex(from: number) else { return nil }
-            self = .workspace(.switchTo(index))
-        case let .switchAnywhere(number):
-            guard let index = IPCWorkspaceCommand.zeroBasedIndex(from: number) else { return nil }
-            self = .workspace(.switchAnywhere(index))
-        case let .switchSlot(slot):
-            guard slot > 0 else { return nil }
-            self = .workspace(.switchSlot(slot))
-        case let .moveTo(number):
-            guard let index = IPCWorkspaceCommand.zeroBasedIndex(from: number) else { return nil }
-            self = .workspace(.moveTo(index))
-        case let .moveToOnMonitor(number, direction):
-            guard let index = IPCWorkspaceCommand.zeroBasedIndex(from: number) else { return nil }
-            self = .workspace(.moveToOnMonitor(index, Direction(ipc: direction)))
-        case let .moveToSlot(slot):
-            guard slot > 0 else { return nil }
-            self = .workspace(.moveToSlot(slot))
-        case let .moveToMonitor(direction): self = .workspace(.moveToMonitor(Direction(ipc: direction)))
-        case .next: self = .workspace(.next)
-        case .previous: self = .workspace(.previous)
-        case .backAndForth: self = .workspace(.backAndForth)
-        case .moveUp: self = .workspace(.moveUp)
-        case .moveDown: self = .workspace(.moveDown)
         }
     }
 
@@ -80,10 +50,9 @@ extension HotkeyCommand {
             self = .focusNavigation(.windowDownOrTop)
         case .windowUpOrBottom:
             self = .focusNavigation(.windowUpOrBottom)
-        case .windowOrWorkspaceDown:
-            self = .focusNavigation(.windowOrWorkspaceDown)
-        case .windowOrWorkspaceUp:
-            self = .focusNavigation(.windowOrWorkspaceUp)
+        case .windowOrWorkspaceDown,
+             .windowOrWorkspaceUp:
+            return nil
         case let .column(columnIndex):
             guard let zeroBasedIndex = IPCWorkspaceCommand.zeroBasedIndex(from: columnIndex) else {
                 return nil
@@ -100,7 +69,7 @@ extension HotkeyCommand {
         }
     }
 
-    init(ipc command: IPCWindowMovementCommand) {
+    init?(ipc command: IPCWindowMovementCommand) {
         switch command {
         case let .spatial(ipcDirection):
             self = .move(Direction(ipc: ipcDirection))
@@ -108,10 +77,9 @@ extension HotkeyCommand {
             self = .windowMovement(.down)
         case .up:
             self = .windowMovement(.up)
-        case .downOrToWorkspaceDown:
-            self = .windowMovement(.downOrToWorkspaceDown)
-        case .upOrToWorkspaceUp:
-            self = .windowMovement(.upOrToWorkspaceUp)
+        case .downOrToWorkspaceDown,
+             .upOrToWorkspaceUp:
+            return nil
         case .consumeOrExpelLeft:
             self = .windowMovement(.consumeOrExpelLeft)
         case .consumeOrExpelRight:
@@ -136,15 +104,10 @@ extension HotkeyCommand {
                 return nil
             }
             self = .column(.moveToIndex(columnIndex))
-        case let .moveToWorkspace(workspaceNumber):
-            guard let workspaceIndex = IPCWorkspaceCommand.zeroBasedIndex(from: workspaceNumber) else {
-                return nil
-            }
-            self = .column(.moveToWorkspace(workspaceIndex))
-        case .moveToWorkspaceUp:
-            self = .column(.moveToWorkspaceUp)
-        case .moveToWorkspaceDown:
-            self = .column(.moveToWorkspaceDown)
+        case .moveToWorkspace,
+             .moveToWorkspaceUp,
+             .moveToWorkspaceDown:
+            return nil
         case .toggleTabbed:
             self = .column(.toggleTabbed)
         }
@@ -251,19 +214,6 @@ extension NiriSizeChange {
             self = .adjustFixed(change.value)
         case .adjustProportion:
             self = .adjustProportion(change.value)
-        }
-    }
-}
-
-extension LayoutType {
-    init(ipc value: IPCWorkspaceLayout) {
-        switch value {
-        case .defaultLayout:
-            self = .defaultLayout
-        case .niri:
-            self = .niri
-        case .dwindle:
-            self = .dwindle
         }
     }
 }

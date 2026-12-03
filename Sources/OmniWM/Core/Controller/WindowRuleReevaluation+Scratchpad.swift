@@ -8,29 +8,15 @@ extension WindowRuleReevaluation {
     func evaluate(
         _ token: WindowToken,
         axRef: AXWindowRef,
-        isTracked: Bool,
         windowInfo: WindowServerInfo?,
         windowServerLookupAttempted: Bool
-    ) -> (evaluation: WMController.WindowDecisionEvaluation, scratchpadRelease: ScratchpadMemberRelease?) {
-        let evaluation = controller.evaluateWindowDisposition(
+    ) -> WMController.WindowDecisionEvaluation {
+        controller.evaluateWindowDisposition(
             axRef: axRef,
             pid: token.pid,
             windowInfo: windowInfo,
             windowServerLookupAttempted: windowServerLookupAttempted
         )
-        guard context == .explicitRuleApply,
-              isTracked,
-              let release = controller.beginScratchpadMemberRelease(token, decision: evaluation.decision)
-        else {
-            return (evaluation, nil)
-        }
-        let rulesEvaluation = controller.evaluateWindowDisposition(
-            axRef: axRef,
-            pid: token.pid,
-            windowInfo: windowInfo,
-            windowServerLookupAttempted: windowServerLookupAttempted
-        )
-        return (rulesEvaluation, release)
     }
 
     func scratchpadArrival(for window: RuleReevaluationWindow) -> ScratchpadJoinArrival? {

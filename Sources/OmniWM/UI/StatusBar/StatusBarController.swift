@@ -59,10 +59,9 @@ final class StatusBarController: NSObject {
 
     nonisolated static func labeledImagePosition(
         showIcon: Bool,
-        hasStateIcon: Bool,
-        showLayout: Bool = false
+        hasStateIcon: Bool
     ) -> NSControl.ImagePosition {
-        showIcon || hasStateIcon || showLayout ? .imageLeft : .noImage
+        showIcon || hasStateIcon ? .imageLeft : .noImage
     }
 
     @objc private func handleClick(_ button: NSStatusBarButton) {
@@ -93,13 +92,13 @@ final class StatusBarController: NSObject {
     }
 
     func handleTraceCaptureStateChange() {
-        refreshWorkspaces()
+        refreshStatusItem()
     }
 
     private func updateButtonAppearance(
         _ button: NSStatusBarButton,
         controller: WMController?,
-        summary: WMController.StatusBarWorkspaceSummary?,
+        summary: WMController.StatusBarSummary?,
         hasStateIcon: Bool
     ) {
         button.wantsLayer = true
@@ -111,7 +110,6 @@ final class StatusBarController: NSObject {
             button.layer?.removeAnimation(forKey: recordingPulseKey)
             button.layer?.opacity = 1
         }
-        let layout = settings.statusBar.showLayout ? summary?.layout : nil
         if profile == .problem {
             button.image = NSImage(
                 systemSymbolName: "record.circle.fill",
@@ -136,15 +134,9 @@ final class StatusBarController: NSObject {
         } else if let kind = controller?.keyboardModeKind, kind != .normal {
             button.image = Self.keyboardModeStatusImage(kind, name: controller?.keyboardModeName)
             button.toolTip = Self.keyboardModeToolTip(kind, name: controller?.keyboardModeName)
-        } else if let layout {
-            button.image = settings.statusBar.showIcon ? Self.brandedLayoutImage(layout) : Self.layoutGlyph(layout)
-            button.toolTip = Self.layoutDisplayName(layout)
         } else {
             button.image = OmniWMBrandMark.statusItemImage(pointSize: Self.statusIconPointSize)
             button.toolTip = nil
-        }
-        if hasStateIcon, let layout {
-            button.image = Self.statusButtonImage(icon: button.image, layout: layout)
         }
         updateButtonAccessibility(button, controller: controller, summary: summary)
     }
@@ -174,33 +166,25 @@ final class StatusBarController: NSObject {
     private func updateButtonAccessibility(
         _ button: NSStatusBarButton,
         controller: WMController?,
-        summary: WMController.StatusBarWorkspaceSummary?
+        summary: WMController.StatusBarSummary?
     ) {
-        let workspaceLabel = settings.statusBar.showWorkspaceName ? summary.map {
-            settings.statusBar.useWorkspaceId ? $0.workspaceRawName : $0.workspaceLabel
-        } : nil
-        let focusedAppName = settings.statusBar.showWorkspaceName && settings.statusBar.showAppNames
-            ? summary?.focusedAppName : nil
+        let focusedAppName = settings.statusBar.showAppNames ? summary?.focusedAppName : nil
         button.setAccessibilityLabel("OmniWM")
         button.setAccessibilityValue(
             Self.statusButtonAccessibilityValue(
-                workspaceLabel: workspaceLabel,
                 focusedAppName: focusedAppName,
                 isRecording: controller?.isTraceCaptureActive == true,
-                isSecureInputActive: controller?.isSecureInputIndicated == true,
-                layout: settings.statusBar.showLayout ? summary?.layout : nil
+                isSecureInputActive: controller?.isSecureInputIndicated == true
             )
         )
         button.setAccessibilityHelp(String(localized: "Press to open OmniWM controls."))
     }
 
-    func refreshWorkspaces() {
+    func refreshStatusItem() {
         guard let button = statusButton else { return }
 
         let controller = controller
-        let summary = settings.statusBar.showWorkspaceName || settings.statusBar.showLayout
-            ? controller?.activeStatusBarWorkspaceSummary()
-            : nil
+        let summary = settings.statusBar.showAppNames ? controller?.activeStatusBarSummary() : nil
         let modeTitle = Self.keyboardModeTitle(
             controller?.keyboardModeKind ?? .normal,
             name: controller?.keyboardModeName
@@ -215,20 +199,14 @@ final class StatusBarController: NSObject {
             return
         }
 
-        let workspaceLabel = settings.statusBar.showWorkspaceName
-            ? (settings.statusBar.useWorkspaceId ? summary.workspaceRawName : summary.workspaceLabel) : nil
-        let focusedAppName = settings.statusBar.showWorkspaceName && settings.statusBar.showAppNames
-            ? summary.focusedAppName : nil
         let title = Self.statusButtonTitle(
-            workspaceLabel: workspaceLabel,
-            focusedAppName: focusedAppName,
+            focusedAppName: summary.focusedAppName,
             modeTitle: modeTitle
         )
         button.title = title
         button.imagePosition = Self.labeledImagePosition(
             showIcon: settings.statusBar.showIcon,
-            hasStateIcon: hasStateIcon,
-            showLayout: settings.statusBar.showLayout
+            hasStateIcon: hasStateIcon
         )
     }
 
@@ -265,7 +243,7 @@ extension StatusBarController {
         menuBarAppearanceObservation = button.observe(\.effectiveAppearance) { [weak self] _, _ in
             Task { @MainActor in self?.updateMenuBarAppearance() }
         }
-        refreshWorkspaces()
+        refreshStatusItem()
     }
 
     private func removeStatusItem() {

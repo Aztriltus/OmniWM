@@ -51,7 +51,6 @@ enum WindowMarkHotkeyAction: Equatable, Hashable {
 enum HotkeyCommand: Equatable, Hashable {
     case focus(Direction)
     case move(Direction)
-    case monitorFocus(IPCMonitorFocusCommand)
     case fullscreen(IPCFullscreenCommand)
     case moveColumn(Direction)
 
@@ -64,7 +63,6 @@ enum HotkeyCommand: Equatable, Hashable {
 
     case openSettings
     case windowMark(WindowMarkHotkeyAction)
-    case renameWorkspace
 
     case presentation(IPCPresentationCommand)
     case keyboardMode(IPCKeyboardModeCommand)
@@ -72,7 +70,6 @@ enum HotkeyCommand: Equatable, Hashable {
     case focusNavigation(FocusNavigationAction)
     case windowMovement(WindowMovementAction)
     case column(ColumnAction)
-    case workspace(WorkspaceAction)
     case sizing(SizingAction)
     case dwindle(DwindleAction)
     case scratchpad(ScratchpadAction)
@@ -103,7 +100,6 @@ enum HotkeyCommand: Equatable, Hashable {
              .runProgram,
              .showNotice: .shared
         case let .sizing(action): action.compatibility
-        case let .workspace(action): action.compatibility
         default: ActionCatalog.layoutCompatibility(for: self) ?? .shared
         }
     }
@@ -114,8 +110,6 @@ enum HotkeyCommand: Equatable, Hashable {
              .moveColumn,
              .windowMovement(.down),
              .windowMovement(.up),
-             .windowMovement(.downOrToWorkspaceDown),
-             .windowMovement(.upOrToWorkspaceUp),
              .sizing(.resizeContainerPrimarySpan),
              .sizing(.resizeWindowPrimarySpan),
              .sizing(.resizeWindowSecondarySpan),

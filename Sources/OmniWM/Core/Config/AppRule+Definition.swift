@@ -31,8 +31,6 @@ extension AppRule {
             axRole: normalized.axRole,
             axSubrole: normalized.axSubrole,
             layout: Self.layoutAction(normalized.layout),
-            assignToWorkspace: normalized.assignToWorkspace,
-            assignToWorkspaceForAllWindows: normalized.assignToWorkspaceForAllWindows,
             initialContainerPrimarySpan: normalized.initialContainerPrimarySpan,
             minWidth: normalized.minWidth,
             minHeight: normalized.minHeight,
@@ -49,7 +47,6 @@ extension AppRule {
         rule.titleRegex = trimmedRuleText(titleRegex)
         rule.axRole = trimmedRuleText(axRole)
         rule.axSubrole = trimmedRuleText(axSubrole)
-        rule.assignToWorkspace = trimmedRuleText(assignToWorkspace)
         return rule
     }
 
@@ -62,8 +59,6 @@ extension AppRule {
             axRole: axRole,
             axSubrole: axSubrole,
             layout: ipcRuleLayout,
-            assignToWorkspace: assignToWorkspace,
-            assignToWorkspaceForAllWindows: assignToWorkspaceForAllWindows,
             initialContainerPrimarySpan: initialContainerPrimarySpan,
             minWidth: minWidth,
             minHeight: minHeight,
@@ -91,7 +86,6 @@ extension AppRule {
             validation.identifierError,
             validation.titleMatcherError,
             validation.initialContainerPrimarySpanError,
-            validation.workspaceAssignmentError,
             validation.scratchpadError,
             validation.effectError,
             validation.minSizeError
@@ -126,8 +120,6 @@ extension IPCRuleDefinition {
             axRole: trimmedRuleText(axRole),
             axSubrole: trimmedRuleText(axSubrole),
             layout: layout,
-            assignToWorkspace: trimmedRuleText(assignToWorkspace),
-            assignToWorkspaceForAllWindows: assignToWorkspaceForAllWindows,
             initialContainerPrimarySpan: initialContainerPrimarySpan,
             minWidth: minWidth,
             minHeight: minHeight,

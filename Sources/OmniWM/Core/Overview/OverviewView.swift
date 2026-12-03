@@ -20,7 +20,6 @@ final class OverviewView: NSView {
 
     var onWindowSelected: ((WindowHandle) -> Void)?
     var onWindowClosed: ((WindowHandle) -> Void)?
-    var onNewWorkspace: (() -> Void)?
     var onTabSelected: ((WindowHandle) -> Void)?
     var onClearSearch: (() -> Void)?
     var onStripPan: ((CGPoint, CGFloat) -> Void)?
@@ -222,11 +221,6 @@ final class OverviewView: NSView {
             }
             return
         }
-        let adjustedPoint = CGPoint(x: layoutPoint.x, y: layoutPoint.y + layout.scrollOffset)
-        if layout.newWorkspaceTarget?.frame.contains(adjustedPoint) == true {
-            onNewWorkspace?()
-            return
-        }
         let hit = layerRenderer.windowHit(at: point, layout: layout)
 
         if let hit, hit.isCloseButton {
@@ -379,9 +373,7 @@ extension OverviewView {
         guard bounds.contains(point) else { return nil }
         let scene = camera.scenePoint(at: point)
         let layoutPoint = layerRenderer.layoutPoint(at: scene, layout: layout)
-        let contentPoint = CGPoint(x: layoutPoint.x, y: layoutPoint.y + layout.scrollOffset)
-        guard layout.newWorkspaceTarget?.frame.contains(contentPoint) != true,
-              !layout.searchBarFrame.contains(point),
+        guard !layout.searchBarFrame.contains(point),
               layerRenderer.tabControl(at: scene, layout: layout) == nil,
               layout.overflowPill(at: layoutPoint) == nil,
               let hit = layerRenderer.windowHit(at: scene, layout: layout), !hit.isCloseButton

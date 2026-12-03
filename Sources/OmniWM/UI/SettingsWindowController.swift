@@ -25,13 +25,10 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         controller: WMController,
         section: SettingsSection? = nil,
         anchor: String? = nil,
-        presentMonitorSetup: Bool = false,
         appRuleDraft: AppRuleDraft? = nil
     ) {
         windowCornerPreferences.refresh()
-        if presentMonitorSetup {
-            navigation.requestMonitorSetupPresentation()
-        } else if let section {
+        if let section {
             navigation.request(SettingsRoute(section: section, anchor: anchor))
         }
         if let appRuleDraft { navigation.presentRuleDraft(appRuleDraft) }

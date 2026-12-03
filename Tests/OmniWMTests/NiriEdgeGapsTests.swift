@@ -192,13 +192,6 @@ final class NiriEdgeGapsTests: XCTestCase {
     private func makeNiriController(settings: SettingsStore) throws -> (WMController, WorkspaceDescriptor.ID) {
         configureGaps(settings)
         let monitor = makeMonitor()
-        settings.workspaces.configurations = [
-            WorkspaceConfiguration(
-                name: "1",
-                monitorAssignment: .specificDisplay(OutputId(from: monitor)),
-                layoutType: .niri
-            )
-        ]
         let controller = WMController(settings: settings)
         controller.setGapSize(10, publishChange: false)
         controller.workspaceManager.applyMonitorConfigurationChange([monitor])

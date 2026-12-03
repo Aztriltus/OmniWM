@@ -118,7 +118,6 @@ private struct PerformanceOwnerSnapshots {
                 "input cgEvents=\(input.cgEvents) moved=\(input.mouseMovedEvents)"
                     + " dragged=\(input.mouseDraggedEvents) scroll=\(input.scrollEvents)"
                     + " buttons=\(input.buttonEvents) droppedTrackpadScroll=\(input.droppedTrackpadScrollEvents)"
-                    + " warpSamples=\(input.mouseWarpSamples)"
             )
             if let touch = input.multitouch {
                 lines.append(
@@ -222,7 +221,6 @@ extension WMController {
         if case .started = outcome, profile == .problem {
             seedWindowAdmissionTrace()
             mouseEventHandler.recordTrackpadTraceSnapshot()
-            layoutRefreshController.workspaceSwipe.trace("capture-start")
         }
         return outcome
     }
@@ -241,10 +239,8 @@ extension WMController {
             "locked=\(isLockScreenActive)",
             "animationsEnabled=\(settings.animationsEnabled)",
             "scrollGestureEnabled=\(settings.gestures.scrollEnabled)",
-            "workspaceSwipeEnabled=\(settings.gestures.workspaceSwipeEnabled)",
             "windowMoveEnabled=\(settings.gestures.windowMoveEnabled)",
             "windowResizeEnabled=\(settings.gestures.windowResizeEnabled)",
-            "mouseWarpEnabled=\(settings.pointer.enabled)",
             "bordersEnabled=\(settings.borders.enabled)",
             "worldSeq=\(workspaceManager.worldSeq)",
             "monitors=\(workspaceManager.monitors.count)",

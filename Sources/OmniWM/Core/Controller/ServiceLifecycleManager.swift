@@ -130,7 +130,6 @@ final class ServiceLifecycleManager {
         connectAXFrameCallbacks(controller)
         workspaceObservation.setupWorkspaceObservation()
         controller.mouseEventHandler.setup()
-        controller.syncMouseWarpPolicy()
         monitorConfiguration.startObserving()
         workspaceObservation.setupAppActivationObserver()
         workspaceObservation.setupAppDeactivationObserver()
@@ -268,7 +267,6 @@ final class ServiceLifecycleManager {
 
         controller.mouseEventHandler.cleanup()
         controller.layoutRefreshController.resetState()
-        controller.resetMouseWarpPolicy()
         controller.axEventHandler.cleanup()
 
         controller.tabRailManager.removeAll()

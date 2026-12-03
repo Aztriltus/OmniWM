@@ -6,9 +6,6 @@ import Foundation
 struct SettingsFileModel: Codable, Equatable {
     var general: General
     var focus: SettingsExport.Focus
-    var mouseWarp: SettingsExport.MouseWarp
-    var routing: SettingsExport.Routing
-    var monitors: Monitors?
     var gaps: SettingsExport.Gaps
     var niri: SettingsExport.Niri
     var dwindle: SettingsExport.Dwindle
@@ -21,7 +18,6 @@ struct SettingsFileModel: Codable, Equatable {
     var scratchpads: SettingsExport.Scratchpads
     var appearance: Appearance
     var hotkeys: [HotkeyBinding]
-    var workspaces: [WorkspaceConfiguration]
     var appRules: [AppRule]
     var monitorOrientationOverrides: [MonitorOrientationSettings]
     var monitorNiriOverrides: [MonitorNiriSettings]
@@ -32,18 +28,10 @@ struct SettingsFileModel: Codable, Equatable {
         var hotkeysEnabled: Bool
         var systemHyperTrigger: SystemHyperTrigger
         var hyperKeyModifiers: HyperKeyModifiers
-        var defaultLayoutType: LayoutType
         var animationsEnabled: Bool
         var animationSpeed: Double?
-        var slideWorkspaceSwitches: Bool?
         var showSecureInputExplanation: Bool?
         var language: String?
-        var workspaceAutoBackAndForth: Bool?
-        var workspaceSwitchWrapAround: Bool?
-    }
-
-    struct Monitors: Codable, Equatable {
-        var ranking: [OutputId]
     }
 
     struct Appearance: Codable, Equatable {
@@ -57,14 +45,10 @@ extension SettingsFileModel.General {
             hotkeysEnabled: export.hotkeysEnabled,
             systemHyperTrigger: export.systemHyperTrigger,
             hyperKeyModifiers: export.hyperKeyModifiers,
-            defaultLayoutType: export.defaultLayoutType,
             animationsEnabled: export.animationsEnabled,
             animationSpeed: AnimationSpeed.normalized(export.animationSpeed),
-            slideWorkspaceSwitches: export.slideWorkspaceSwitches,
             showSecureInputExplanation: export.showSecureInputExplanation,
-            language: export.language,
-            workspaceAutoBackAndForth: export.workspaceAutoBackAndForth,
-            workspaceSwitchWrapAround: export.workspaceSwitchWrapAround
+            language: export.language
         )
     }
 }
@@ -84,9 +68,6 @@ extension SettingsFileModel {
         KeySymbolMapper.setHyperKeyModifiers(general.hyperKeyModifiers)
         focus = try container.decode(SettingsExport.Focus.self, forKey: .focus)
         focus.edgeNavigationInterval = FocusSettings.normalizedEdgeNavigationInterval(focus.edgeNavigationInterval)
-        mouseWarp = try container.decode(SettingsExport.MouseWarp.self, forKey: .mouseWarp)
-        routing = try container.decode(SettingsExport.Routing.self, forKey: .routing)
-        monitors = try container.decodeIfPresent(Monitors.self, forKey: .monitors)
         gaps = try container.decode(SettingsExport.Gaps.self, forKey: .gaps)
         niri = try container.decode(SettingsExport.Niri.self, forKey: .niri)
         niri.edgeGaps = niri.edgeGaps ?? true
@@ -101,7 +82,6 @@ extension SettingsFileModel {
         scratchpads = try container.decode(SettingsExport.Scratchpads.self, forKey: .scratchpads)
         appearance = try container.decode(Appearance.self, forKey: .appearance)
         hotkeys = try Self.decodeHotkeys(from: container)
-        workspaces = try container.decode([WorkspaceConfiguration].self, forKey: .workspaces)
         appRules = try container.decode([AppRule].self, forKey: .appRules)
         monitorOrientationOverrides = try container.decodeIfPresent(
             [MonitorOrientationSettings].self,
@@ -123,9 +103,6 @@ extension SettingsFileModel {
         general = General(export: export)
         focus = export.focus
         focus.edgeNavigationInterval = FocusSettings.normalizedEdgeNavigationInterval(focus.edgeNavigationInterval)
-        mouseWarp = export.mouseWarp
-        routing = export.routing
-        monitors = export.monitorRanking.isEmpty ? nil : Monitors(ranking: export.monitorRanking)
         gaps = export.gaps
         niri = export.niri
         dwindle = export.dwindle
@@ -138,7 +115,6 @@ extension SettingsFileModel {
         scratchpads = export.scratchpads
         appearance = Appearance(tabRailAppIcons: export.tabRailAppIcons)
         hotkeys = export.hotkeyBindings
-        workspaces = export.workspaceConfigurations
         appRules = export.appRules
         monitorOrientationOverrides = export.monitorOrientationSettings
         monitorNiriOverrides = export.monitorNiriSettings
@@ -150,18 +126,11 @@ extension SettingsFileModel {
         SettingsExport(
             hotkeysEnabled: general.hotkeysEnabled,
             focus: focus,
-            mouseWarp: mouseWarp,
-            routing: routing,
-            monitorRanking: monitors?.ranking ?? [],
             gaps: gaps,
             niri: niri,
-            workspaceConfigurations: workspaces,
-            defaultLayoutType: general.defaultLayoutType,
             borders: borders,
             overview: overviewForExport(),
             keyboardModes: keyboardModes,
-            workspaceAutoBackAndForth: general.workspaceAutoBackAndForth ?? false,
-            workspaceSwitchWrapAround: general.workspaceSwitchWrapAround ?? true,
             hotkeyBindings: hotkeys,
             systemHyperTrigger: general.systemHyperTrigger,
             hyperKeyModifiers: general.hyperKeyModifiers,
@@ -177,7 +146,6 @@ extension SettingsFileModel {
             statusMenu: statusMenuForExport(),
             animationsEnabled: general.animationsEnabled,
             animationSpeed: AnimationSpeed.normalized(general.animationSpeed ?? 1),
-            slideWorkspaceSwitches: general.slideWorkspaceSwitches ?? false,
             showSecureInputExplanation: general.showSecureInputExplanation ?? true,
             language: general.language,
             tabRailAppIcons: appearance.tabRailAppIcons,
@@ -227,14 +195,12 @@ extension SettingsFileModel {
     private func statusBarForExport() -> SettingsExport.StatusBar {
         var statusBar = statusBar
         statusBar.showIcon = statusBar.showIcon ?? true
-        statusBar.showLayout = statusBar.showLayout ?? false
         statusBar.enabled = statusBar.enabled ?? true
         return statusBar
     }
 
     private func gesturesForExport() -> SettingsExport.Gestures {
         var gestures = gestures
-        gestures.workspaceSwipeEdgeBehavior = gestures.workspaceSwipeEdgeBehavior ?? .cycle
         gestures.overviewGestureEnabled = gestures.overviewGestureEnabled ?? false
         gestures.overviewGestureFingerCount = gestures.overviewGestureFingerCount ?? .four
         gestures.windowMoveEnabled = gestures.windowMoveEnabled ?? false
@@ -245,7 +211,6 @@ extension SettingsFileModel {
             .defaultMoveSensitivity
         gestures.windowGestureSensitivity = gestures.windowGestureSensitivity ?? SettingsExport.Gestures
             .defaultResizeSensitivity
-        gestures.dwindleGroupDragAcrossDisplays = gestures.dwindleGroupDragAcrossDisplays ?? .group
         return gestures
     }
 }

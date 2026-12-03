@@ -26,7 +26,6 @@ struct TrackpadGestureConflict: Error, Equatable, LocalizedError {
     private static func name(for gesture: TrackpadGestureMode) -> String {
         switch gesture {
         case .columnScroll: String(localized: "Niri column scrolling", comment: "Trackpad gesture name")
-        case .workspaceSwitch: String(localized: "workspace switching", comment: "Trackpad gesture name")
         case .overview: String(localized: "Overview", comment: "Trackpad gesture name")
         case .windowMove: String(localized: "window moving", comment: "Trackpad gesture name")
         case .windowResize: String(localized: "window resizing", comment: "Trackpad gesture name")
@@ -55,9 +54,6 @@ enum GestureSettingsValidation {
         let config = TrackpadGestureIntent.Config(
             columnScrollEnabled: gestures.scrollEnabled,
             columnScrollFingerCount: gestures.fingerCount.rawValue,
-            workspaceSwipeEnabled: gestures.workspaceSwipeEnabled,
-            workspaceSwipeFingerCount: gestures.workspaceSwipeFingerCount.rawValue,
-            workspaceSwipeAxis: gestures.workspaceSwipeAxis,
             overviewAction: gestures.overviewGestureEnabled == true ? .open : nil,
             overviewFingerCount: (gestures.overviewGestureFingerCount ?? .four).rawValue,
             windowMoveEnabled: gestures.windowMoveEnabled ?? false,

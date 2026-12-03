@@ -39,7 +39,7 @@ enum SettingsTOMLImport {
         retireSettings(in: &settings, report: &report)
 
         let export = try decodeProjected(
-            .table(settings), hotkeyOrigins: hotkeyOrigins, migratedRouting: version <= 2, report: &report
+            .table(settings), hotkeyOrigins: hotkeyOrigins, report: &report
         )
         let source = try SettingsLuauDocument.initialSource(export)
         let document = try SettingsLuauDocument(source)
@@ -48,17 +48,13 @@ enum SettingsTOMLImport {
     }
 
     private static func decodeProjected(
-        _ root: TOMLNode, hotkeyOrigins: [Int?]?, migratedRouting: Bool, report: inout TOMLImportReport
+        _ root: TOMLNode, hotkeyOrigins: [Int?]?, report: inout TOMLImportReport
     ) throws -> SettingsExport {
         guard let projected = TOMLImport.luauValue(root, at: "", report: &report) else {
             throw Failure(message: "settings.toml must contain a settings table.")
         }
-        if migratedRouting {
-            report.unknown = report.unknown.map(originalRoutingPath)
-        }
         let path = { (keys: [any CodingKey]) in
-            let location = sourcePath(keys, in: root, hotkeyOrigins: hotkeyOrigins)
-            return migratedRouting ? originalRoutingPath(location) : location
+            sourcePath(keys, in: root, hotkeyOrigins: hotkeyOrigins)
         }
         var unknown: [String] = []
         do {
@@ -112,9 +108,17 @@ enum SettingsTOMLImport {
     private static func retireSettings(in settings: inout [String: TOMLNode], report: inout TOMLImportReport) {
         let retiredFields: [(String, [String])] = [
             ("appearance", ["mode"]),
+            ("general", [
+                "pausePalettePasteDuringSecureInput", "defaultLayoutType", "slideWorkspaceSwitches",
+                "workspaceAutoBackAndForth", "workspaceSwitchWrapAround"
+            ]),
+            ("focus", ["followsWindowToMonitor", "crossesMonitorAtEdge", "moveCrossesMonitorAtEdge"]),
+            ("statusBar", ["showWorkspaceName", "useWorkspaceId", "showLayout"]),
             ("gestures", [
                 "mouseMoveModifierKey", "mouseResizeModifierKey", "resizePreviewStyle",
-                "adoptNativeResize", "adoptNativeMoveAcrossDisplays"
+                "adoptNativeResize", "adoptNativeMoveAcrossDisplays", "workspaceSwipeEnabled",
+                "workspaceSwipeFingerCount", "workspaceSwipeAxis", "workspaceSwipeEdgeBehavior",
+                "dwindleGroupDragAcrossDisplays"
             ]),
             (
                 "niri",
@@ -128,19 +132,16 @@ enum SettingsTOMLImport {
             }
             settings[section] = .table(fields)
         }
-        for section in ["workspaceBar", "island", "hiddenBar", "launcher", "commandPalette", "shellPermissions"]
+        for section in [
+            "workspaceBar", "island", "hiddenBar", "launcher", "commandPalette", "shellPermissions",
+            "workspaces", "mouseWarp", "routing", "monitors", "monitorRoutingOverrides"
+        ]
             where settings.removeValue(forKey: section) != nil
         {
             report.retired.append("\(section) was retired and was left in the original file.")
         }
         if settings.removeValue(forKey: "monitorBarOverrides") != nil {
             report.retired.append("monitorBarOverrides was retired and was left in the original file.")
-        }
-        if case var .table(general) = settings["general"],
-           general.removeValue(forKey: "pausePalettePasteDuringSecureInput") != nil
-        {
-            noteRetired("pausePalettePasteDuringSecureInput", in: "general", report: &report)
-            settings["general"] = .table(general)
         }
         if case var .array(overrides) = settings["monitorNiriOverrides"] {
             for index in overrides.indices {
@@ -156,12 +157,6 @@ enum SettingsTOMLImport {
     private static func noteRetired(_ key: String, in parent: String, report: inout TOMLImportReport) {
         let path = TOMLImport.path(key, in: parent)
         report.retired.append("\(path) was retired and was left in the original file.")
-    }
-
-    private static func originalRoutingPath(_ path: String) -> String {
-        let prefix = "routing.arrangements[0].monitors"
-        guard path.hasPrefix(prefix) else { return path }
-        return "monitorRoutingOverrides" + path.dropFirst(prefix.count)
     }
 
     private static func sourcePath(

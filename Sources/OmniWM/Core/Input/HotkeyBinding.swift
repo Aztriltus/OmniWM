@@ -431,10 +431,8 @@ enum HotkeyBindingResolutionError: LocalizedError, Equatable {
 }
 
 enum HotkeyCategory: String, CaseIterable {
-    case workspace = "Workspace"
     case focus = "Focus"
     case move = "Move Window"
-    case monitor = "Monitor"
     case layout = "Layout"
     case column = "Container and Column"
     case script = "Script Commands"
@@ -445,19 +443,11 @@ enum HotkeyCategory: String, CaseIterable {
     }
 
     private static let localizedNames: [HotkeyCategory: String] = [
-        .workspace: String(localized: LocalizedStringResource(
-            "command.category.workspace", defaultValue: "Workspace", table: "Commands",
-            bundle: .omniWM
-        )),
         .focus: String(localized: LocalizedStringResource(
             "command.category.focus", defaultValue: "Focus", table: "Commands", bundle: .omniWM
         )),
         .move: String(localized: LocalizedStringResource(
             "command.category.move", defaultValue: "Move Window", table: "Commands",
-            bundle: .omniWM
-        )),
-        .monitor: String(localized: LocalizedStringResource(
-            "command.category.monitor", defaultValue: "Monitor", table: "Commands",
             bundle: .omniWM
         )),
         .layout: String(localized: LocalizedStringResource(

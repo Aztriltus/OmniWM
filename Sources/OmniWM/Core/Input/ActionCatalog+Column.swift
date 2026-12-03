@@ -6,20 +6,6 @@ import OmniWMAutomation
 import OmniWMIPC
 
 extension ActionCatalog {
-    static func appendColumnWorkspaceBindings(_ specs: inout [ActionSpec]) {
-        for idx in 0 ..< 9 {
-            specs.append(
-                action(
-                    id: "moveColumnToWorkspace.\(idx)",
-                    command: .column(.moveToWorkspace(idx)),
-                    category: .workspace,
-                    binding: .unassigned,
-                    visibility: .advanced
-                )
-            )
-        }
-    }
-
     static func appendFullscreenBindings(_ specs: inout [ActionSpec]) {
         specs.append(contentsOf: [
             IPCFullscreenCommand.managed.actionSpec(),

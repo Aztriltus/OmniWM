@@ -80,18 +80,6 @@ final class FocusSettings {
         didSet { onChange?() }
     }
 
-    var followsWindowToMonitor = FocusSettings.defaults.followsWindowToMonitor {
-        didSet { onChange?() }
-    }
-
-    var crossesMonitorAtEdge = FocusSettings.defaults.crossesMonitorAtEdge {
-        didSet { onChange?() }
-    }
-
-    var moveCrossesMonitorAtEdge = FocusSettings.defaults.moveCrossesMonitorAtEdge {
-        didSet { onChange?() }
-    }
-
     func export() -> SettingsExport.Focus {
         SettingsExport.Focus(
             followsMouse: followsMouse,
@@ -102,10 +90,7 @@ final class FocusSettings {
             edgeNavigationInterval: edgeNavigationInterval,
             raiseOnMouseFocus: raiseOnMouseFocus,
             lockModifier: lockModifier,
-            moveMouseToFocusedWindow: moveMouseToFocusedWindow,
-            followsWindowToMonitor: followsWindowToMonitor,
-            crossesMonitorAtEdge: crossesMonitorAtEdge,
-            moveCrossesMonitorAtEdge: moveCrossesMonitorAtEdge
+            moveMouseToFocusedWindow: moveMouseToFocusedWindow
         )
     }
 
@@ -119,8 +104,5 @@ final class FocusSettings {
         raiseOnMouseFocus = focus.raiseOnMouseFocus
         lockModifier = focus.lockModifier
         moveMouseToFocusedWindow = focus.moveMouseToFocusedWindow
-        followsWindowToMonitor = focus.followsWindowToMonitor
-        crossesMonitorAtEdge = focus.crossesMonitorAtEdge
-        moveCrossesMonitorAtEdge = focus.moveCrossesMonitorAtEdge
     }
 }

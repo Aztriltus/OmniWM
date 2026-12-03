@@ -31,7 +31,6 @@ struct MouseTrackpadSettingsTab: View {
         ) { tab in
             if tab == "mouse" {
                 Form {
-                    mouseMoveAndResizeSection
                     focusFollowsMouseSection
                     niriEdgeNavigationSection
                 }
@@ -79,26 +78,6 @@ struct MouseTrackpadSettingsTab: View {
                 .accessibilityHint("Opens macOS Trackpad settings. Select More Gestures to review system gestures.")
         }
         .id("macOS Gestures")
-    }
-
-    private var mouseMoveAndResizeSection: some View {
-        Section("Mouse Move & Resize") {
-            Picker(
-                "Dwindle Group Across Displays",
-                selection: Bindable(settings.gestures).dwindleGroupDragAcrossDisplays
-            ) {
-                ForEach(DwindleGroupDrag.allCases) { mode in
-                    Text(mode.localizedDisplayName).tag(mode)
-                }
-            }
-            .id("Dwindle Group Across Displays")
-            .settingsField(.gesturesDwindleGroupDragAcrossDisplays)
-
-            SettingsCaption(
-                localized: "Choose what dragging a Dwindle group by its title bar moves onto another display. A whole group moved into Niri becomes one tabbed column. Dragging an individual group tab moves only that tab."
-            )
-        }
-        .id("Mouse Move & Resize")
     }
 
     private var focusFollowsMouseSection: some View {

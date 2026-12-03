@@ -18,7 +18,6 @@ struct WindowDecisionDebugSnapshot: Equatable, Sendable {
     let layoutDecisionKind: WindowDecisionLayoutKind
     let deferredReason: WindowDecisionDeferredReason?
     let admissionOutcome: WindowDecisionAdmissionOutcome
-    let workspaceName: String?
     let scratchpad: ScratchpadIndex?
     let minWidth: Double?
     let minHeight: Double?
@@ -64,8 +63,6 @@ struct WindowDecisionDebugSnapshot: Equatable, Sendable {
             "layoutRuleId=\(ruleIdDescription(ruleProvenance.layout))",
             "deferredReason=\(deferredReason?.rawValue ?? "nil")",
             "admissionOutcome=\(admissionOutcome.rawValue)",
-            "workspaceName=\(workspaceName ?? "nil")",
-            "workspaceRuleId=\(ruleIdDescription(ruleProvenance.workspace))",
             "scratchpad=\(stringValue(scratchpad))",
             "scratchpadRuleId=\(ruleIdDescription(ruleProvenance.scratchpad))",
             "minWidth=\(stringValue(minWidth))",

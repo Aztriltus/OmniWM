@@ -5,15 +5,14 @@ import Foundation
 
 extension WMController {
     func refreshStatusBar() {
-        statusBarController?.refreshWorkspaces()
+        statusBarController?.refreshStatusItem()
     }
 
     var statusBarRefreshIsEnabled: Bool {
-        statusBarController != nil && settings.statusBar.enabled
-            && (settings.statusBar.showWorkspaceName || settings.statusBar.showLayout)
+        statusBarController != nil && settings.statusBar.enabled && settings.statusBar.showAppNames
     }
 
-    func activeStatusBarWorkspaceSummary() -> StatusBarWorkspaceSummary? {
+    func activeStatusBarSummary() -> StatusBarSummary? {
         guard let monitor = monitorForInteraction(),
               let workspace = workspaceManager.activeWorkspace(on: monitor.id)
         else {
@@ -28,13 +27,7 @@ extension WMController {
             nil
         }
 
-        return StatusBarWorkspaceSummary(
-            monitorId: monitor.id,
-            workspaceLabel: settings.workspaces.displayName(for: workspace.name),
-            workspaceRawName: workspace.name,
-            focusedAppName: focusedAppName,
-            layout: workspaceManager.activeLayoutKind(for: workspace.id)
-        )
+        return StatusBarSummary(focusedAppName: focusedAppName)
     }
 }
 

@@ -77,8 +77,6 @@ struct MonitorConfigurationHandler {
         }
 
         controller.workspaceManager.applyMonitorConfigurationChange(currentMonitors)
-        controller.resetMouseWarpTransientState()
-        controller.syncMouseWarpPolicy(for: controller.workspaceManager.monitors)
         guard performPostUpdateActions else { return }
 
         controller.syncMonitorsToNiriEngine()

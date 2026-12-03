@@ -156,7 +156,6 @@ struct AppRulesView: View {
         {
             AppRuleDetailView(
                 rule: $settings.appRules[ruleIndex],
-                workspaceNames: workspaceNames,
                 controller: controller,
                 editorState: editorState,
                 onCreateRuleFromSnapshot: presentNewRule(from:),
@@ -175,7 +174,6 @@ struct AppRulesView: View {
     private func addSheet(_ draft: AppRuleDraft) -> AppRuleAddSheet {
         AppRuleAddSheet(
             initialDraft: draft,
-            workspaceNames: workspaceNames,
             controller: controller,
             onSave: { newRule in
                 settings.appRules.append(newRule)
@@ -187,9 +185,6 @@ struct AppRulesView: View {
         )
     }
 
-    private var workspaceNames: [String] {
-        settings.workspaces.configurations.map(\.name)
-    }
 
     private var isSearching: Bool {
         !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -362,13 +357,6 @@ struct AppRuleSidebarRow: View {
             RuleBadge(text: String(localized: "Tile"), color: .teal, accessibilityLabel: String(localized: "Tiled"))
         case .auto:
             EmptyView()
-        }
-        if let workspace = rule.assignToWorkspace {
-            RuleBadge(
-                text: String(localized: "WS"),
-                color: .green,
-                accessibilityLabel: String(localized: "Assigned to workspace \(workspace)")
-            )
         }
         if let slot = rule.validScratchpad {
             RuleBadge(

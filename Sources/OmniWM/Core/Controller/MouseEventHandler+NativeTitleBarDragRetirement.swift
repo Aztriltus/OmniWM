@@ -64,12 +64,10 @@ extension MouseEventHandler {
     }
 
     func discardNativeTitleBarDragState() {
-        cancelLiveCrossDisplayMove()
         cancelLiveDwindleTabPull()
         correctDeferredNativeResizeFrameIfNeeded()
         state.nativeResizeStart = nil
         clearNativeResizeStartRejections()
-        state.nativeCrossDisplayMove = nil
         cancelLiveDwindleDrag()
         cancelLiveColumnDrag()
         livePointer.location = nil
@@ -119,7 +117,6 @@ extension MouseEventHandler {
         }
         guard state.nativeTitleBarDrag?.token == token
             || state.nativeTitleBarDragFallbackToken == token
-            || state.nativeCrossDisplayMove?.token == token
         else { return }
         discardNativeTitleBarDragState()
     }
@@ -134,9 +131,6 @@ extension MouseEventHandler {
     }
 
     func markNativeTitleBarDragFallbackReleased(button: MouseButton, at location: CGPoint? = nil) {
-        if button == .left, let location {
-            state.nativeCrossDisplayMove?.releaseLocation = location
-        }
         guard button == .left,
               state.nativeTitleBarDrag == nil,
               state.awaitsNativeTitleBarDragTarget,

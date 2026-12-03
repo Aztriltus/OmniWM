@@ -69,12 +69,6 @@ final class EventInterpreter: EventIntakeSink {
              .mouseScroll:
             handleMouseIntakeEvent(stamped.event, handler: controller.mouseEventHandler)
 
-        case let .pointerEdgeCrossed(target):
-            controller.mouseWarpHandler.notePointerEdgeCrossing(to: target)
-
-        case .pointerEdgeOwnershipChanged:
-            controller.mouseEventHandler.reconcileMouseMoveSubscription()
-
         case let .windowConstraintsResolved(fact):
             controller.layoutRefreshController.applyResolvedConstraints(fact)
         }

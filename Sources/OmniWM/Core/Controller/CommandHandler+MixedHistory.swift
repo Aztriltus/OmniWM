@@ -21,19 +21,6 @@ extension CommandHandler {
                  .moveToLast,
                  .moveToIndex,
                  .toggleTabbed: .ownWorkspace
-            case .moveToWorkspace,
-                 .moveToWorkspaceUp,
-                 .moveToWorkspaceDown: .everyNiriWorkspace
-            }
-        case let .workspace(action):
-            switch action {
-            case .moveTo,
-                 .moveToOnMonitor,
-                 .moveUp,
-                 .moveDown,
-                 .moveToMonitor,
-                 .moveToSlot: .everyNiriWorkspace
-            default: nil
             }
         case let .sizing(action):
             action != .undo && action != .redo ? .ownWorkspace : nil
@@ -62,16 +49,6 @@ extension CommandHandler {
         switch command {
         case .move,
              .windowMovement: break
-        case let .workspace(action):
-            switch action {
-            case .moveTo,
-                 .moveToOnMonitor,
-                 .moveUp,
-                 .moveDown,
-                 .moveToMonitor,
-                 .moveToSlot: break
-            default: return nil
-            }
         default: return nil
         }
         guard let token = controller.workspaceManager.selectedManagedToken,

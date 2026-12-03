@@ -28,13 +28,6 @@ extension OverviewController {
         dismiss(reason: .workspaceActivation, animated: true)
     }
 
-    func createWorkspace(on monitorId: Monitor.ID) {
-        guard case .open = state, !hasActiveDragSession,
-              let workspace = wmController?.workspaceNavigationHandler.createOverviewWorkspace(on: monitorId)
-        else { return }
-        activateWorkspace(workspace.id)
-    }
-
     func prepareActivation(_ handle: WindowHandle) {
         guard let wmController, let workspaceId = activationWorkspaceId(for: handle) else { return }
         let workspaceManager = wmController.workspaceManager

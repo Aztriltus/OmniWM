@@ -168,7 +168,6 @@ extension WMController {
                 disposition: .unmanaged,
                 source: .builtInRule(WindowRuleEngine.ownedWindowRuleName),
                 layoutDecisionKind: .explicitLayout,
-                workspaceName: nil,
                 ruleEffects: .none,
                 admissionHints: .none,
                 ruleProvenance: .none,

@@ -132,9 +132,6 @@ extension WMController {
             switch window.check {
             case nil:
                 return performWindowAction(window.action, on: window.token)
-            case .fromEdge:
-                guard window.token == target.token, let anchor = target.workspaceId else { return .invalidArguments }
-                return performWindowAction(window.action, on: window.token, edgeOf: anchor)
             case let .focus(targetOf, nativeFullscreen):
                 let manager = workspaceManager
                 if let workspaceId = targetOf?.id,
@@ -214,13 +211,7 @@ extension HotkeyCommand {
         case .windowState,
              .fullscreen(.native),
              .windowMark,
-             .scratchpad(.assign),
-             .workspace(.moveTo),
-             .workspace(.moveToOnMonitor),
-             .workspace(.moveUp),
-             .workspace(.moveDown),
-             .workspace(.moveToMonitor),
-             .workspace(.moveToSlot): .focused
+             .scratchpad(.assign): .focused
         default: .none
         }
     }

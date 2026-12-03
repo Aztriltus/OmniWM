@@ -52,7 +52,6 @@ extension LayoutRefreshController {
     }
 
     private func handleScreenParametersChanged() {
-        workspaceSwipe.cancelAll(reason: "display-change")
         detectRefreshRates()
         controller?.syncMonitorsToNiriEngine()
         controller?.surfaceReconciler.noteWorldChanged()
@@ -60,7 +59,6 @@ extension LayoutRefreshController {
     }
 
     func cleanupForMonitorDisconnect(displayId: CGDirectDisplayID, migrateAnimations: Bool) {
-        workspaceSwipe.cancelFlights(onDisplay: displayId, reason: "display-disconnected")
         if let workspaceId = niriHandler.scrollAnimationByDisplay[displayId] {
             niriHandler.terminateViewportGesture(
                 for: workspaceId,
@@ -330,7 +328,6 @@ extension LayoutRefreshController {
         reason: DisplayLinkStopReason = .idle
     ) {
         if niriHandler.scrollAnimationByDisplay[displayId] == nil,
-           !workspaceSwipe.hasDisplayWork(displayId),
            dwindleHandler.dwindleAnimationByDisplay[displayId] == nil,
            layoutState.closingAnimationsByDisplay[displayId].map({ $0.isEmpty }) ?? true
         {
@@ -361,8 +358,7 @@ extension LayoutRefreshController {
     }
 
     private func hasDisplayLinkWork(for displayId: CGDirectDisplayID) -> Bool {
-        workspaceSwipe.hasDisplayWork(displayId)
-            || niriHandler.scrollAnimationByDisplay[displayId] != nil
+        niriHandler.scrollAnimationByDisplay[displayId] != nil
             || dwindleHandler.dwindleAnimationByDisplay[displayId] != nil
             || !(layoutState.closingAnimationsByDisplay[displayId]?.isEmpty ?? true)
     }
@@ -397,7 +393,6 @@ extension LayoutRefreshController {
         var surfaceEndTime: CFTimeInterval = 0
 
         SkyLight.shared.withTransactionScope {
-            workspaceSwipe.tick(displayId: displayId, timestamp: displayLink.targetTimestamp)
             niriHandler.tickScrollAnimation(targetTime: displayLink.targetTimestamp, displayId: displayId)
             scrollEndTime = traceActive ? CACurrentMediaTime() : 0
             dwindleHandler.tickDwindleAnimation(targetTime: displayLink.targetTimestamp, displayId: displayId)

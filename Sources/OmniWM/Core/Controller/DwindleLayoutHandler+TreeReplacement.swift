@@ -73,8 +73,7 @@ extension DwindleLayoutHandler {
     ) -> DwindleTreeRefusal? {
         guard let controller else { return .busy }
         let manager = controller.workspaceManager
-        guard engine.interactiveResize == nil, engine.interactiveMove == nil,
-              controller.layoutRefreshController.workspaceSwipe.flights[monitor.id] == nil
+        guard engine.interactiveResize == nil, engine.interactiveMove == nil
         else { return .busy }
         switch manager.dwindleTreeAccess(for: workspaceId) {
         case .unavailable: return .busy

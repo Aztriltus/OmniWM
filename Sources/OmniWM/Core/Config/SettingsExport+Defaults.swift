@@ -9,13 +9,8 @@ extension SettingsExport {
         SettingsExport(
             hotkeysEnabled: true,
             focus: Focus.defaults(),
-            mouseWarp: MouseWarp.defaults(),
-            routing: Routing.defaults(),
-            monitorRanking: [],
             gaps: Gaps.defaults(),
             niri: Niri.defaults(),
-            workspaceConfigurations: BuiltInSettingsDefaults.workspaceConfigurations,
-            defaultLayoutType: .niri,
             borders: Borders.defaults(),
             overview: Overview.defaults(),
             hotkeyBindings: HotkeyBindingRegistry.defaults(),
@@ -46,29 +41,7 @@ extension SettingsExport.Focus {
             edgeNavigationInterval: 1.5,
             raiseOnMouseFocus: false,
             lockModifier: .off,
-            moveMouseToFocusedWindow: false,
-            followsWindowToMonitor: false,
-            crossesMonitorAtEdge: false,
-            moveCrossesMonitorAtEdge: false
-        )
-    }
-}
-
-extension SettingsExport.MouseWarp {
-    static func defaults() -> Self {
-        Self(
-            margin: 1,
-            enabled: true,
-            constrainToArrangement: false
-        )
-    }
-}
-
-extension SettingsExport.Routing {
-    static func defaults() -> Self {
-        Self(
-            mode: .macOS,
-            arrangements: []
+            moveMouseToFocusedWindow: false
         )
     }
 }
@@ -168,10 +141,6 @@ extension SettingsExport.Gestures {
             fingerCount: .three,
             invertDirection: true,
             trackpadScrollStyle: .snap,
-            workspaceSwipeEnabled: false,
-            workspaceSwipeFingerCount: .three,
-            workspaceSwipeAxis: .vertical,
-            dwindleGroupDragAcrossDisplays: .group,
             mouseWheelSensitivity: 1.0
         )
     }
@@ -180,9 +149,7 @@ extension SettingsExport.Gestures {
 extension SettingsExport.StatusBar {
     static func defaults() -> Self {
         Self(
-            showWorkspaceName: false,
-            showAppNames: false,
-            useWorkspaceId: false
+            showAppNames: false
         )
     }
 }

@@ -119,7 +119,6 @@ extension MouseEventHandler {
         state.nativeTitleBarDragFallbackReleased = false
         let drag = MouseInputState.NativeTitleBarDrag(token: entry.token)
         if released {
-            if settleNativeCrossDisplayMoveIfNeeded(entry, observedFrame: observedFrame) { return true }
             if let pendingFrame = controller.axManager.pendingFrameWrite(for: entry.windowId),
                !keepsBaseline || controller.axManager.hasInFlightFrameWrite(for: entry.token)
             {
@@ -152,8 +151,7 @@ extension MouseEventHandler {
             return false
         }
         let observedFrame = terminalNativeWindowFrame(for: entry)
-        let settledDisplay = settleNativeCrossDisplayMoveIfNeeded(entry, observedFrame: observedFrame)
-        if !settledDisplay, let observedFrame,
+        if let observedFrame,
            nativeWindowFrameMatchesManagedTarget(observedFrame, entry: entry)
         {
             drag.receivedFrameChange = false
@@ -164,7 +162,6 @@ extension MouseEventHandler {
         if drag.pointerWasDragged, state.scriptGeometryPress != nil, let controller {
             observeReleasedTiledScriptGeometry(entry.token, frame: observedFrame, controller: controller)
         }
-        if settledDisplay { return true }
         if adoptLateNativeResizeIfNeeded(drag, entry: entry, observedFrame: observedFrame) {
             return true
         }

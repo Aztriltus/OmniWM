@@ -21,79 +21,8 @@ struct MonitorDisplayLabel: Equatable {
 }
 
 enum MonitorSettingsTabModel {
-    enum RoutingSource: Equatable {
-        case exact
-        case inherited
-        case macOS
-    }
-
-    struct RoutingEditorLayout {
-        let settings: [MonitorRoutingSettings]
-        let source: RoutingSource
-        var arrangementID: MonitorArrangement.ID?
-
-        var usesMacOSFallback: Bool {
-            source == .macOS && !settings.isEmpty
-        }
-    }
-
-    static func routingEditorLayout(
-        arrangements: [MonitorArrangement],
-        monitors: [Monitor]
-    ) -> RoutingEditorLayout {
-        if let index = MonitorRouting.arrangementIndex(for: monitors, in: arrangements),
-           let completeLayout = MonitorRouting.completeLayout(arrangements[index].monitors, for: monitors)
-        {
-            return RoutingEditorLayout(
-                settings: completeLayout,
-                source: arrangements[index].monitors.count == monitors.count ? .exact : .inherited,
-                arrangementID: arrangements[index].id
-            )
-        }
-
-        return RoutingEditorLayout(
-            settings: MonitorRouting.seedLayout(from: monitors),
-            source: .macOS
-        )
-    }
-
-    static func routingSettingsAfterEdit(
-        monitors: [Monitor],
-        cells: [Monitor.ID: (column: Int, row: Int)]
-    ) -> [MonitorRoutingSettings] {
-        monitors.compactMap { monitor in
-            guard let cell = cells[monitor.id] else { return nil }
-            return MonitorRoutingSettings(
-                monitorName: monitor.name,
-                monitorDisplayUUID: monitor.displayUUID,
-                monitorDisplayId: monitor.displayId,
-                gridColumn: cell.column,
-                gridRow: cell.row
-            )
-        }
-    }
-
-    static func shouldSeedRouting(
-        arrangements: [MonitorArrangement],
-        monitors: [Monitor]
-    ) -> Bool {
-        !monitors.isEmpty && MonitorRouting.arrangementIndex(for: monitors, in: arrangements) == nil
-    }
-
     static func sortedMonitors(_ monitors: [Monitor]) -> [Monitor] {
         Monitor.sortedByPosition(monitors)
-    }
-
-    static func normalizedSelection(_ selectedMonitor: Monitor.ID?, monitors: [Monitor]) -> Monitor.ID? {
-        guard !monitors.isEmpty else { return nil }
-
-        if let selectedMonitor,
-           monitors.contains(where: { $0.id == selectedMonitor })
-        {
-            return selectedMonitor
-        }
-
-        return monitors.first?.id
     }
 
     static func displayLabels(for monitors: [Monitor]) -> [Monitor.ID: MonitorDisplayLabel] {

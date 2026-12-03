@@ -13,7 +13,6 @@ final class OverviewInputHandler {
         case closeSelection
         case navigate(Direction)
         case cycleSelection(forward: Bool)
-        case cycleMonitor(forward: Bool)
         case deleteBackward
         case appendToSearch(String)
         case consume
@@ -102,7 +101,6 @@ final class OverviewInputHandler {
             case .closeSelection,
                  .navigate,
                  .cycleSelection,
-                 .cycleMonitor,
                  .deleteBackward,
                  .appendToSearch,
                  .consume:
@@ -129,8 +127,6 @@ final class OverviewInputHandler {
             navigateSelection(direction)
         case let .cycleSelection(forward):
             cycleSelection(forward: forward)
-        case let .cycleMonitor(forward):
-            cycleMonitor(forward: forward, controller: controller)
         case .deleteBackward:
             if !searchQuery.isEmpty {
                 searchQuery = String(searchQuery.dropLast())
@@ -153,8 +149,6 @@ final class OverviewInputHandler {
     ) -> KeyHandlingResult {
         if let shortcut = shortcuts.overviewAction(keyCode: keyCode, modifiers: modifierFlags) {
             let action: KeyAction = switch shortcut {
-            case .nextDisplay: isRepeat ? .consume : .cycleMonitor(forward: true)
-            case .previousDisplay: isRepeat ? .consume : .cycleMonitor(forward: false)
             case .nextSelection: .cycleSelection(forward: true)
             case .previousSelection: .cycleSelection(forward: false)
             case .closeSelection: isRepeat ? .consume : .closeSelection
@@ -344,24 +338,11 @@ extension OverviewInputHandler {
         }
     }
 
-    private func cycleMonitor(forward: Bool, controller: OverviewController) {
-        guard let manager = controller.wmController?.workspaceManager,
-              let current = projection.activeInteractionMonitorId ?? manager.monitors.first?.id,
-              let monitor = forward ? manager.nextMonitor(from: current) : manager.previousMonitor(from: current),
-              let layout = projection.layoutsByMonitor[monitor.id]
-        else { return }
-        projection.activeInteractionMonitorId = monitor.id
-        projection.selection = OverviewNavigation.firstSelection(in: layout, searching: !searchQuery.isEmpty)
-        let revealed = projection.revealSelectedWindow(on: monitor.id)
-        updateWindowDisplays(update: revealed ? .viewport : .preserve, on: monitor.id)
-    }
-
     func activateSelectedWindow() {
         guard case .open = state, let selection = projection.selection else { return }
         switch selection {
         case let .window(handle): selectAndActivateWindow(handle)
         case let .workspace(id): controller?.activateWorkspace(id)
-        case let .newWorkspace(id): controller?.createWorkspace(on: id)
         }
     }
 

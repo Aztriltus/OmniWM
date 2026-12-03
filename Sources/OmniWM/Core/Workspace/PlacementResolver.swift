@@ -55,30 +55,12 @@ final class PlacementResolver {
             return WorkspacePlacementResolution(workspaceId: parentWorkspaceId, rung: .trackedParent)
         }
 
-        var ruleSkipReason: WorkspaceRuleSkipReason?
-        if let workspaceName = rules.workspaceName {
-            if !shouldApplyWorkspaceRule(pid: window.pid, rules: rules, context: context.reevaluation) {
-                ruleSkipReason = .appAlreadyHasEntries
-            } else if let workspaceId = workspaceManager.workspaceId(for: workspaceName, createIfMissing: false) {
-                return WorkspacePlacementResolution(workspaceId: workspaceId, rung: .workspaceRule)
-            } else {
-                ruleSkipReason = .workspaceNotMaterialized
-            }
-        }
-
         if let existingEntry {
-            return WorkspacePlacementResolution(
-                workspaceId: existingEntry.workspaceId,
-                rung: .existingEntry,
-                ruleSkipReason: ruleSkipReason
-            )
+            return WorkspacePlacementResolution(workspaceId: existingEntry.workspaceId, rung: .existingEntry)
         }
 
         let placementTarget = createPlacementTarget(window: window, rules: rules, context: context)
-
-        var resolution = defaultWorkspacePlacement(placementTarget: placementTarget)
-        resolution.ruleSkipReason = ruleSkipReason
-        return resolution
+        return defaultWorkspacePlacement(placementTarget: placementTarget)
     }
 
     private func workspaceForTrackedParentWindow(
@@ -87,18 +69,6 @@ final class PlacementResolver {
     ) -> WorkspaceDescriptor.ID? {
         guard let parentWindowId, parentWindowId != 0 else { return nil }
         return workspaceManager.entry(forWindowId: Int(parentWindowId))?.workspaceId
-    }
-
-    private func shouldApplyWorkspaceRule(
-        pid: pid_t?,
-        rules: WorkspacePlacementRules,
-        context: WindowRuleReevaluationContext
-    ) -> Bool {
-        if rules.assignToWorkspaceForAllWindows || context == .explicitRuleApply {
-            return true
-        }
-        guard let pid else { return true }
-        return !workspaceManager.hasEntries(forPid: pid)
     }
 
     func floatingSpawnMonitorId(pid: pid_t) -> Monitor.ID? {

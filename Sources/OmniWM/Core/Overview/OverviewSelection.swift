@@ -6,7 +6,6 @@ import AppKit
 enum OverviewSelection: Equatable {
     case window(WindowHandle)
     case workspace(WorkspaceDescriptor.ID)
-    case newWorkspace(Monitor.ID)
 
     var windowHandle: WindowHandle? {
         guard case let .window(handle) = self else { return nil }
@@ -19,8 +18,6 @@ enum OverviewSelection: Equatable {
             layout.window(for: handle)?.overviewFrame
         case let .workspace(id):
             layout.workspaceSections.first { $0.workspaceId == id && $0.isEmpty }?.visibleFrame
-        case let .newWorkspace(id):
-            layout.newWorkspaceTarget.flatMap { $0.monitorId == id ? $0.frame : nil }
         }
     }
 }
@@ -54,10 +51,6 @@ extension OverviewNavigation {
                     if matches(selection) { return selection }
                 }
             }
-        }
-        if !searching, let target = layout.newWorkspaceTarget {
-            let selection = OverviewSelection.newWorkspace(target.monitorId)
-            if matches(selection) { return selection }
         }
         return nil
     }

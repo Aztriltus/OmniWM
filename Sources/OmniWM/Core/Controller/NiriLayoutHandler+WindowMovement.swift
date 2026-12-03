@@ -59,7 +59,6 @@ extension NiriLayoutHandler {
         direction: Direction,
         state: inout ViewportState
     ) -> NiriStructuralMutation? {
-        let allowEdgeWrap = !ctx.controller.settings.focus.moveCrossesMonitorAtEdge
         let stacksIntoColumn = ctx.controller.settings.niri.moveWindowStacksIntoColumn
         let movesAcrossContainers = direction.primaryStep(for: ctx.orientation) != nil
         if !stacksIntoColumn, movesAcrossContainers,
@@ -86,7 +85,7 @@ extension NiriLayoutHandler {
             direction: direction,
             context: ctx.interactionContext(motion: motion),
             state: &state,
-            allowEdgeWrap: allowEdgeWrap
+            allowEdgeWrap: true
         ) else {
             return nil
         }
@@ -162,29 +161,6 @@ extension NiriLayoutHandler {
             return .atWorkspaceEdge
         }
         return outcome
-    }
-
-    func moveWindowOrToAdjacentWorkspace(
-        direction: Direction,
-        widening changeStart: inout NiriLayoutChangeStart?
-    ) {
-        guard direction == .down || direction == .up else { return }
-        guard moveWindowWithinContainer(direction: direction) == .atWorkspaceEdge else { return }
-        changeStart = coveringEveryNiriWorkspace(changeStart)
-        controller?.workspaceNavigationHandler.moveWindowToAdjacentWorkspace(direction: direction)
-    }
-
-    func moveWindowOrToAdjacentWorkspace(
-        handle: WindowHandle,
-        direction: Direction
-    ) -> StructuralMutationOutcome {
-        guard direction == .down || direction == .up else { return .unchanged }
-        let outcome = moveWindowWithinContainer(handle: handle, direction: direction)
-        guard case .atWorkspaceEdge = outcome else { return outcome }
-        return controller?.workspaceNavigationHandler.moveWindowToAdjacentWorkspace(
-            handle: handle,
-            direction: direction
-        ) ?? .unchanged
     }
 
     func consumeTransferredWindow(

@@ -5,16 +5,13 @@ import Carbon
 import Foundation
 
 enum OverviewShortcut: Hashable, CaseIterable {
-    case nextDisplay, previousDisplay, nextSelection, previousSelection, closeSelection
+    case nextSelection, previousSelection, closeSelection
 }
 
 extension ActionCatalog {
     static func appendLocalShortcutBindings(_ specs: inout [ActionSpec]) {
         let command = UInt32(cmdKey)
-        let control = UInt32(controlKey)
         let shift = UInt32(shiftKey)
-        appendOverview(.nextDisplay, "nextDisplay", key: kVK_Tab, modifiers: control)
-        appendOverview(.previousDisplay, "previousDisplay", key: kVK_Tab, modifiers: control | shift)
         appendOverview(.nextSelection, "nextSelection", key: kVK_Tab)
         appendOverview(.previousSelection, "previousSelection", key: kVK_Tab, modifiers: shift)
         appendOverview(.closeSelection, "closeSelection", key: kVK_ANSI_W, modifiers: command)
@@ -31,8 +28,6 @@ extension ActionCatalog {
 extension OverviewShortcut {
     var title: LocalizedStringResource {
         switch self {
-        case .nextDisplay: LocalizedStringResource("Next display", bundle: .omniWM)
-        case .previousDisplay: LocalizedStringResource("Previous display", bundle: .omniWM)
         case .nextSelection: LocalizedStringResource("Next selection", bundle: .omniWM)
         case .previousSelection: LocalizedStringResource("Previous selection", bundle: .omniWM)
         case .closeSelection: LocalizedStringResource("Close selected window", bundle: .omniWM)

@@ -3,7 +3,7 @@
 
 extension SettingsStore {
     var effectiveTrackpadGesturesEnabled: Bool {
-        gestures.scrollEnabled || gestures.workspaceSwipeEnabled ||
+        gestures.scrollEnabled ||
             (gestures.overviewGestureEnabled && overview.enabled) ||
             gestures.windowMoveEnabled || gestures.windowResizeEnabled
     }
@@ -14,8 +14,6 @@ extension SettingsStore {
     ) -> TrackpadGestureConflict? {
         var disabledCandidate = gestures.export()
         disabledCandidate.scrollEnabled = disabledCandidate.scrollEnabled && candidate.scrollEnabled
-        disabledCandidate.workspaceSwipeEnabled = disabledCandidate.workspaceSwipeEnabled && candidate
-            .workspaceSwipeEnabled
         disabledCandidate.overviewGestureEnabled =
             (disabledCandidate.overviewGestureEnabled ?? false) && (candidate.overviewGestureEnabled ?? false)
         disabledCandidate.windowMoveEnabled =

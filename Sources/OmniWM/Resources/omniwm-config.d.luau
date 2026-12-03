@@ -4,8 +4,6 @@
 export type OmniWMSettings = {
     appRules: { {
         appNameSubstring: string?,
-        assignToWorkspace: string?,
-        assignToWorkspaceForAllWindows: boolean?,
         axRole: string?,
         axSubrole: string?,
         bundleId: string,
@@ -95,14 +93,11 @@ export type OmniWMSettings = {
     }?,
     focus: {
         clickFocusWithoutScrolling: boolean?,
-        crossesMonitorAtEdge: boolean?,
         edgeNavigationEnabled: boolean?,
         edgeNavigationInterval: number?,
         followsMouse: boolean?,
         followsMouseOnlyFullyVisible: boolean?,
-        followsWindowToMonitor: boolean?,
         lockModifier: ("off" | "option" | "leftOption" | "rightOption" | "command" | "leftCommand" | "rightCommand" | "control" | "leftControl" | "rightControl" | "shift" | "leftShift" | "rightShift")?,
-        moveCrossesMonitorAtEdge: boolean?,
         moveMouseToFocusedWindow: boolean?,
         parkingEdgeMasksEnabled: boolean?,
         raiseOnMouseFocus: boolean?,
@@ -120,18 +115,13 @@ export type OmniWMSettings = {
     general: {
         animationSpeed: number?,
         animationsEnabled: boolean?,
-        defaultLayoutType: ("default" | "niri" | "dwindle")?,
         hotkeysEnabled: boolean?,
         hyperKeyModifiers: string?,
         language: string?,
         showSecureInputExplanation: boolean?,
-        slideWorkspaceSwitches: boolean?,
         systemHyperTrigger: string?,
-        workspaceAutoBackAndForth: boolean?,
-        workspaceSwitchWrapAround: boolean?,
     }?,
     gestures: {
-        dwindleGroupDragAcrossDisplays: ("group" | "window")?,
         fingerCount: number?,
         invertDirection: boolean?,
         mouseWheelSensitivity: number?,
@@ -147,10 +137,6 @@ export type OmniWMSettings = {
         windowMoveSensitivity: number?,
         windowResizeEnabled: boolean?,
         windowResizeFingerCount: number?,
-        workspaceSwipeAxis: ("horizontal" | "vertical")?,
-        workspaceSwipeEdgeBehavior: ("cycle" | "none" | "onePast")?,
-        workspaceSwipeEnabled: boolean?,
-        workspaceSwipeFingerCount: number?,
     }?,
     hotkeys: { {
         binding: (string | {
@@ -216,18 +202,6 @@ export type OmniWMSettings = {
         monitorName: string,
         orientation: ("horizontal" | "vertical")?,
     } }?,
-    monitors: {
-        ranking: { {
-            displayId: number?,
-            displayUUID: string?,
-            name: string,
-        } },
-    }?,
-    mouseWarp: {
-        constrainToArrangement: boolean?,
-        enabled: boolean?,
-        margin: number?,
-    }?,
     niri: {
         allowOverscroll: boolean?,
         alwaysCenterSingleColumn: boolean?,
@@ -284,19 +258,6 @@ export type OmniWMSettings = {
         }?,
         zoom: number?,
     }?,
-    routing: {
-        arrangements: { {
-            id: string,
-            monitors: { {
-                gridColumn: number,
-                gridRow: number,
-                monitorDisplayId: number?,
-                monitorDisplayUUID: string?,
-                monitorName: string,
-            } },
-        } }?,
-        mode: ("macOS" | "custom")?,
-    }?,
     scratchpads: {
         labels: { [string]: string }?,
     }?,
@@ -304,9 +265,6 @@ export type OmniWMSettings = {
         enabled: boolean?,
         showAppNames: boolean?,
         showIcon: boolean?,
-        showLayout: boolean?,
-        showWorkspaceName: boolean?,
-        useWorkspaceId: boolean?,
     }?,
     statusMenu: {
         hiddenControls: { string }?,
@@ -315,26 +273,6 @@ export type OmniWMSettings = {
         showControls: boolean?,
         showMenuItems: boolean?,
     }?,
-    workspaces: { {
-        displayName: string?,
-        id: string,
-        layoutType: "default" | "niri" | "dwindle",
-        monitorAssignment: {
-            type: "main",
-        } | {
-            type: "secondary",
-        } | {
-            type: "tertiary",
-        } | {
-            output: {
-                displayId: number?,
-                displayUUID: string?,
-                name: string,
-            },
-            type: "specificDisplay",
-        },
-        name: string,
-    } }?,
 }
 
 declare extern type ConfigAction with
@@ -349,8 +287,6 @@ export type ConfigRule = {
     axRole: string?,
     axSubrole: string?,
     layout: ("auto" | "tile" | "float")?,
-    assignToWorkspace: string?,
-    assignToWorkspaceForAllWindows: boolean?,
     initialContainerPrimarySpan: number?,
     minWidth: number?,
     minHeight: number?,
@@ -413,7 +349,6 @@ export type ConfigRuleRow = {
     read id: string, read position: number, read bundleId: string,
     read appNameSubstring: string?, read titleSubstring: string?, read titleRegex: string?,
     read axRole: string?, read axSubrole: string?, read layout: "auto" | "tile" | "float",
-    read assignToWorkspace: string?, read assignToWorkspaceForAllWindows: boolean?,
     read initialContainerPrimarySpan: number?, read minWidth: number?, read minHeight: number?, read scratchpad: number?,
     read passThrough: { read [number]: string }?,
     read specificity: number, read isValid: boolean, read invalidRegexMessage: string?,
@@ -457,17 +392,12 @@ export type ConfigLaunchCallback = (result: ConfigLaunchResult, context: ConfigC
 export type ConfigTimerOptions = { read afterSeconds: number, read everySeconds: nil } | { read afterSeconds: nil, read everySeconds: number }
 export type ConfigTimer = { read cancel: () -> (), read rearm: (seconds: number) -> boolean }
 
-export type ConfigWindowDestination =
-    { read display: string, read column: number? }
-    | { read neighbor: "left" | "right" | "up" | "down", read fallbackNeighbor: ("left" | "right" | "up" | "down")?, read of: string?, read column: number? }
-    | { read neighbor: "left" | "right" | "up" | "down", read fallbackNeighbor: ("left" | "right" | "up" | "down")?, read of: string, read fromEdge: boolean, read column: number? }
 export type ConfigFocusCheck = { read targetOf: string?, read nativeFullscreen: boolean? }
 export type ConfigWorkspaceSelector = string | number | { read id: string }
 export type ConfigRuleApplyTarget = { read windowId: string } | { read pid: number }
 export type ConfigFloatingFrame = { read x: number?, read y: number?, read width: number?, read height: number? }
 export type ConfigBatchRow =
-    { action: "move-to-workspace", id: string, workspaceId: string, fromWorkspaceId: string? }
-    | { action: "place-in-own-column", id: string, slot: number, fromWorkspaceId: string? }
+    { action: "place-in-own-column", id: string, slot: number, fromWorkspaceId: string? }
 export type ConfigBatchDispatch = { read dispatch: (kind: "batch", rows: {ConfigBatchRow}) -> () }
 
 export type ConfigFilterValues = string | { read [number]: string }
@@ -546,35 +476,19 @@ export type ConfigCommands = {
     read focusColumn: ((word2: "first") -> ConfigAction)
         & ((word2: "last") -> ConfigAction)
         & ((column_index: string | number) -> ConfigAction),
-    read focusMonitor: ((word2: "last") -> ConfigAction)
-        & ((word2: "next") -> ConfigAction)
-        & ((word2: "prev") -> ConfigAction),
     read focusWindow: ((word2: "bottom") -> ConfigAction)
         & ((word2: "down-or-top") -> ConfigAction)
         & ((word2: "top") -> ConfigAction)
         & ((word2: "up-or-bottom") -> ConfigAction),
     read focusWindowInColumn: (window_index: string | number) -> ConfigAction,
-    read focusWindowOrWorkspaceDown: () -> ConfigAction,
-    read focusWindowOrWorkspaceUp: () -> ConfigAction,
     read move: (direction: "left" | "right" | "up" | "down") -> ConfigAction,
     read moveColumn: (direction: "left" | "right" | "up" | "down") -> ConfigAction,
     read moveColumnToFirst: () -> ConfigAction,
     read moveColumnToIndex: (column_index: string | number) -> ConfigAction,
     read moveColumnToLast: () -> ConfigAction,
-    read moveColumnToWorkspace: ((word2: "down") -> ConfigAction)
-        & ((word2: "up") -> ConfigAction)
-        & ((workspace_number: string | number) -> ConfigAction),
-    read moveToMonitor: (direction: "left" | "right" | "up" | "down") -> ConfigAction,
     read moveToRoot: () -> ConfigAction,
-    read moveToWorkspace: ((word2: "down") -> ConfigAction)
-        & ((word2: "on-monitor", workspace_number: string | number, direction: "left" | "right" | "up" | "down") -> ConfigAction)
-        & ((word2: "slot", workspace_number: string | number) -> ConfigAction)
-        & ((word2: "up") -> ConfigAction)
-        & ((workspace_number: string | number) -> ConfigAction),
     read moveWindowDown: () -> ConfigAction,
-    read moveWindowDownOrToWorkspaceDown: () -> ConfigAction,
     read moveWindowUp: () -> ConfigAction,
-    read moveWindowUpOrToWorkspaceUp: () -> ConfigAction,
     read openSettings: () -> ConfigAction,
     read preselect: ((word2: "clear") -> ConfigAction)
         & ((direction: "left" | "right" | "up" | "down") -> ConfigAction),
@@ -590,15 +504,7 @@ export type ConfigCommands = {
     read setVisibleContainers: (visible_container_count: "0" | "1" | "2" | "3" | "4" | "5") -> ConfigAction,
     read setWindowPrimarySpan: (size_change: string) -> ConfigAction,
     read setWindowSecondarySpan: (size_change: string) -> ConfigAction,
-    read setWorkspaceLayout: (layout: "default" | "niri" | "dwindle") -> ConfigAction,
     read swapSplit: () -> ConfigAction,
-    read swapWorkspaceWithMonitor: (direction: "left" | "right" | "up" | "down") -> ConfigAction,
-    read switchWorkspace: ((word2: "anywhere", workspace_number: string | number) -> ConfigAction)
-        & ((word2: "back-and-forth") -> ConfigAction)
-        & ((word2: "next") -> ConfigAction)
-        & ((word2: "prev") -> ConfigAction)
-        & ((word2: "slot", workspace_number: string | number) -> ConfigAction)
-        & ((workspace_number: string | number) -> ConfigAction),
     read toggleColumnTabbed: () -> ConfigAction,
     read toggleContainerFullPrimarySpan: () -> ConfigAction,
     read toggleFloatingFocus: () -> ConfigAction,
@@ -609,7 +515,6 @@ export type ConfigCommands = {
     read toggleShortcutPause: () -> ConfigAction,
     read toggleSplit: () -> ConfigAction,
     read toggleWindowMode: () -> ConfigAction,
-    read toggleWorkspaceLayout: () -> ConfigAction,
 }
 
 export type ConfigDispatch =
@@ -619,8 +524,6 @@ export type ConfigDispatch =
     & { read dispatch: (kind: "window", action: "navigate", id: string) -> () }
     & { read dispatch: (kind: "window", action: "summon-right", id: string) -> () }
     & { read dispatch: (kind: "window", action: "close", id: string) -> () }
-    & { read dispatch: (kind: "window", action: "move-to-workspace", id: string, workspace: string | number) -> () }
-    & { read dispatch: (kind: "window", action: "move-to-workspace", id: string, destination: ConfigWindowDestination) -> () }
     & { read dispatch: (kind: "window", action: "move-column-to-first", id: string) -> () }
     & { read dispatch: (kind: "window", action: "move-column-to-last", id: string) -> () }
     & { read dispatch: (kind: "window", action: "move-column-to-index", id: string, number: string | number) -> () }
@@ -640,9 +543,6 @@ export type ConfigDispatch =
     & { read dispatch: (kind: "window", action: "gather", ids: {string}, from: ("workspace" | "monitor" | "all")?) -> () }
     & { read dispatch: (kind: "dwindle", action: "replace", tree: ConfigDwindleTree) -> () }
     & { read dispatch: (kind: "mark", action: "set" | "focus" | "summon" | "remove", name: string) -> () }
-    & { read dispatch: (kind: "workspace", action: "focus-name", target: ConfigWorkspaceSelector) -> () }
-    & { read dispatch: (kind: "workspace", action: "move-to-monitor", target: ConfigWorkspaceSelector, direction: "left" | "right" | "up" | "down", options: { read force: boolean? }?) -> () }
-    & { read dispatch: (kind: "workspace", action: "rename", target: ConfigWorkspaceSelector, displayName: string) -> () }
     & { read dispatch: (kind: "workspace", action: "scroll", target: ConfigWorkspaceSelector, offset: number, options: { read animate: boolean? }?) -> () }
     & { read dispatch: (kind: "rule", action: "apply", target: ConfigRuleApplyTarget?) -> () }
     & ConfigBatchDispatch

@@ -86,8 +86,8 @@ struct WindowRuleReevaluation {
             : .liveCreate
 
         evaluatedAnyWindow = true
-        let (evaluation, scratchpadRelease) = evaluate(
-            token, axRef: axRef, isTracked: isTracked,
+        let evaluation = evaluate(
+            token, axRef: axRef,
             windowInfo: windowInfo, windowServerLookupAttempted: windowServerLookupAttempted
         )
         let ruleEffects = evaluation.decision.disposition == .undecided
@@ -113,7 +113,6 @@ struct WindowRuleReevaluation {
             requestedMode: scratchpadAdmission == nil ? decidedMode : .floating,
             existingMode: existingEntry?.mode
         ) else {
-            _ = scratchpadRelease.map(controller.cancelScratchpadMemberRelease)
             controller.axEventHandler.scheduleGeometryAdmissionRetry(
                 token: token, axRef: axRef, existingEntry: existingEntry,
                 placementOrigin: placementOrigin, ruleAuthority: retryAuthority
@@ -123,7 +122,7 @@ struct WindowRuleReevaluation {
         return RuleReevaluationWindow(
             token: token, axRef: axRef, existingEntry: existingEntry,
             evaluation: evaluation, ruleEffects: ruleEffects, admissionHints: admissionHints,
-            admission: admission, placementOrigin: placementOrigin, scratchpadRelease: scratchpadRelease,
+            admission: admission, placementOrigin: placementOrigin,
             createPlacementContext: createPlacementContext, scratchpadAdmission: scratchpadAdmission
         )
     }
@@ -178,9 +177,6 @@ struct WindowRuleReevaluation {
             return
         }
 
-        if let scratchpadRelease = window.scratchpadRelease {
-            controller.completeScratchpadMemberRelease(scratchpadRelease)
-        }
         let arrival = scratchpadArrival(for: window)
         admitIfNeeded(window, workspaceId: workspaceId)
         updateTracking(window)

@@ -67,7 +67,6 @@ extension NiriLayoutHandler {
             && !engine.isLiveColumnMoveActive(in: workspace)
             && !engine.isLiveStackDropPending(in: workspace)
             && !controller.workspaceManager.animationDriver.hasGesture(in: workspace)
-            && controller.layoutRefreshController.workspaceSwipe.flights[pass.monitor.id] == nil
             && controller.workspaceManager.spaceTopology.isDisplayShowingFullscreenSpace(on: pass.monitor) != true
         engine.syncWindowsWithInitialPlacement(
             pass.windowTokens,

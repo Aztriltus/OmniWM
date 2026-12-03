@@ -70,14 +70,6 @@ final class SettingsFilePersistence {
         writeBlockNotice != nil
     }
 
-    func permitsWorkspaceLayoutEdit(for id: UUID) -> Bool {
-        guard document?.hasFormulas == true, confirmation.canPresent?() != true,
-              !fieldSources.sites(for: [.workspaces], member: .row(id.uuidString), leaves: ["layoutType"]).isEmpty
-        else { return true }
-        rejectEdit(SettingsFileEdit.formulaRequiresConfirmation, restore: false)
-        return false
-    }
-
     func setExternalChangeHandler(_ handler: @escaping @MainActor (SettingsFileLoadOutcome) -> Void) {
         onExternalChange = handler
     }

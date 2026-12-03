@@ -130,36 +130,6 @@ final class NiriDirectionalOrientationTests: XCTestCase {
         )
     }
 
-    func testVerticalPrimaryMoveConsumesExpelsAndReportsPhysicalEdge() throws {
-        let fixture = try makeFixture(
-            frame: CGRect(x: 0, y: 0, width: 900, height: 1_600),
-            topology: .containers
-        )
-        fixture.controller.settings.focus.moveCrossesMonitorAtEdge = true
-
-        XCTAssertEqual(
-            fixture.controller.niriLayoutHandler.moveWindow(direction: .down),
-            .atWorkspaceEdge
-        )
-        XCTAssertEqual(fixture.engine.columns(in: fixture.workspaceId).count, 2)
-        execute(.move(.down), on: fixture.controller)
-        XCTAssertEqual(fixture.engine.columns(in: fixture.workspaceId).count, 2)
-
-        execute(.move(.up), on: fixture.controller)
-        XCTAssertEqual(fixture.engine.columns(in: fixture.workspaceId).count, 1)
-        XCTAssertEqual(
-            Set(fixture.engine.columns(in: fixture.workspaceId)[0].windowNodes.map(\.token)),
-            Set([fixture.firstToken, fixture.secondToken])
-        )
-        assertSelection(fixture.firstNode, in: fixture)
-
-        execute(.move(.down), on: fixture.controller)
-        XCTAssertEqual(fixture.engine.columns(in: fixture.workspaceId).count, 2)
-        let rendered = frames(for: fixture)
-        try assertOrder(fixture.firstToken, fixture.secondToken, in: rendered, by: \.midY)
-        assertSelection(fixture.firstNode, in: fixture)
-    }
-
     func testVerticalUpMoveAnimationDoesNotBleedOntoMonitorAbove() throws {
         let fixture = try makeStackedAnimationFixture(neighborAbove: true, selectedIndex: 0)
 
@@ -429,50 +399,6 @@ extension NiriDirectionalOrientationTests {
         try assertOrder(fixture.secondToken, fixture.firstToken, in: rendered, by: \.midX)
     }
 
-    func testAMoveAcrossTheMonitorEdgeIsUndoneFromTheOtherMonitorsWorkspace() throws {
-        let fixture = try makeMixedMonitorFixture()
-        XCTAssertEqual(CommandHandler.layoutChangeCoverage(of: .move(.right)), .ownWorkspace)
-        execute(.move(.right), on: fixture.controller)
-        XCTAssertEqual(
-            fixture.controller.workspaceManager.workspace(for: fixture.token),
-            fixture.targetWorkspaceId
-        )
-
-        XCTAssertTrue(
-            fixture.controller.niriLayoutHandler.stepLayoutHistory(.undo, in: fixture.targetWorkspaceId)
-        )
-
-        XCTAssertEqual(
-            fixture.controller.workspaceManager.workspace(for: fixture.token),
-            fixture.sourceWorkspaceId
-        )
-        XCTAssertNotNil(fixture.engine.findNode(for: fixture.token, in: fixture.sourceWorkspaceId))
-        XCTAssertNil(fixture.engine.findNode(for: fixture.token, in: fixture.targetWorkspaceId))
-    }
-
-    func testVerticalRightEdgeMoveCrossesToRightHorizontalMonitor() throws {
-        let fixture = try makeMixedMonitorFixture()
-
-        XCTAssertEqual(
-            fixture.engine.monitor(for: fixture.sourceMonitor.id)?.orientation,
-            .vertical
-        )
-        XCTAssertEqual(
-            fixture.engine.monitor(for: fixture.targetMonitor.id)?.orientation,
-            .horizontal
-        )
-        execute(.move(.right), on: fixture.controller)
-        XCTAssertEqual(
-            fixture.controller.workspaceManager.workspace(for: fixture.token),
-            fixture.targetWorkspaceId
-        )
-        XCTAssertNil(fixture.engine.findNode(for: fixture.token, in: fixture.sourceWorkspaceId))
-        XCTAssertNotNil(fixture.engine.findNode(for: fixture.token, in: fixture.targetWorkspaceId))
-        XCTAssertEqual(
-            fixture.controller.workspaceManager.interactionMonitorId,
-            fixture.targetMonitor.id
-        )
-    }
 }
 
 extension NiriDirectionalOrientationTests {
@@ -529,8 +455,6 @@ extension NiriDirectionalOrientationTests {
             prefix: "OmniWMNiriDirectionalOrientationTests"
         )
         controller.motionPolicy.animationsEnabled = false
-        controller.settings.focus.crossesMonitorAtEdge = false
-        controller.settings.focus.moveCrossesMonitorAtEdge = false
         let monitor = makeMonitor(frame: frame)
         if let forcedOrientation {
             controller.settings.monitors.updateOrientationSettings(
@@ -586,53 +510,6 @@ extension NiriDirectionalOrientationTests {
         return (source, target)
     }
 
-    private func makeMixedMonitorFixture() throws -> MixedMonitorFixture {
-        let controller = WindowAdmissionTestSupport.controller(
-            prefix: "OmniWMNiriDirectionalOrientationTests"
-        )
-        controller.motionPolicy.animationsEnabled = false
-        controller.settings.focus.moveCrossesMonitorAtEdge = true
-        let (source, target) = mixedMonitors()
-        controller.workspaceManager.applyMonitorConfigurationChange([source, target])
-        let sourceWorkspaceId = try XCTUnwrap(
-            controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
-        )
-        let targetWorkspaceId = try XCTUnwrap(
-            controller.workspaceManager.workspaceId(for: "6", createIfMissing: true)
-        )
-        _ = controller.workspaceManager.focusWorkspace(named: "1")
-        controller.niriLayoutHandler.enableNiriLayout()
-        let engine = try XCTUnwrap(controller.niriEngine)
-        let token = addWindow(
-            pid: 474_003,
-            windowId: 474_103,
-            to: sourceWorkspaceId,
-            controller: controller
-        )
-        let node = engine.addWindow(token: token, to: sourceWorkspaceId, afterSelection: nil)
-        _ = controller.workspaceManager.commitWorkspaceSelection(
-            nodeId: node.id,
-            focusedToken: token,
-            in: sourceWorkspaceId,
-            onMonitor: source.id
-        )
-        _ = controller.workspaceManager.confirmManagedFocus(
-            token,
-            in: sourceWorkspaceId,
-            onMonitor: source.id,
-            activateWorkspaceOnMonitor: true
-        )
-        return MixedMonitorFixture(
-            controller: controller,
-            engine: engine,
-            sourceMonitor: source,
-            targetMonitor: target,
-            sourceWorkspaceId: sourceWorkspaceId,
-            targetWorkspaceId: targetWorkspaceId,
-            token: token
-        )
-    }
-
     private func makeStackedAnimationFixture(
         neighborAbove: Bool,
         selectedIndex: Int,
@@ -644,7 +521,6 @@ extension NiriDirectionalOrientationTests {
         )
         controller.layoutRefreshController.displayLinkActivationForTests = { _ in true }
         controller.motionPolicy.animationsEnabled = false
-        controller.settings.focus.moveCrossesMonitorAtEdge = false
 
         let sourceMonitor = Monitor(
             id: .init(displayId: 47_410),

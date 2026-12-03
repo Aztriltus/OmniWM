@@ -38,15 +38,28 @@ struct SettingsLuauDecoder: Decoder, SingleValueDecodingContainer {
     }
 
     private static let retiredTopLevelSettings: Set<String> = [
-        "workspaceBar", "island", "hiddenBar", "launcher", "commandPalette", "shellPermissions", "monitorBarOverrides"
+        "workspaceBar", "island", "hiddenBar", "launcher", "commandPalette", "shellPermissions", "monitorBarOverrides",
+        "workspaces", "mouseWarp", "routing", "monitors"
+    ]
+
+    private static let retiredNestedSettings: [[String]: Set<String>] = [
+        ["general"]: [
+            "pausePalettePasteDuringSecureInput", "defaultLayoutType", "slideWorkspaceSwitches",
+            "workspaceAutoBackAndForth", "workspaceSwitchWrapAround"
+        ],
+        ["focus"]: ["followsWindowToMonitor", "crossesMonitorAtEdge", "moveCrossesMonitorAtEdge"],
+        ["gestures"]: [
+            "workspaceSwipeEnabled", "workspaceSwipeFingerCount", "workspaceSwipeAxis", "workspaceSwipeEdgeBehavior",
+            "dwindleGroupDragAcrossDisplays"
+        ],
+        ["statusBar"]: ["showWorkspaceName", "useWorkspaceId", "showLayout"],
+        ["appRules"]: ["assignToWorkspace", "assignToWorkspaceForAllWindows"]
     ]
 
     private func isRetiredSetting(_ key: String) -> Bool {
-        switch codingPath.map(\.stringValue) {
-        case []: Self.retiredTopLevelSettings.contains(key)
-        case ["general"]: key == "pausePalettePasteDuringSecureInput"
-        default: false
-        }
+        let path = codingPath.filter { $0.intValue == nil }.map(\.stringValue)
+        if path.isEmpty { return Self.retiredTopLevelSettings.contains(key) }
+        return Self.retiredNestedSettings[path]?.contains(key) == true
     }
 
     func unkeyedContainer() throws -> any UnkeyedDecodingContainer {

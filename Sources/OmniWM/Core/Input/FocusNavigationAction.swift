@@ -14,8 +14,6 @@ enum FocusNavigationAction: Equatable, Hashable {
     case windowBottom
     case windowDownOrTop
     case windowUpOrBottom
-    case windowOrWorkspaceDown
-    case windowOrWorkspaceUp
     case columnFirst
     case columnLast
     case column(Int)
@@ -56,9 +54,7 @@ extension FocusNavigationAction {
              .windowTop,
              .windowBottom,
              .windowDownOrTop,
-             .windowUpOrBottom,
-             .windowOrWorkspaceDown,
-             .windowOrWorkspaceUp:
+             .windowUpOrBottom:
             windowTitle()
         }
     }
@@ -83,14 +79,6 @@ extension FocusNavigationAction {
             )
         case .windowUpOrBottom: LocalizedStringResource(
                 "command.focus.windowUpOrBottom", defaultValue: "Focus Previous Window (Wrap)", table: "Commands",
-                bundle: .omniWM
-            )
-        case .windowOrWorkspaceDown: LocalizedStringResource(
-                "command.focus.windowOrWorkspaceDown", defaultValue: "Focus Window or Workspace Down",
-                table: "Commands", bundle: .omniWM
-            )
-        case .windowOrWorkspaceUp: LocalizedStringResource(
-                "command.focus.windowOrWorkspaceUp", defaultValue: "Focus Window or Workspace Up", table: "Commands",
                 bundle: .omniWM
             )
         case .previous,
@@ -123,10 +111,6 @@ extension FocusNavigationAction {
             .focus(.windowDownOrTop)
         case .windowUpOrBottom:
             .focus(.windowUpOrBottom)
-        case .windowOrWorkspaceDown:
-            .focus(.windowOrWorkspaceDown)
-        case .windowOrWorkspaceUp:
-            .focus(.windowOrWorkspaceUp)
         case .column:
             .focus(.column)
         case .columnFirst:
@@ -151,8 +135,6 @@ extension FocusNavigationAction {
              .windowInColumn,
              .windowTop,
              .windowBottom,
-             .windowOrWorkspaceDown,
-             .windowOrWorkspaceUp,
              .columnFirst,
              .columnLast,
              .column,

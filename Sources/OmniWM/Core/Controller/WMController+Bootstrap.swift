@@ -36,22 +36,6 @@ extension WMController {
             guard let self else { return true }
             return secureInputMonitor.isSecureInputActive || isLockScreenActive
         }
-        settings.onDynamicHotkeysChanged = { [weak self] in
-            guard let self else { return }
-            updateHotkeyBindings(settings.hotkeyBindings)
-        }
-    }
-
-    func configureMotionCallbacks() {
-        settings.gestures.onWorkspaceSwipeEnabledChange = { [weak self] in
-            self?.layoutRefreshController.workspaceSwipe.syncAvailability()
-        }
-        settings.onSlideWorkspaceSwitchesChanged = { [weak self] in
-            self?.layoutRefreshController.workspaceSwipe.syncAvailability()
-        }
-        motionPolicy.onAnimationsEnabledChange = { [weak self] in
-            self?.layoutRefreshController.workspaceSwipe.syncAvailability()
-        }
     }
 
     func configureSurfaceCallbacks() {
@@ -120,7 +104,6 @@ extension WMController {
         workspaceManager.onWindowRemoved = { [weak self] entry in
             self?.windowMarkRegistry.retire(entry.token)
             self?.windowActionHandlerStorage?.handleOverviewWindowRemoved(entry)
-            self?.layoutRefreshController.workspaceSwipe.windowRemoved(entry.token)
             self?.niriEdgePictures.remove(entry.token)
             PreviewCaptureCoordinator.shared.windowRemoved(entry.token)
         }

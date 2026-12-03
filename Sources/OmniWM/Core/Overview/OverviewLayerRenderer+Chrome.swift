@@ -43,10 +43,6 @@ extension OverviewLayerRenderer {
                 overflowPills.addSublayer(makeOverflowPillLayer(pill))
             }
         }
-        if let target = layout.newWorkspaceTarget {
-            let layer = makeControlLayer(frame: target.frame, label: "+")
-            workspaceChrome.addSublayer(layer)
-        }
         for handle in tabControlLayers.keys where !tabHandles.contains(handle) {
             tabControlLayers.removeValue(forKey: handle)?.removeFromSuperlayer()
         }
@@ -189,7 +185,6 @@ extension OverviewLayerRenderer {
         guard let previous = chromeLayout,
               previous.niriColumnsByWorkspace == layout.niriColumnsByWorkspace,
               previous.dwindleGroupsByWorkspace == layout.dwindleGroupsByWorkspace,
-              previous.newWorkspaceTarget?.frame == layout.newWorkspaceTarget?.frame,
               previous.workspaceSections.count == layout.workspaceSections.count
         else { return true }
         return zip(previous.workspaceSections, layout.workspaceSections).contains { previous, next in
@@ -300,14 +295,6 @@ extension OverviewLayerRenderer {
                 span: Metrics.dropLineWidth,
                 across: zone.frame
             ).intersection(section.ribbonFrame)
-        case .newWorkspace:
-            guard let target = layout.newWorkspaceTarget else { return }
-            rect = target.frame
-            dropTarget.fillColor = nil
-        case let .workspaceMove(workspaceId):
-            guard let section = layout.workspaceSections.first(where: { $0.workspaceId == workspaceId }) else { return }
-            rect = section.sectionFrame
-            dropTarget.fillColor = nil
         }
         dropTarget.path = CGPath(rect: rect, transform: nil)
     }

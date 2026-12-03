@@ -43,7 +43,6 @@ extension MouseEventHandler {
 
     func confirmNativeMouseDrag(at location: CGPoint, button: MouseButton) {
         guard button == .left else { return }
-        state.nativeCrossDisplayMove?.wasDragged = true
         if !state.leftPressWasDragged, let press = state.leftPressLocation,
            abs(location.x - press.x) > FrameTolerance.frameWrite
            || abs(location.y - press.y) > FrameTolerance.frameWrite
@@ -122,7 +121,6 @@ extension MouseEventHandler {
         state.awaitsNativeTitleBarDragTarget = false
         state.nativeTitleBarDragFallbackToken = nil
         state.nativeTitleBarDragFallbackReleased = false
-        state.nativeCrossDisplayMove = nil
         guard let releasedToken, let controller, controller.hasStartedServices,
               let entry = controller.workspaceManager.entry(for: releasedToken),
               entry.mode == .tiling, entry.hiddenState == nil
@@ -367,9 +365,7 @@ extension MouseEventHandler {
             discardNativeTitleBarDragState()
             return
         }
-        let finishedLiveDrag = if liveCrossDisplayMove != nil {
-            finishLiveCrossDisplayMove(token: drag.token)
-        } else if drag.dwindleLiveDrag {
+        let finishedLiveDrag = if drag.dwindleLiveDrag {
             finishLiveDwindleDrag(token: drag.token, at: drag.releaseLocation)
         } else {
             drag.liveDrag && finishLiveColumnDrag(token: drag.token, startSize: drag.adoptionStartFrame?.size)
@@ -406,7 +402,6 @@ extension MouseEventHandler {
         needsCorrection: Bool
     ) {
         var drag = drag
-        if settleNativeCrossDisplayMoveIfNeeded(entry, observedFrame: observedFrame) { return }
         guard needsCorrection || drag.dwindleResizeWorkspaceId != nil else {
             if drag.receivedFrameChange {
                 state.nativeTitleBarDrag = nil

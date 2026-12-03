@@ -100,7 +100,6 @@ extension MouseEventHandler {
 
     func cancelActiveMouseInteraction() {
         guard let controller else { return }
-        cancelLiveCrossDisplayMove()
         cancelLiveDwindleTabPull()
         cancelLiveDwindleDrag()
         cancelLiveColumnDrag()

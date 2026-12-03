@@ -162,24 +162,6 @@ final class OverviewLayoutCalculatorTests: XCTestCase {
         XCTAssertEqual(section.windows.map(\.overviewFrame), columns.map(\.frame))
     }
 
-    func testEmptyWorkspacesKeepFullHeightRibbonsThatAcceptDrops() throws {
-        let (layout, _) = makeMixedLayout()
-        let section = try XCTUnwrap(layout.workspaceSections.first { $0.name == "Empty" })
-
-        XCTAssertTrue(section.isEmpty)
-        XCTAssertEqual(layout.workspaceSections.count, 3)
-        assertFrame(section.visibleFrame, CGRect(x: 40.625, y: -870, width: 518.75, height: 415))
-        XCTAssertEqual(section.visibleFrame.size, layout.workspaceSections.first?.visibleFrame.size)
-        assertFrame(section.sectionFrame, CGRect(x: -200, y: -870, width: 1000, height: 455))
-        let point = CGPoint(x: section.visibleFrame.midX, y: section.visibleFrame.midY)
-        XCTAssertEqual(layout.ribbonSection(at: point)?.workspaceId, section.workspaceId)
-        XCTAssertEqual(
-            layout.resolveDragTarget(at: point, draggedHandle: nil),
-            .workspaceMove(workspaceId: section.workspaceId)
-        )
-        XCTAssertNotNil(OverviewRenderGeometry.restAnchor(for: section))
-    }
-
     func testStripPanIsClampedToRibbonAndCountsOverflowColumns() throws {
         let workspaceId = WorkspaceDescriptor.ID()
         let handles = (1 ... 6).map { WindowHandle(id: WindowToken(pid: 11, windowId: $0)) }

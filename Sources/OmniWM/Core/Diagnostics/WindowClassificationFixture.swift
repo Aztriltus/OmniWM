@@ -105,7 +105,6 @@ struct WindowClassificationDecisionDTO: Codable, Equatable, Sendable {
     var heuristicReasons: [String]
     var deferredReason: String?
     var layoutDecisionKind: String
-    var workspaceName: String?
     var minWidth: Double?
     var minHeight: Double?
     var initialNiriContainerPrimarySpan: Double?
@@ -116,7 +115,6 @@ struct WindowClassificationDecisionDTO: Codable, Equatable, Sendable {
         heuristicReasons = decision.heuristicReasons.map(\.rawValue)
         deferredReason = decision.deferredReason?.rawValue
         layoutDecisionKind = decision.layoutDecisionKind.rawValue
-        workspaceName = decision.workspaceName
         minWidth = decision.ruleEffects.minWidth
         minHeight = decision.ruleEffects.minHeight
         initialNiriContainerPrimarySpan = decision.admissionHints.initialNiriContainerPrimarySpan

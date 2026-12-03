@@ -163,28 +163,6 @@ struct TrackpadGesturesSettingsPanel: View {
         switch action {
         case .columns:
             columnDetails
-        case .workspaces:
-            Picker("Swipe axis", selection: Binding(
-                get: { settings.gestures.workspaceSwipeAxis },
-                set: { submit(.workspaces, .workspaceAxis($0)) }
-            )) {
-                ForEach(WorkspaceSwipeAxis.allCases) { axis in
-                    Text(axis.localizedDisplayName).tag(axis)
-                }
-            }
-            .settingsField(.gesturesWorkspaceSwipeAxis)
-            SettingsCaption(
-                localized: "When sharing fingers with column scrolling in Niri, workspace swipes use the perpendicular direction on each display. The selected axis applies without column scrolling."
-            )
-            Picker("At the ends", selection: Bindable(settings.gestures).workspaceSwipeEdgeBehavior) {
-                ForEach(WorkspaceSwipeEdgeBehavior.allCases) { behavior in
-                    Text(behavior.localizedDisplayName).tag(behavior)
-                }
-            }
-            .settingsField(.gesturesWorkspaceSwipeEdgeBehavior)
-            SettingsCaption(
-                localized: "Wrap Around moves between the last and first workspace. Stop ignores swipes past either end. Open One Empty Workspace moves from the last occupied workspace to an empty one, creating it if needed, and ignores swipes past an empty last workspace or before the first."
-            )
         case .overview:
             SettingsCaption(
                 localized: "Swipe up to open and down to close. Thumbnails follow your fingers; move past halfway or flick to commit. Lift all fingers between gestures."
@@ -262,8 +240,8 @@ struct TrackpadGesturesSettingsPanel: View {
             Toggle("Invert Direction (Natural)", isOn: Bindable(settings.gestures).invertDirection)
                 .settingsField(.gesturesInvertDirection)
             SettingsCaption(settings.gestures.invertDirection
-                ? String(localized: "Affects column scrolling and workspace swipes. Swipe right = scroll right.")
-                : String(localized: "Affects column scrolling and workspace swipes. Swipe right = scroll left."))
+                ? String(localized: "Affects column scrolling. Swipe right = scroll right.")
+                : String(localized: "Affects column scrolling. Swipe right = scroll left."))
         }
     }
 
@@ -279,14 +257,6 @@ struct TrackpadGesturesSettingsPanel: View {
         switch action {
         case .columns:
             String(localized: "Scroll along the Niri layout direction. Also enables modified mouse-wheel scrolling.")
-        case .workspaces:
-            if settings.gestures.workspaceSwipeAxisLockedToVertical {
-                String(localized: "Switch workspaces under the pointer; perpendicular to column scrolling in Niri.")
-            } else {
-                String(
-                    localized: "Switch workspaces under the pointer with \(settings.gestures.workspaceSwipeAxis.localizedSwipePhrase)."
-                )
-            }
         case .overview:
             String(localized: "Swipe up to open Overview and down to close it.")
         case .move:
@@ -309,10 +279,6 @@ extension GestureAssignmentAction {
     fileprivate var settingsFields: (enabled: SettingsFieldID, fingers: SettingsFieldID) {
         switch self {
         case .columns: (SettingsFieldID.gesturesScrollEnabled, SettingsFieldID.gesturesFingerCount)
-        case .workspaces: (
-                SettingsFieldID.gesturesWorkspaceSwipeEnabled,
-                SettingsFieldID.gesturesWorkspaceSwipeFingerCount
-            )
         case .overview: (
                 SettingsFieldID.gesturesOverviewGestureEnabled,
                 SettingsFieldID.gesturesOverviewGestureFingerCount

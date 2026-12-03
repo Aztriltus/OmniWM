@@ -17,7 +17,7 @@ extension MouseEventHandler {
             for: wsId, committingIf: { $0 },
             { viewport in
                 engine.liveColumnMoveBegin(
-                    windowId: window.id, windowToken: window.token, canCarry: true, context: context, state: &viewport
+                    windowId: window.id, windowToken: window.token, context: context, state: &viewport
                 )
             }
         )

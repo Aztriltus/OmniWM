@@ -53,7 +53,7 @@ extension NiriLayoutHandler {
         let driver = controller.workspaceManager.animationDriver
         guard !mouse.isInteractiveGestureActive, !mouse.isTrackpadSwipeSessionActive,
               mouse.liveDragSession?.carriedWindow == nil, mouse.state.nativeTitleBarDrag == nil,
-              refresh.workspaceSwipe.flights[request.monitor.id] == nil, !driver.hasGesture(in: workspaceId),
+              !driver.hasGesture(in: workspaceId),
               engine.interactiveResize?.workspaceId != workspaceId, engine.interactiveMove?.workspaceId != workspaceId,
               !engine.isLiveStackDropPending(in: workspaceId)
         else { throw .init(reason: "a gesture, drag, swipe or resize is active") }

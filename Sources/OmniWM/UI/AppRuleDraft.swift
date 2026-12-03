@@ -44,9 +44,6 @@ struct AppRuleDraft: Identifiable, Equatable {
     let id: UUID
     var bundleId: String
     var layoutAction: WindowRuleLayoutAction
-    var assignToWorkspaceEnabled: Bool
-    var assignToWorkspace: String
-    var assignToWorkspaceForAllWindows: Bool
     var scratchpadEnabled: Bool
     var scratchpad: Int
     var initialContainerPrimarySpanEnabled: Bool
@@ -70,9 +67,6 @@ struct AppRuleDraft: Identifiable, Equatable {
         self.id = id
         self.bundleId = bundleId
         layoutAction = .auto
-        assignToWorkspaceEnabled = false
-        assignToWorkspace = ""
-        assignToWorkspaceForAllWindows = false
         scratchpadEnabled = false
         scratchpad = 1
         initialContainerPrimarySpanEnabled = false
@@ -96,10 +90,6 @@ struct AppRuleDraft: Identifiable, Equatable {
         id = rule.id
         bundleId = rule.bundleId
         layoutAction = rule.effectiveLayoutAction
-        assignToWorkspaceEnabled = rule.assignToWorkspace != nil
-        assignToWorkspace = rule.assignToWorkspace ?? ""
-        assignToWorkspaceForAllWindows = rule.assignedWorkspaceName != nil && rule
-            .assignToWorkspaceForAllWindows == true
         scratchpadEnabled = rule.scratchpad != nil
         scratchpad = rule.scratchpad ?? 1
         initialContainerPrimarySpanEnabled = rule.initialContainerPrimarySpan != nil
@@ -130,9 +120,6 @@ struct AppRuleDraft: Identifiable, Equatable {
         lhs.id == rhs.id &&
             lhs.bundleId == rhs.bundleId &&
             lhs.layoutAction == rhs.layoutAction &&
-            lhs.assignToWorkspaceEnabled == rhs.assignToWorkspaceEnabled &&
-            lhs.assignToWorkspace == rhs.assignToWorkspace &&
-            lhs.assignToWorkspaceForAllWindows == rhs.assignToWorkspaceForAllWindows &&
             lhs.scratchpadEnabled == rhs.scratchpadEnabled &&
             lhs.scratchpad == rhs.scratchpad &&
             lhs.initialContainerPrimarySpanEnabled == rhs.initialContainerPrimarySpanEnabled &&
@@ -272,7 +259,6 @@ struct AppRuleDraft: Identifiable, Equatable {
     }
 
     func makeRule(id: UUID? = nil) -> AppRule {
-        let workspace = assignToWorkspaceEnabled ? trimmedRuleValue(assignToWorkspace) : nil
         return AppRule(
             id: id ?? self.id,
             bundleId: bundleId.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -282,8 +268,6 @@ struct AppRuleDraft: Identifiable, Equatable {
             axRole: axRoleEnabled ? trimmedRuleValue(axRole) : nil,
             axSubrole: axSubroleEnabled ? trimmedRuleValue(axSubrole) : nil,
             layout: layoutAction == .auto ? nil : layoutAction,
-            assignToWorkspace: workspace,
-            assignToWorkspaceForAllWindows: workspace != nil && assignToWorkspaceForAllWindows ? true : nil,
             initialContainerPrimarySpan: initialContainerPrimarySpanEnabled ? initialContainerPrimarySpan : nil,
             minWidth: minWidthEnabled ? minWidth : nil,
             minHeight: minHeightEnabled ? minHeight : nil,
@@ -316,8 +300,6 @@ enum AppRuleDraftValidation {
             return String(localized: "Scratchpad must be a slot from 1 to 10")
         }
         switch rule.scratchpadConflict {
-        case .assignToWorkspace:
-            return String(localized: "Choose a scratchpad or a workspace, not both")
         case .tileLayout:
             return String(localized: "Scratchpad windows float, so the layout can't be Tile")
         case nil:

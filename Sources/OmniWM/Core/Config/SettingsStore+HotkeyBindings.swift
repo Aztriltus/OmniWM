@@ -50,42 +50,10 @@ extension SettingsStore {
     }
 }
 
-struct DynamicHotkeyInputs: Equatable {
-    let bindings: [HotkeyBinding]
-    let workspaceNames: Set<String>
-}
-
 extension SettingsStore {
     func resetHotkeysToDefaults() {
         hyperKeyModifiers = SettingsStore.defaultExport.hyperKeyModifiers
-        hotkeyBindings = withDynamicHotkeys(HotkeyBindingRegistry.defaults())
+        hotkeyBindings = HotkeyBindingRegistry.defaults()
         systemHyperTrigger = SettingsStore.defaultExport.systemHyperTrigger
-    }
-
-    func withDynamicHotkeys(_ bindings: [HotkeyBinding]) -> [HotkeyBinding] {
-        let workspaceNames = workspaces.configuredNames() + (liveWorkspaceNamesForHotkeys?() ?? [])
-        let inputs = DynamicHotkeyInputs(
-            bindings: bindings,
-            workspaceNames: Set(workspaceNames)
-        )
-        if let lastDynamicHotkeys, lastDynamicHotkeys.inputs == inputs { return lastDynamicHotkeys.result }
-        let result = HotkeyBindingRegistry.reconcilingWorkspaceNumberBindings(bindings, workspaceNames: workspaceNames)
-        lastDynamicHotkeys = (inputs, result)
-        return result
-    }
-
-    func workspacesDidChange(configuredNamesChanged: Bool) {
-        if configuredNamesChanged { reconcileDynamicHotkeys() }
-        scheduleSave()
-    }
-
-    func reconcileDynamicHotkeys() {
-        let reconciled = withDynamicHotkeys(hotkeyBindings)
-        if reconciled != hotkeyBindings {
-            hotkeyBindings = reconciled
-            if !isApplyingExport {
-                onDynamicHotkeysChanged?()
-            }
-        }
     }
 }

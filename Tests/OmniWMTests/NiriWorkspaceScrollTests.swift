@@ -92,11 +92,7 @@ final class NiriWorkspaceScrollTests: XCTestCase {
         }
     }
 
-    func testDwindleAndActiveGestureRefuse() throws {
-        let dwindle = try NiriWorkspaceScrollFixture(layout: .dwindle)
-        defer { dwindle.stop() }
-        assertRefusalLeavesStateIntact(dwindle) { try dwindle.scroll(to: dwindle.noncenteredOffset) }
-
+    func testActiveGestureRefuses() throws {
         let fixture = try NiriWorkspaceScrollFixture(overscroll: true)
         defer { fixture.stop() }
         _ = fixture.manager.animationDriver.beginGesture(in: fixture.workspace, isTrackpad: true)
@@ -212,14 +208,9 @@ struct NiriWorkspaceScrollFixture {
         let manager = controller.workspaceManager
         manager.applyMonitorConfigurationChange([monitor])
         let workspaceName = "1"
-        controller.settings.workspaces.configurations = [
-            WorkspaceConfiguration(name: workspaceName, layoutType: layout),
-            WorkspaceConfiguration(name: "2")
-        ]
         manager.applySettings()
         workspace = try XCTUnwrap(manager.workspaceId(for: workspaceName, createIfMissing: true))
         _ = manager.focusWorkspace(named: workspaceName)
-        XCTAssertEqual(controller.settings.workspaces.layoutType(for: workspaceName), layout)
         controller.motionPolicy.animationsEnabled = false
         controller.settings.borders.enabled = false
         controller.settings.niri.shrinkToFit = false

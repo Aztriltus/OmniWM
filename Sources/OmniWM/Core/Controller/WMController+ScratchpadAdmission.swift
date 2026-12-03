@@ -23,11 +23,6 @@ struct ScratchpadParkAdmission {
     let observedFrame: CGRect?
 }
 
-struct ScratchpadMemberRelease {
-    let token: WindowToken
-    let previousOverride: ManualWindowOverride?
-}
-
 extension WMController {
     func scratchpadAdmission(
         for evaluation: WindowDecisionEvaluation,
@@ -138,53 +133,6 @@ extension WMController {
             )
         }
         return true
-    }
-
-    func beginScratchpadMemberRelease(
-        _ token: WindowToken,
-        decision: WindowDecision
-    ) -> ScratchpadMemberRelease? {
-        guard decision.isResolved,
-              let workspaceName = decision.workspaceName,
-              workspaceManager.workspaceId(for: workspaceName, createIfMissing: false) != nil,
-              decision.admissionHints.scratchpad == nil,
-              workspaceManager.scratchpadIndex(for: token) != nil,
-              workspaceManager.entry(for: token) != nil
-        else {
-            return nil
-        }
-        let release = ScratchpadMemberRelease(
-            token: token,
-            previousOverride: workspaceManager.manualLayoutOverride(for: token)
-        )
-        workspaceManager.setManualLayoutOverride(nil, for: token)
-        return release
-    }
-
-    func cancelScratchpadMemberRelease(_ release: ScratchpadMemberRelease) {
-        workspaceManager.setManualLayoutOverride(release.previousOverride, for: release.token)
-    }
-
-    func completeScratchpadMemberRelease(_ release: ScratchpadMemberRelease) {
-        let token = release.token
-        guard let entry = workspaceManager.entry(for: token) else { return }
-        let wasParked = workspaceManager.hiddenState(for: token)?.isScratchpad == true
-        cleanupScratchpadWindowResources(for: token)
-        guard wasParked else { return }
-
-        workspaceManager.setHiddenState(nil, for: token)
-        guard !workspaceManager.isWindowSuppressedByMacOS(token),
-              let frame = workspaceManager.resolvedFloatingFrame(
-                  for: token,
-                  preferredMonitor: workspaceManager.monitor(for: entry.workspaceId)
-              )
-        else {
-            return
-        }
-        if let axRef = entry.axRef {
-            axManager.forceApplyNextFrame(for: entry.windowId)
-            axManager.applyFramesParallel([.init(pid: entry.pid, window: axRef, frame: frame)])
-        }
     }
 
     private func rollBackScratchpadJoin(

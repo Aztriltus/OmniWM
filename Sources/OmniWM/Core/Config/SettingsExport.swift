@@ -7,22 +7,14 @@ import OmniWMIPC
 struct SettingsExport: Equatable {
     var hotkeysEnabled: Bool
     var focus: Focus
-    var mouseWarp: MouseWarp
-    var routing: Routing
-    var monitorRanking: [OutputId]
     var gaps: Gaps
 
     var niri: Niri
-
-    var workspaceConfigurations: [WorkspaceConfiguration]
-    var defaultLayoutType: LayoutType
 
     var borders: Borders
 
     var overview: Overview
     var keyboardModes = KeyboardModes()
-    var workspaceAutoBackAndForth = false
-    var workspaceSwitchWrapAround = true
 
     var hotkeyBindings: [HotkeyBinding]
     var systemHyperTrigger: SystemHyperTrigger
@@ -44,7 +36,6 @@ struct SettingsExport: Equatable {
     var statusMenu = StatusMenu.defaults()
     var animationsEnabled: Bool
     var animationSpeed: Double
-    var slideWorkspaceSwitches = false
     var showSecureInputExplanation = true
     var language: String?
 
@@ -63,20 +54,6 @@ struct SettingsExport: Equatable {
         var raiseOnMouseFocus: Bool
         var lockModifier: FocusLockModifier
         var moveMouseToFocusedWindow: Bool
-        var followsWindowToMonitor: Bool
-        var crossesMonitorAtEdge: Bool
-        var moveCrossesMonitorAtEdge: Bool
-    }
-
-    struct MouseWarp: Codable, Equatable {
-        var margin: Int
-        var enabled: Bool
-        var constrainToArrangement: Bool
-    }
-
-    struct Routing: Codable, Equatable {
-        var mode: MonitorRoutingMode
-        var arrangements: [MonitorArrangement]
     }
 
     struct Gaps: Codable, Equatable {
@@ -160,10 +137,6 @@ struct SettingsExport: Equatable {
         var fingerCount: ThreeOrFourFingerCount
         var invertDirection: Bool
         var trackpadScrollStyle: TrackpadScrollStyle
-        var workspaceSwipeEnabled: Bool
-        var workspaceSwipeFingerCount: GestureFingerCount
-        var workspaceSwipeAxis: WorkspaceSwipeAxis
-        var workspaceSwipeEdgeBehavior: WorkspaceSwipeEdgeBehavior? = .cycle
         var overviewGestureEnabled: Bool? = false
         var overviewGestureFingerCount: ThreeOrFourFingerCount? = .four
         var windowMoveEnabled: Bool? = false
@@ -172,16 +145,12 @@ struct SettingsExport: Equatable {
         var windowResizeFingerCount: GestureFingerCount? = .three
         var windowMoveSensitivity: Double? = defaultMoveSensitivity
         var windowGestureSensitivity: Double? = defaultResizeSensitivity
-        var dwindleGroupDragAcrossDisplays: DwindleGroupDrag? = .group
         var mouseWheelSensitivity: Double? = 1.0
     }
 
     struct StatusBar: Codable, Equatable {
-        var showWorkspaceName: Bool
         var showAppNames: Bool
-        var useWorkspaceId: Bool
         var showIcon: Bool? = true
-        var showLayout: Bool? = false
         var enabled: Bool? = true
     }
 
@@ -226,8 +195,5 @@ extension SettingsExport.Focus {
         raiseOnMouseFocus = try container.decode(Bool.self, forKey: .raiseOnMouseFocus)
         lockModifier = try container.decode(FocusLockModifier.self, forKey: .lockModifier)
         moveMouseToFocusedWindow = try container.decode(Bool.self, forKey: .moveMouseToFocusedWindow)
-        followsWindowToMonitor = try container.decode(Bool.self, forKey: .followsWindowToMonitor)
-        crossesMonitorAtEdge = try container.decode(Bool.self, forKey: .crossesMonitorAtEdge)
-        moveCrossesMonitorAtEdge = try container.decode(Bool.self, forKey: .moveCrossesMonitorAtEdge)
     }
 }

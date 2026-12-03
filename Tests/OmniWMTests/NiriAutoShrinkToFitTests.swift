@@ -784,13 +784,6 @@ final class NiriAutoShrinkToFitTests: XCTestCase {
             hasNotch: false,
             name: "Main"
         )
-        settings.workspaces.configurations = [
-            WorkspaceConfiguration(
-                name: "1",
-                monitorAssignment: .specificDisplay(OutputId(from: monitor)),
-                layoutType: .niri
-            )
-        ]
         let controller = WMController(settings: settings)
         controller.setGapSize(innerGap, publishChange: false)
         controller.workspaceManager.applyMonitorConfigurationChange([monitor])

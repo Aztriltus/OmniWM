@@ -31,8 +31,6 @@ extension MouseEventHandler {
     var mouseMovesNeeded: Bool {
         guard let controller else { return true }
         return controller.focusFollowsMouseEnabled
-            || (controller.settings.pointer.enabled && controller.workspaceManager.monitors.count > 1
-                && !controller.pointerEdgeBarrier.ownsCrossings)
     }
 
     func setup() {
@@ -45,10 +43,6 @@ extension MouseEventHandler {
         controller?.settings.onTrackpadGestureAvailabilityChanged = { [weak self] _ in
             self?.reconcileMultitouchSource()
         }
-        controller?.settings.onPointerSettingsChanged = { [weak self] in
-            self?.reconcileMouseMoveSubscription()
-            self?.syncTapFilterSnapshot()
-        }
         reconcileMultitouchSource()
         syncTapFilterSnapshot()
     }
@@ -56,7 +50,6 @@ extension MouseEventHandler {
     func reconcileMouseMoveSubscription() {
         guard state.moveTap != nil, state.moveTapDeliversMouseMoved != mouseMovesNeeded else { return }
         state.latestFocusFollowsMouseSample = nil
-        controller?.resetMouseWarpTransientState()
         tearDownMoveEventTap()
         if !installAnnotatedMoveTap() {
             setup()

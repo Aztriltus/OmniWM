@@ -28,7 +28,6 @@ enum SettingsSearchIndex {
         setting("Appearance", section: .appearance, tab: "app", anchor: "Appearance"),
         setting("Show app icons in tab rails", section: .appearance, tab: "app", anchor: "Show app icons in tab rails"),
         setting("Enable Animations", section: .appearance, tab: "app", anchor: "Enable Animations"),
-        setting("Slide Workspace Switches", section: .appearance, tab: "app", anchor: "Slide Workspace Switches"),
         setting("Tiling Animation Speed", section: .appearance, tab: "app", anchor: "Tiling Animation Speed"),
         setting("Window Borders", section: .appearance, tab: "borders", anchor: "Window Borders"),
         setting("Enable Borders", section: .appearance, tab: "borders", anchor: "Enable Borders"),
@@ -46,9 +45,6 @@ enum SettingsSearchIndex {
         setting("Customize", section: .appearance, tab: "borders", anchor: "Customize"),
         setting("Status Bar", section: .menuBar, tab: "status", anchor: "Status Bar"),
         setting("Show OmniWM in Menu Bar", section: .menuBar, tab: "status", anchor: "Show OmniWM in Menu Bar"),
-        setting("Show Workspace", section: .menuBar, tab: "status", anchor: "Show Workspace"),
-        setting("Show Layout", section: .menuBar, tab: "status", anchor: "Show Layout"),
-        setting("Use Workspace Number", section: .menuBar, tab: "status", anchor: "Use Workspace Number"),
         setting("Show Focused App", section: .menuBar, tab: "status", anchor: "Show Focused App"),
         setting("Show Menu Bar Icon", section: .menuBar, tab: "status", anchor: "Show Menu Bar Icon"),
         setting(
@@ -134,45 +130,6 @@ enum SettingsSearchIndex {
         setting("Use Global Gap Settings", section: .layouts, tab: "dwindle", anchor: "Use Global Gap Settings"),
         setting("Dwindle Gaps", section: .layouts, tab: "dwindle", anchor: "Dwindle Gaps"),
         setting("Inner Gap", section: .layouts, tab: "dwindle", anchor: "Dwindle Gaps"),
-        setting("Default Layout", section: .workspaces, anchor: "Default Layout"),
-        setting("Layout Algorithm", section: .workspaces, anchor: "Layout Algorithm"),
-        setting("Wrap Around", section: .workspaces, anchor: "Wrap Around"),
-        setting("Delete Workspace", section: .workspaces, anchor: "Delete Workspace"),
-        setting("Cancel", section: .workspaces, anchor: "Cancel"),
-        setting("Display Name (optional)", section: .workspaces, anchor: "Display Name (optional)"),
-        setting("Layout", section: .workspaces, anchor: "Layout"),
-        setting("Home Monitor", section: .workspaces, anchor: "Home Monitor"),
-        setting("macOS Arrangement", section: .monitors, anchor: "macOS Arrangement"),
-        setting("OmniWM Routing Arrangement", section: .monitors, anchor: "OmniWM Routing Arrangement"),
-        setting("Arrangement", section: .monitors, anchor: "Arrangement"),
-        setting(
-            "Reset Custom Arrangement to macOS Layout",
-            section: .monitors,
-            anchor: "Reset Custom Arrangement to macOS Layout"
-        ),
-        setting("Cross-Monitor Behavior", section: .monitors, tab: "behavior", anchor: "Cross-Monitor Behavior"),
-        setting(
-            "Focus Across Monitor at Edge",
-            section: .monitors,
-            tab: "behavior",
-            anchor: "Focus Across Monitor at Edge"
-        ),
-        setting(
-            "Move Window Across Monitor at Edge",
-            section: .monitors,
-            tab: "behavior",
-            anchor: "Move Window Across Monitor at Edge"
-        ),
-        setting("Follow Window to Monitor", section: .monitors, tab: "behavior", anchor: "Follow Window to Monitor"),
-        setting(
-            "Constrain Cursor to Arrangement",
-            section: .monitors,
-            tab: "behavior",
-            anchor: "Constrain Cursor to Arrangement"
-        ),
-        setting("Monitor Orientation", section: .monitors, tab: "behavior", anchor: "Monitor Orientation"),
-        setting("Orientation Override", section: .monitors, tab: "behavior", anchor: "Orientation Override"),
-        setting("Reset to Auto", section: .monitors, tab: "behavior", anchor: "Reset to Auto"),
         setting("Overview", section: .overview, anchor: "Overview"),
         setting("Enable Overview", section: .overview, anchor: "Enable Overview"),
         setting("Layout", section: .overview, anchor: "Layout"),
@@ -190,12 +147,6 @@ enum SettingsSearchIndex {
         setting("macOS Gestures", section: .mouseTrackpad, tab: "trackpad", anchor: "macOS Gestures"),
         setting("Open Trackpad Settings", section: .mouseTrackpad, tab: "trackpad", anchor: "Open Trackpad Settings"),
         setting("Mouse Move & Resize", section: .mouseTrackpad, tab: "mouse", anchor: "Mouse Move & Resize"),
-        setting(
-            "Dwindle Group Across Displays",
-            section: .mouseTrackpad,
-            tab: "mouse",
-            anchor: "Dwindle Group Across Displays"
-        ),
         setting("Focus Follows Mouse", section: .mouseTrackpad, tab: "mouse", anchor: "Focus Follows Mouse"),
         setting(
             "Enable Focus Follows Mouse",
@@ -294,7 +245,6 @@ extension SettingsSearchIndex {
         case .appearance: ["theme", "dark", "light", "animations", "corners", "borders", "glow"]
         case .menuBar: ["status bar", "menu bar", "icons", "status menu", "controls"]
         case .layouts: ["spacing", "gaps", "margins", "niri", "dwindle", "columns", "tiling"]
-        case .monitors: ["monitors", "displays", "screens", "routing"]
         case .appRules: ["app rules", "float", "tile", "bundle", "match"]
         case .hotkeys: ["hotkeys", "keyboard", "shortcuts", "hyper", "commands", "pause", "prefix", "mode key"]
         case .advanced: ["config", "luau", "luau", "ipc", "cli", "terminal"]
