@@ -29,25 +29,24 @@ Status: **Built**
 
 ## Rows and tabs within a column
 
-Status: **Built**, except automatic rows
+Status: **Built**
 
 - A column can hold several windows stacked as rows. The user can move a window into the neighbouring column, out into its own column, or up and down within a column.
 - A column can instead show its windows as tabs, one visible at a time.
-- **Planned:** on a screen whose profile allows 2 rows, a new window goes under the focused window until that column has 2 windows. The next new window opens a new column to the right.
+- On a screen whose profile allows 2 rows, a new window goes under the focused window until that column has 2 windows. The next new window opens a new column to the right.
 
 ## Widths
 
-Status: **Changing**
+Status: **Built** (drag feel not yet confirmed by the owner)
 
 - Each column has a width that is a share of the screen, not a pixel size.
 - The user can step a column through the current screen's widths, wider or narrower.
 - The user can toggle a column to full width and back, and toggle a window to fullscreen and back.
 - The user can drag a window's edge to resize its column. On release the column settles on the nearest of the current screen's widths.
-- Today: width steps are one list shared by all screens, a dragged width is kept in pixels, and a drag does not settle on a fraction.
 
 ## Screen profiles
 
-Status: **Planned**
+Status: **Built**, defaults only; the controls to change them are planned
 
 The product recognises which kind of screen is in use. For each kind, the user decides two things:
 
@@ -66,7 +65,7 @@ Cycling a column wider or narrower, dragging its edge, and opening a new window 
 
 ## Remembering the arrangement per screen
 
-Status: **Planned**
+Status: **Built**, not yet tried with a real screen switch
 
 - Each screen keeps its own arrangement: column order, column widths, which windows share a column, tabs, and the desktop tile with the position of each floating window in it.
 - When the screen in use changes, every window that is still open returns to the place it had on that screen.
@@ -174,8 +173,5 @@ Status: **Built**. All removed on 2026-12-03.
 
 ## Known issues
 
-- A column resized by dragging keeps its pixel width when the screen changes, so a column sized on the external display can be wider than the MacBook screen. Confirmed in code.
-- Width presets are shared by all screens, so a preset list chosen for the external display also applies on the MacBook. Confirmed in code.
-- Nothing is remembered per screen: after a screen switch the strip keeps its order but not the widths or rows last used there. Confirmed in code.
 - Overview looks soft and updates slowly. Reported by the owner; the capture size and the 5-per-second refresh are confirmed in code.
 - Floating windows can be hidden behind tiled windows. Reported by the owner; not reproduced.
