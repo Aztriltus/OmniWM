@@ -71,6 +71,8 @@ final class WMController {
     private var runtimeFrameJobCancellationSuppressionDepth: Int = 0
     @ObservationIgnored
     let floatDemotionTracker = FloatDemotionTracker()
+    /// Floating windows in the desktop tile whose move or resize waits for the mouse button to be released.
+    var desktopTileAdoptionsAwaitingRelease: Set<WindowToken> = []
     @ObservationIgnored
     lazy var settingsWindowController = SettingsWindowController.shared
 

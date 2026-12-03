@@ -212,7 +212,7 @@ final class NiriLayoutEngine {
             guard occupiedColumn == nil else { return nil }
             occupiedColumn = column
         }
-        guard let column = occupiedColumn, !column.isTabbed else {
+        guard let column = occupiedColumn, !column.isTabbed, !column.isDesktopTile else {
             return nil
         }
 

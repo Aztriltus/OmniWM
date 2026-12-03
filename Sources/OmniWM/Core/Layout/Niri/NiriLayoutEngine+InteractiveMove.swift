@@ -145,7 +145,7 @@ extension NiriLayoutEngine {
     ) -> MoveHoverTarget? {
         guard let root = root(for: workspaceId) else { return nil }
 
-        for column in root.columns {
+        for column in root.columns where !column.isDesktopTile {
             for child in column.children {
                 guard let window = child as? NiriWindow,
                       window.id != excludingWindowId,

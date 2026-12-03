@@ -166,8 +166,7 @@ final class WorldStore {
             }
 
         case let .windowAdmissionHintsChanged(token, _, admissionHints, _):
-            guard canUpdateAdmissionHints(for: token) else { return }
-            model.setAdmissionHints(admissionHints, for: token)
+            model.setAdmissionHints(resolvedAdmissionHints(admissionHints, for: token), for: token)
 
         case .hiddenApplicationsChanged:
             applyHiddenApplications(event)
@@ -231,9 +230,7 @@ final class WorldStore {
             _,
             _
         ) = event else { preconditionFailure("Unexpected event for applyWindowAdmission") }
-        let resolvedAdmissionHints = canUpdateAdmissionHints(for: token)
-            ? admissionHints
-            : model.admissionHints(for: token) ?? admissionHints
+        let resolvedAdmissionHints = resolvedAdmissionHints(admissionHints, for: token)
         model.upsert(
             target: target,
             pid: token.pid,
@@ -245,7 +242,7 @@ final class WorldStore {
             lifetimeAuthority: lifetimeAuthority,
             managedReplacementMetadata: metadata
         )
-        reconcileNiriMembership(for: token, keeping: mode == .tiling ? workspaceId : nil, monitors: monitors)
+        reconcileNiriMembership(for: token, keeping: livesInStrip(token) ? workspaceId : nil, monitors: monitors)
         refreshProjectionExclusions(in: [workspaceId])
     }
 
@@ -321,7 +318,7 @@ extension WorldStore {
         model.updateWorkspace(for: token, workspace: workspace)
         reconcileNiriMembership(
             for: token,
-            keeping: model.mode(for: token) == .tiling ? workspace : nil,
+            keeping: livesInStrip(token) ? workspace : nil,
             monitors: monitors
         )
     }
@@ -331,7 +328,7 @@ extension WorldStore {
         model.setMode(mode, for: token)
         reconcileNiriMembership(
             for: token,
-            keeping: mode == .tiling ? model.workspace(for: token) : nil,
+            keeping: livesInStrip(token) ? model.workspace(for: token) : nil,
             monitors: monitors
         )
     }
@@ -414,5 +411,32 @@ extension WorldStore {
     @discardableResult
     func setObservedSizeEvidence(_ evidence: ObservedSizeEvidence, for token: WindowToken) -> Bool {
         model.setObservedSizeEvidence(evidence, for: token)
+    }
+}
+
+extension WorldStore {
+    /// Hints that place a window are kept once it is placed; whether it lives in the desktop tile always follows
+    /// the newest decision, since that changes with its mode.
+    func resolvedAdmissionHints(
+        _ admissionHints: ManagedWindowAdmissionHints,
+        for token: WindowToken
+    ) -> ManagedWindowAdmissionHints {
+        guard !canUpdateAdmissionHints(for: token), var kept = model.admissionHints(for: token) else {
+            return admissionHints
+        }
+        kept.joinsDesktopTile = admissionHints.joinsDesktopTile
+        return kept
+    }
+
+    /// Whether the window has a place on the strip: tiled, or floating in the desktop tile.
+    func livesInStrip(_ token: WindowToken) -> Bool {
+        switch model.mode(for: token) {
+        case .tiling:
+            true
+        case .floating:
+            model.admissionHints(for: token)?.joinsDesktopTile == true && model.layoutReason(for: token) == .standard
+        case nil:
+            false
+        }
     }
 }

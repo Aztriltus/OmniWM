@@ -33,12 +33,15 @@ extension OverviewStructuralActions {
 
         switch target {
         case let .floatingPlacement(destination, frame, _):
-            guard entry.mode == .floating, frame.size.hasFinitePositiveDimensions(),
+            guard entry.mode == .floating, !entry.isDesktopTileMember, frame.size.hasFinitePositiveDimensions(),
                   frame.origin.x.isFinite, frame.origin.y.isFinite
             else { return .unchanged }
             return placeFloatingWindow(session: session, destination: destination, frame: frame)
 
         case let .niriWindowInsert(targetWsId, targetHandle, position):
+            if let outcome = dropTouchingDesktopTile(session: session, entry: entry, targetHandle: targetHandle) {
+                return outcome
+            }
             return insertWindow(
                 session: session,
                 target: target,
@@ -48,8 +51,28 @@ extension OverviewStructuralActions {
             )
 
         case let .niriColumnInsert(targetWsId, insertIndex):
+            if entry.isDesktopTileMember {
+                // Out of the tile onto the strip: the window is tiled, in a new column where it was dropped.
+                wmController?.toggleWindowFloating(entry.token)
+            }
             return insertColumn(session: session, target: target, targetWsId: targetWsId, insertIndex: insertIndex)
         }
+    }
+
+    /// A tiled window dropped on a window of the desktop tile floats into the tile. A window of the tile dropped on a
+    /// window, in the tile or on the strip, stays where it is.
+    private func dropTouchingDesktopTile(
+        session: DragSession,
+        entry: WindowState,
+        targetHandle: WindowHandle
+    ) -> DragMutationOutcome? {
+        guard let wmController,
+              let targetEntry = windowFacts.visibleManagedEntry(for: targetHandle)
+        else { return nil }
+        if entry.isDesktopTileMember { return .unchanged }
+        guard targetEntry.isDesktopTileMember, entry.mode == .tiling else { return nil }
+        wmController.toggleWindowFloating(entry.token)
+        return .changed(insertionMutation(session: session, destination: targetEntry.workspaceId))
     }
 
     private func placeFloatingWindow(

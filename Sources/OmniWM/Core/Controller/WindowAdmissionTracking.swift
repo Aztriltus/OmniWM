@@ -216,10 +216,13 @@ extension AXEventHandler {
                 }
             }
 
-            floatingTargetFrame = controller.workspaceManager.resolvedFloatingFrame(
-                for: entry.token,
-                preferredMonitor: preferredMonitor
-            )
+            // A window joining the desktop tile is placed by the strip; its size here is all it needs.
+            if !entry.isDesktopTileMember {
+                floatingTargetFrame = controller.workspaceManager.resolvedFloatingFrame(
+                    for: entry.token,
+                    preferredMonitor: preferredMonitor
+                )
+            }
         }
 
         return floatingTargetFrame

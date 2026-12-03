@@ -103,12 +103,12 @@ enum ScreenArrangement {
 
     /// First use of a screen: column order kept, every column at the opening width, and stacked columns
     /// split into single rows, top to bottom becoming left to right, when the screen allows only 1 row.
-    /// Tabbed columns stay tabbed.
+    /// Tabbed columns stay tabbed. The desktop tile stays whole, its windows at the same places in it.
     static func derived(from current: NiriLayoutSnapshot, for profile: ScreenProfile) -> NiriLayoutSnapshot {
         var columns: [NiriLayoutSnapshot.Column] = []
         for column in current.columns {
             let sizing = openingSizing(from: column.sizing.sizing, profile: profile)
-            if profile.rows == 1, column.displayMode == .normal, column.windows.count > 1 {
+            if profile.rows == 1, column.displayMode == .normal, !column.isDesktopTile, column.windows.count > 1 {
                 for (index, token) in column.windows.enumerated() {
                     columns.append(singleWindowColumn(
                         token,
@@ -118,18 +118,12 @@ enum ScreenArrangement {
                     ))
                 }
             } else {
-                columns.append(NiriLayoutSnapshot.Column(
-                    id: column.id,
-                    windows: column.windows,
-                    sizing: NiriColumnSizing(
-                        sizing: sizing,
-                        fittedWidth: nil,
-                        fittedHeight: nil,
-                        windows: column.sizing.windows
-                    ),
-                    displayMode: column.displayMode,
-                    activeTile: column.activeTile
-                ))
+                columns.append(column.with(sizing: NiriColumnSizing(
+                    sizing: sizing,
+                    fittedWidth: nil,
+                    fittedHeight: nil,
+                    windows: column.sizing.windows
+                )))
             }
         }
         return NiriLayoutSnapshot(
@@ -151,8 +145,7 @@ enum ScreenArrangement {
             guard kept.count != column.windows.count else { return column }
             let active = column.windows.indices.contains(column.activeTile) ? column.windows[column.activeTile] : nil
             let activeTile = active.flatMap(kept.firstIndex(of:)) ?? min(max(column.activeTile, 0), kept.count - 1)
-            return NiriLayoutSnapshot.Column(
-                id: column.id,
+            return column.with(
                 windows: kept,
                 sizing: NiriColumnSizing(
                     sizing: column.sizing.sizing,
@@ -160,7 +153,6 @@ enum ScreenArrangement {
                     fittedHeight: column.sizing.fittedHeight,
                     windows: column.sizing.windows.filter { open.contains($0.key) }
                 ),
-                displayMode: column.displayMode,
                 activeTile: activeTile
             )
         }
@@ -174,7 +166,8 @@ enum ScreenArrangement {
 
     /// Every window in `current` that `arrangement` does not hold becomes its own column at the opening width,
     /// right after the column of the window before it in `current`; failing that, before the column of the
-    /// window after it; failing that, at the end.
+    /// window after it; failing that, at the end. A floating window joins the arrangement's desktop tile, centred
+    /// at its size; when the arrangement has no tile, one opens at the opening width where that column would go.
     static func mergingNewWindows(
         into arrangement: NiriLayoutSnapshot,
         from current: NiriLayoutSnapshot,
@@ -190,12 +183,35 @@ enum ScreenArrangement {
         }
         for (position, token) in order.enumerated() where !placed.contains(token) {
             guard let source = current.columns.first(where: { $0.windows.contains(token) }) else { continue }
-            let column = singleWindowColumn(
-                token,
-                id: NodeId(),
-                sizing: openingSizing(from: source.sizing.sizing, profile: profile),
-                spans: source.sizing.windows[token]
-            )
+            if source.isDesktopTile, let tileIndex = columns.firstIndex(where: \.isDesktopTile) {
+                let tile = columns[tileIndex]
+                var frames = tile.tileFrames
+                frames[token] = source.tileFrames[token].map(centredTileFrame)
+                columns[tileIndex] = tile.with(windows: tile.windows + [token], tileFrames: frames)
+                placed.insert(token)
+                continue
+            }
+            let column = source.isDesktopTile
+                ? NiriLayoutSnapshot.Column(
+                    id: source.id,
+                    windows: [token],
+                    sizing: NiriColumnSizing(
+                        sizing: openingSizing(from: source.sizing.sizing, profile: profile),
+                        fittedWidth: nil,
+                        fittedHeight: nil,
+                        windows: [:]
+                    ),
+                    displayMode: .normal,
+                    activeTile: 0,
+                    isDesktopTile: true,
+                    tileFrames: source.tileFrames[token].map { [token: centredTileFrame($0)] } ?? [:]
+                )
+                : singleWindowColumn(
+                    token,
+                    id: NodeId(),
+                    sizing: openingSizing(from: source.sizing.sizing, profile: profile),
+                    spans: source.sizing.windows[token]
+                )
             if let before = order[..<position].last(where: placed.contains), let index = columnIndex(holding: before) {
                 columns.insert(column, at: index + 1)
             } else if let after = order[(position + 1)...].first(where: known.contains),
@@ -230,9 +246,7 @@ enum ScreenArrangement {
             columns: arrangement.columns.map { column in
                 let sizing = column.sizing.sizing
                 let width = revalidated(sizing.width, for: profile)
-                return NiriLayoutSnapshot.Column(
-                    id: column.id,
-                    windows: column.windows,
+                return column.with(
                     sizing: NiriColumnSizing(
                         sizing: NiriContainerSizingState(
                             width: width,
@@ -248,9 +262,7 @@ enum ScreenArrangement {
                         fittedWidth: column.sizing.fittedWidth,
                         fittedHeight: column.sizing.fittedHeight,
                         windows: column.sizing.windows
-                    ),
-                    displayMode: column.displayMode,
-                    activeTile: column.activeTile
+                    )
                 )
             },
             manualWidthColumnCount: arrangement.manualWidthColumnCount,
@@ -267,18 +279,12 @@ enum ScreenArrangement {
     private static func releasingFits(_ arrangement: NiriLayoutSnapshot, focused: WindowToken?) -> NiriLayoutSnapshot {
         NiriLayoutSnapshot(
             columns: arrangement.columns.map { column in
-                NiriLayoutSnapshot.Column(
-                    id: column.id,
-                    windows: column.windows,
-                    sizing: NiriColumnSizing(
-                        sizing: column.sizing.sizing,
-                        fittedWidth: nil,
-                        fittedHeight: nil,
-                        windows: column.sizing.windows
-                    ),
-                    displayMode: column.displayMode,
-                    activeTile: column.activeTile
-                )
+                column.with(sizing: NiriColumnSizing(
+                    sizing: column.sizing.sizing,
+                    fittedWidth: nil,
+                    fittedHeight: nil,
+                    windows: column.sizing.windows
+                ))
             },
             manualWidthColumnCount: nil,
             manualHeightColumnCount: nil,
@@ -303,6 +309,13 @@ enum ScreenArrangement {
         )
     }
 
+    /// A window's place in the tile moved to the tile's centre, its size kept.
+    static func centredTileFrame(_ relative: CGRect) -> CGRect {
+        let width = min(max(relative.width, 0), 1)
+        let height = min(max(relative.height, 0), 1)
+        return CGRect(x: (1 - width) / 2, y: (1 - height) / 2, width: width, height: height)
+    }
+
     /// A column of one window; the window's row height goes back to the default since it has the column to itself.
     private static func singleWindowColumn(
         _ token: WindowToken,
@@ -324,6 +337,28 @@ enum ScreenArrangement {
             ),
             displayMode: .normal,
             activeTile: 0
+        )
+    }
+}
+
+extension NiriLayoutSnapshot.Column {
+    /// This column with some parts replaced; the desktop tile and the places of the windows it keeps carry over.
+    func with(
+        windows: [WindowToken]? = nil,
+        sizing: NiriColumnSizing? = nil,
+        activeTile: Int? = nil,
+        tileFrames: [WindowToken: CGRect]? = nil
+    ) -> NiriLayoutSnapshot.Column {
+        let windows = windows ?? self.windows
+        let kept = Set(windows)
+        return NiriLayoutSnapshot.Column(
+            id: id,
+            windows: windows,
+            sizing: sizing ?? self.sizing,
+            displayMode: displayMode,
+            activeTile: activeTile ?? self.activeTile,
+            isDesktopTile: isDesktopTile,
+            tileFrames: (tileFrames ?? self.tileFrames).filter { kept.contains($0.key) }
         )
     }
 }

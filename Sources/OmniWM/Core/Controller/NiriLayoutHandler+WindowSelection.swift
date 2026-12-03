@@ -12,23 +12,28 @@ extension NiriLayoutHandler {
         preferredFocusToken: WindowToken?
     ) {
         let containerSizingStates = containerSizingStatesForMissingWindows(pass: pass)
+        let desktopTileMembers = pass.windows.reduce(into: [WindowToken: CGSize]()) { members, window in
+            members[window.token] = window.desktopTileArrivalSize
+        }
         _ = pass.engine.syncWindows(
             pass.windowTokens,
             in: pass.wsId,
             selectedNodeId: selectedNodeId,
             focusedToken: preferredFocusToken,
             containerSizingStates: containerSizingStates,
-            unpositionedPlacements: unpositionedPlacements(pass: pass)
+            unpositionedPlacements: unpositionedPlacements(pass: pass),
+            desktopTileMembers: desktopTileMembers
         )
         for window in pass.windows {
             pass.engine.updateWindowConstraints(
                 for: window.token,
                 constraints: window.constraints,
-                packingHints: window.packingHints,
+                packingHints: window.desktopTileArrivalSize == nil ? window.packingHints : .none,
                 in: pass.wsId,
                 motion: controller?.motionPolicy.snapshot() ?? .enabled
             )
         }
+        pass.engine.fitDesktopTileWidth(in: pass.wsId, workingSpan: pass.insetFrame.width, gap: pass.gap)
     }
 
     private func containerSizingStatesForMissingWindows(

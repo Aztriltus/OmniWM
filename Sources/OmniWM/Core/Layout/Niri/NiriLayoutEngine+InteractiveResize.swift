@@ -32,7 +32,7 @@ extension NiriLayoutEngine {
     ) -> NiriWindow? {
         guard let root = root(for: workspaceId) else { return nil }
 
-        for column in root.columns {
+        for column in root.columns where !column.isDesktopTile {
             for child in column.children {
                 guard let window = child as? NiriWindow,
                       isProjectedFocusableWindow(window, in: workspaceId),
@@ -55,7 +55,7 @@ extension NiriLayoutEngine {
 
         var firstVisibleMatch: NiriWindow?
 
-        for column in root.columns {
+        for column in root.columns where !column.isDesktopTile {
             for child in column.children {
                 guard let window = child as? NiriWindow,
                       isProjectedFocusableWindow(window, in: workspaceId),
@@ -149,6 +149,7 @@ extension NiriLayoutEngine {
               isProjectedFocusableWindow(window, in: workspaceId),
               !window.isFullscreen, !window.constraints.isFixed,
               let column = findColumn(containing: window, in: workspaceId),
+              !column.isDesktopTile,
               let columnIndex = columnIndex(of: column, in: workspaceId)
         else { return nil }
 

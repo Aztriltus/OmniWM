@@ -9,7 +9,7 @@ extension WMController {
     func placeFloatingWindow(_ handle: WindowHandle, frame: CGRect) -> Bool {
         guard workspaceManager.handle(for: handle.id) === handle,
               let entry = workspaceManager.entry(for: handle), entry.mode == .floating,
-              entry.layoutReason == .standard,
+              entry.layoutReason == .standard, !entry.isDesktopTileMember,
               let monitor = workspaceManager.monitorForWorkspace(entry.workspaceId)
         else { return false }
         let targetFrame = FloatingFrameGeometry.clamped(frame, in: monitor.visibleFrame)
@@ -200,10 +200,12 @@ extension WMController {
                 referenceMonitor: referenceMonitor,
                 restoreToFloating: true
             )
-            if applyFloatingFrame
-                ?? shouldApplyFloatingFrameImmediately(
-                    for: workspaceManager.workspace(for: token) ?? entry.workspaceId
-                )
+            // A window joining the desktop tile is placed by the strip, not here.
+            if !entry.admissionHints.joinsDesktopTile,
+               applyFloatingFrame
+               ?? shouldApplyFloatingFrameImmediately(
+                   for: workspaceManager.workspace(for: token) ?? entry.workspaceId
+               )
             {
                 applyFloatingWindowFrame(targetFrame, to: entry)
             }
@@ -217,7 +219,8 @@ extension WMController {
         referenceMonitor: Monitor?
     ) -> Bool {
         let token = entry.token
-        if let currentFrame {
+        // A window leaving the desktop tile is already on the strip; it moves there like any column.
+        if let currentFrame, !entry.isDesktopTileMember {
             niriEngine?.noteStripGlide(for: token, from: currentFrame)
         }
         if let currentFrame {

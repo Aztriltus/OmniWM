@@ -118,6 +118,9 @@ extension NiriLayoutEngine {
         viewPosition: CGFloat,
         isSingleWindowFit: Bool = false
     ) -> NiriOverviewColumnSnapshot {
+        if column.column.isDesktopTile {
+            return overviewDesktopTile(column, placement: placement, context: context, viewPosition: viewPosition)
+        }
         let isTabbed = column.column.isTabbed && column.windows.count > 1
         let frames = NiriContainerLayoutFrames(
             canonicalRect: placement.canonicalRect, renderedRect: placement.canonicalRect,
@@ -152,6 +155,35 @@ extension NiriLayoutEngine {
             tiles: tiles.reversed(),
             stripFrame: overviewLocalFrame(placement.canonicalRect, context: context, viewPosition: viewPosition),
             isTabbed: isTabbed, activeToken: projectedActiveWindow(in: column)?.token
+        )
+    }
+
+    /// The desktop tile in its place on the strip, each floating window drawn at its place inside it.
+    private func overviewDesktopTile(
+        _ column: NiriProjectedColumn,
+        placement: NiriContainerPlacement,
+        context: NiriCalculationContext,
+        viewPosition: CGFloat
+    ) -> NiriOverviewColumnSnapshot {
+        let rect = placement.canonicalRect
+        let tiles = column.windows.map { window in
+            let size = window.tileArrivalSize ?? CGSize(width: rect.width / 2, height: rect.height / 2)
+            let frame = DesktopTileGeometry.clamped(
+                window.tileFrame.map { DesktopTileGeometry.denormalized($0, in: rect) }
+                    ?? DesktopTileGeometry.placed(size: size, in: rect),
+                in: rect,
+                minimumSize: window.constraints.normalized().minSize
+            )
+            return NiriOverviewTileSnapshot(
+                token: window.token, preferredHeight: frame.height,
+                stripFrame: overviewLocalFrame(frame, context: context, viewPosition: viewPosition)
+            )
+        }
+        return NiriOverviewColumnSnapshot(
+            index: column.durableIndex, widthWeight: 1, preferredWidth: rect.width,
+            tiles: tiles,
+            stripFrame: overviewLocalFrame(rect, context: context, viewPosition: viewPosition),
+            isTabbed: false, activeToken: nil
         )
     }
 

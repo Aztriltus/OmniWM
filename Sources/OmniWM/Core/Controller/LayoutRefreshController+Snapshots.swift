@@ -140,6 +140,21 @@ extension LayoutRefreshController {
                     controller: controller
                 ))
             }
+        controller.workspaceManager.windowQueries
+            .forEachWindowForLayoutSnapshot(in: workspaceId, mode: .floating) { entry in
+                guard entry.isDesktopTileMember else { return }
+                let isExcluded = controller.workspaceManager.isWindowSuppressedByMacOS(entry)
+                if isExcluded { excludedTokens.insert(entry.token) }
+                var snapshot = buildWindowSnapshot(
+                    for: entry,
+                    isExcluded: isExcluded,
+                    resolveConstraints: resolveConstraints,
+                    bounds: (monitorSnapshot.workingFrame.size, neighborAxes),
+                    controller: controller
+                )
+                snapshot.desktopTileArrivalSize = entry.floatingState?.lastFrame.size ?? .zero
+                windows.append(snapshot)
+            }
 
         return WorkspaceRefreshInput(
             workspaceId: workspaceId,

@@ -180,6 +180,10 @@ extension AXEventHandler {
             if let frame = focusedObservedFrame ?? observedFrame(for: entry),
                !shouldSuppressFrameChangedRelayout(for: entry, observedFrame: frame)
             {
+                if entry.isDesktopTileMember {
+                    controller.adoptDesktopTileFrame(of: entry.token, observedFrame: frame)
+                    return
+                }
                 updateFloatingWindowGeometryAndMonitorMembership(
                     entry: entry,
                     frame: frame

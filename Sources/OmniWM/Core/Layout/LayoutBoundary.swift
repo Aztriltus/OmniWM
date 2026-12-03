@@ -11,6 +11,8 @@ struct LayoutWindowSnapshot {
     let hiddenState: HiddenState?
     let layoutReason: LayoutReason
     let nativeFullscreenOriginalToken: WindowToken?
+    /// Set for a floating window that lives in the desktop tile: its size now, used to place it when it joins.
+    var desktopTileArrivalSize: CGSize?
 
     init(
         token: WindowToken,

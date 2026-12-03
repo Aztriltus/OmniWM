@@ -7,6 +7,8 @@ import QuartzCore
 
 class NiriContainer: NiriNode {
     var displayMode: ColumnDisplay = .normal
+    /// The desktop tile: the one column that holds the user's floating windows, each at its own place inside it.
+    var isDesktopTile = false
 
     private(set) var activeTileIdx: Int = 0
 
@@ -103,7 +105,7 @@ class NiriContainer: NiriNode {
             size
         }
         let effectiveMaxConstraint = bounds.max.map { max($0, bounds.min) }
-        let packedWindows = applyingPackingHints ? windowNodes : []
+        let packedWindows = applyingPackingHints && !isDesktopTile ? windowNodes : []
         func packedWithinMaximum(_ span: CGFloat) -> CGFloat {
             let packed = Self.packedPrimarySpan(
                 span,
@@ -170,7 +172,8 @@ class NiriContainer: NiriNode {
     func widthBounds(contentInset: CGFloat = 0) -> (min: CGFloat, max: CGFloat?) {
         var minWidth: CGFloat = 1
         var maxWidth: CGFloat?
-        guard !isLiveHomeSpot else { return (minWidth + contentInset, nil) }
+        // The tile's width is one of the screen's widths; its windows are kept inside it, not the other way round.
+        guard !isLiveHomeSpot, !isDesktopTile else { return (minWidth + contentInset, nil) }
 
         for window in windowNodes {
             let constraints = window.constraints.normalized()
@@ -192,7 +195,7 @@ class NiriContainer: NiriNode {
     func heightBounds() -> (min: CGFloat, max: CGFloat?) {
         var minHeight: CGFloat = 1
         var maxHeight: CGFloat?
-        guard !isLiveHomeSpot else { return (minHeight, nil) }
+        guard !isLiveHomeSpot, !isDesktopTile else { return (minHeight, nil) }
 
         for window in windowNodes {
             let constraints = window.constraints.normalized()

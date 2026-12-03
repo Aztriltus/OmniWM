@@ -13,7 +13,7 @@ extension NiriLayoutEngine {
     ) -> Bool {
         assertSanctionedMutation()
         let visibleWindows = projectedWindows(in: sourceColumn, workspaceId: context.workspaceId)
-        guard visibleWindows.count > 1,
+        guard visibleWindows.count > 1, !sourceColumn.isDesktopTile,
               let root = root(for: context.workspaceId),
               let sourceColumnIdx = columnIndex(of: sourceColumn, in: context.workspaceId),
               let window = visibleWindows.first
@@ -91,6 +91,7 @@ extension NiriLayoutEngine {
         state: inout ViewportState
     ) -> Bool {
         guard let currentColumn = findColumn(containing: window, in: context.workspaceId),
+              !currentColumn.isDesktopTile,
               let root = root(for: context.workspaceId),
               let currentColIdx = columnIndex(of: currentColumn, in: context.workspaceId)
         else {

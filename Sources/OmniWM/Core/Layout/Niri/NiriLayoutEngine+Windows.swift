@@ -152,6 +152,7 @@ extension NiriLayoutEngine {
         let rows = screenProfile(in: workspaceId).rows
         guard let column = column(of: focusedNode),
               !column.isTabbed,
+              !column.isDesktopTile,
               column.windowNodes.count < rows,
               let state = states[workspaceId]
         else { return nil }
@@ -261,18 +262,32 @@ extension NiriLayoutEngine {
         selectedNodeId: NodeId?,
         focusedToken: WindowToken? = nil,
         containerSizingStates: [WindowToken: NiriContainerSizingState]? = nil,
-        unpositionedPlacements: [WindowToken: PersistedNiriPlacement]? = nil
+        unpositionedPlacements: [WindowToken: PersistedNiriPlacement]? = nil,
+        desktopTileMembers: [WindowToken: CGSize]? = nil
     ) -> Set<WindowToken> {
         assertSanctionedMutation()
         let state = ensureState(for: workspaceId)
 
         let removedHandles = removeAbsentWindows(tokens, from: state, in: workspaceId)
+        if let desktopTileMembers {
+            reconcileDesktopTile(members: desktopTileMembers, tokens: tokens, in: workspaceId)
+        }
         let target = NiriInsertionTarget(
             workspaceId: workspaceId,
             selectedNodeId: selectedNodeId,
             focusedToken: focusedToken
         )
         for token in tokens where state.nodesByToken[token] == nil {
+            if let arrivalSize = desktopTileMembers?[token] {
+                addDesktopTileWindow(
+                    token: token,
+                    arrivalSize: arrivalSize,
+                    to: workspaceId,
+                    focusedToken: focusedToken,
+                    selectedNodeId: selectedNodeId
+                )
+                continue
+            }
             _ = addSyncedWindow(
                 token, target: target, sizing: containerSizingStates?[token], restore: unpositionedPlacements?[token]
             )

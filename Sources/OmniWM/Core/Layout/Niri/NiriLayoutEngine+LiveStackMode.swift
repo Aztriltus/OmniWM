@@ -307,6 +307,7 @@ extension NiriLayoutEngine {
     ) -> LiveColumnMove.StackChoice {
         guard let window = findNode(by: move.windowId, in: move.workspaceId) as? NiriWindow else { return .keep }
         guard let column = liveColumn(in: strip, at: cursor, ignoring: liveDropSpace(for: move), context: context),
+              !column.isDesktopTile,
               column.id != move.homeColumnId || move.home == .stackSlot,
               projectedWindows(in: column, workspaceId: move.workspaceId).contains(where: { $0 !== window })
         else { return .home }

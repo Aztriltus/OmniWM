@@ -228,6 +228,12 @@ extension NiriLayoutEngine {
         container.renderedFrame = placement.renderedRect
 
         guard !windows.isEmpty else { return }
+        if container.isDesktopTile {
+            layoutDesktopTile(
+                container, windows: windows, placement: placement, scale: layoutFrames.scale, result: &result
+            )
+            return
+        }
 
         let isTabbed = container.isTabbed && windows.count > 1
         let tabOffset = isTabbed ? renderStyle.tabIndicatorWidth : 0

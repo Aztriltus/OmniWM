@@ -163,6 +163,7 @@ extension LayoutRefreshController {
               entry.workspaceId == workspaceId,
               entry.mode == .floating,
               entry.layoutReason == .standard,
+              !entry.isDesktopTileMember,
               entry.hiddenState == nil,
               !workspaceManager.spaceTopology.isWindowOnKnownInactiveSpace(entry.windowId),
               let floatingState = entry.floatingState,
@@ -379,6 +380,7 @@ extension LayoutRefreshController {
                 let isInactiveNativeSpace = controller.workspaceManager.spaceTopology
                     .isWindowOnKnownInactiveSpace(entry.windowId)
                 guard entry.layoutReason == .standard,
+                      !entry.isDesktopTileMember,
                       entry.hiddenState == nil,
                       entry.desiredState.monitorId == monitorId,
                       !isInactiveNativeSpace,
@@ -416,6 +418,7 @@ extension LayoutRefreshController {
             guard entry.workspaceId == workspaceId,
                   entry.mode == .floating,
                   entry.layoutReason == .standard,
+                  !entry.isDesktopTileMember,
                   entry.hiddenState == nil,
                   floatingState.lastFrame == relocation.frame,
                   floatingState.referenceMonitorId == monitorId

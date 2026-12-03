@@ -80,6 +80,8 @@ extension NiriLayoutEngine {
         let workingFrame = geometry.workingFrame
         let gaps = geometry.gaps
         let orientation = geometry.orientation
+        // No window moves into or out of the desktop tile by a transfer; only its mode does that.
+        guard !column.isDesktopTile, !isInDesktopTile(window) else { return false }
         guard !column.isTabbed else { return true }
         let axisSpace = orientation == .horizontal ? workingFrame.height : workingFrame.width
         func axisMinimum(_ constraints: WindowSizeConstraints) -> CGFloat {
@@ -216,6 +218,7 @@ extension NiriLayoutEngine {
 
         let sourceProjectedColumn = projectedColumns[targetProjectedIndex + 1]
         let sourceColumn = sourceProjectedColumn.column
+        guard !targetColumn.isDesktopTile, !sourceColumn.isDesktopTile else { return false }
         let sourceColumnIdx = sourceProjectedColumn.durableIndex
         let targetColumnIdx = projectedColumns[targetProjectedIndex].durableIndex
         let cols = columns(in: context.workspaceId)

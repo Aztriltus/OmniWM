@@ -306,10 +306,12 @@ final class OverviewDragSession {
               let monitor = structuralActions.wmController?.workspaceManager.monitor(byId: monitorId),
               let layout = projection.layoutsByMonitor[monitorId]
         else { return .invalid }
-        let floatingSize = entry.mode == .floating
+        // A window in the desktop tile drags like a tiled one: onto the strip it becomes tiled there.
+        let floatsFreely = entry.mode == .floating && !entry.isDesktopTileMember
+        let floatingSize = floatsFreely
             ? (windowFacts.floatingPreviewFrame(for: entry) ?? overviewSnapshot.windows[session.handle]?.frame)?.size
             : nil
-        guard entry.mode != .floating || floatingSize != nil else { return .invalid }
+        guard !floatsFreely || floatingSize != nil else { return .invalid }
         return layout.resolveDrop(
             at: point, draggedHandle: session.handle, sourceWorkspaceId: session.workspaceId,
             floatingSize: floatingSize, monitor: monitor

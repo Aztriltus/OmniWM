@@ -94,6 +94,7 @@ extension LayoutRefreshController {
         guard !isWindowOnKnownInactiveNativeSpace(entry.windowId) else { return nil }
         guard entry.mode == .floating,
               entry.layoutReason == .standard,
+              !entry.isDesktopTileMember,
               !controller.workspaceManager.isWindowSuppressedByMacOS(entry.token),
               controller.workspaceManager.hiddenState(for: entry.token)?.workspaceInactive == true
         else {

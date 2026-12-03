@@ -60,6 +60,8 @@ struct WindowRuleProvenance: Equatable, Sendable {
 
 struct ManagedWindowAdmissionHints: Equatable, Sendable {
     var initialNiriContainerPrimarySpan: Double?
+    /// The window floats because the user asked for it, so it lives in the desktop tile (`DesktopTileAdmission`).
+    var joinsDesktopTile = false
 
     static let none = ManagedWindowAdmissionHints()
 }

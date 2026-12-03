@@ -81,6 +81,9 @@ extension WMController {
             axEventHandler.scheduleTrackedTilingPromotionRetry(token: token, axRef: axRef, reason: .degenerateGeometry)
             return
         }
+        if evaluation.decision.disposition != .undecided {
+            workspaceManager.updateAdmissionHints(evaluation.decision.admissionHints, for: token)
+        }
 
         _ = transitionWindowMode(
             for: token,
@@ -176,7 +179,8 @@ extension WMController {
         let visibleWorkspaceIds = workspaceManager.visibleWorkspaceIds()
 
         for entry in workspaceManager.allFloatingEntries() {
-            guard entry.layoutReason == .standard else { continue }
+            // The desktop tile parks its windows off screen on purpose; the strip brings them back.
+            guard entry.layoutReason == .standard, !entry.isDesktopTileMember else { continue }
             guard !workspaceManager.isWindowSuppressedByMacOS(entry.token) else { continue }
             guard visibleWorkspaceIds.contains(entry.workspaceId) else { continue }
             guard let targetMonitor = workspaceManager.monitor(for: entry.workspaceId)

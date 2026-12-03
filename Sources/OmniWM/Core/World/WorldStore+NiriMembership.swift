@@ -260,7 +260,7 @@ extension WorldStore {
         in workspaceIds: Set<WorkspaceDescriptor.ID>
     ) {
         for workspaceId in workspaceIds {
-            let tiledEntries = windows.windows(in: workspaceId).filter { $0.mode == .tiling }
+            let tiledEntries = windows.windows(in: workspaceId).filter { $0.mode == .tiling || $0.isDesktopTileMember }
             let excludedTokens = Set(tiledEntries.lazy.filter {
                 self.hiddenAppPIDs.contains($0.pid) || $0.observedState.isNativeSuppressed
             }.map(\.token))

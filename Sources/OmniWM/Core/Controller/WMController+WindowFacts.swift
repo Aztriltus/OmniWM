@@ -129,9 +129,12 @@ extension WMController {
             token: token,
             appFullscreen: appFullscreen
         )
-        let decision = applyingManualOverride
-            ? WindowRuleEngine.applyingManualOverride(baseDecision, manualOverride: manualOverride)
-            : baseDecision
+        let decision = DesktopTileAdmission.applying(
+            to: applyingManualOverride
+                ? WindowRuleEngine.applyingManualOverride(baseDecision, manualOverride: manualOverride)
+                : baseDecision,
+            facts: facts
+        )
         return WindowDecisionEvaluation(
             token: token,
             facts: facts,

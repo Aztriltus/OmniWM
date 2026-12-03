@@ -8,6 +8,8 @@ import QuartzCore
 extension NiriLayoutHandler {
     func toggleFullscreen() {
         performWindowSizing(on: .focused, focusesWindowAfterLayout: true) { engine, windowNode, context, state in
+            // A floating window keeps the size the user gave it inside the desktop tile.
+            guard !engine.isInDesktopTile(windowNode) else { return nil }
             engine.toggleFullscreen(windowNode, motion: context.motion, state: &state)
             if windowNode.sizingMode == .normal {
                 engine.recoverSettledCoverage(context: context, state: &state)

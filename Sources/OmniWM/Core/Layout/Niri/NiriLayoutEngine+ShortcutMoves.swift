@@ -24,7 +24,8 @@ extension NiriLayoutEngine {
         guard direction == .left || direction == .right,
               let column = findColumn(containing: window, in: context.workspaceId)
         else { return nil }
-        if projectedWindows(in: column, workspaceId: context.workspaceId).count > 1 {
+        // The desktop tile always moves whole: its windows never leave it by a move.
+        if !column.isDesktopTile, projectedWindows(in: column, workspaceId: context.workspaceId).count > 1 {
             return expelWindow(window, to: direction, context: context, state: &state) ? .windowExpelled : nil
         }
         return moveColumn(column, direction: direction, context: context, state: &state) ? .columnMoved : nil
@@ -41,7 +42,8 @@ extension NiriLayoutEngine {
     ) -> NiriShortcutMove? {
         assertSanctionedMutation()
         guard let step = direction.secondaryStep(for: .horizontal),
-              let column = findColumn(containing: window, in: context.workspaceId)
+              let column = findColumn(containing: window, in: context.workspaceId),
+              !column.isDesktopTile
         else { return nil }
         if projectedWindows(in: column, workspaceId: context.workspaceId).count > 1 {
             return moveWindowWithinContainer(window, step: step, in: context.workspaceId)
@@ -49,8 +51,12 @@ extension NiriLayoutEngine {
         }
         let columns = projectedColumns(in: context.workspaceId)
         guard let index = columns.firstIndex(where: { $0.column === column }) else { return nil }
-        let neighbourIndex = columns.indices.contains(index - 1) ? index - 1 : index + 1
-        guard columns.indices.contains(neighbourIndex) else { return nil }
+        // A tiled window never joins the desktop tile by a move.
+        let joinable = { (candidate: Int) in
+            columns.indices.contains(candidate) && !columns[candidate].column.isDesktopTile
+        }
+        let neighbourIndex = joinable(index - 1) ? index - 1 : index + 1
+        guard joinable(neighbourIndex) else { return nil }
         // Index 0 is the visual bottom of a column.
         let insertion: TargetColumnInsertionPolicy = direction == .up ? .append : .visualBottom
         return consumeWindow(

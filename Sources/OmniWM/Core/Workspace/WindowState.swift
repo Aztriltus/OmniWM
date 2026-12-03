@@ -218,6 +218,11 @@ struct WindowState: Equatable {
 }
 
 extension WindowState {
+    /// A floating window the user floated, kept in the desktop tile rather than free on the screen.
+    var isDesktopTileMember: Bool {
+        mode == .floating && layoutReason == .standard && admissionHints.joinsDesktopTile
+    }
+
     func isModelVisible(workspaceShown: Bool, appHidden: Bool) -> Bool {
         workspaceShown && hiddenState == nil && !appHidden && !observedState.isNativeSuppressed
     }
