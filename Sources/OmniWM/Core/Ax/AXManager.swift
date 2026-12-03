@@ -204,24 +204,6 @@ final class AXManager {
         skyLightLivePositionByWindowId.removeValue(forKey: windowId)
     }
 
-    func frameStateDump() -> String {
-        var sections = ["Ledger:\n\(frameLedger.stateDump())"]
-        let inactive = inactiveWorkspaceWindowIds.sorted()
-        let inactiveText = inactive.isEmpty ? "none" : inactive.map(String.init).joined(separator: ",")
-        sections.append("inactiveWorkspaceWindows=\(inactiveText)")
-        let retryTasks = pendingFrameRetryTasksByWindowId.keys.sorted()
-        if !retryTasks.isEmpty {
-            sections.append("pendingRetryTasks=" + retryTasks.map(String.init).joined(separator: ","))
-        }
-        if !pendingFrameRetryGenerationByWindowId.isEmpty {
-            let generations = pendingFrameRetryGenerationByWindowId.sorted { $0.key < $1.key }
-                .map { "\($0.key):\($0.value)" }
-                .joined(separator: ",")
-            sections.append("retryGenerations=" + generations)
-        }
-        return sections.joined(separator: "\n")
-    }
-
     func clearInactiveWorkspaceWindows() {
         inactiveWorkspaceWindowIds.removeAll()
     }

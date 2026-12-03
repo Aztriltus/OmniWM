@@ -28,18 +28,4 @@ final class WorkspaceSettings {
         return workspaceName
     }
 
-    func rawName(matchingPlacementDisplayName displayName: borrowing String) -> String? {
-        let configurationsArray = configurations
-        let configurations = configurationsArray.span
-        let requested = displayName.utf8
-        var matchingIndex: Int?
-        for index in configurations.indices
-            where configurations[index].effectiveDisplayName.utf8.elementsEqual(requested)
-        {
-            if matchingIndex != nil { return nil }
-            matchingIndex = index
-        }
-        guard let matchingIndex else { return nil }
-        return configurations[matchingIndex].name
-    }
 }

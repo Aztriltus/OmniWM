@@ -13,44 +13,6 @@ extension WMController {
         )
     }
 
-    func reassignManagedWindow(
-        _ token: WindowToken,
-        to workspaceId: WorkspaceDescriptor.ID
-    ) {
-        workspaceManager.setWorkspace(for: token, to: workspaceId)
-    }
-
-    func recoverSourceFocusAfterMove(
-        in workspaceId: WorkspaceDescriptor.ID,
-        preferredNodeId: NodeId? = nil,
-        preferredToken: WindowToken? = nil
-    ) {
-        let monitorId = workspaceManager.monitorId(for: workspaceId)
-
-        if let engine = niriEngine {
-            let preferredTokenNode: NiriWindow? = preferredToken.flatMap { token in
-                guard !isManagedWindowSuppressedByMacOS(token) else { return nil }
-                return engine.findNode(for: token, in: workspaceId)
-            }
-            let preferredNode = preferredNodeId
-                .flatMap { engine.findNode(by: $0, in: workspaceId) as? NiriWindow }
-                .flatMap { node in
-                    isManagedWindowSuppressedByMacOS(node.token) ? nil : node
-                }
-            if let node = preferredTokenNode ?? preferredNode {
-                _ = workspaceManager.commitWorkspaceSelection(
-                    nodeId: node.id,
-                    focusedToken: node.token,
-                    in: workspaceId,
-                    onMonitor: monitorId
-                )
-                return
-            }
-        }
-
-        _ = workspaceManager.resolveAndSetWorkspaceFocusToken(in: workspaceId, onMonitor: monitorId)
-    }
-
     private func commitWorkspaceFocusCandidate(
         _ token: WindowToken,
         in workspaceId: WorkspaceDescriptor.ID

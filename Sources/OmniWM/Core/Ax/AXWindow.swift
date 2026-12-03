@@ -183,30 +183,9 @@ enum AXWindowService {
         pinnedElements.removeValue(forKey: windowId)
     }
 
-    static func pinnedWindowId(for windowId: UInt32) -> CGWindowID? {
-        guard let pinned = pinnedAXElement(for: windowId) else { return nil }
-        var resolvedWindowId: CGWindowID = 0
-        guard _AXUIElementGetWindow(pinned, &resolvedWindowId) == .success else { return nil }
-        return resolvedWindowId
-    }
-
     private static let titleCacheCap = 512
     @MainActor private static var titleCache: [UInt32: String?] = [:]
     @MainActor private static var titleInsertionOrder: [UInt32] = []
-
-    @MainActor
-    static func cachedTitle(windowId: UInt32) -> String? {
-        titleCache[windowId] ?? nil
-    }
-
-    @MainActor
-    static func withCachedTitle<R>(windowId: UInt32, _ read: (borrowing String?) -> R) -> R {
-        guard let index = titleCache.index(forKey: windowId) else { return read(nil) }
-        func project(_ title: inout String?) -> R {
-            read(title)
-        }
-        return project(&titleCache.values[index])
-    }
 
     @MainActor
     static func titlePreferFast(windowId: UInt32) -> String? {

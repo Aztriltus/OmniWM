@@ -8,7 +8,6 @@ import Foundation
 final class OverviewInputSession {
     private let environment: OverviewEnvironment
     private weak var wmController: WMController?
-    private var reservesKeyboard = false
     private var localEventMonitor: Any?
     private var applicationDidResignObserver: NSObjectProtocol?
     private var screenParametersObserver: NSObjectProtocol?
@@ -34,16 +33,7 @@ final class OverviewInputSession {
         installScreenParametersObserver()
     }
 
-    func claimKeyboard() {
-        reservesKeyboard = true
-    }
-
-    func releaseKeyboard() {
-        reservesKeyboard = false
-    }
-
     func stop() {
-        releaseKeyboard()
         removeLocalEventMonitor()
         removeApplicationDidResignObserver()
         removeScreenParametersObserver()

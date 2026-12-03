@@ -13,7 +13,6 @@ final class WMController {
 
     var hotkeysEnabled: Bool = true
     private(set) var desiredEnabled: Bool = true
-    private(set) var desiredHotkeysEnabled: Bool = true
     private(set) var accessibilityPermissionGranted = AccessibilityPermissionMonitor.shared.isGranted
     private(set) var displaySpacesMode: DisplaySpacesMode = .enabled
     private var displaySpacesAlertShown = false
@@ -166,11 +165,6 @@ extension WMController {
         reconcileEnabledAndHotkeysState()
     }
 
-    func setHotkeysEnabled(_ enabled: Bool) {
-        desiredHotkeysEnabled = enabled
-        reconcileEnabledAndHotkeysState()
-    }
-
     func updateAccessibilityPermissionGranted(_ granted: Bool) {
         accessibilityPermissionGranted = granted
         reconcileEnabledAndHotkeysState()
@@ -189,9 +183,7 @@ extension WMController {
         isEnabled = desiredEnabled && accessibilityPermissionGranted
             && !serviceLifecycleManager.isStoppingForUser && !serviceLifecycleManager.quitRequested
 
-        let shouldEnableHotkeys = desiredHotkeysEnabled
-            && isEnabled
-            && hasStartedServices
+        let shouldEnableHotkeys = isEnabled && hasStartedServices
         hotkeysEnabled = shouldEnableHotkeys
         if shouldEnableHotkeys {
             hotkeys.start()
@@ -220,8 +212,5 @@ extension WMController {
     }
 
     #if DEBUG
-        func testFloatingSpawnMonitorId(pid: pid_t) -> Monitor.ID? {
-            placementResolver.floatingSpawnMonitorId(pid: pid)
-        }
     #endif
 }

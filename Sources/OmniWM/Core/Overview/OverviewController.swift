@@ -556,14 +556,12 @@ extension OverviewController {
     func activateForInteraction() {
         environment.activateOmniWM()
         guard let window = windowSession.primaryOverviewWindow() else { return }
-        inputSession.claimKeyboard()
         window.show(asKeyWindow: true)
     }
 
 
     func handleApplicationDidResignActive() {
         guard state.isOpen else { return }
-        inputSession.releaseKeyboard()
         dismiss(reason: .externalDeactivation, animated: true)
     }
 

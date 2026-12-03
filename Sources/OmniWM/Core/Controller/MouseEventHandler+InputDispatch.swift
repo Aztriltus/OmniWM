@@ -40,11 +40,6 @@ extension MouseEventHandler {
         modifiersRawValue: UInt64 = 0,
         windowIdUnderPointer: Int? = nil
     ) {
-        state.latestFocusFollowsMouseSample = .init(
-            location: location,
-            modifiersRawValue: modifiersRawValue,
-            windowIdUnderPointer: windowIdUnderPointer
-        )
         guard !isInputSuppressed else {
             handleInputSuppressionBegan()
             resetHoveredEdgesIfNeeded()
@@ -151,30 +146,6 @@ extension MouseEventHandler {
             return
         }
         handleScrollWheelFromTap(payload)
-    }
-
-    func receiveTapMouseMoved(
-        at location: CGPoint,
-        modifiersRawValue: UInt64,
-        windowIdUnderPointer: Int? = nil
-    ) {
-        EventIntake.post(
-            .mouseMoved(
-                location: location,
-                modifiersRawValue: modifiersRawValue,
-                windowIdUnderPointer: windowIdUnderPointer
-            )
-        )
-    }
-
-    func receiveTapOtherMouseButton(type: CGEventType, button: Int64, modifiers: CGEventFlags = []) -> Bool {
-        if tapInputs.capturedOtherMouseButton == button {
-            if type == .otherMouseUp {
-                tapInputs.capturedOtherMouseButton = nil
-            }
-            return true
-        }
-        return false
     }
 
     @discardableResult

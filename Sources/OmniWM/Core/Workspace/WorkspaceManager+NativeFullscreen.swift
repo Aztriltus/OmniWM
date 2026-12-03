@@ -170,19 +170,4 @@ extension WorkspaceManager {
         return restored
     }
 
-    func nativeFullscreenCommandTarget(frontmostToken: WindowToken?) -> WindowToken? {
-        if let frontmostToken,
-           let record = nativeFullscreenRecord(for: frontmostToken),
-           record.currentToken == frontmostToken,
-           record.transition == .suspended || record.transition == .exitRequested
-        {
-            return record.currentToken
-        }
-
-        let candidates = nativeFullscreenRecordsByOriginalToken.values.filter {
-            $0.transition == .suspended || $0.transition == .exitRequested
-        }
-        guard candidates.count == 1 else { return nil }
-        return candidates[0].currentToken
-    }
 }

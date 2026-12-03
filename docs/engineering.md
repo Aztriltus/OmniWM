@@ -43,23 +43,14 @@ Notes:
 - Sizing code branches on strip orientation (horizontal / vertical) throughout. Vertical strips are to be removed; until then every sizing change must handle both.
 - Switching the preset list must reset each column's remembered preset index, since it points into the old list.
 
-## Overview: today and the rebuild
+## Overview
 
-Today (`Core/Overview`, 54 files, about 10.6k lines):
+Built on 2026-12-03 as a panel above the windows with one layer per window (`Core/Overview`).
 
-- A panel above all windows draws one layer per window. Each layer shows a ScreenCaptureKit stream of that window (`OverviewPreviewStream.swift`, `PreviewCaptureCoordinator.swift`).
-- Each stream is requested at the thumbnail's own pixel size (`OverviewThumbnailSizing.swift`) with `scalesToFit`, at 5 frames a second (`minimumFrameInterval` 1/5). Anything drawn larger than the resting thumbnail, including the whole open and close zoom, is an upscaled small picture. This is the blur.
-- A drag resolves to an insert position (`OverviewDropResolution.swift`: column insert, window insert before / after / swap) and draws a marker plus a ghost (`OverviewDragGhost.swift`).
-- Gestures come from raw multitouch frames (`Core/Multitouch`, `Controller/MouseEventHandler+TrackpadRecognition.swift`).
-- `docs/spikes/spatial-camera-overview.md` is upstream's design note. It rejected shrinking real windows through SkyLight transforms because clicks still land on the unscaled window and apps flicker when they redraw.
-
-Rebuild direction. The owner agreed to choose by a measured trial:
-
-1. **Sharp pictures.** On open, take one full-resolution still of every window (the SkyLight capture already used for the wallpaper, `Core/SkyLight/SkyLight+WallpaperCapture.swift`) so the zoom starts from real pixels. Then run live streams for visible windows at the size they are drawn times the backing scale, at the screen's refresh rate while a gesture is active.
-2. **Outcome preview.** The layout engine is a pure function from a strip to window frames. During a drag, apply the would-be drop to a copy of the strip, solve it, and animate every thumbnail to its solved frame. Commit the same mutation on drop. No separate preview logic.
-3. **Alternative to trial:** shrink the real windows with SkyLight transforms during the gesture only, with the panel taking all input. It would be the sharpest and closest to the window system, but upstream found it unstable; measure before deciding.
-
-The trial should record frame time while zooming and dragging with 20 windows open on the 4K screen.
+- **Pictures:** a full-resolution still per window on open (`OverviewStillCapture.swift`, ScreenCaptureKit one-off capture), then live streams at drawn size times backing scale in 64 px steps (`OverviewCapturePolicy.swift`). The hovered or dragged window and the open/close zoom run at the display's refresh rate; the rest at 20 per second. Memory budget: 8 screens of pixels, between 256 MB and 1 GB.
+- **Drag preview:** `NiriLayoutEngine.withHypothesis` applies the would-be drop to the real engine, reads the solved layout, and puts every node back (`NiriLayoutEngine+Hypothesis.swift`, `NiriLayoutEngine+OverviewDrop.swift`). The same `performOverviewDrop` commits the drop. A test compares about 50 properties per node before and after.
+- **Measurement:** every close logs one line through `Log.overview`: `overview windows=12 display=3840x2160@120 frames=48 p50=8.3ms p95=9.1ms max=16.9ms over=2 budget=8.3ms solves=5 solve_p50=0.4ms solve_max=0.9ms stills=41ms`. Read it with `log show --predicate 'subsystem BEGINSWITH "com.zacheryng.ZmniWM"'`.
+- Shrinking the real windows through SkyLight transforms was not built; upstream found it unstable (`docs/spikes/spatial-camera-overview.md`).
 
 ## The desktop tile
 
@@ -106,13 +97,15 @@ Settings: one window, one page, five rows (start at login, shortcut modifier, ha
 
 Finished on 2026-12-03 in six commits (`0ee2a960` to `b73bd215`). Source went from about 334k to about 150k lines of Swift; there are no package dependencies. After the settings rebuild the targets are `OmniWM` (the app library), `OmniWMApp`, `OmniWMLayerCorners` and the tests; source is about 123k lines.
 
-Left behind on purpose, to remove when convenient:
+Left in place because it is woven through live code (a cleanup pass on 2026-12-03 removed everything provably unreachable):
 
-- `OmniWMIPC` / `OmniWMAutomation` still declare commands for removed features; core code imports their types widely.
-- Multi-workspace plumbing that is unreachable but woven in: `MonitorTopologyRestorePlanner`, `MonitorRestoreAssignments`, the disconnected-workspace cache, catalog removal and garbage collection in `WorkspaceManager`.
-- Steam updater window handling.
-- Strings for removed features in the `.xcstrings` catalogs, and about 216 in-app strings that still say "OmniWM".
-- Vertical strip orientation.
+- Vertical strip orientation: about 60 files branch on it through the sizing maths. Orientation is fixed horizontal.
+- Engine options behind fixed values in `FixedSettings.swift`: shrink-to-fit, edge peek, overscroll, centring modes, infinite loop, single-window fit.
+- The `.focusFollowsMouse` focus origin and its policy checks; nothing produces it any more.
+- App-rule title, regex and app-name matchers; only the floating list and built-in minimum sizes use the rule engine.
+- Multi-workspace plumbing called from the display-change path: `MonitorTopologyRestorePlanner`, `MonitorRestoreAssignments`, the disconnected-workspace cache, workspace garbage collection.
+- Overview's generic preview builder and per-workspace section model.
+- Steam updater window handling (live behaviour for Steam users).
 
 Known behaviour from the strip: with two active displays every window is tiled onto the main one. The settings window is a plain window and does not tile.
 
@@ -142,10 +135,9 @@ Install and launch the dev copy as `~/Applications/ZmniWM Dev.app`. Sign with th
 OMNIWM_SIGNING_IDENTITY="Apple Development: Zachery Ng (873NX9656J)" nice -n 19 ./Scripts/omniwm-dev.sh install
 ```
 
-Dev settings live in `~/.config/zmniwm-dev`, release settings in `~/.config/zmniwm`. `swiftformat` and `swiftlint` are not installed, so `make verify` does not run here.
+Dev settings live in `~/.config/zmniwm-dev`, release settings in `~/.config/zmniwm`. There is no formatter or linter step; the Makefile has only build, install and localization targets.
 
 ## Code-level issues
 
-- `README.md` and `CONTRIBUTING.md` still describe upstream OmniWM.
 - `docs/architecture-upstream.md` is upstream's architecture guide, kept as reference. It describes removed subsystems too.
 - Test coverage was cut hard during the strip: whole test files were deleted when they stopped compiling, including some for kept features (trackpad gestures, app rules, gaps, floating placement, focus admission). Nothing replaces them yet.

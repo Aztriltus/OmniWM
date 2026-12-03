@@ -76,7 +76,7 @@ Status: **Built**, not yet tried with a real screen switch
 
 ## Overview
 
-Status: **Changing**
+Status: **Built**, not yet tried by the owner
 
 Overview is the main way to reorganise windows, not a side feature.
 
@@ -88,7 +88,6 @@ Overview is the main way to reorganise windows, not a side feature.
 - Motion keeps up with the fingers at the screen's refresh rate, with no visible stutter when many windows are open.
 - The user can also type to filter windows by name and pick one to focus.
 
-Today: a window's picture is captured at its small on-screen size and refreshed about 5 times a second, so it looks soft during the zoom and whenever it is enlarged. A drag shows where the window would be inserted, not the resulting arrangement.
 
 ## Mouse and trackpad
 
@@ -165,9 +164,9 @@ Status: **Built**. All removed on 2026-12-03.
 
 - The project's own test suite passes after every stage of the strip-down.
 - A screen switch restores the arrangement with no window left off screen.
-- Overview keeps up with the screen's refresh rate while zooming and dragging. No measurement exists yet.
+- Overview keeps up with the screen's refresh rate while zooming and dragging. It logs its frame times on every close; no numbers have been read yet.
 - No baseline numbers yet. The first full test run on the fork has not been done.
 
 ## Known issues
 
-- Overview looks soft and updates slowly. Reported by the owner; the capture size and the 5-per-second refresh are confirmed in code.
+- None confirmed. Nothing built on 2026-12-03 has been tried by the owner yet, so treat every feature marked "not yet tried" as unverified.

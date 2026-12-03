@@ -68,24 +68,6 @@ final class AXFrameApplicationLedger {
         pendingFrameWrites[windowId]?.frame
     }
 
-    func stateDump() -> String {
-        let windowIds = Set(appliedFrameStates.keys)
-            .union(pendingFrameWrites.keys)
-            .union(recentFrameWriteFailures.keys)
-            .union(retryBudgetByWindowId.keys)
-        guard !windowIds.isEmpty else { return "none" }
-        return windowIds.sorted()
-            .map { windowId in
-                var parts = ["win=\(windowId)"]
-                appliedFrameStates[windowId]?.appendStateDescription(to: &parts)
-                pendingFrameWrites[windowId]?.appendStateDescription(to: &parts)
-                recentFrameWriteFailures[windowId]?.appendStateDescription(to: &parts)
-                if let retry = retryBudgetByWindowId[windowId] { parts.append("retryBudget=\(retry)") }
-                return parts.joined(separator: " ")
-            }
-            .joined(separator: "\n")
-    }
-
     func shouldSuppressFrameChangeRelayout(for windowId: Int, observedFrame: CGRect?) -> Bool {
         if pendingFrameWrites[windowId] != nil { return true }
         let disposition = appliedFrameDisposition(for: windowId, observedFrame: observedFrame)

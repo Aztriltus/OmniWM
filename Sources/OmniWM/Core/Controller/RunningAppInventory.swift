@@ -108,28 +108,6 @@ struct TrackedAppGroups {
 }
 
 enum RunningAppInventory {
-    @MainActor
-    static func rulePickerCandidates(
-        trackedApplications: [RunningAppInfo],
-        runningApplications: [NSRunningApplication] = NSWorkspace.shared.runningApplications
-    ) -> [RunningAppInfo] {
-        let systemApplications = runningApplications.compactMap { app -> RunningAppInfo? in
-            guard app.activationPolicy == .regular else { return nil }
-            let bundleId = app.bundleIdentifier
-            return RunningAppInfo(
-                id: bundleId ?? "pid:\(app.processIdentifier)",
-                pid: app.processIdentifier,
-                bundleId: bundleId,
-                appName: app.localizedName
-                    ?? app.executableURL?.deletingPathExtension().lastPathComponent
-                    ?? bundleId
-                    ?? "Process \(app.processIdentifier)",
-                icon: app.icon,
-                windowSize: .zero
-            )
-        }
-        return merge(systemApplications: systemApplications, trackedApplications: trackedApplications)
-    }
 
     static func merge(
         systemApplications: [RunningAppInfo],

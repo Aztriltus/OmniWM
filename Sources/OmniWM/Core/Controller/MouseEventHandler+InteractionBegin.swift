@@ -5,38 +5,6 @@ import AppKit
 import Foundation
 
 extension MouseEventHandler {
-    func beginNiriGestureMove(
-        window: NiriWindow, engine: NiriLayoutEngine, wsId: WorkspaceDescriptor.ID, at location: CGPoint
-    ) -> Bool {
-        guard let controller, liveDragSession == nil, let context = liveColumnContext(for: wsId)
-        else { return false }
-        finishPendingLiveStackDrop()
-        guard let frame = window.renderedFrame ?? window.frame else { return false }
-        let start = controller.niriLayoutHandler.layoutChangeStart(in: wsId)
-        let began = controller.workspaceManager.withNiriViewportState(
-            for: wsId, committingIf: { $0 },
-            { viewport in
-                engine.liveColumnMoveBegin(
-                    windowId: window.id, windowToken: window.token, context: context, state: &viewport
-                )
-            }
-        )
-        guard began else { return false }
-
-        state.isMoving = true
-        state.activeInteractionSource = .trackpadGesture
-        startCarryingNiriWindow(
-            .init(token: window.token, anchorLocation: location, startFrame: frame), in: context, layoutStart: start,
-            referenceOffset: context.primaryStart(of: frame) + context.primarySpan(of: frame) / 2
-                - context.primaryCoordinate(of: location)
-        )
-        engine.liveColumnMove?.floatingFrame = frame
-        livePointer.location = location
-        recordLivePointerSample(location)
-        NSCursor.closedHand.set()
-        return true
-    }
-
     func beginNiriResize(
         window tiledWindow: NiriWindow,
         engine: NiriLayoutEngine,

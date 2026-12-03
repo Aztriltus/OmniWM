@@ -738,7 +738,7 @@ final class DiagnosticsTraceRecorderTests: XCTestCase {
         Log.terminal.fault("boom-fault")
         Log.layout.debug("boom-debug")
         Log.ax.info("boom-info")
-        Log.ipc.notice("boom-notice")
+        Log.overview.notice("boom-notice")
 
         let dump = LogErrorTap.shared.dump()
         XCTAssertTrue(dump.contains("boom-error"))

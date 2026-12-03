@@ -36,23 +36,6 @@ extension WorkspaceManager {
         return plans
     }
 
-    func withBatchedNiriSourceMutation(
-        workspaceId: WorkspaceDescriptor.ID,
-        _ engineMutation: (inout ViewportState) -> Void
-    ) {
-        var sourceState = niriViewportState(for: workspaceId)
-        commitWorldEvent(
-            .userCommand(workspaceId: nil, label: "niri_source_mutation", source: .command),
-            monitors: monitors,
-            preMutate: {
-                engineMutation(&sourceState)
-                self.normalizeNiriRefreshRate(&sourceState, for: workspaceId)
-                self.applyViewportInBatch(sourceState, for: workspaceId)
-            },
-            resolvePlan: { plan, _, _ in plan }
-        )
-    }
-
     func invalidateNiriCachedPrimarySpans() {
         guard let niriEngine else { return }
         withEngineMutationScope(label: "gap_settings_changed") {

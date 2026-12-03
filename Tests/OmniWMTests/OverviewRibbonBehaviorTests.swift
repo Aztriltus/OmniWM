@@ -193,7 +193,7 @@ final class OverviewRibbonBehaviorTests: XCTestCase {
         layout.revealTab(fixture.handles[1])
         let section = try XCTUnwrap(layout.workspaceSections.first)
         let control = try XCTUnwrap(layout.tabControls(for: section).first)
-        XCTAssertEqual(control.positionLabel, "2 / 4")
+        XCTAssertEqual(control.label(for: .picker), "⌄")
         XCTAssertEqual(
             control.steppedHandle(at: CGPoint(x: control.frame.minX + 8, y: control.frame.midY)),
             fixture.handles[0]

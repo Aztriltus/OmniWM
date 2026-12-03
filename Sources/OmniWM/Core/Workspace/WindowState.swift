@@ -223,7 +223,4 @@ extension WindowState {
         mode == .floating && layoutReason == .standard && admissionHints.joinsDesktopTile
     }
 
-    func isModelVisible(workspaceShown: Bool, appHidden: Bool) -> Bool {
-        workspaceShown && hiddenState == nil && !appHidden && !observedState.isNativeSuppressed
-    }
 }

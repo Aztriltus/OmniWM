@@ -163,19 +163,6 @@ extension LayoutRefreshController {
         )
     }
 
-    func acceptedPostLayoutAction(
-        _ postLayout: PostLayoutAction?,
-        workspaceIds: Set<WorkspaceDescriptor.ID>
-    ) -> RefreshPostLayoutAction? {
-        guard let action = makePostLayoutAction(postLayout, workspaceIds: workspaceIds),
-              let controller,
-              action.isCurrent(using: controller.workspaceManager)
-        else {
-            return nil
-        }
-        return action
-    }
-
     private func postLayoutWorkspaceIds(
         for affectedWorkspaceIds: Set<WorkspaceDescriptor.ID>
     ) -> Set<WorkspaceDescriptor.ID> {

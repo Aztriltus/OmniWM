@@ -81,10 +81,6 @@ enum StateReducer {
             : preservedNiriPlacement?.withoutColumnPosition
     }
 
-    static func replay(_ trace: [ReconcileTraceRecord]) -> [ActionPlan] {
-        trace.map(\.plan)
-    }
-
     static func lifecyclePhase(for mode: TrackedWindowMode) -> WindowLifecyclePhase {
         switch mode {
         case .tiling:

@@ -4,17 +4,6 @@
 import Foundation
 
 extension WMController {
-    func summonAnchorToken(in workspaceId: WorkspaceDescriptor.ID) -> WindowToken? {
-        let token = if let focusedToken = workspaceManager.selectedManagedToken,
-                       workspaceManager.entry(for: focusedToken)?.workspaceId == workspaceId
-        {
-            focusedToken
-        } else {
-            workspaceManager.lastFocusedToken(in: workspaceId)
-        }
-        guard let token, workspaceManager.entry(for: token)?.workspaceId == workspaceId else { return nil }
-        return token
-    }
 
     func cleanupUIOnStop() {
         niriEdgePictures.reset()

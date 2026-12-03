@@ -76,10 +76,6 @@ final class RuntimeStateStore {
         _ = completeSave(pendingSave, result: result)
     }
 
-    func waitForPendingSave() async {
-        await saveTask?.value
-    }
-
     private func completeSave(_ save: PendingSave, result: Result<Void, Error>) -> Bool {
         switch result {
         case .success:

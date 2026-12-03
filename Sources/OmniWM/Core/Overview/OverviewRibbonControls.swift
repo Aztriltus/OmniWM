@@ -44,7 +44,6 @@ struct OverviewTabControl {
     let previousHandle: WindowHandle?
     let nextHandle: WindowHandle?
     let frame: CGRect
-    let positionLabel: String
 
     func frame(for segment: Segment) -> CGRect {
         let buttonWidth: CGFloat = 24
@@ -61,7 +60,7 @@ struct OverviewTabControl {
     func label(for segment: Segment) -> String {
         switch segment {
         case .previous: "‹"
-        case .picker: positionLabel
+        case .picker: "⌄"
         case .next: "›"
         }
     }
@@ -82,22 +81,6 @@ struct OverviewTabControl {
 }
 
 extension OverviewLayout {
-    func backgroundFrame(for section: OverviewWorkspaceSection) -> CGRect {
-        guard !section.visibleFrame.isEmpty, !section.ribbonFrame.isEmpty else { return section.visibleFrame }
-        var bounds = section.visibleFrame
-        for column in niriColumnsByWorkspace[section.workspaceId] ?? [] {
-            bounds = bounds.union(column.frame)
-        }
-        for window in section.windows where window.isTiled {
-            bounds = bounds.union(window.overviewFrame)
-        }
-        return CGRect(
-            x: bounds.minX,
-            y: section.visibleFrame.minY,
-            width: bounds.width,
-            height: section.visibleFrame.height
-        )
-    }
 
     func overflowPills(for section: OverviewWorkspaceSection) -> [OverviewOverflowPill] {
         guard !section.ribbonFrame.isEmpty else { return [] }
@@ -135,12 +118,6 @@ extension OverviewLayout {
         }
     }
 
-    func overflowPill(at point: CGPoint) -> OverviewOverflowPill? {
-        let adjustedPoint = CGPoint(x: point.x, y: point.y + scrollOffset)
-        return workspaceSections.lazy.flatMap { overflowPills(for: $0) }
-            .first { $0.frame.contains(adjustedPoint) }
-    }
-
     func tabControls(for section: OverviewWorkspaceSection) -> [OverviewTabControl] {
         tabbedWindowGroups(in: section.workspaceId).compactMap { group in
             let members = group.filter { window(for: $0)?.matchesSearch == true }
@@ -154,12 +131,11 @@ extension OverviewLayout {
                 x: bounds.minX + 8, y: bounds.minY + 36,
                 width: min(112, bounds.width - 16), height: 22
             )
-            let label = "\(activeIndex + 1) / \(members.count)"
             return OverviewTabControl(
                 handle: active.handle,
                 previousHandle: activeIndex > 0 ? members[activeIndex - 1] : nil,
                 nextHandle: activeIndex + 1 < members.count ? members[activeIndex + 1] : nil,
-                frame: frame, positionLabel: label
+                frame: frame
             )
         }
     }

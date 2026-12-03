@@ -402,12 +402,6 @@ extension PlacementResolver {
 }
 
 extension WorkspaceManager {
-    func interactionMonitorID() -> Monitor.ID? {
-        if let interactionMonitorId, hasMonitor(interactionMonitorId) {
-            return interactionMonitorId
-        }
-        return fallbackInteractionMonitor()?.id
-    }
 
     func fallbackInteractionMonitor() -> Monitor? {
         if let token = nativeManagedFocusToken, let workspace = workspace(for: token),

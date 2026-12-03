@@ -96,10 +96,6 @@ final class DiagnosticsEventRecorder: @unchecked Sendable {
         verbose.releaseStorage()
     }
 
-    func forEachLifecycleLine(_ body: (String) -> Bool) {
-        forEachLine(lifecycle.snapshot(), body)
-    }
-
     func forEachVerboseLine(_ body: (String) -> Bool) {
         forEachLine(verbose.snapshot(), body)
     }

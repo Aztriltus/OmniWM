@@ -21,8 +21,7 @@ extension MouseEventHandler {
             fingerCount: lockedContext.fingerCount,
             cumulativeTranslation: translation,
             columnScrollAxis: lockedContext.columnScrollAxis,
-            columnContextAvailable: lockedContext.columnScrollCandidate && controller.niriEngine != nil,
-            windowContextAvailable: lockedContext.windowGestureTarget != nil
+            columnContextAvailable: lockedContext.columnScrollCandidate && controller.niriEngine != nil
         ) else {
             dropGestureUnlessDirectionMayResolve(config, lockedContext: lockedContext, translation: translation)
             return false
@@ -30,11 +29,6 @@ extension MouseEventHandler {
         if case .overview = mode, overviewGestureInteractive,
            !controller.windowActionHandler.beginOverviewGesture()
         {
-            state.suppressGestureStartUntilAllTouchesLift = true
-            resetGestureState()
-            return false
-        }
-        if mode.isWindowInteraction, !beginGestureWindowInteraction(mode, lockedContext: lockedContext) {
             state.suppressGestureStartUntilAllTouchesLift = true
             resetGestureState()
             return false
@@ -51,13 +45,11 @@ extension MouseEventHandler {
         lockedContext: MouseInputState.LockedGestureContext,
         translation: CGVector
     ) {
-        if lockedContext.windowGestureTarget == nil,
-           TrackpadGestureIntent.directionMayStillResolve(
-               config,
-               fingerCount: lockedContext.fingerCount,
-               cumulativeTranslation: translation
-           )
-        {
+        if TrackpadGestureIntent.directionMayStillResolve(
+            config,
+            fingerCount: lockedContext.fingerCount,
+            cumulativeTranslation: translation
+        ) {
             return
         }
         state.suppressGestureStartUntilAllTouchesLift = true
@@ -94,22 +86,6 @@ extension MouseEventHandler {
                 orientation: orientation,
                 timestamp: timestamp
             )
-        case .windowMove:
-            guard state.gestureOwnsWindowInteraction, state.isMoving else {
-                abortActiveGestureIfNeeded()
-                return
-            }
-            let speed = Self.windowMoveGestureSpeed
-            let point = gestureWindowLocation(for: lockedContext, in: monitor.frame, speed: speed, clamp: true)
-            moveCarriedWindow(to: point)
-        case .windowResize:
-            guard state.gestureOwnsWindowInteraction, state.isResizing else {
-                abortActiveGestureIfNeeded()
-                return
-            }
-            let speed = Self.windowResizeGestureSpeed
-            let point = gestureWindowLocation(for: lockedContext, in: monitor.frame, speed: speed, clamp: false)
-            updateManagedResize(at: point)
         case nil:
             abortActiveGestureIfNeeded()
         }
@@ -162,13 +138,6 @@ extension MouseEventHandler {
         case .overview:
             controller?.windowActionHandler.endOverviewGesture(timestamp: allowFlick ? timestamp : nil)
             tapInputs.suppressTrackpadMomentumScroll = true
-        case .windowMove,
-             .windowResize:
-            if allowFlick {
-                commitGestureWindowInteraction(lockedContext: lockedContext)
-            } else {
-                cancelGestureWindowInteraction()
-            }
         default:
             if let engine = controller?.niriEngine {
                 finalizeOrCancelCommittedGesture(
@@ -287,8 +256,6 @@ extension MouseEventHandler {
             retainConsumedTrackpadSession()
             if case .overview = state.activeGestureMode {
                 tapInputs.suppressTrackpadMomentumScroll = true
-            } else if state.activeGestureMode?.isWindowInteraction == true {
-                cancelGestureWindowInteraction()
             } else if let lockedContext = state.lockedGestureContext {
                 if let engine = controller?.niriEngine {
                     finalizeOrCancelCommittedGesture(
@@ -309,7 +276,6 @@ extension MouseEventHandler {
     }
 
     func resetGestureState(settleViewportGesture: Bool = true) {
-        cancelGestureWindowInteraction()
         if state.lockedGestureContext?.overviewAction != nil {
             controller?.windowActionHandler.endOverviewGesture(timestamp: nil)
         }

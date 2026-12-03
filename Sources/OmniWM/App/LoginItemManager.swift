@@ -53,7 +53,4 @@ final class LoginItemManager {
         requiresApproval = status == .requiresApproval
     }
 
-    static func openLoginItemsSettings() {
-        SMAppService.openSystemSettingsLoginItems()
-    }
 }

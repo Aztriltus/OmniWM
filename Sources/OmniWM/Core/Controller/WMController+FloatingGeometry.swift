@@ -115,32 +115,6 @@ extension WMController {
     }
 
     @discardableResult
-    func captureVisibleFloatingGeometry(
-        for token: WindowToken,
-        preferredMonitor: Monitor? = nil
-    ) -> CGRect? {
-        guard !workspaceManager.isHiddenInCorner(token),
-              let entry = workspaceManager.entry(for: token),
-              let frame = liveFrame(for: entry)
-        else {
-            return nil
-        }
-
-        let referenceMonitor = floatingPlacementMonitor(
-            for: entry,
-            preferredMonitor: preferredMonitor,
-            frame: frame
-        )
-        workspaceManager.updateFloatingGeometry(
-            frame: frame,
-            for: token,
-            referenceMonitor: referenceMonitor,
-            restoreToFloating: true
-        )
-        return frame
-    }
-
-    @discardableResult
     func transitionWindowMode(
         for token: WindowToken,
         to targetMode: TrackedWindowMode,

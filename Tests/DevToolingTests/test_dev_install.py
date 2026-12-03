@@ -71,16 +71,16 @@ class DevInstallTests(unittest.TestCase):
         self.assertFalse((self.root / "opened").exists())
 
     def test_settings_are_copied_once_as_an_independent_file(self):
-        original = self.root / "original-settings.luau"
+        original = self.root / "original-settings.json"
         original.write_text("return { gaps = { size = 8 } }\n")
-        (self.release_config / "settings.luau").symlink_to(original)
+        (self.release_config / "settings.json").symlink_to(original)
 
         result = self.install()
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((self.dev_app / "new-build").read_text(), "built")
         self.assertFalse((self.root / "dist" / self.dev_app.name).exists())
-        dev_settings = self.dev_config / "settings.luau"
+        dev_settings = self.dev_config / "settings.json"
         self.assertFalse(dev_settings.is_symlink())
         self.assertEqual(dev_settings.read_text(), original.read_text())
         dev_settings.write_text("return { gaps = { size = 4 } }\n")
@@ -112,5 +112,5 @@ class DevInstallTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(self.dev_config.is_dir())
-        self.assertFalse((self.dev_config / "settings.luau").exists())
+        self.assertFalse((self.dev_config / "settings.json").exists())
         self.assertTrue((self.root / "opened").exists())

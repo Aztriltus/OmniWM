@@ -18,12 +18,6 @@ enum AppAXContextRegistry {
         task: Task<AppAXContext?, Error>
     )] = [:]
 
-    static func aggregateRuntimeMailboxDepths() -> AppAXMailboxDepths {
-        contexts.values.reduce(into: AppAXMailboxDepths()) { depths, context in
-            depths.add(context.frameDelivery.runtimeMailboxDepths)
-        }
-    }
-
     @MainActor
     static func getOrCreate(_ nsApp: NSRunningApplication, pid: pid_t) async throws -> AppAXContext? {
         guard pid > 0, pid != ProcessInfo.processInfo.processIdentifier else { return nil }

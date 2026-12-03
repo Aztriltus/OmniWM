@@ -86,12 +86,10 @@ final class MouseEventHandler {
     }
 
     func cleanup() {
-        state.latestFocusFollowsMouseSample = nil
         clearNativeTitleBarDrag()
         state.nativeResizeCorrectionsByWindowId.removeAll()
         cancelActiveMouseInteraction()
         tapInputs.capturedInteractionButton = nil
-        tapInputs.capturedOtherMouseButton = nil
         tearDownEventTaps()
         inputTapThread.touchCountProvider = nil
         inputTapThread.stop()
@@ -222,14 +220,6 @@ final class MouseEventHandler {
         state.consumedTrackpadSessions.removeAll(keepingCapacity: true)
     }
 
-    func recordTrackpadTraceSnapshot() {
-        guard TrackpadScrollTrace.shared.isActive else { return }
-        multitouchSource?.recordTraceSnapshot()
-        for contact in state.consumedTrackpadSessions.values {
-            traceTrackpadOwnership(.seed, contact: contact)
-        }
-    }
-
     func consumesTrackpadSession(senderId: UInt64) -> Bool {
         if tapInputs.gesturePhase != .idle,
            let contact = state.lockedGestureContext?.contactSession,
@@ -253,17 +243,14 @@ final class MouseEventHandler {
         case .mouseMoved:
             performanceCounters?.mouseMovedEvents &+= 1
         case .leftMouseDragged,
-             .rightMouseDragged,
-             .otherMouseDragged:
+             .rightMouseDragged:
             performanceCounters?.mouseDraggedEvents &+= 1
         case .scrollWheel:
             performanceCounters?.scrollEvents &+= 1
         case .leftMouseDown,
              .leftMouseUp,
              .rightMouseDown,
-             .rightMouseUp,
-             .otherMouseDown,
-             .otherMouseUp:
+             .rightMouseUp:
             performanceCounters?.buttonEvents &+= 1
         default:
             break
@@ -272,8 +259,6 @@ final class MouseEventHandler {
 
     func syncTapFilterSnapshot() {
         let capturedButton = tapInputs.capturedInteractionButton
-        // No mouse buttons are bound to actions.
-        let otherButtonMask: UInt32 = 0
         let capturesNativeResizeBaseline = controller != nil
         let scrollFlags = FixedSettings.mouseWheelScrollModifier.cgEventFlag
         let minFingers: Int
@@ -290,7 +275,6 @@ final class MouseEventHandler {
 
         inputTapThread.updateFilterSnapshot { snapshot in
             snapshot.activeCapture = capturedButton
-            snapshot.claimedOtherButtonMask = otherButtonMask
             snapshot.capturesNativeResizeBaseline = capturesNativeResizeBaseline
             snapshot.scrollModifier = scrollFlags
             snapshot.minGestureFingers = minFingers

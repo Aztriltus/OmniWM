@@ -52,10 +52,6 @@ final class SkyLight {
         connections.mainConnectionID()
     }
 
-    func capabilityReport() -> [String] {
-        capabilitySymbols
-    }
-
     func commit(_ transaction: CFTypeRef) {
         MainThreadAXSpanTrace.measure(.windowServerCommit) {
             transactions.transactionCommit(transaction, 0)

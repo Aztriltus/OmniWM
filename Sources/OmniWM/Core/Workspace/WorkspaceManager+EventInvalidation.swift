@@ -160,7 +160,4 @@ extension WorkspaceManager {
         noteInvalidation(workspaceIds: ids, domains: .layout)
     }
 
-    func invalidateAllLayouts() {
-        noteInvalidation(workspaceId: nil, domains: .layout)
-    }
 }

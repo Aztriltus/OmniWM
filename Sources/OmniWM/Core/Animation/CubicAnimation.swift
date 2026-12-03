@@ -100,34 +100,3 @@ struct CubicConfig {
         return (3.0 * cubicCoefficient * parameter + 2.0 * quadraticCoefficient) * parameter + linearCoefficient
     }
 }
-
-struct CubicAnimation {
-    private let from: Double
-    private let target: Double
-    private let startTime: TimeInterval
-    let config: CubicConfig
-
-    init(
-        from: Double,
-        to: Double,
-        startTime: TimeInterval,
-        config: CubicConfig = .default
-    ) {
-        self.from = from
-        target = to
-        self.startTime = startTime
-        self.config = config
-    }
-
-    func value(at time: TimeInterval) -> Double {
-        let elapsed = max(0, time - startTime)
-        let progress = min(1.0, elapsed / config.duration)
-        let easedProgress = config.value(at: progress)
-        return from + easedProgress * (target - from)
-    }
-
-    func isComplete(at time: TimeInterval) -> Bool {
-        let elapsed = max(0, time - startTime)
-        return elapsed >= config.duration
-    }
-}

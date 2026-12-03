@@ -229,10 +229,6 @@ extension LayoutRefreshController {
             || entry.ruleEffects != target.ruleEffects
     }
 
-    func observedWindowFrame(_ entry: WindowState) -> CGRect? {
-        fastFrame(for: entry.token, axRef: entry.axRef)
-    }
-
     func markNativeFullscreenRestoredForFrameApply(_ token: WindowToken) {
         nativeFullscreenRestoredFrameApplyTokens.insert(token)
     }

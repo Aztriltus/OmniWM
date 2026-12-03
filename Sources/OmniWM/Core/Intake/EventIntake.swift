@@ -446,28 +446,4 @@ extension EventIntake {
 private let activeIntake = OSAllocatedUnfairLock<EventIntake?>(initialState: nil)
 
 extension EventIntake {
-    func firstQueuedClose(in tokens: [WindowToken]) -> Int? {
-        let candidates = tokens.map { token in
-            (token: token, generation: AppAXContextRegistry.contexts[token.pid]?.callbackGeneration)
-        }
-        return buffer.withLock { state in
-            var earliest: Int?
-            for stamped in state.orderedEvents {
-                let row: Int?
-                switch stamped.event {
-                case let .cgs(.closed(windowId)):
-                    row = tokens.firstIndex { $0.windowId == Int(windowId) }
-                case let .axWindow(.windowDestroyed(pid, ref, generation)):
-                    row = candidates.firstIndex {
-                        $0.token.pid == pid && $0.token.windowId == ref.windowId
-                            && (generation == nil || $0.generation == generation)
-                    }
-                default:
-                    continue
-                }
-                if let row, row < (earliest ?? tokens.count) { earliest = row }
-            }
-            return earliest
-        }
-    }
 }

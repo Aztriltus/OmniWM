@@ -21,15 +21,6 @@ enum WorkspaceIDPolicy {
         return Int(normalized)
     }
 
-    static func lowestUnusedRawID<S: Sequence>(in rawIDs: S) -> String where S.Element == String {
-        let usedNumbers = Set(rawIDs.compactMap(workspaceNumber(from:)))
-        var candidate = 1
-        while usedNumbers.contains(candidate) {
-            candidate += 1
-        }
-        return String(candidate)
-    }
-
     static func sortsBefore(_ lhs: String, _ rhs: String) -> Bool {
         switch (workspaceNumber(from: lhs), workspaceNumber(from: rhs)) {
         case let (lhs?, rhs?):

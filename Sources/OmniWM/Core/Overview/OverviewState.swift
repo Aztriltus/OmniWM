@@ -162,6 +162,8 @@ struct OverviewLayout {
     var niriColumnDropZonesByWorkspace: [WorkspaceDescriptor.ID: [OverviewColumnDropZone]]
     var niriColumnsByWorkspace: [WorkspaceDescriptor.ID: [OverviewNiriColumn]]
     private(set) var stripPanByWorkspace: [WorkspaceDescriptor.ID: CGFloat]
+    /// How far each strip is held past an end while it is pulled; shown only, never part of `stripPanByWorkspace`.
+    private(set) var stripOvershootByWorkspace: [WorkspaceDescriptor.ID: CGFloat] = [:]
     private var windowPositionByHandle: [WindowHandle: WindowPosition]
 
     init() {
@@ -275,10 +277,43 @@ struct OverviewLayout {
         guard let sectionIndex = workspaceSections.firstIndex(where: { $0.workspaceId == workspaceId }) else {
             return false
         }
-        return translateStrip(
+        let settled = setStripOvershoot(workspaceId, to: 0)
+        let panned = translateStrip(
             at: sectionIndex,
             by: delta.clamped(to: stripPanRange(for: workspaceId))
         )
+        return settled || panned
+    }
+
+    /// Pans like `panStrip`, but a pull past either end stretches the strip with resistance instead of stopping.
+    @discardableResult
+    mutating func panStripElastic(_ workspaceId: WorkspaceDescriptor.ID, by delta: CGFloat) -> Bool {
+        guard let sectionIndex = workspaceSections.firstIndex(where: { $0.workspaceId == workspaceId }) else {
+            return false
+        }
+        let held = stripOvershootByWorkspace[workspaceId] ?? 0
+        let removed = translateStrip(at: sectionIndex, by: -held, recordedPan: 0)
+        let section = workspaceSections[sectionIndex]
+        let step = OverviewStripRubberBand.step(
+            delta: delta,
+            overshoot: held,
+            range: stripPanRange(for: workspaceId),
+            span: OverviewRibbonAxis(section.orientation).span(section.ribbonFrame)
+        )
+        let moved = translateStrip(at: sectionIndex, by: step.pan + step.overshoot, recordedPan: step.pan)
+        stripOvershootByWorkspace[workspaceId] = step.overshoot == 0 ? nil : step.overshoot
+        return removed || moved
+    }
+
+    /// Holds the strip `overshoot` past an end, moving it from wherever it is held now. Zero lets it rest.
+    @discardableResult
+    mutating func setStripOvershoot(_ workspaceId: WorkspaceDescriptor.ID, to overshoot: CGFloat) -> Bool {
+        let held = stripOvershootByWorkspace[workspaceId] ?? 0
+        guard held != overshoot,
+              let sectionIndex = workspaceSections.firstIndex(where: { $0.workspaceId == workspaceId })
+        else { return false }
+        stripOvershootByWorkspace[workspaceId] = overshoot == 0 ? nil : overshoot
+        return translateStrip(at: sectionIndex, by: overshoot - held, recordedPan: 0)
     }
 
     mutating func restoreStripPan(_ workspaceId: WorkspaceDescriptor.ID, to desktopPan: CGFloat) {
@@ -290,7 +325,8 @@ struct OverviewLayout {
         _ = translateStrip(at: sectionIndex, by: delta)
     }
 
-    private mutating func translateStrip(at sectionIndex: Int, by delta: CGFloat) -> Bool {
+    /// `recordedPan` is the part of `delta` that is a real pan of the strip; the rest is only shown.
+    private mutating func translateStrip(at sectionIndex: Int, by delta: CGFloat, recordedPan: CGFloat? = nil) -> Bool {
         guard delta.isFinite, abs(delta) > 0.0001 else { return false }
         let workspaceId = workspaceSections[sectionIndex].workspaceId
         let orientation = workspaceSections[sectionIndex].orientation
@@ -318,7 +354,7 @@ struct OverviewLayout {
                 frame: axis.offset($0.frame, by: delta)
             )
         }
-        stripPanByWorkspace[workspaceId, default: 0] += delta / workspaceSections[sectionIndex].contentScale
+        stripPanByWorkspace[workspaceId, default: 0] += (recordedPan ?? delta) / workspaceSections[sectionIndex].contentScale
         refreshOverflow(sectionIndex: sectionIndex)
         return true
     }

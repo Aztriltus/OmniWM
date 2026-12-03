@@ -90,8 +90,7 @@ extension OverviewLayerRenderer {
                     handle: control.handle,
                     previousHandle: control.previousHandle,
                     nextHandle: control.nextHandle,
-                    frame: frame.offsetBy(dx: displayedContent.minX, dy: displayedContent.minY),
-                    positionLabel: control.positionLabel
+                    frame: frame.offsetBy(dx: displayedContent.minX, dy: displayedContent.minY)
                 )
             }
         }

@@ -401,24 +401,4 @@ extension NiriLayoutEngine {
         node.lastFocusedTime = Date()
     }
 
-    func findMostRecentlyFocusedWindow(
-        excluding excludingNodeId: NodeId?,
-        in workspaceId: WorkspaceDescriptor.ID? = nil
-    ) -> NiriWindow? {
-        let allWindows: [NiriWindow] = if let wsId = workspaceId, let root = root(for: wsId) {
-            root.allWindows
-        } else {
-            Array(states.values.flatMap(\.root.allWindows))
-        }
-
-        let candidates = allWindows.filter { window in
-            guard window.id != excludingNodeId, window.lastFocusedTime != nil else { return false }
-            if let workspaceId {
-                return !isExcludedFromProjection(window.token, in: workspaceId)
-            }
-            return !excludedTokensByWorkspace.values.contains { $0.contains(window.token) }
-        }
-
-        return candidates.max { ($0.lastFocusedTime ?? .distantPast) < ($1.lastFocusedTime ?? .distantPast) }
-    }
 }

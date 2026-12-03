@@ -107,10 +107,6 @@ final class PreviewCaptureCoordinator {
             return true
         }
 
-        func retainAdmitted(_ frame: OverviewPreviewFrame) {
-            add(frame)
-        }
-
         func release(_ frame: OverviewPreviewFrame) {
             let id = frame.surface.surfaceID
             guard let count = frames[id]?.count else { return }

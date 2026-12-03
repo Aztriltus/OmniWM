@@ -18,42 +18,6 @@ extension NiriLayoutHandler {
         }
     }
 
-    func cycleSize(forward: Bool) {
-        performWindowSizing(on: .focused) { engine, windowNode, context, state in
-            guard let column = engine.findColumn(containing: windowNode, in: context.workspaceId) else { return nil }
-            fittingVisibleColumns(around: column, engine: engine, context: context, state: &state) { state in
-                engine.cycleColumnSpanAroundCentre(column, forwards: forward, context: context, state: &state)
-            }
-            return .containerPrimarySpanChanged
-        }
-    }
-
-    @discardableResult
-    func cycleContainerPrimarySpan(forward: Bool, target: WindowTarget = .focused) -> Bool {
-        performWindowSizing(on: target) { engine, windowNode, context, state in
-            guard let column = engine.findColumn(containing: windowNode, in: context.workspaceId) else { return nil }
-            fittingVisibleColumns(around: column, engine: engine, context: context, state: &state) { state in
-                engine.toggleContainerPrimarySpan(column, forwards: forward, context: context, state: &state)
-            }
-            return .containerPrimarySpanChanged
-        }
-    }
-
-    @discardableResult
-    func cycleWindowPrimarySpan(forward: Bool, target: WindowTarget = .focused) -> Bool {
-        performWindowSizing(on: target) { engine, windowNode, context, state in
-            fittingVisibleColumns(
-                around: engine.findColumn(containing: windowNode, in: context.workspaceId),
-                engine: engine,
-                context: context,
-                state: &state
-            ) { state in
-                engine.toggleWindowPrimarySpan(windowNode, forwards: forward, context: context, state: &state)
-            }
-            return .windowSizeChanged(token: windowNode.token)
-        }
-    }
-
     private func fittingVisibleColumns(
         around column: @autoclosure () -> NiriContainer?,
         engine: NiriLayoutEngine,
@@ -89,23 +53,6 @@ extension NiriLayoutHandler {
         let start = min(max(0, index - visibleCount + 1), onScreen.count - visibleCount)
         onScreen.removeSubrange((start + visibleCount)...)
         onScreen.removeSubrange(..<start)
-    }
-
-    @discardableResult
-    func cycleWindowSecondarySpan(forward: Bool, target: WindowTarget = .focused) -> Bool {
-        performWindowSizing(on: target) { engine, windowNode, context, _ in
-            engine.toggleWindowSecondarySpan(
-                windowNode,
-                forwards: forward,
-                in: context.workspaceId,
-                geometry: NiriSizingGeometry(
-                    workingFrame: context.workingFrame,
-                    gaps: context.gaps,
-                    orientation: context.orientation
-                )
-            )
-            return .windowSizeChanged(token: windowNode.token)
-        }
     }
 
     @discardableResult

@@ -53,23 +53,6 @@ extension SkyLight {
         return wid
     }
 
-    func attachLayerContext(rootLayer: CALayer, toWindow wid: UInt32) -> NSObject? {
-        let cid = getMainConnectionID()
-        guard let connection = UInt32(exactly: cid), connection != 0,
-              let setWindowLayerContext = surfaces.setWindowLayerContext,
-              let context = omniwm_layer_context_create(connection, rootLayer)
-        else {
-            FallbackFiringRecorder.shared.note(.skylight, "layerContextUnavailable")
-            return nil
-        }
-        guard setWindowLayerContext(cid, wid, context) == .success else {
-            FallbackFiringRecorder.shared.note(.skylight, "layerContextAttachFailed")
-            omniwm_layer_context_invalidate(context)
-            return nil
-        }
-        return context
-    }
-
     func releaseBorderWindow(_ wid: UInt32) {
         let cid = getMainConnectionID()
         guard cid != 0 else { return }
@@ -144,12 +127,4 @@ extension SkyLight {
         return (value as AnyObject) === (kCFBooleanTrue as AnyObject)
     }
 
-    @discardableResult
-    func flushWindow(_ wid: UInt32) -> Bool {
-        let cid = getMainConnectionID()
-        guard cid != 0 else { return false }
-        let ok = surfaces.flushWindowContentRegion(cid, wid, nil) == .success
-        if !ok { FallbackFiringRecorder.shared.note(.skylight, "flushWindowFailed") }
-        return ok
-    }
 }

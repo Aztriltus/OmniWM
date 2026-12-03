@@ -17,10 +17,6 @@ extension SkyLight {
         }
     }
 
-    static func wallpaperWindow(in windows: [[String: Any]], frame: CGRect) -> (id: UInt32, frame: CGRect)? {
-        wallpaperWindows(in: windows, frame: frame).first
-    }
-
     static func captureWallpaper(
         in windows: [[String: Any]],
         frame: CGRect,

@@ -29,10 +29,6 @@ extension WorkspaceManager {
         return descriptor(for: prevId)
     }
 
-    func isOccupied(_ workspaceId: WorkspaceDescriptor.ID) -> Bool {
-        !barVisibleEntries(in: workspaceId, showFloatingWindows: true).isEmpty
-    }
-
     func activeWorkspaceOrFirst(on monitorId: Monitor.ID) -> WorkspaceDescriptor? {
         if let active = activeWorkspace(on: monitorId) {
             return active

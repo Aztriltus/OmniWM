@@ -23,7 +23,6 @@ struct MouseInputState {
         let columnScrollCandidate: Bool
         let columnScrollAxis: GestureAxis
         let overviewAction: OverviewGestureAction?
-        let windowGestureTarget: WindowToken?
         let startLocation: CGPoint
         var contactSession: MultitouchContactSession?
     }
@@ -125,12 +124,6 @@ struct MouseInputState {
         var issuedTerminalFailureCorrection = false
     }
 
-    struct FocusFollowsMouseSample {
-        let location: CGPoint
-        let modifiersRawValue: UInt64
-        let windowIdUnderPointer: Int?
-    }
-
     var eventTap: CFMachPort?
     var runLoopSource: CFRunLoopSource?
     var eventTapRunLoop: CFRunLoop?
@@ -169,10 +162,6 @@ struct MouseInputState {
     var nativeResizeStartRejections: [WindowToken: NativeResizeStartRejection] = [:]
     var nativeResizeCorrectionsByWindowId: [Int: NativeResizeCorrection] = [:]
 
-    var lastFocusFollowsMouseTime: Date = .distantPast
-    var latestFocusFollowsMouseSample: FocusFollowsMouseSample?
-    let focusFollowsMouseDebounce: TimeInterval = 0.1
-
     var gestureStartX: CGFloat = 0.0
     var gestureStartY: CGFloat = 0.0
     var gestureLastAverageX: CGFloat = 0.0
@@ -191,7 +180,6 @@ struct MouseInputState {
 
 struct TapFilterInputs: Equatable {
     var capturedInteractionButton: MouseEventHandler.MouseButton?
-    var capturedOtherMouseButton: Int64?
     var gesturePhase = MouseInputState.GesturePhase.idle
     var consumeTrackpadScrollUntilAllTouchesLift = false
     var suppressTrackpadMomentumScroll = false

@@ -22,10 +22,6 @@ enum OverviewSignposts {
         Interval(state: signposter.beginInterval("Open"), kind: .open)
     }
 
-    static func beginClose() -> Interval {
-        Interval(state: signposter.beginInterval("Close"), kind: .close)
-    }
-
     static func beginSolve() -> Interval {
         Interval(state: signposter.beginInterval("Solve"), kind: .solve)
     }

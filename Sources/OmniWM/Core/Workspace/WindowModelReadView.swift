@@ -135,10 +135,6 @@ extension WindowModel {
             model.withEntry(token, read)
         }
 
-        func tiledAdmission(of token: WindowToken, in workspace: WorkspaceDescriptor.ID) -> UInt64? {
-            model.withEntry(token) { $0.workspaceId == workspace && $0.mode == .tiling ? $0.admission : nil } ?? nil
-        }
-
         func withEntry<Result>(forWindowId windowId: Int, _ read: (borrowing WindowState) -> Result) -> Result? {
             model.withEntry(forWindowId: windowId, read)
         }

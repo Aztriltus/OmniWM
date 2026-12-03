@@ -43,7 +43,7 @@ class CIWorkflowTests(unittest.TestCase):
 
     def test_every_checkout_uses_the_resolved_immutable_sha(self):
         refs = {"cache-dependencies": "github.sha", "changes": "steps.source.outputs.sha",
-                **dict.fromkeys(("tooling", "verify", "test-group"), "needs.changes.outputs.source-sha")}
+                **dict.fromkeys(("verify", "test-group"), "needs.changes.outputs.source-sha")}
         self.assertEqual(set(self.jobs), {*refs, "tests"})
         for name, job in self.jobs.items():
             with self.subTest(job=name):
@@ -54,7 +54,7 @@ class CIWorkflowTests(unittest.TestCase):
                     self.assertEqual(re.findall(r"^          ref: (.+)$", checkout, re.MULTILINE),
                                      [f"${{{{ {refs[name]} }}}}"])
                     self.assertIn("persist-credentials: false", checkout)
-                if name in ("tooling", "verify", "test-group"):
+                if name in ("verify", "test-group"):
                     self.assertRegex(job, r"(?m)^    needs: (changes|\[changes, verify\])$")
                 if name != "changes":
                     self.assertNotIn("inputs.pr_number", job)
@@ -142,13 +142,12 @@ class CIWorkflowTests(unittest.TestCase):
     def test_cache_writes_are_main_push_only(self):
         self.assertIn("\ncache-mode: read\n", self.ci)
         writers = {name for name, job in self.jobs.items()
-                   if any(value in job for value in ("cache-mode: write", "actions/cache/save@", "save-release-downloads: true"))}
+                   if any(value in job for value in ("cache-mode: write", "actions/cache/save@"))}
         self.assertEqual(writers, {"cache-dependencies"})
         cache = self.jobs["cache-dependencies"]
         condition = re.findall(r"^    if: (.+)$", cache, re.MULTILINE)[0]
         self.assertEqual(condition, "github.event_name == 'push' && github.ref == 'refs/heads/main'")
         self.assertIn("    cache-mode: write\n", cache)
-        self.assertIn("save-release-downloads: true", cache)
         self.assertNotIn("inputs.pr_number", cache)
 
     def test_test_bundle_build_recovers_only_from_the_restored_pcm_assertion(self):
@@ -207,10 +206,10 @@ class CIWorkflowTests(unittest.TestCase):
                       '&& "$TEST_GROUPS" == success ]]', self.jobs["tests"])
         self.assertIn('[[ "$CHANGES" == success && "$TEST_GROUPS" == skipped ]]', self.jobs["tests"])
         self.assertIn("matrix: ${{ fromJSON(needs.changes.outputs.matrix) }}", self.jobs["test-group"])
-        for value in ("./.github/actions/setup-swift", "./.github/actions/setup-lix", "Archive the test runtime",
+        for value in ("./.github/actions/setup-swift", "Archive the test runtime",
                       "actions/upload-artifact@", "Compile the live checks", "OMNIWM_LIVE_CHECKS=1"):
             self.assertIn(value, self.jobs["verify"])
-        for value in ("./.github/actions/setup-swift", "./.github/actions/setup-lix",
+        for value in ("./.github/actions/setup-swift",
                       "actions/download-artifact@", "Restore the test runtime", "swift test --skip-build"):
             self.assertIn(value, self.jobs["test-group"])
 

@@ -18,17 +18,6 @@ extension WorkspaceManager {
         windowQueries.windows(in: workspace, mode: .tiling)
     }
 
-    func barVisibleEntries(
-        in workspace: WorkspaceDescriptor.ID,
-        showFloatingWindows: Bool = false
-    ) -> [WindowState] {
-        var entries = tiledEntries(in: workspace)
-        if showFloatingWindows {
-            entries.append(contentsOf: floatingEntries(in: workspace))
-        }
-        return entries
-    }
-
     func floatingEntries(in workspace: WorkspaceDescriptor.ID) -> [WindowState] {
         windowQueries.windows(in: workspace, mode: .floating)
     }
@@ -86,10 +75,6 @@ extension WorkspaceManager {
 
     func allEntries() -> [WindowState] {
         windowQueries.allEntries()
-    }
-
-    func allFloatingEntries() -> [WindowState] {
-        windowQueries.allEntries(mode: .floating)
     }
 
     func windowMode(for token: WindowToken) -> TrackedWindowMode? {

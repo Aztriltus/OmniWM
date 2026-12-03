@@ -8,12 +8,6 @@ import Foundation
 final class WorkspaceNavigationHandler {
     weak var controller: WMController?
 
-    enum WorkspaceMoveFocusPolicy {
-        case configured
-        case alwaysFollow
-        case retainCurrent
-    }
-
     init(controller: WMController) {
         self.controller = controller
     }

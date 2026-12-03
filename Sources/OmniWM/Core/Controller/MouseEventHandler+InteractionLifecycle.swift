@@ -70,7 +70,6 @@ extension MouseEventHandler {
     }
 
     func handleInputSuppressionBegan() {
-        state.latestFocusFollowsMouseSample = nil
         clearNativeTitleBarDrag()
         cancelActiveMouseInteraction()
         dropPendingTapEvents()
@@ -81,7 +80,6 @@ extension MouseEventHandler {
     }
 
     func handleAppVisibilityChanged() {
-        state.latestFocusFollowsMouseSample = nil
         clearNativeTitleBarDrag()
         cancelActiveMouseInteraction()
         dropPendingTapEvents()
@@ -130,9 +128,6 @@ extension MouseEventHandler {
         }
         if let button = state.parkingEdgePressButton, pressedButtons & button.pressedMask == 0 {
             state.parkingEdgePressButton = nil
-        }
-        if let button = tapInputs.capturedOtherMouseButton, pressedButtons & (1 << Int(button)) == 0 {
-            tapInputs.capturedOtherMouseButton = nil
         }
     }
 

@@ -32,10 +32,6 @@ extension OverviewNavigation {
         return selections
     }
 
-    static func firstSelection(in layout: borrowing OverviewLayout, searching: Bool) -> OverviewSelection? {
-        findSelection(in: layout, searching: searching) { _ in true }
-    }
-
     private static func findSelection(
         in layout: borrowing OverviewLayout,
         searching: Bool,

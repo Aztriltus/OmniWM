@@ -46,7 +46,6 @@ enum Log {
     static let ax = LogChannel(category: "ax")
     static let layout = LogChannel(category: "layout")
     static let reconcile = LogChannel(category: "reconcile")
-    static let ipc = LogChannel(category: "ipc")
     static let diagnostics = LogChannel(category: "diagnostics")
     static let overview = LogChannel(category: "overview")
 }

@@ -206,42 +206,6 @@ enum StructuralMutationOutcome: Equatable {
             return !overlap.isEmpty
         }
     }
-
-    func activatePointerHoveredWindow(
-        _ window: NiriWindow,
-        in workspaceId: WorkspaceDescriptor.ID
-    ) {
-        guard let controller, let engine = controller.niriEngine else { return }
-        var shouldStartScrollAnimation = false
-        var shouldRequestRelayout = false
-
-        controller.workspaceManager.withNiriViewportState(for: workspaceId) { state in
-            activateNode(
-                window,
-                in: workspaceId,
-                state: &state,
-                options: .init(
-                    layoutRefresh: false,
-                    axFocus: false,
-                    startAnimation: false
-                )
-            )
-            shouldStartScrollAnimation = state.hasPendingOffsetAnimation
-            shouldRequestRelayout = state.offsetTransition.kind == .jump
-        }
-
-        controller.focusWindow(window.token, origin: .focusFollowsMouse)
-
-        if shouldStartScrollAnimation {
-            startScrollAnimationIfNeeded(
-                for: workspaceId,
-                state: controller.workspaceManager.niriViewportState(for: workspaceId),
-                engine: engine
-            )
-        } else if shouldRequestRelayout {
-            requestLayoutCommandRelayout(in: workspaceId)
-        }
-    }
 }
 
 struct NodeActivationOptions {

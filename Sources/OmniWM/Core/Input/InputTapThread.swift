@@ -7,7 +7,6 @@ import os
 
 struct TapFilterSnapshot: Sendable {
     var activeCapture: MouseEventHandler.MouseButton?
-    var claimedOtherButtonMask: UInt32 = 0
     var capturesNativeResizeBaseline = false
     var scrollModifier: CGEventFlags = []
     var minGestureFingers: Int = 3
@@ -138,11 +137,6 @@ final class InputTapThread: @unchecked Sendable {
              .rightMouseUp:
             return evaluateRightMouse(type: type, event: event)
 
-        case .otherMouseDown,
-             .otherMouseDragged,
-             .otherMouseUp:
-            return evaluateOtherMouse(type: type, event: event, snap: snap)
-
         case .scrollWheel:
             return evaluateScrollWheel(event: event, snap: snap)
 
@@ -211,24 +205,6 @@ final class InputTapThread: @unchecked Sendable {
         default:
             return event
         }
-    }
-
-    private nonisolated func evaluateOtherMouse(
-        type: CGEventType,
-        event: CGEvent,
-        snap: TapFilterSnapshot
-    ) -> CGEvent? {
-        let button = event.getIntegerValueField(.mouseEventButtonNumber)
-        guard (2 ... 31).contains(button),
-              snap.claimedOtherButtonMask & (UInt32(1) << button) != 0
-        else {
-            return event
-        }
-        let location = ScreenCoordinateSpace.toAppKit(point: event.location)
-        let suppress = evaluateAuthoritativeTapOnMain(
-            type: type, location: location, modifiers: event.flags, buttonNumber: button, scrollPayload: nil
-        )
-        return suppress ? nil : event
     }
 
     private nonisolated func evaluateScrollWheel(

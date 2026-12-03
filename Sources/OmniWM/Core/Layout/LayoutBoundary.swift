@@ -260,14 +260,6 @@ struct RefreshPostLayoutAction {
         return current
     }
 
-    func hasWorkspace(in workspaceIds: Set<WorkspaceDescriptor.ID>) -> Bool {
-        guard !workspaceSeqs.isEmpty else { return false }
-        for workspaceId in workspaceSeqs.keys where workspaceIds.contains(workspaceId) {
-            return true
-        }
-        return false
-    }
-
     func forwarded(
         by acceptedSeqs: [WorkspaceDescriptor.ID: AcceptedSeq],
         currentAtEntry: Set<WorkspaceDescriptor.ID>

@@ -18,18 +18,6 @@ extension WorkspaceManager {
         return persistedHydrationMutation(from: hydrationPlan)
     }
 
-    func hasPreparedAdmissionRestore(
-        for token: WindowToken, metadata: borrowing ManagedReplacementMetadata
-    ) -> Bool {
-        guard !persistedRestoreCatalogStore.bootCatalog.entries.isEmpty else { return false }
-        if metadata.bundleId != nil {
-            return planPersistedHydration(for: token, metadata: metadata) != nil
-        }
-        var metadata = copy metadata
-        metadata.bundleId = persistedRestoreBundleIdProvider?(token.pid)
-        return planPersistedHydration(for: token, metadata: metadata) != nil
-    }
-
     @inline(__always)
     private func planPersistedHydration(
         for token: WindowToken, metadata: ManagedReplacementMetadata

@@ -140,12 +140,6 @@ final class WindowActionHandler {
         overviewControllerStorage?.invalidateDeferredActionsForServiceStop()
     }
 
-    func releaseOverviewController() {
-        overviewControllerStorage?.invalidateDeferredActionsForServiceStop()
-        overviewControllerStorage = nil
-        controller?.niriEdgePictures.reconcileLiveStreams()
-    }
-
     func handleOverviewWindowRemoved(_ entry: WindowState) {
         overviewControllerStorage?.handleManagedWindowRemoved(entry)
     }
@@ -197,13 +191,6 @@ final class WindowActionHandler {
             }
             return false
         } succeeded: { $0 }
-    }
-
-    @discardableResult
-    func navigateToWindow(handle: WindowHandle) -> Bool {
-        guard let controller else { return false }
-        guard let entry = controller.workspaceManager.entry(for: handle) else { return false }
-        return navigateToWindowInternal(token: handle.id, workspaceId: entry.workspaceId)
     }
 
     @discardableResult

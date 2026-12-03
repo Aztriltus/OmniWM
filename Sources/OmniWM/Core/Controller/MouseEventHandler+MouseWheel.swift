@@ -40,11 +40,7 @@ extension MouseEventHandler {
         ) else { return }
         guard let context = resolveScrollContext(at: payload.location) else { return }
 
-        let delta = Self.scaledWheelAxisDelta(
-            columnDelta.value,
-            isContinuous: payload.isContinuous,
-            sensitivity: FixedSettings.mouseWheelSensitivity
-        )
+        let delta = columnDelta.value
         let ticks: Int
         switch columnDelta.axis {
         case .horizontal:
@@ -179,13 +175,6 @@ extension MouseEventHandler {
         let delta = abs(pointDelta) > mouseWheelAxisEpsilon ? pointDelta : fixedPointDelta
         guard !isContinuous, abs(delta) > mouseWheelAxisEpsilon else { return delta }
         return delta > 0 ? niriWheelScrollTickAmount : -niriWheelScrollTickAmount
-    }
-
-    nonisolated static func scaledWheelAxisDelta(
-        _ delta: CGFloat, isContinuous: Bool, sensitivity: Double
-    ) -> CGFloat {
-        guard isContinuous else { return delta }
-        return delta * CGFloat(sensitivity)
     }
 
     nonisolated static func mouseWheelModifiersMatch(_ modifiers: CGEventFlags, required: CGEventFlags) -> Bool {

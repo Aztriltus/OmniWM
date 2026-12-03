@@ -62,7 +62,4 @@ extension WMController {
         windowActionHandler.runningAppsWithWindows()
     }
 
-    func runningAppsForRulePicker() -> [RunningAppInfo] {
-        RunningAppInventory.rulePickerCandidates(trackedApplications: runningAppsWithWindows())
-    }
 }

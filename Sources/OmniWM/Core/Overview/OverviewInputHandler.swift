@@ -37,6 +37,8 @@ final class OverviewInputHandler {
     }
 
     private var gestureScrollGate = OverviewScrollInput.GestureScrollGate()
+    private var stripSpringBack: Task<Void, Never>?
+    private static let springBackConfig = SpringConfig(response: 0.35, dampingFraction: 1.0)
     private weak var controller: OverviewController?
     private let projection: OverviewViewportProjection
     private let windowSession: OverviewWindowSession
@@ -358,6 +360,46 @@ extension OverviewInputHandler {
         let immediate = event.isPrecise || zoom
         if projection.handleScroll(event, on: monitorId) || immediate {
             updateWindowDisplays(update: immediate ? .immediate : .viewport, on: zoom ? nil : monitorId)
+        }
+        if event.isPrecise, !zoom { noteStripScroll(event, on: monitorId) }
+    }
+
+    /// A strip pulled past an end springs back once the fingers have lifted and any momentum has run out.
+    private func noteStripScroll(_ event: OverviewScrollInput.Event, on monitorId: Monitor.ID) {
+        stripSpringBack?.cancel()
+        stripSpringBack = nil
+        let lifted = event.phase.contains(.ended) || event.phase.contains(.cancelled)
+        let momentumEnded = event.momentumPhase.contains(.ended) || event.momentumPhase.contains(.cancelled)
+        let phaseless = event.phase.isEmpty && event.momentumPhase.isEmpty
+        guard momentumEnded || (lifted && event.momentumPhase.isEmpty) || phaseless,
+              !projection.stripOvershoots(on: monitorId).isEmpty
+        else { return }
+        let delay: Duration = momentumEnded ? .zero : .milliseconds(phaseless ? 120 : 60)
+        stripSpringBack = Task { @MainActor [weak self] in
+            if delay > .zero { try? await Task.sleep(for: delay) }
+            guard !Task.isCancelled else { return }
+            await self?.springBackStrips(on: monitorId)
+        }
+    }
+
+    private func springBackStrips(on monitorId: Monitor.ID) async {
+        let start = ProcessInfo.processInfo.systemUptime
+        let springs = projection.stripOvershoots(on: monitorId).mapValues {
+            SpringAnimation(from: Double($0), to: 0, startTime: start, config: Self.springBackConfig)
+        }
+        while !Task.isCancelled, case .open = state {
+            let now = ProcessInfo.processInfo.systemUptime
+            var finished = true
+            for (workspaceId, spring) in springs {
+                let complete = spring.isComplete(at: now)
+                projection.setStripOvershoot(
+                    complete ? 0 : CGFloat(spring.value(at: now)), for: workspaceId, on: monitorId
+                )
+                finished = finished && complete
+            }
+            updateWindowDisplays(update: .immediate, on: monitorId)
+            if finished { return }
+            try? await Task.sleep(for: .milliseconds(8))
         }
     }
 

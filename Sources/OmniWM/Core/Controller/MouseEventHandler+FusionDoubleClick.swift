@@ -101,11 +101,6 @@ extension MouseEventHandler {
         let zone: FusionDoubleClickZone
     }
 
-    func fusionDoubleClickCandidate(at location: CGPoint, in strip: PressedStrip) -> FusionDoubleClickCandidate? {
-        if case let .done(candidate) = strip.doubleClick { return candidate }
-        return lookUpFusionDoubleClickCandidate(at: location, in: strip)
-    }
-
     private func lookUpFusionDoubleClickCandidate(
         at location: CGPoint,
         in strip: PressedStrip

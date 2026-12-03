@@ -49,7 +49,6 @@ enum FixedSettings {
     static let trackpadScrollSensitivity = 5.0
     /// Option+Shift with the mouse wheel scrolls the strip.
     static let mouseWheelScrollModifier = ScrollModifierKey.optionShift
-    static let mouseWheelSensitivity = 1.0
     /// Three-finger swipe up opens Overview, swipe down closes it.
     static let overviewGestureEnabled = true
     static let overviewGestureFingerCount = ThreeOrFourFingerCount.three

@@ -285,10 +285,6 @@ extension WorkspaceManager {
         _monitorsById[id]
     }
 
-    func hasMonitor(_ id: Monitor.ID) -> Bool {
-        _monitorsById.index(forKey: id) != nil
-    }
-
     private func rebuildMonitorIndexes() {
         projections.invalidateMonitorProjections()
         _monitorsById = Dictionary(uniqueKeysWithValues: monitors.map { ($0.id, $0) })

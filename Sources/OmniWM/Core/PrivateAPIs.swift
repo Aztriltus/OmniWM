@@ -32,12 +32,6 @@ func getProcessForPID(_ pid: pid_t, _ psn: inout ProcessSerialNumber) -> OSStatu
 @_silgen_name("_AXUIElementGetWindow")
 func _AXUIElementGetWindow(_ element: AXUIElement, _ windowId: inout CGWindowID) -> AXError
 
-func getWindowId(from windowRef: AXUIElement) -> CGWindowID? {
-    var windowId: CGWindowID = 0
-    let result = _AXUIElementGetWindow(windowRef, &windowId)
-    return result == .success ? windowId : nil
-}
-
 @discardableResult
 func performAXAction(_ element: AXUIElement, _ action: CFString, noteKey: String) -> AXError {
     let result = AXUIElementPerformAction(element, action)

@@ -113,18 +113,6 @@ extension WMController {
         windowFocusOperations.orderWindow(UInt32(windowId))
     }
 
-    func preferredKeyboardFocusFrame(for token: WindowToken) -> CGRect? {
-        if let workspaceId = workspaceManager.entry(for: token)?.workspaceId {
-            if let node = niriEngine?.findNode(for: token, in: workspaceId) {
-                return node.renderedFrame ?? node.frame
-            }
-        }
-        if let floatingState = workspaceManager.floatingState(for: token) {
-            return floatingState.lastFrame
-        }
-        return nil
-    }
-
     func recordNiriCreateFocusTrace(_ kind: NiriCreateFocusTraceEvent.Kind) {
         axEventHandler.recordNiriCreateFocusTrace(.init(kind: kind))
     }

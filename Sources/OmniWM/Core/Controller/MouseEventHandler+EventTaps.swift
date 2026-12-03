@@ -13,9 +13,6 @@ extension MouseEventHandler {
             (1 << CGEventType.rightMouseDown.rawValue) |
             (1 << CGEventType.rightMouseDragged.rawValue) |
             (1 << CGEventType.rightMouseUp.rawValue) |
-            (1 << CGEventType.otherMouseDown.rawValue) |
-            (1 << CGEventType.otherMouseDragged.rawValue) |
-            (1 << CGEventType.otherMouseUp.rawValue) |
             (1 << CGEventType.scrollWheel.rawValue)
         if !annotatedMoveTapInstalled {
             mask |= 1 << CGEventType.mouseMoved.rawValue
@@ -42,15 +39,6 @@ extension MouseEventHandler {
 
         reconcileMultitouchSource()
         syncTapFilterSnapshot()
-    }
-
-    func reconcileMouseMoveSubscription() {
-        guard state.moveTap != nil, state.moveTapDeliversMouseMoved != mouseMovesNeeded else { return }
-        state.latestFocusFollowsMouseSample = nil
-        tearDownMoveEventTap()
-        if !installAnnotatedMoveTap() {
-            setup()
-        }
     }
 
     private func installAnnotatedMoveTap() -> Bool {
@@ -250,10 +238,6 @@ extension MouseEventHandler {
             let suppress = isCapturedInteraction(.right)
             receiveTapMouseUp(at: location, button: .right)
             return suppress
-        case .otherMouseDown,
-             .otherMouseDragged,
-             .otherMouseUp:
-            return receiveTapOtherMouseButton(type: type, button: buttonNumber, modifiers: modifiers)
         case .scrollWheel:
             guard let scrollPayload else { return false }
             return receiveTapScrollWheel(scrollPayload.payload, traceMetadata: scrollPayload.traceMetadata)

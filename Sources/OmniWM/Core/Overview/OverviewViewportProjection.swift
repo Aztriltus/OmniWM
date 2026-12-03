@@ -386,6 +386,30 @@ extension OverviewViewportProjection {
         return panned
     }
 
+    @discardableResult
+    func panStripElastic(_ workspaceId: WorkspaceDescriptor.ID, by delta: CGFloat, on monitorId: Monitor.ID) -> Bool {
+        activeInteractionMonitorId = monitorId
+        var panned = false
+        mutateLayout(for: monitorId) { layout in
+            panned = layout.panStripElastic(workspaceId, by: delta)
+        }
+        return panned
+    }
+
+    /// How far each strip on `monitorId` is held past an end.
+    func stripOvershoots(on monitorId: Monitor.ID) -> [WorkspaceDescriptor.ID: CGFloat] {
+        layoutsByMonitor[monitorId]?.stripOvershootByWorkspace ?? [:]
+    }
+
+    @discardableResult
+    func setStripOvershoot(_ overshoot: CGFloat, for workspaceId: WorkspaceDescriptor.ID, on monitorId: Monitor.ID) -> Bool {
+        var changed = false
+        mutateLayout(for: monitorId) { layout in
+            changed = layout.setStripOvershoot(workspaceId, to: overshoot)
+        }
+        return changed
+    }
+
     func pageStrip(_ pill: OverviewOverflowPill, on monitorId: Monitor.ID) -> Bool {
         guard let layout = layoutsByMonitor[monitorId],
               let section = layout.workspaceSections.first(where: { $0.workspaceId == pill.workspaceId })
@@ -477,7 +501,9 @@ extension OverviewViewportProjection {
         let scrollDelta = delta * multiplier * (FixedSettings.overviewInvertScrollDirection ? -1 : 1)
         if event.dominantAxis == .horizontal {
             guard let section = layoutsByMonitor[monitorId]?.ribbonSection(at: event.location) else { return false }
-            return panStrip(section.workspaceId, by: scrollDelta, on: monitorId)
+            return event.isPrecise
+                ? panStripElastic(section.workspaceId, by: scrollDelta, on: monitorId)
+                : panStrip(section.workspaceId, by: scrollDelta, on: monitorId)
         }
         return adjustScrollOffset(by: scrollDelta, on: monitorId)
     }

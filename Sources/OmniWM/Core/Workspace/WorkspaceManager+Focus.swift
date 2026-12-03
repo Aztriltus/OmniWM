@@ -25,22 +25,6 @@ extension WorkspaceManager {
         )
     }
 
-    @discardableResult
-    func rehomeManagedFocusRequest(
-        _ token: WindowToken,
-        in workspaceId: WorkspaceDescriptor.ID,
-        onMonitor monitorId: Monitor.ID,
-        requestId: UInt64
-    ) -> Bool {
-        applyManagedFocusRequest(
-            token,
-            in: workspaceId,
-            onMonitor: monitorId,
-            requestId: requestId,
-            rehomeInteractionMonitor: true
-        )
-    }
-
     private func applyManagedFocusRequest(
         _ token: WindowToken,
         in workspaceId: WorkspaceDescriptor.ID,

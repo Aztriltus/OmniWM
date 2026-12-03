@@ -67,10 +67,6 @@ final class FocusPolicyEngine {
         self.nowProvider = nowProvider
     }
 
-    func hasLease(owner: FocusPolicyLeaseOwner) -> Bool {
-        leasesByOwner[owner] != nil
-    }
-
     func beginLease(
         owner: FocusPolicyLeaseOwner,
         reason: String,
@@ -132,14 +128,6 @@ final class FocusPolicyEngine {
             guard let lease = leasesByOwner[.foreignTransientUI] else { return .allow }
             return .deny(reason: lease.reason)
         }
-    }
-
-    func performIfFocusFollowsMouseAllowed(_ action: () -> Void) {
-        guard evaluate(.focusFollowsMouse).allowsFocusChange else { return }
-        let previousSnapshot = scopedScreenshotSelectionActive
-        scopedScreenshotSelectionActive = false
-        defer { scopedScreenshotSelectionActive = previousSnapshot }
-        action()
     }
 
     private func retireLeaseIntent(

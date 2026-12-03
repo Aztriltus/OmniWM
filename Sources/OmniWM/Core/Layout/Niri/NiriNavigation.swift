@@ -67,23 +67,6 @@ extension NiriLayoutEngine {
         return projectedRow(in: targetColumn, targetRowIndex: targetRowIndex)
     }
 
-    func moveSelectionHorizontal(
-        direction: Direction,
-        currentSelection: NiriNode,
-        context: NiriInteractionContext,
-        state: inout ViewportState,
-        targetRowIndex: Int? = nil
-    ) -> NiriNode? {
-        moveSelectionCrossContainer(
-            direction: direction,
-            currentSelection: currentSelection,
-            context: context,
-            state: &state,
-            orientation: .horizontal,
-            targetSiblingIndex: targetRowIndex
-        )
-    }
-
     func moveSelectionCrossContainer(
         direction: Direction,
         currentSelection: NiriNode,
@@ -112,19 +95,6 @@ extension NiriLayoutEngine {
         )
 
         return newSelection
-    }
-
-    func moveSelectionVertical(
-        direction: Direction,
-        currentSelection: NiriNode,
-        in workspaceId: WorkspaceDescriptor.ID? = nil
-    ) -> NiriNode? {
-        moveSelectionWithinContainer(
-            direction: direction,
-            currentSelection: currentSelection,
-            orientation: .horizontal,
-            workspaceId: workspaceId
-        )
     }
 
     func moveSelectionWithinContainer(

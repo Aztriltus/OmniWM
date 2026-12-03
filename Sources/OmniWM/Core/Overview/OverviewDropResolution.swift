@@ -132,10 +132,6 @@ extension OverviewLayout {
     }
 }
 
-enum OverviewFloatingDestination: Equatable {
-    case workspace(WorkspaceDescriptor.ID)
-}
-
 extension OverviewLayout {
     /// Where a window floating outside the desktop tile lands when dropped at `point`: the desktop frame it would get.
     func floatingDropFrame(at point: CGPoint, size: CGSize, monitor: Monitor) -> (

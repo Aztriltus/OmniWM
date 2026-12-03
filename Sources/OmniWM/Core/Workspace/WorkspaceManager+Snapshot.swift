@@ -6,18 +6,6 @@ import Foundation
 import QuartzCore
 
 extension WorkspaceManager {
-    func isInactiveTabMember(_ token: WindowToken, in workspaceId: WorkspaceDescriptor.ID) -> Bool {
-        guard let engine = niriEngine,
-              let window = engine.findNode(for: token, in: workspaceId),
-              let column = engine.column(of: window),
-              column.isTabbed,
-              !engine.isExcludedFromProjection(token, in: workspaceId),
-              let activeWindow = engine.projectedActiveWindow(in: column, workspaceId: workspaceId)
-        else {
-            return false
-        }
-        return activeWindow !== window
-    }
 
     func reconcileSnapshot() -> ReconcileSnapshot {
         var snapshot = reconcileReductionSnapshot()
