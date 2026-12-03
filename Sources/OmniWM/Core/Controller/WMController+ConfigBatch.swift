@@ -1,18 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
-#if OMNIWM_SCRIPT_ARC_AUDIT
-    import ScriptARCCounters
-#endif
 
 extension WMController {
     func performConfigScriptBatch(
         _ request: borrowing ConfigScriptBatchRequest, target: ConfigScriptTarget
     ) throws(ConfigScriptDispatchRefusal) -> ExternalCommandResult {
-        #if OMNIWM_SCRIPT_ARC_AUDIT
-            script_arc_batch_checkpoint(0)
-            defer { script_arc_batch_checkpoint(4) }
-        #endif
         let plan: NiriBatchPlan
         do throws(NiriBatchRefusal) {
             plan = try prepareConfigScriptBatch(request, target: target)
@@ -54,13 +47,7 @@ extension WMController {
                 resolved.append(fact)
             }
         }
-        #if OMNIWM_SCRIPT_ARC_AUDIT
-            script_arc_batch_checkpoint(1)
-        #endif
         let plan = try engine.planBatch(resolved, seq: seq, manager: manager)
-        #if OMNIWM_SCRIPT_ARC_AUDIT
-            script_arc_batch_checkpoint(2)
-        #endif
         return plan
     }
 

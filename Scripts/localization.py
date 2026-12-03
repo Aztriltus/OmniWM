@@ -295,7 +295,7 @@ def validate_catalogs(catalog_dir=CATALOGS, info_plist=ROOT / "Info.plist", widg
         data = json.loads(path.read_text())
         validate_catalog_data(data, path.name)
         if name == "Shell":
-            style_folders = sorted(folder for folder in styles.iterdir() if folder.is_dir())
+            style_folders = sorted(folder for folder in styles.iterdir() if folder.is_dir()) if styles.is_dir() else []
             metadata = read_shell_metadata((*widgets, *style_folders))
             validate_shell_usage(data["strings"], widgets, metadata)
             validate_style_strings(style_folders, data["strings"], metadata)

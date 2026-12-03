@@ -88,18 +88,18 @@ final class OmniWMStoragePathsTests: XCTestCase {
         XCTAssertEqual(devSettings.load().gaps.size, 24)
 
         let releaseState = RuntimeStateStore(directory: releasePaths.stateDirectory, deferSaves: false)
-        releaseState.launchOverlayPlayedVersion = "release"
+        releaseState.commandPaletteLastMode = .menu
         let devState = RuntimeStateStore(directory: devPaths.stateDirectory, deferSaves: false)
-        XCTAssertNil(devState.launchOverlayPlayedVersion)
-        devState.launchOverlayPlayedVersion = "dev"
+        XCTAssertEqual(devState.commandPaletteLastMode, .windows)
+        devState.commandPaletteLastMode = .files
 
         XCTAssertEqual(
-            RuntimeStateStore(directory: releasePaths.stateDirectory, deferSaves: false).launchOverlayPlayedVersion,
-            "release"
+            RuntimeStateStore(directory: releasePaths.stateDirectory, deferSaves: false).commandPaletteLastMode,
+            .menu
         )
         XCTAssertEqual(
-            RuntimeStateStore(directory: devPaths.stateDirectory, deferSaves: false).launchOverlayPlayedVersion,
-            "dev"
+            RuntimeStateStore(directory: devPaths.stateDirectory, deferSaves: false).commandPaletteLastMode,
+            .files
         )
     }
 }

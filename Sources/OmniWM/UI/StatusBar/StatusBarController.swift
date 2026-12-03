@@ -12,7 +12,6 @@ final class StatusBarController: NSObject {
 
     private let hiddenBarController: HiddenBarController
     private let settings: SettingsStore
-    private let cliManager: AppCLIManager?
     private let statusItemDefaults: UserDefaults
     private let recordingPulseKey = "omniwm.recordingPulse"
     private weak var controller: WMController?
@@ -29,12 +28,10 @@ final class StatusBarController: NSObject {
         settings: SettingsStore,
         controller: WMController,
         hiddenBarController: HiddenBarController,
-        cliManager: AppCLIManager? = nil,
         statusItemDefaults: UserDefaults = .standard
     ) {
         self.hiddenBarController = hiddenBarController
         self.settings = settings
-        self.cliManager = cliManager
         self.statusItemDefaults = statusItemDefaults
         self.controller = controller
         super.init()
@@ -56,8 +53,6 @@ final class StatusBarController: NSObject {
         )
 
         let model = StatusMenuModel(settings: settings, controller: controller)
-        model.ipcMenuEnabled = cliManager != nil
-        model.cliManager = cliManager
         let host = StatusMenuHost(model: model, controller: controller)
         host.isExemptWindow = { [weak hiddenBarController] in
             hiddenBarController?.statusItems.ownsStatusItemWindow($0) == true

@@ -25,7 +25,6 @@ extension WMController {
 
         updateAppRules()
         updateHotkeyBindings(settings.hotkeyBindings)
-        updateWindowSwitcherSettings()
         updateKeyboardModeSettings()
         setHotkeysEnabled(settings.hotkeysEnabled)
 
@@ -48,8 +47,6 @@ extension WMController {
         setMoveMouseToFocusedWindow(settings.focus.moveMouseToFocusedWindow)
 
         setWorkspaceBarEnabled(settings.workspaceBar.enabled)
-        setPreventSleepEnabled(settings.preventSleepEnabled)
-        syncClipboardHistoryService()
 
         updateWorkspaceBarSettings()
         updateHiddenBarSettings()
@@ -145,9 +142,6 @@ extension WMController {
 
     func setGapSize(_ size: Double, publishChange: Bool = true) {
         workspaceManager.setGaps(to: size)
-        if publishChange {
-            publishDisplayChanged()
-        }
     }
 
     var edgePeekShare: CGFloat? {

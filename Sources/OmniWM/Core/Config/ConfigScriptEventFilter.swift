@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
-#if OMNIWM_SCRIPT_ARC_AUDIT
-    import ScriptARCCounters
-#endif
 
 struct ConfigScriptEventFilter: Equatable, Sendable {
     var bundleIDs: [[UInt8]] = []
@@ -172,9 +169,6 @@ struct ConfigScriptEventFiltering: ~Copyable {
     mutating func store(_ sample: consuming Sample, at slot: Int) {
         guard sample.applied else { return }
         if samples[slot].store(sample.excluded) {
-            #if OMNIWM_SCRIPT_ARC_AUDIT
-                script_arc_event_filter_mask_stored()
-            #endif
         }
     }
 
@@ -185,9 +179,6 @@ struct ConfigScriptEventFiltering: ~Copyable {
     mutating func take(at slot: Int, into target: inout ResidentMask) {
         guard !samples.isEmpty else { return }
         if samples[slot].take(into: &target) {
-            #if OMNIWM_SCRIPT_ARC_AUDIT
-                script_arc_event_filter_mask_taken()
-            #endif
         }
     }
 }

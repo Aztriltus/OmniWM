@@ -70,7 +70,6 @@ struct CommandPaletteFocusTarget {
 enum CommandPaletteSelectionID: Hashable {
     case window(WindowToken)
     case menu(UUID)
-    case clipboard(UUID)
     case command(String)
     case application(LauncherSectionID, String)
     case launcherEntry(UUID)
@@ -84,7 +83,6 @@ extension CommandPaletteSelectionID {
         switch self {
         case .window: .windows
         case .menu: .menu
-        case .clipboard: .clipboard
         case .command: .commands
         case .launcherEntry,
              .application,
@@ -99,9 +97,4 @@ enum CommandPaletteSelectionTrigger: Equatable {
     case primary
     case alternate
     case reveal
-}
-
-struct CommandPaletteClipboardPasteTarget {
-    let focusTarget: CommandPaletteFocusTarget
-    let expectedWindowId: CGWindowID
 }

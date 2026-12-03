@@ -223,11 +223,6 @@ extension WorkspaceBarManager {
                 accent: settings.workspaceBar.accentColor,
                 foreground: settings.workspaceBar.textColor
             )
-        } else {
-            controller?.appThemeShellIsOff(
-                theme: { [weak self] in self?.appThemeFallbackTheme() ?? .native },
-                refresh: true
-            )
         }
         refreshCommandPaletteAppearance()
     }

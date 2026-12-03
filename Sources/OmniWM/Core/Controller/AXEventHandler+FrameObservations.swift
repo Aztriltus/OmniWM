@@ -35,9 +35,6 @@ extension AXEventHandler {
 
         var scriptFrameTransform: (@MainActor (CGRect) -> CGRect)?
         var observedFrame: (@MainActor (borrowing WindowState) -> CGRect?)?
-        #if OMNIWM_SCRIPT_ARC_AUDIT
-            var ownsWindow: (@MainActor (Int) -> Bool)?
-        #endif
         var byWindowId: [UInt32: FrameObservation] = [:]
         var nextGeneration: UInt64 = 1
     }
@@ -106,9 +103,6 @@ extension AXEventHandler {
     }
 
     private func ownsFrameObservationWindow(_ windowId: Int, controller: WMController) -> Bool {
-        #if OMNIWM_SCRIPT_ARC_AUDIT
-            if let ownsWindow = frameObservations.ownsWindow { return ownsWindow(windowId) }
-        #endif
         return controller.isOwnedWindow(windowNumber: windowId)
     }
 

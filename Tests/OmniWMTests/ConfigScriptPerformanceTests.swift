@@ -236,7 +236,7 @@ import XCTest
             )
             settings.hotkeyBindings = []
             settings.appRules = []
-            let wm = WMController(settings: settings, clipboardHistoryDirectory: root, diagnosticsDirectory: root)
+            let wm = WMController(settings: settings, diagnosticsDirectory: root)
             wm.layoutRefreshController.suspendForLockScreen()
             wm.layoutRefreshController.beginPerformanceCapture()
             return wm

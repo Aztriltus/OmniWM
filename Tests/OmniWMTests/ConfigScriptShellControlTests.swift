@@ -14,95 +14,6 @@ final class ConfigScriptShellControlTests: XCTestCase {
     private let widget = "quota"
     private let triggerName = "refresh"
 
-    func testVarsShareCLIStorageAndCanBeChangedOrRemovedWithoutAHost() async throws {
-        let fixture = try scene()
-        let bar = fixture.base.controller.workspaceBarManager
-        XCTAssertNil(bar.shellHost)
-        let first = "writing"
-        let second = "editing"
-
-        _ = try await invoke([dispatch("set", literal(key), literal(first))], in: fixture)
-        XCTAssertNil(fixture.script.diagnostic)
-        XCTAssertEqual(bar.shellVars, [key: first])
-
-        let changed = await ipc(.set(key: key, value: second), in: fixture)
-        XCTAssertEqual(changed.status, .executed)
-        XCTAssertEqual(bar.shellVars, [key: second])
-
-        _ = try await invoke([dispatch("unset", literal(key)), dispatch("unset", literal(key))], in: fixture)
-        XCTAssertNil(fixture.script.diagnostic)
-        XCTAssertTrue(bar.shellVars.isEmpty)
-        let missing = await ipc(.unset(key: key), in: fixture)
-        XCTAssertEqual(missing.code, .noChange)
-    }
-
-    func testEqualSetAndMissingUnsetDoNotRepublishTheFeed() async throws {
-        let fixture = try scene()
-        let host = installHost(in: fixture)
-        let value = "work"
-        var delivered: [[String: String]] = []
-        host.feed = ShellDataFeed(deliver: { delivered.append($0.vars) })
-
-        _ = try await invoke([
-            dispatch("set", literal(key), literal(value)),
-            dispatch("set", literal(key), literal(value))
-        ], in: fixture)
-        XCTAssertNil(fixture.script.diagnostic)
-        XCTAssertEqual(delivered, [[key: value]])
-
-        let equal = await ipc(.set(key: key, value: value), in: fixture)
-        XCTAssertEqual(equal.status, .executed)
-        _ = try await invoke([dispatch("unset", literal(key)), dispatch("unset", literal(key))], in: fixture)
-        XCTAssertNil(fixture.script.diagnostic)
-        XCTAssertEqual(delivered, [[key: value], [:]])
-    }
-
-    func testCanonicallyEqualReplacementKeepsTheNewVariableBytes() async throws {
-        let fixture = try scene()
-        let first = "caf\u{e9}"
-        let replacement = "cafe\u{301}"
-        let initial = await ipc(.set(key: key, value: first), in: fixture)
-        XCTAssertEqual(initial.status, .executed)
-
-        _ = try await invoke([dispatch("set", literal(key), literal(replacement))], in: fixture)
-        XCTAssertNil(fixture.script.diagnostic)
-        let stored = try XCTUnwrap(fixture.base.controller.workspaceBarManager.shellVars[key])
-        XCTAssertEqual(Array(stored.utf8), Array(replacement.utf8))
-    }
-
-    func testByteLimitsAndReplacementAtVarCapacityAreShared() async throws {
-        let fixture = try scene()
-        let bar = fixture.base.controller.workspaceBarManager
-        let maxKey = String(repeating: "k", count: ShellRuntimeLimits.keyLimit)
-        let maxValue = utf8Value(bytes: ShellRuntimeLimits.valueLimit)
-        let insert = dispatch("set", literal(maxKey), literal(maxValue))
-        _ = try await invoke([insert], in: fixture)
-        XCTAssertNil(fixture.script.diagnostic)
-
-        var expected = [maxKey: maxValue]
-        for index in 1 ..< ShellRuntimeLimits.countLimit {
-            let extra = "key.\(index)"
-            let value = "value.\(index)"
-            let response = await ipc(.set(key: extra, value: value), in: fixture)
-            XCTAssertEqual(response.status, .executed)
-            expected[extra] = value
-        }
-        XCTAssertEqual(bar.shellVars, expected)
-
-        let excess = dispatch("set", literal(key), literal(""))
-        let source = try await invoke([excess, dispatch("unset", literal(maxKey))], in: fixture)
-        try assertDiagnostic("shell set: the runtime variable limit is full.", at: excess, in: source, fixture: fixture)
-        let rejected = await ipc(.set(key: key, value: ""), in: fixture)
-        XCTAssertEqual(rejected.code, .invalidArguments)
-        XCTAssertEqual(bar.shellVars, expected)
-
-        let replacement = dispatch("set", literal(maxKey), literal(""))
-        _ = try await invoke([replacement], in: fixture)
-        XCTAssertNil(fixture.script.diagnostic)
-        expected[maxKey] = ""
-        XCTAssertEqual(bar.shellVars, expected)
-    }
-
     func testMalformedCallsRefuseAtTheirSourceAndDiscardStagedWrites() async throws {
         let fixture = try scene()
         let bar = fixture.base.controller.workspaceBarManager
@@ -134,36 +45,6 @@ final class ConfigScriptShellControlTests: XCTestCase {
             try assertDiagnostic(message, at: call, in: source, fixture: fixture)
             XCTAssertTrue(bar.shellVars.isEmpty, call)
         }
-    }
-
-    func testDisabledCommandsStillAllowVarsButBlockToggleAndTrigger() async throws {
-        let fixture = try scene()
-        let controller = fixture.base.controller
-        let bar = controller.workspaceBarManager
-        let initial = await ipc(.set(key: key, value: "initial"), in: fixture)
-        XCTAssertEqual(initial.status, .executed)
-        let new = "notes.mode"
-        defer { controller.isEnabled = true }
-        _ = try await invoke([
-            dispatch("unset", literal(key)), dispatch("set", literal(new), literal(""))
-        ], in: fixture) { controller.isEnabled = false }
-        XCTAssertNil(fixture.script.diagnostic)
-        XCTAssertEqual(bar.shellVars, [new: ""])
-
-        let host = installHost(in: fixture)
-        let (messages, mailbox) = AsyncStream.makeStream(of: ShellWidgetMessage.self)
-        _ = addReceiver(widget, to: host, mailbox: mailbox)
-        for (action, call) in [
-            ("toggle", dispatch("toggle", literal(widget))),
-            ("trigger", dispatch("trigger", literal(widget), literal(triggerName)))
-        ] {
-            controller.isEnabled = true
-            let source = try await invoke([call], in: fixture) { controller.isEnabled = false }
-            try assertDiagnostic("shell \(action): OmniWM is disabled.", at: call, in: source, fixture: fixture)
-        }
-        mailbox.finish()
-        let received = await triggers(in: messages)
-        XCTAssertTrue(received.isEmpty)
     }
 
     func testOldSessionCannotPublishVarsOrSendATrigger() async throws {
@@ -354,14 +235,6 @@ extension ConfigScriptShellControlTests {
         beforeApply()
         await queue.waitUntilParked()
         return lines
-    }
-
-    private func ipc(_ request: IPCShellRequest, in fixture: ConfigScriptWindowFixture) async -> IPCResponse {
-        await IPCApplicationBridge.shellResponse(
-            for: request,
-            id: request.name.rawValue,
-            controller: fixture.base.controller
-        )
     }
 
     private func assertUnavailableTrigger(_ call: String, in fixture: ConfigScriptWindowFixture) async throws {

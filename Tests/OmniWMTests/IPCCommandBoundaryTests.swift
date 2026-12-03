@@ -165,11 +165,7 @@ final class IPCCommandBoundaryTests: XCTestCase {
         case .layout:
             .layout(.niri)
         case .paletteMode:
-            .paletteMode(.clipboard)
-        case .switcherDirection:
-            .switcherDirection(.next)
-        case .switcherScope:
-            .switcherScope(.allWorkspaces)
+            .paletteMode(.commands)
         case .resizeAxis:
             .resizeAxis(.horizontal)
         case .resizeOperation:

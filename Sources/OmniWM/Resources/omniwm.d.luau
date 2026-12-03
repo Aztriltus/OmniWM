@@ -189,7 +189,7 @@ export type CommandPaletteAction = { id: string, title: string, symbol: string, 
 
 export type CommandPaletteRow = {
     id: string,
-    kind: "window" | "command" | "heading" | "menu" | "clipboard" | "application" | "file" | "saved" | "showAll"
+    kind: "window" | "command" | "heading" | "menu" | "application" | "file" | "saved" | "showAll"
         | "executable" | "gridRow",
     title: string,
     subtitle: string,

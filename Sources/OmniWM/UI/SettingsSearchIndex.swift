@@ -234,12 +234,6 @@ enum SettingsSearchIndex {
         ),
         setting("Niri Edge Navigation", section: .mouseTrackpad, tab: "mouse", anchor: "Niri Edge Navigation"),
         setting("Edge navigation interval", section: .mouseTrackpad, tab: "mouse", anchor: "Edge navigation interval"),
-        setting("Ghostty Theme", section: .appTheming),
-        setting("kitty Theme", section: .appTheming),
-        setting("Neovim Theme", section: .appTheming),
-        setting("Terminal Colors", section: .appTheming),
-        setting("Add Custom Template…", section: .appTheming),
-        setting("Template Placeholders", section: .appTheming),
         setting("Controls", section: .hotkeys, anchor: "Controls"),
         setting("System Hyper Trigger", section: .hotkeys, anchor: "System Hyper Trigger"),
         setting("Request Permission", section: .hotkeys, anchor: "Request Permission"),
@@ -405,7 +399,6 @@ extension SettingsSearchIndex {
         case .layouts: ["spacing", "gaps", "margins", "niri", "dwindle", "columns", "tiling"]
         case .monitors: ["monitors", "displays", "screens", "routing"]
         case .appRules: ["app rules", "float", "tile", "bundle", "match"]
-        case .windowSwitcher: ["alt-tab", "command-tab", "option-tab", "app switcher", "previews"]
         case .commandPalette: ["palette", "unified search", "top hits", "spotlight", "alfred"]
         case .hotkeys: ["hotkeys", "keyboard", "shortcuts", "hyper", "commands", "pause", "prefix", "mode key"]
         case .advanced: ["config", "luau", "luau", "ipc", "cli", "terminal"]

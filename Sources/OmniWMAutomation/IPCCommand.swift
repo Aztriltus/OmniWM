@@ -12,7 +12,6 @@ public enum IPCCommand: Equatable, Sendable {
     case dwindle(IPCDwindleCommand)
     case openCommandPalette
     case openCommandPaletteMode(mode: IPCCommandPaletteMode)
-    case windowSwitcher(direction: IPCWindowSwitcherDirection, scope: IPCWindowSwitcherScope?)
     case raiseAllFloatingWindows
     case toggleFloatingFocus
     case rescueOffscreenWindows
@@ -50,8 +49,6 @@ public enum IPCCommand: Equatable, Sendable {
             .openCommandPalette
         case .openCommandPaletteMode:
             .openCommandPaletteMode
-        case .windowSwitcher:
-            .windowSwitcher
         case .raiseAllFloatingWindows:
             .raiseAllFloatingWindows
         case .toggleFloatingFocus:
@@ -108,8 +105,6 @@ public enum IPCCommand: Equatable, Sendable {
         case .openCommandPalette: self = try arguments.requireNoArguments(.openCommandPalette)
         case .openCommandPaletteMode:
             self = try .openCommandPaletteMode(mode: arguments.paletteMode())
-        case .windowSwitcher:
-            self = try arguments.windowSwitcher()
         case .raiseAllFloatingWindows: self = try arguments.requireNoArguments(.raiseAllFloatingWindows)
         case .toggleFloatingFocus: self = try arguments.requireNoArguments(.toggleFloatingFocus)
         case .rescueOffscreenWindows: self = try arguments.requireNoArguments(.rescueOffscreenWindows)

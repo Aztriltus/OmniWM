@@ -2,19 +2,11 @@
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
 enum SettingsFieldID: String, CaseIterable {
-    case appRules, appTheming, appearance, borders, clipboard, commandPalette, dwindle, focus, gaps, general, gestures
+    case appRules, appearance, borders, commandPalette, dwindle, focus, gaps, general, gestures
     case hiddenBar, hotkeys, island, keyboardModes, launcher, monitorBarOverrides, monitorDwindleOverrides
     case monitorGapOverrides, monitorNiriOverrides, monitorOrientationOverrides, monitors, mouseWarp, niri, overview
-    case routing, scratchpads, shellPermissions, statusBar, statusMenu, windowSwitcher, workspaceBar
+    case routing, scratchpads, shellPermissions, statusBar, statusMenu, workspaceBar
     case workspaces
-    case appThemingCustom = "appTheming.custom"
-    case appThemingGhostty = "appTheming.ghostty"
-    case appThemingGhosttyEnabled = "appTheming.ghostty.enabled"
-    case appThemingKitty = "appTheming.kitty"
-    case appThemingKittyEnabled = "appTheming.kitty.enabled"
-    case appThemingNeovim = "appTheming.neovim"
-    case appThemingNeovimEnabled = "appTheming.neovim.enabled"
-    case appThemingTerminalColors = "appTheming.terminalColors"
     case appearanceTabRailAppIcons = "appearance.tabRailAppIcons"
     case bordersColor = "borders.color"
     case bordersColorAlpha = "borders.color.alpha"
@@ -66,11 +58,6 @@ enum SettingsFieldID: String, CaseIterable {
     case bordersGradientStartGreen = "borders.gradient.start.green"
     case bordersGradientStartRed = "borders.gradient.start.red"
     case bordersWidth = "borders.width"
-    case clipboardHistoryEnabled = "clipboard.historyEnabled"
-    case clipboardIgnoredTypes = "clipboard.ignoredTypes"
-    case clipboardMaxItemBytes = "clipboard.maxItemBytes"
-    case clipboardMaxItems = "clipboard.maxItems"
-    case clipboardMaxTotalBytes = "clipboard.maxTotalBytes"
     case commandPaletteDisabledModes = "commandPalette.disabledModes"
     case commandPaletteOpenExpanded = "commandPalette.openExpanded"
     case commandPaletteSearchedModes = "commandPalette.searchedModes"
@@ -105,10 +92,8 @@ enum SettingsFieldID: String, CaseIterable {
     case generalDefaultLayoutType = "general.defaultLayoutType"
     case generalHotkeysEnabled = "general.hotkeysEnabled"
     case generalHyperKeyModifiers = "general.hyperKeyModifiers"
-    case generalIpcEnabled = "general.ipcEnabled"
     case generalLanguage = "general.language"
     case generalPausePalettePasteDuringSecureInput = "general.pausePalettePasteDuringSecureInput"
-    case generalPreventSleepEnabled = "general.preventSleepEnabled"
     case generalShowSecureInputExplanation = "general.showSecureInputExplanation"
     case generalSlideWorkspaceSwitches = "general.slideWorkspaceSwitches"
     case generalSystemHyperTrigger = "general.systemHyperTrigger"
@@ -215,12 +200,6 @@ enum SettingsFieldID: String, CaseIterable {
     case statusMenuShowControlHelp = "statusMenu.showControlHelp"
     case statusMenuShowControls = "statusMenu.showControls"
     case statusMenuShowMenuItems = "statusMenu.showMenuItems"
-    case windowSwitcherCommandTab = "windowSwitcher.commandTab"
-    case windowSwitcherEnabled = "windowSwitcher.enabled"
-    case windowSwitcherOptionTab = "windowSwitcher.optionTab"
-    case windowSwitcherOrder = "windowSwitcher.order"
-    case windowSwitcherScope = "windowSwitcher.scope"
-    case windowSwitcherShowFooter = "windowSwitcher.showFooter"
     case workspaceBarAccentColor = "workspaceBar.accentColor"
     case workspaceBarAccentColorAlpha = "workspaceBar.accentColor.alpha"
     case workspaceBarAccentColorBlue = "workspaceBar.accentColor.blue"

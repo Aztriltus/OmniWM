@@ -311,11 +311,11 @@ local function resultRow(ctx, m, item, width)
     node.key = item.id
     node.onClick = if item.enabled then "palette activate " .. item.id else nil
     local launcher = not m.unified and LAUNCHER_KINDS[item.kind]
-    if item.kind == "clipboard" or (launcher and HOVER_KINDS[item.kind]) then
+    if launcher and HOVER_KINDS[item.kind] then
         node.onHover = "palette highlight " .. item.id
         node.hoverDelay = 0
     end
-    if item.kind == "clipboard" or launcher then
+    if launcher then
         node.menu = true
         node.target = item.id
     end
@@ -455,7 +455,7 @@ function popout(ctx)
             bodyHeight = math.max(bodyHeight - TOOLBAR, 0)
             content[#content + 1] = toolbar(ctx, m, width)
         end
-        if not m.unified and m.state == "results" and (m.mode == "clipboard" or (m.mode == "files" and m.preview)) then
+        if not m.unified and m.state == "results" and (m.mode == "files" and m.preview) then
             local listWidth = math.floor(width * LIST_FRACTION)
             content[#content + 1] = ui.row{ w = width, h = bodyHeight, gap = 0, center = false,
                 results(ctx, m, listWidth, bodyHeight),

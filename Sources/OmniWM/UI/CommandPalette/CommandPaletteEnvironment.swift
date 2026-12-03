@@ -221,66 +221,6 @@ struct CommandPaletteEnvironment {
         performAXAction(element, kAXPressAction as CFString, noteKey: "performPressFailed")
     }
 
-    var clipboardItems: (WMController) -> [ClipboardPaletteItem] = { controller in
-        controller.clipboardPaletteItems()
-    }
-
-    var isClipboardHistoryEnabled: (WMController) -> Bool = { controller in
-        controller.settings.clipboard.historyEnabled
-    }
-
-    var setClipboardHistoryEnabled: (WMController, Bool) -> Void = { controller, isEnabled in
-        controller.setClipboardHistoryEnabled(isEnabled)
-    }
-
-    var copyClipboardItem: (WMController, UUID) async -> Bool = { controller, id in
-        await controller.copyClipboardItem(id: id)
-    }
-
-    var copyClipboardItemPlainText: (WMController, UUID) async -> Bool = { controller, id in
-        await controller.copyClipboardItem(id: id, plainText: true)
-    }
-
-    var clipboardItemPreview: (WMController, UUID) async -> ClipboardPalettePreview? = { controller, id in
-        await controller.clipboardItemPreview(id: id)
-    }
-
-    var setClipboardItemPinned: (WMController, UUID, Bool) async -> [ClipboardPaletteItem] = {
-        controller,
-        id,
-        pinned in
-        await controller.setClipboardItemPinned(pinned, id: id)
-    }
-
-    var observeClipboardItems: (WMController, (@MainActor @Sendable ([ClipboardPaletteItem]) -> Void)?) -> Void = {
-        controller,
-        observer in
-        controller.clipboardHistoryService.onPaletteItemsChanged = observer
-    }
-
-    var deleteClipboardItem: (WMController, UUID) async -> [ClipboardPaletteItem] = { controller, id in
-        await controller.deleteClipboardItem(id: id)
-    }
-
-    var clearClipboardHistory: (WMController) async throws -> [ClipboardPaletteItem] = { controller in
-        try await controller.clearClipboardHistory()
-    }
-
-    var confirmClearClipboardHistory: () -> Bool = {
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = String(localized: "Clear Clipboard History?")
-        alert
-            .informativeText =
-            String(
-                localized: "This removes unpinned clipboard history. Pinned items and the current system clipboard are unchanged."
-            )
-        alert.addButton(withTitle: String(localized: "Clear"))
-        alert.addButton(withTitle: String(localized: "Cancel"))
-        NSApp.activate(ignoringOtherApps: true)
-        return alert.runModal() == .alertFirstButtonReturn
-    }
-
     var postPasteShortcut: () -> Bool = {
         let pasteLetter: InlineArray = [KeyboardLayoutKeyCode.letter("v")]
         guard let keyCode = KeyboardLayoutKeyCode.keyCodes(typing: pasteLetter, modifiers: UInt32(cmdKey))[0] else {

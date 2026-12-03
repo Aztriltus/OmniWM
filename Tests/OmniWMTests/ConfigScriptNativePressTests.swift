@@ -19,7 +19,6 @@ final class ConfigScriptNativePressTests: XCTestCase {
             autosaveEnabled: false
         )
         settings.hotkeyBindings = []
-        settings.windowSwitcher.enabled = false
         settings.workspaces.configurations = settings.workspaces.configurations.map { $0.with(layoutType: .niri) }
         let missingWorkspace = WorkspaceIDPolicy.lowestUnusedRawID(in: settings.workspaces.configurations.map(\.name))
         let missingIndex = try XCTUnwrap(Int(missingWorkspace)) - 1
@@ -37,7 +36,6 @@ final class ConfigScriptNativePressTests: XCTestCase {
             ("focusMonitor", ["next"], .monitorFocus(.next)),
             ("swapWorkspaceWithMonitor", ["right"], .workspace(.swapWithMonitor(.right))),
             ("openCommandPalette", ["commands"], .openCommandPaletteMode(.commands)),
-            ("windowSwitcher", ["next", "all-workspaces"], .windowSwitcher(direction: .next, scope: .allWorkspaces)),
             ("raiseAllFloatingWindows", [], .raiseAllFloatingWindows),
             ("rescueOffscreenWindows", [], .rescueOffscreenWindows),
             ("setWorkspaceLayout", ["niri"], .workspace(.setLayout(.niri)))
@@ -57,7 +55,6 @@ final class ConfigScriptNativePressTests: XCTestCase {
 
         let controller = WMController(
             settings: settings,
-            clipboardHistoryDirectory: directory,
             diagnosticsDirectory: directory
         )
         controller.workspaceManager

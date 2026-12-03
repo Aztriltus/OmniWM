@@ -15,7 +15,6 @@ enum ShellCommandPaletteRowKind: String, Sendable {
     case command
     case heading
     case menu
-    case clipboard
     case application
     case file
     case saved

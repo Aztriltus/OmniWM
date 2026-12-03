@@ -2,7 +2,6 @@
 import Foundation
 import PackageDescription
 
-let scriptARCDirectory = ProcessInfo.processInfo.environment["OMNIWM_SCRIPT_ARC_DIRECTORY"]
 let liveChecks = ProcessInfo.processInfo.environment["OMNIWM_LIVE_CHECKS"] != nil
 
 let package = Package(
@@ -15,10 +14,6 @@ let package = Package(
         .executable(
             name: "OmniWM",
             targets: ["OmniWMApp"]
-        ),
-        .executable(
-            name: "omniwmctl",
-            targets: ["OmniWMCtl"]
         ),
         .executable(name: "omniwm-metadata", targets: ["OmniWMMetadataTool"]),
         .library(
@@ -158,21 +153,6 @@ let package = Package(
                 .product(name: "TOML", package: "swift-toml")
             ],
             path: "Sources/OmniWM",
-            exclude: scriptARCDirectory == nil ? [
-                "ScriptARCWorkload.swift", "ScriptARCWorkerLifetime.swift", "ScriptARCFocusWorkload.swift",
-                "ScriptARCTopologyWorkload.swift", "ScriptARCWindowEvents.swift", "ScriptARCTimerWorkload.swift",
-                "ScriptARCWindowTransactions.swift", "ScriptARCEventOwnership.swift", "ScriptARCSnapshotWorkload.swift",
-                "ScriptARCWorkspaceKeys.swift", "ScriptARCDwindleWorkload.swift", "ScriptARCGatherWorkload.swift",
-                "ScriptARCNamedModeWorkload.swift", "ScriptARCStoreWorkload.swift", "ScriptARCMarkWorkload.swift",
-                "ScriptARCDetailsPlatform.swift", "ScriptARCWorkspaceActionWorkload.swift",
-                "ScriptARCWorkspaceScrollWorkload.swift", "ScriptARCOrdinaryNiriReconcile.swift",
-                "ScriptARCRuleApplyWorkload.swift", "ScriptARCShellControlWorkload.swift",
-                "ScriptARCLayoutChangedWorkload.swift", "ScriptARCHeldKeyWorkload.swift",
-                "ScriptARCOneShotModeWorkload.swift", "ScriptARCWidgetFlexWorkload.swift",
-                "ScriptARCAppEvents.swift", "ScriptARCWindowGeometry.swift", "ScriptARCShortcutYield.swift",
-                "ScriptARCCalibration.swift", "ScriptARCLaunchCapture.swift", "ScriptARCBatchWorkload.swift",
-                "ScriptARCPlacementAdmission.swift", "ScriptARCGesturePreviews.swift"
-            ] : [],
             resources: [
                 .process("Resources"),
                 .copy("ShellDefault"),
@@ -208,15 +188,6 @@ let package = Package(
             ]
         ),
         .executableTarget(
-            name: "OmniWMCtl",
-            dependencies: ["OmniWMAutomation", "OmniWMIPC"],
-            path: "Sources/OmniWMCtl",
-            swiftSettings: [
-                .swiftLanguageMode(.v6),
-                .treatAllWarnings(as: .error)
-            ]
-        ),
-        .executableTarget(
             name: "LauncherCaptureFixture",
             path: "Tests/LauncherCaptureFixture",
             swiftSettings: [
@@ -227,7 +198,7 @@ let package = Package(
         .testTarget(
             name: "OmniWMTests",
             dependencies: [
-                "OmniWM", "OmniWMAudioTap", "OmniWMAutomation", "OmniWMCtl", "OmniWMLayerCorners",
+                "OmniWM", "OmniWMAudioTap", "OmniWMAutomation", "OmniWMLayerCorners",
                 "OmniWMMaterialColor",
                 "OmniWMScriptHost",
                 "OmniWMShellCore", "LauncherCaptureFixture"
@@ -244,18 +215,3 @@ let package = Package(
     ],
     cxxLanguageStandard: .cxx17
 )
-
-if let auditDirectory = scriptARCDirectory {
-    let counters = "ScriptARCCounters"
-    package.targets.append(.target(name: counters, path: "Scripts/script-arc-audit/Counters"))
-    package.targets.append(.executableTarget(
-        name: "ScriptARCRunner", dependencies: ["OmniWM"], path: "Scripts/script-arc-audit/Runner"
-    ))
-    package.products.append(.executable(name: "script-arc-audit", targets: ["ScriptARCRunner"]))
-    let host = package.targets.first { $0.name == "OmniWMScriptHost" }!
-    host.cxxSettings = (host.cxxSettings ?? []) + [.define("lua_resume", to: "script_arc_lua_resume")]
-    let app = package.targets.first { $0.name == "OmniWM" }!
-    app.dependencies.append(.byName(name: counters))
-    app.swiftSettings = (app.swiftSettings ?? []) + [.define("OMNIWM_SCRIPT_ARC_AUDIT")]
-    app.linkerSettings = (app.linkerSettings ?? []) + [.unsafeFlags(["-L" + auditDirectory, "-lScriptARC"])]
-}

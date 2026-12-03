@@ -9,7 +9,6 @@ extension CommandPaletteController {
         switch selectedMode {
         case .windows: "macwindow.on.rectangle"
         case .menu: isMenuModeAvailable ? "text.magnifyingglass" : "menubar.rectangle"
-        case .clipboard: "clipboard"
         case .commands: "command"
         case .applications: "app.fill"
         case .files: "folder"
@@ -28,9 +27,6 @@ extension CommandPaletteController {
             }
             return searchText.isEmpty
                 ? String(localized: "No menu items available") : String(localized: "No menu items found")
-        case .clipboard:
-            return searchText.isEmpty
-                ? String(localized: "No clipboard items available") : String(localized: "No clipboard items found")
         case .commands:
             return searchText.isEmpty
                 ? String(localized: "No commands available") : String(localized: "No commands found")
@@ -106,17 +102,6 @@ extension CommandPaletteController {
                 return
             }
             menuRows(into: &data, limit: Float(size.height))
-        case .clipboard:
-            data.error = clipboardErrorText
-            guard isClipboardHistoryEnabled else {
-                data.state = "disabled"
-                data.emptyText = String(localized: "Clipboard history is off")
-                data.emptySymbol = "clipboard"
-                data.emptyAction = Self.shellEnableAction
-                return
-            }
-            clipboardRows(into: &data, limit: Float(size.height))
-            if !data.rows.isEmpty { data.preview = shellClipboardPreview() }
         case .applications,
              .files:
             launcherRows(into: &data, size: size)
@@ -374,9 +359,6 @@ extension CommandPaletteController {
             activateShellRow(argument, trigger: .alternate)
         case "highlight":
             highlightShellRow(argument)
-        case "enable":
-            guard selectedMode == .clipboard, !isUnifiedSearch else { return }
-            enableClipboardHistory()
         case "mode":
             guard let mode = CommandPaletteMode(rawValue: argument), isModeAvailable(mode) else { return }
             selectMode(mode)
@@ -395,8 +377,6 @@ extension CommandPaletteController {
     private func highlightShellRow(_ id: String) {
         guard let selection = shellSelection(for: id) else { return }
         switch selection {
-        case .clipboard:
-            if isUnifiedSearch { highlightUnifiedRow(selection) } else { selectedItemID = selection }
         case .launcherEntry,
              .executable:
             guard !isUnifiedSearch, let item = Self.launcherSelection(selection) else { return }
@@ -429,7 +409,6 @@ extension CommandPaletteMode {
         switch self {
         case .windows: "macwindow.on.rectangle"
         case .menu: "menubar.rectangle"
-        case .clipboard: "clipboard"
         case .commands: "command"
         case .applications: "square.grid.3x3"
         case .files: "folder"

@@ -26,13 +26,6 @@ extension KeyedDecodingContainer where Key == IPCCommandCodingKeys {
         case .direction: return try [.direction(decode(IPCDirectionArguments.self, forKey: .arguments).direction)]
         case .layout: return try [.layout(decode(IPCLayoutArguments.self, forKey: .arguments).layout)]
         case .paletteMode: return try [.paletteMode(decode(IPCPaletteModeArguments.self, forKey: .arguments).mode)]
-        case .switcherDirection:
-            let values = try decode(IPCWindowSwitcherArguments.self, forKey: .arguments)
-            var arguments: [IPCCommandArgumentValue] = [.switcherDirection(values.direction)]
-            if let scope = values.scope {
-                arguments.append(.switcherScope(scope))
-            }
-            return arguments
         case .resizeAxis:
             let values = try decode(IPCResizeArguments.self, forKey: .arguments)
             return [.resizeAxis(values.axis), .resizeOperation(values.operation)]
@@ -47,7 +40,6 @@ extension KeyedDecodingContainer where Key == IPCCommandCodingKeys {
         case .visibleContainerCount:
             return try [.integer(decode(IPCVisibleContainerCountArguments.self, forKey: .arguments)
                     .visibleContainerCount)]
-        case .switcherScope: throw IPCCommandRequestConstructionError.invalidArgumentType
         }
     }
 
@@ -95,13 +87,6 @@ struct IPCCommandArgumentWriter {
 
     mutating func encode(paletteMode value: IPCCommandPaletteMode) throws {
         try container.encode(IPCPaletteModeArguments(mode: value), forKey: .arguments)
-    }
-
-    mutating func encode(
-        switcherDirection direction: IPCWindowSwitcherDirection,
-        scope: IPCWindowSwitcherScope?
-    ) throws {
-        try container.encode(IPCWindowSwitcherArguments(direction: direction, scope: scope), forKey: .arguments)
     }
 
     mutating func encode(sizeChange value: IPCSizeChange) throws {
@@ -180,11 +165,6 @@ private struct IPCLayoutArguments: Codable, Equatable, Sendable {
 
 private struct IPCPaletteModeArguments: Codable, Equatable, Sendable {
     let mode: IPCCommandPaletteMode
-}
-
-private struct IPCWindowSwitcherArguments: Codable, Equatable, Sendable {
-    let direction: IPCWindowSwitcherDirection
-    let scope: IPCWindowSwitcherScope?
 }
 
 private struct IPCResizeArguments: Codable, Equatable, Sendable {

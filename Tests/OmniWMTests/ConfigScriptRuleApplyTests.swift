@@ -19,119 +19,6 @@ final class ConfigScriptRuleApplyTests: XCTestCase {
         focusedWindow + 1
     }
 
-    func testFocusedDefaultAndWindowIDApplyOnlyToTheChosenWindow() async throws {
-        for defaultArgument in [nil, "nil"] as [String?] {
-            let scene = try makeScene()
-            let base = scene.fixture.base
-            base.add([focusedWindow, otherWindow], to: scene.origin)
-            let focused = base.token(focusedWindow)
-            let other = base.token(otherWindow)
-            scene.evidence.windows = [focused, other]
-            try await scene.fixture.focus(focusedWindow, on: originName)
-            scene.install([scene.rule(layout: .tile, workspace: destinationName)])
-            let saved = scene.savedRules
-
-            let later = "omniwm.dispatch(omniwm.cmd.switchWorkspace('\(laterWorkspace)'))"
-            try await invoke([apply(defaultArgument), later], in: scene)
-            XCTAssertNil(scene.fixture.script.diagnostic)
-            XCTAssertEqual(scene.evidence.evaluated, [focused])
-            XCTAssertEqual(base.manager.workspace(for: focused), scene.destination)
-            XCTAssertEqual(base.manager.workspace(for: other), scene.origin)
-            XCTAssertEqual(base.controller.activeWorkspace()?.id, base.workspace(laterWorkspace))
-
-            try await invoke([apply(windowArgument(other, in: scene))], in: scene)
-            XCTAssertNil(scene.fixture.script.diagnostic)
-            XCTAssertEqual(scene.evidence.evaluated, [focused, other])
-            XCTAssertEqual(base.manager.workspace(for: other), scene.destination)
-            XCTAssertEqual(scene.savedRules, saved)
-        }
-    }
-
-    func testPIDUsesTheSameManagedSetAndRulesAsCLIApply() async throws {
-        let scene = try makeScene()
-        scene.controller.layoutRefreshController.layoutState.isRefreshSuspendedForLockScreen = true
-        let token = WindowToken(pid: pid_t.max, windowId: scene.fixture.base.token(focusedWindow).windowId)
-        let peer = WindowToken(pid: token.pid, windowId: scene.fixture.base.token(otherWindow).windowId)
-        let inventoried = WindowToken(pid: token.pid, windowId: peer.windowId + 1)
-        let unrelated = WindowToken(pid: token.pid - 1, windowId: inventoried.windowId + 1)
-        let members = [token, peer, inventoried]
-        for window in [token, peer, unrelated] { scene.track(window, mode: .floating) }
-        scene.evidence.windows.insert(inventoried)
-        XCTAssertNil(scene.controller.workspaceManager.entry(for: inventoried))
-        var inventoryRequests: [pid_t] = []
-        scene.controller.axEventHandler.ruleReevaluation.pidInventoryForTests = { pid in
-            inventoryRequests.append(pid)
-            return [WindowAdmissionTestSupport.axRef(for: inventoried)]
-        }
-        scene.install([scene.rule(layout: .float, workspace: destinationName)])
-        let savedRules = scene.savedRules
-        let manager = scene.controller.workspaceManager
-        let ledger = scene.controller.intentLedger
-        let pending = ledger.beginManagedRequest(token: token, workspaceId: scene.origin).requestId
-        XCTAssertTrue(manager.beginManagedFocusRequest(token, in: scene.origin, requestId: pending))
-
-        try await invoke([apply("{ pid = \(token.pid) }")], in: scene)
-        XCTAssertNotEqual(manager.focusSessionSnapshot.pendingManagedFocus.requestId, pending)
-        XCTAssertNil(ledger.activeManagedRequest(requestId: pending))
-        XCTAssertNil(scene.fixture.script.diagnostic)
-        XCTAssertEqual(scene.evidence.evaluated, members)
-        XCTAssertEqual(scene.evidence.batches, [Set(members.map { UInt32($0.windowId) })])
-        let flex = members.map { scene.controller.workspaceManager.workspace(for: $0) }
-        XCTAssertEqual(flex, members.map { _ in scene.destination })
-        XCTAssertEqual(inventoryRequests, [token.pid])
-
-        for member in members { manager.setWorkspace(for: member, to: scene.origin) }
-        let nativePending = ledger.beginManagedRequest(token: token, workspaceId: scene.origin).requestId
-        XCTAssertTrue(manager.beginManagedFocusRequest(token, in: scene.origin, requestId: nativePending))
-        let router = IPCRuleRouter(controller: scene.controller, sessionToken: "rule-apply")
-        let reply = await router.handle(.apply(target: .pid(token.pid)))
-        XCTAssertEqual(try reply.get(), savedRules)
-        XCTAssertNotEqual(manager.focusSessionSnapshot.pendingManagedFocus.requestId, nativePending)
-        XCTAssertNil(ledger.activeManagedRequest(requestId: nativePending))
-        XCTAssertEqual(members.map { manager.workspace(for: $0) }, flex)
-        XCTAssertEqual(scene.evidence.evaluated, members + members)
-        let batch = Set(members.map { UInt32($0.windowId) })
-        XCTAssertEqual(scene.evidence.batches, [batch, batch])
-        XCTAssertEqual(inventoryRequests, [token.pid, token.pid])
-        XCTAssertEqual(manager.workspace(for: unrelated), scene.origin)
-        XCTAssertEqual(scene.savedRules, savedRules)
-    }
-
-    func testExplicitApplyKeepsAnExistingSpanAndCanAssignToScratchpad() async throws {
-        let scene = try makeScene()
-        let base = scene.fixture.base
-        base.add([focusedWindow], to: scene.origin)
-        let token = base.token(focusedWindow)
-        scene.evidence.windows.insert(token)
-        let node = try XCTUnwrap(base.node(focusedWindow, in: scene.origin))
-        let column = try XCTUnwrap(base.engine.findColumn(containing: node, in: scene.origin))
-        let existingSpan: CGFloat = 0.4
-        let requestedSpan = 0.75
-        base.manager.withEngineMutationScope(in: scene.origin) {
-            column.width = .proportion(existingSpan)
-        }
-        scene.install([scene.rule(layout: .tile, initialSpan: requestedSpan)])
-
-        let call = apply(windowArgument(token, in: scene))
-        try await invoke([call], in: scene)
-        XCTAssertNil(scene.fixture.script.diagnostic)
-        XCTAssertEqual(column.width, .proportion(existingSpan))
-        XCTAssertIdentical(base.node(focusedWindow, in: scene.origin), node)
-
-        let slot = try XCTUnwrap(ScratchpadIndex(ScratchpadIndex.range.lowerBound))
-        let saved = scene.savedRules
-        try await scene.fixture.load("""
-        omniwm.rule { bundleId = '\(scene.evidence.bundle)', scratchpad = \(slot.rawValue) }
-        omniwm.command('\(callbackName)', function() \(call) end)
-        """)
-        scene.controller.windowRuleEngine.rebuild(rules: scene.controller.settings.effectiveAppRules)
-        let queue = try enqueue(in: scene)
-        await queue.waitUntilParked()
-        XCTAssertNil(scene.fixture.script.diagnostic)
-        XCTAssertEqual(base.manager.scratchpadIndex(for: token), slot)
-        XCTAssertEqual(scene.savedRules, saved)
-    }
-
     func testMalformedCallsAndPreApplyRefusalsStopLaterEffects() async throws {
         let scene = try makeScene()
         let base = scene.fixture.base
@@ -453,10 +340,6 @@ extension ConfigScriptRuleApplyTests {
 
         var controller: WMController {
             fixture.base.controller
-        }
-
-        var savedRules: IPCRulesQueryResult {
-            IPCRuleProjection.result(settings: controller.settings, windowRuleEngine: controller.windowRuleEngine)
         }
 
         func rule(layout: WindowRuleLayoutAction, workspace: String? = nil, initialSpan: Double? = nil) -> AppRule {

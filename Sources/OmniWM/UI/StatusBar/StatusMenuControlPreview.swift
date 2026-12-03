@@ -34,7 +34,6 @@ struct StatusMenuControlPreviewView: View {
             true
         case .focusedWindow,
              .workspaceBar,
-             .keepAwake,
              .hiddenMenuIcons:
             false
         }
@@ -63,8 +62,6 @@ private struct StatusMenuControlPreviewCanvas: View {
                 drawFocusedWindow(in: &context)
             case .workspaceBar:
                 drawWorkspaceBar(in: &context)
-            case .keepAwake:
-                drawKeepAwake(in: &context)
             case .focusMouse:
                 drawFocusMouse(in: &context)
             case .focusEdge:
@@ -106,17 +103,6 @@ extension StatusMenuControlPreviewCanvas {
                 with: .color(index == 1 ? accent : tertiary.opacity(0.45))
             )
         }
-    }
-
-    private func drawKeepAwake(in context: inout GraphicsContext) {
-        let display = CGRect(x: 7, y: 14, width: 50, height: 37)
-        drawDisplay(display, active: true, in: &context)
-        let symbol = context.resolve(Image(systemName: "moon.stars.fill"))
-        context.draw(symbol, at: CGPoint(x: 53, y: 19))
-        var baseline = Path()
-        baseline.move(to: CGPoint(x: 23, y: 58))
-        baseline.addLine(to: CGPoint(x: 42, y: 58))
-        context.stroke(baseline, with: .color(secondary.opacity(0.6)), lineWidth: 2)
     }
 
     private func drawFocusMouse(in context: inout GraphicsContext) {

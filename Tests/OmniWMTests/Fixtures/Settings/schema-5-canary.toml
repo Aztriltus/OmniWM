@@ -30,18 +30,6 @@ edgePeekPercent = 12.0
 [commandPalette]
 modifier = "option"
 
-[appTheming.herdr]
-enabled = true
-reloadSavedMachines = false
-
-[[appTheming.custom]]
-id = "terminal-theme"
-name = "Custom Terminal Theme"
-enabled = true
-template = "themes/terminal.toml"
-output = "terminal/colors.toml"
-reload = "herdr"
-
 [gaps.outer]
 "future.layout" = true
 

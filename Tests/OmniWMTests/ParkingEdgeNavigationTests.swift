@@ -153,7 +153,6 @@ final class ParkingEdgeNavigationTests: XCTestCase {
         for orientation in [Monitor.Orientation.horizontal, .vertical] {
             try withFixture(orientation: orientation) { fixture in
                 fixture.controller.setFocusFollowsMouse(true)
-                XCTAssertFalse(fixture.controller.hasWindowOrLayoutEventSubscribers)
                 let masks = WorldView(controller: fixture.controller).parkingEdgeMasks()
                 let side: ParkingEdgeMaskKey.Side = orientation == .horizontal ? .right : .top
                 for index in fixture.monitors.indices {

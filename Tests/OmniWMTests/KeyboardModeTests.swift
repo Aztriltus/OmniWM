@@ -309,29 +309,6 @@ final class KeyboardModeTests: XCTestCase {
         XCTAssertEqual(center.keyboardModeKind, .normal)
     }
 
-    func testEnteringPauseCancelsAnActiveWindowSwitcher() throws {
-        let center = HotkeyCenter()
-        var switcherActions: [WindowSwitcherAction] = []
-        center.onWindowSwitcherAction = { action, _ in switcherActions.append(action) }
-        center.start()
-        defer { center.stop() }
-        _ = center.windowSwitcherInput.handle(
-            type: .keyDown,
-            keyCode: kVK_Tab,
-            flags: .maskCommand,
-            isRepeat: false,
-            canBegin: true,
-            source: .shortcut
-        )
-        XCTAssertTrue(center.windowSwitcherInput.isActive)
-        switcherActions.removeAll()
-
-        XCTAssertTrue(center.performKeyboardModeCommand(.togglePause))
-
-        XCTAssertFalse(center.windowSwitcherInput.isActive)
-        XCTAssertEqual(switcherActions, [.cancel])
-    }
-
     func testModeKeyRoundTripsThroughPersistedRowsAndRebuilds() throws {
         let decoded = try JSONDecoder().decode(
             [PersistedHotkeyBinding].self,

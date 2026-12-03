@@ -4,8 +4,8 @@
 import SwiftUI
 
 enum SettingsSection: String, CaseIterable, Identifiable {
-    case general, appearance, appTheming, styles, menuBar, network
-    case workspaces, layouts, monitors, appRules, overview, windowSwitcher
+    case general, appearance, styles, menuBar, network
+    case workspaces, layouts, monitors, appRules, overview
     case hotkeys, mouseTrackpad, commandPalette, launcher, diagnostics, advanced
 
     var id: String {
@@ -49,12 +49,6 @@ enum SettingsSection: String, CaseIterable, Identifiable {
                 String(localized: "Appearance"),
                 "paintpalette",
                 String(localized: "Choose how OmniWM looks and moves.")
-            )
-        case .appTheming:
-            Presentation(
-                String(localized: "App Theming"),
-                "paintbrush.pointed",
-                String(localized: "Apps update the moment OmniWM’s palette or macOS light and dark changes.")
             )
         case .styles:
             Presentation(
@@ -103,12 +97,6 @@ enum SettingsSection: String, CaseIterable, Identifiable {
                 String(localized: "Overview"),
                 "rectangle.grid.2x2",
                 String(localized: "Customize the workspace overview and its controls.")
-            )
-        case .windowSwitcher:
-            Presentation(
-                String(localized: "Window Switcher"),
-                "rectangle.stack",
-                String(localized: "Hold a shortcut to cycle through window previews.")
             )
         case .hotkeys:
             Presentation(
@@ -168,9 +156,9 @@ enum SettingsSectionGroup: String, CaseIterable, Identifiable {
 
     var sections: [SettingsSection] {
         switch self {
-        case .app: [.general, .appearance, .appTheming]
+        case .app: [.general, .appearance]
         case .desktop: [.styles, .menuBar, .network]
-        case .windows: [.workspaces, .layouts, .monitors, .appRules, .overview, .windowSwitcher]
+        case .windows: [.workspaces, .layouts, .monitors, .appRules, .overview]
         case .input: [.hotkeys, .mouseTrackpad]
         case .tools: [.commandPalette, .launcher]
         case .support: [.diagnostics, .advanced]

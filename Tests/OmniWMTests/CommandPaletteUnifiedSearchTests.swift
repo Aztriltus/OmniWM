@@ -54,29 +54,6 @@ final class CommandPaletteUnifiedSearchTests: XCTestCase {
         XCTAssertEqual(fixture.palette.selectedMode, .windows)
     }
 
-    func testPlainOpenShowsUnifiedSearchWhilePerModeOpenStaysSingle() throws {
-        let (fixture, _) = makeFixture()
-        defer { fixture.cleanup() }
-
-        _ = try fixture.show()
-        XCTAssertTrue(fixture.palette.isUnifiedSearch)
-
-        fixture.palette.toggle(wmController: fixture.controller, mode: .files)
-        XCTAssertFalse(fixture.palette.isUnifiedSearch)
-        XCTAssertEqual(fixture.palette.selectedMode, .files)
-
-        fixture.palette.dismiss(reason: .cancel)
-        _ = try fixture.show(mode: .clipboard)
-        XCTAssertFalse(fixture.palette.isUnifiedSearch)
-        XCTAssertEqual(fixture.palette.selectedMode, .clipboard)
-
-        fixture.controller.settings.commandPalette.unifiedSearch = false
-        fixture.palette.dismiss(reason: .cancel)
-        _ = try fixture.show()
-        XCTAssertFalse(fixture.palette.isUnifiedSearch)
-        XCTAssertEqual(fixture.palette.selectedMode, .clipboard)
-    }
-
     func testEmptyQueryListsWindowsOnlyWhenWindowsIsSearched() throws {
         let (fixture, _) = makeFixture()
         defer { fixture.cleanup() }
@@ -140,27 +117,6 @@ final class CommandPaletteUnifiedSearchTests: XCTestCase {
         publishApplications(recorder, [("Reporter", "com.example.Reporter")])
         XCTAssertEqual(fixture.palette.unifiedResults.topHits.first, .file(.results, "/tmp/Report.pdf"))
         XCTAssertEqual(fixture.palette.selectedItemID, .file(.results, "/tmp/Report.pdf"))
-    }
-
-    func testClipboardPicksAreNeverRemembered() throws {
-        let (fixture, recorder) = makeFixture(searchedModes: [.clipboard])
-        defer { fixture.cleanup() }
-        _ = try fixture.show()
-
-        fixture.palette.searchText = "alp"
-        let selected = try XCTUnwrap(fixture.palette.selectedItemID)
-        guard case .clipboard = selected else { return XCTFail("Expected a clipboard row, got \(selected)") }
-        XCTAssertTrue(fixture.palette.handleKeyDown(key(kVK_Return)))
-
-        XCTAssertFalse(fixture.palette.isVisible)
-        let copied = expectation(description: "Clipboard item copied")
-        if recorder.copiedClipboardItems.isEmpty {
-            recorder.onClipboardCopied = { copied.fulfill() }
-        } else {
-            copied.fulfill()
-        }
-        wait(for: [copied], timeout: failureBound)
-        XCTAssertEqual(fixture.controller.settings.unifiedSearchLearnedPicks(for: "a"), [])
     }
 
     func testShowAllRowOpensThatPaletteModeWithTheSameQuery() throws {
@@ -441,13 +397,6 @@ final class CommandPaletteUnifiedSearchTests: XCTestCase {
             environment.openApplication = { url, completion in
                 recorder.openedApplications.append(url)
                 MainActor.assumeIsolated { completion(nil) }
-            }
-            environment.copyClipboardItem = { _, id in
-                await MainActor.run {
-                    recorder.copiedClipboardItems.append(id)
-                    recorder.onClipboardCopied?()
-                }
-                return true
             }
         }
         fixture.controller.settings.commandPalette.unifiedSearch = true

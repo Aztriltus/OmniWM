@@ -32,21 +32,17 @@ final class SettingsListIdentityTests: XCTestCase {
         let source = #"""
         return {
             launcher = { entries = { { name = string.upper("Editor") } } },
-            appTheming = { custom = { { name = string.upper("Palette") } } },
         }
         """#
         let bytes = Data(source.utf8)
         let first = try SettingsLuauDocument(bytes)
         let second = try SettingsLuauDocument(bytes)
         let launcherID = try XCTUnwrap(first.export.launcher.entries.first?.id)
-        let themeID = try XCTUnwrap(first.export.appTheming.custom.first?.id)
         XCTAssertEqual(second.export.launcher.entries.first?.id, launcherID)
-        XCTAssertEqual(second.export.appTheming.custom.first?.id, themeID)
         let fields = SettingsFieldSources()
         fields.document = second
         for (id, key, expression) in [
-            (launcherID.uuidString, SettingsFieldID.launcherEntries, #"string.upper("Editor")"#),
-            (themeID, .appThemingCustom, #"string.upper("Palette")"#)
+            (launcherID.uuidString, SettingsFieldID.launcherEntries, #"string.upper("Editor")"#)
         ] {
             let site = try XCTUnwrap(fields.sites(for: [key], member: .row(id), leaves: ["name"]).first)
             XCTAssertEqual((source as NSString).substring(with: site.selection(in: bytes)), expression)

@@ -261,27 +261,6 @@ final class SurfaceReconcileScopeTests: XCTestCase {
         XCTAssertEqual(reconciler.pendingReconcileScope, .fullScene)
     }
 
-    func testLayoutEdgeHideSchedulesFullSceneForWindowEventSubscribers() async throws {
-        let controller = WindowAdmissionTestSupport.controller(prefix: "SurfaceReconcileScopeTests")
-        let token = try XCTUnwrap(tiledWindows(count: 1, controller: controller).tokens.first)
-        let bridge = IPCApplicationBridge(
-            controller: controller,
-            appVersion: "0.0.0-test",
-            sessionToken: "session",
-            authorizationToken: "token"
-        )
-        addTeardownBlock { await bridge.shutdown() }
-        controller.ipcApplicationBridge = bridge
-        let stream = await bridge.stream(for: .windowsChanged)
-        XCTAssertTrue(controller.hasWindowOrLayoutEventSubscribers)
-        controller.surfaceReconciler.reconcileNow()
-
-        controller.workspaceManager.setHiddenState(hiddenState(.layoutTransient(.left)), for: token)
-
-        XCTAssertEqual(controller.surfaceReconciler.pendingReconcileScope, .fullScene)
-        withExtendedLifetime(stream) {}
-    }
-
     func testLayoutEdgeHideSchedulesFullSceneWhileTabRailsExist() throws {
         let controller = startedController()
         let (workspaceId, tokens) = try tiledWindows(count: 2, controller: controller)

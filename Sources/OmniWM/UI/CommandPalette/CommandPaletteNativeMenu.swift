@@ -7,10 +7,6 @@ import AppKit
 final class CommandPaletteNativeMenu: NSObject {
     enum Action: Equatable {
         case mode(CommandPaletteMode)
-        case clipboardPastePlain(UUID)
-        case clipboardPin(UUID, Bool)
-        case clipboardDelete(UUID)
-        case clipboardClear
         case launcherAdd(LauncherEntry.Kind)
         case launcherManage
         case launcherRefresh
@@ -85,9 +81,9 @@ final class CommandPaletteNativeMenu: NSObject {
 
     static func modes(
         selected: CommandPaletteMode, enabledModes: [CommandPaletteMode] = CommandPaletteMode.allCases,
-        menuAvailable: Bool, clearHistory: Bool, shortcuts: PresentationShortcuts = .defaults
+        menuAvailable: Bool, shortcuts: PresentationShortcuts = .defaults
     ) -> [Item] {
-        var items = enabledModes.map { mode in
+        let items = enabledModes.map { mode in
             let hint = CommandPalettePresentation.modeHint(for: mode, shortcuts: shortcuts)
             let title = hint.shortcut.isEmpty ? hint.title : String(localized: "\(hint.title)  \(hint.shortcut)")
             return Item.action(
@@ -97,24 +93,6 @@ final class CommandPaletteNativeMenu: NSObject {
                 checked: mode == selected
             )
         }
-        if clearHistory {
-            items.append(.separator)
-            items.append(.action(String(localized: "Clear Unpinned History"), .clipboardClear))
-        }
-        return items
-    }
-
-    static func clipboard(_ item: ClipboardPaletteItem) -> [Item] {
-        var items: [Item] = []
-        items.reserveCapacity(item.canPastePlainText ? 3 : 2)
-        if item.canPastePlainText {
-            items.append(.action(String(localized: "Paste Without Formatting"), .clipboardPastePlain(item.id)))
-        }
-        items.append(.action(
-            item.isPinned ? String(localized: "Unpin") : String(localized: "Pin"),
-            .clipboardPin(item.id, !item.isPinned)
-        ))
-        items.append(.action(String(localized: "Delete"), .clipboardDelete(item.id)))
         return items
     }
 

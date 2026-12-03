@@ -6,7 +6,6 @@ import Foundation
 enum CommandPaletteFilteredItems {
     case windows([CommandPaletteWindowItem])
     case menu([MenuItemModel])
-    case clipboard([ClipboardPaletteItem])
     case commands([CommandPaletteCommandItem])
     case launcher
 }
@@ -24,11 +23,6 @@ extension CommandPaletteController {
 
     var filteredMenuItems: [MenuItemModel] {
         guard case let .menu(items) = filteredItems else { return [] }
-        return items
-    }
-
-    var filteredClipboardItems: [ClipboardPaletteItem] {
-        guard case let .clipboard(items) = filteredItems else { return [] }
         return items
     }
 
@@ -129,13 +123,6 @@ extension CommandPaletteController {
                 return nil
             }
             return menuSelectionAction(id)
-        case .clipboard:
-            guard case let .clipboard(id)? = selectedItemID,
-                  filteredClipboardItems.contains(where: { $0.id == id })
-            else {
-                return nil
-            }
-            return clipboardSelectionAction(id, trigger: trigger)
         case .commands:
             guard case let .command(id)? = selectedItemID,
                   filteredCommandItems.contains(where: { $0.id == id })
@@ -158,8 +145,6 @@ extension CommandPaletteController {
             return resolvedWindowSelectionAction(for: trigger)
         case let .menu(id)?:
             return menuSelectionAction(id)
-        case let .clipboard(id)?:
-            return clipboardSelectionAction(id, trigger: trigger)
         case let .command(id)?:
             return commandSelectionAction(id)
         case let .launcherEntry(id)?:
@@ -220,25 +205,6 @@ extension CommandPaletteController {
         return .pressMenu(menuFocusTarget, item.axElement)
     }
 
-    private func clipboardSelectionAction(
-        _ id: UUID,
-        trigger: CommandPaletteSelectionTrigger
-    ) -> CommandPaletteActionExecutor.Action? {
-        guard let wmController,
-              isClipboardHistoryEnabled,
-              clipboardItems.contains(where: { $0.id == id })
-        else {
-            return nil
-        }
-        switch trigger {
-        case .primary,
-             .reveal:
-            return .copyClipboard(wmController, id)
-        case .alternate:
-            return .pasteClipboard(wmController, id, focusSession.clipboardPasteTarget(), false)
-        }
-    }
-
     private func commandSelectionAction(_ id: String) -> CommandPaletteActionExecutor.Action? {
         guard let wmController,
               let item = commandItems.first(where: { $0.id == id }),
@@ -246,7 +212,7 @@ extension CommandPaletteController {
         else {
             return nil
         }
-        let target = [.openSettings, .openWelcome].contains(item.spec.command) ? nil : focusSession.restoreFocusTarget
+        let target = item.spec.command == .openSettings ? nil : focusSession.restoreFocusTarget
         return .command(wmController, item.spec.command, target)
     }
 
@@ -314,9 +280,6 @@ extension CommandPaletteController {
             return filteredWindowItems.map { CommandPaletteSelectionID.window($0.id) }
         case .menu:
             return filteredMenuItems.map { CommandPaletteSelectionID.menu($0.id) }
-        case .clipboard:
-            guard isClipboardHistoryEnabled else { return [] }
-            return filteredClipboardItems.map { CommandPaletteSelectionID.clipboard($0.id) }
         case .commands:
             return filteredCommandItems.filter(\.isLayoutCompatible).map { CommandPaletteSelectionID.command($0.id) }
         case .applications:

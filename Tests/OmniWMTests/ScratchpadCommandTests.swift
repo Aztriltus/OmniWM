@@ -4,7 +4,6 @@
 import Foundation
 @testable import OmniWM
 import OmniWMAutomation
-@testable import OmniWMCtl
 import OmniWMIPC
 import XCTest
 
@@ -51,23 +50,6 @@ final class ScratchpadCommandTests: XCTestCase {
             .init(.scratchpad(.toggle(index: 3)))
         )
         XCTAssertThrowsError(try IPCCommandRequest(name: descriptor.name, argumentValues: []))
-    }
-
-    func testCLIParsesSlotAndRejectsOutOfRange() throws {
-        let parsed = try CLIParser.parse(
-            arguments: ["omniwmctl", "command", "scratchpad", "toggle", "7"]
-        )
-        guard case let .command(request) = parsed.request.payload else {
-            return XCTFail("expected a command payload")
-        }
-        XCTAssertEqual(request, .init(.scratchpad(.toggle(index: 7))))
-
-        XCTAssertThrowsError(
-            try CLIParser.parse(arguments: ["omniwmctl", "command", "scratchpad", "toggle", "11"])
-        )
-        XCTAssertThrowsError(
-            try CLIParser.parse(arguments: ["omniwmctl", "command", "scratchpad", "assign", "0"])
-        )
     }
 
     @MainActor

@@ -80,20 +80,6 @@ final class RuntimeStateStoreTests: XCTestCase {
         XCTAssertNil(store.launcherShortcutTarget(for: "safari"))
     }
 
-    func testWelcomePresentedDecodesMissingKeyAsFalseAndRoundTrips() throws {
-        let directory = makeDirectory()
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try Data(#"{"screenRecordingPromptDeclined":true}"#.utf8)
-            .write(to: directory.appendingPathComponent(RuntimeStateStore.fileName))
-        let store = RuntimeStateStore(directory: directory, deferSaves: false)
-        XCTAssertFalse(store.welcomePresented)
-
-        store.welcomePresented = true
-
-        XCTAssertEqual(try persistedState(store).welcomePresented, true)
-        XCTAssertTrue(RuntimeStateStore(directory: directory, deferSaves: false).welcomePresented)
-    }
-
     func testScreenRecordingPromptDeclinedDefaultsToFalseAndRoundTrips() throws {
         let directory = makeDirectory()
         let store = RuntimeStateStore(directory: directory, deferSaves: false)
@@ -109,20 +95,20 @@ final class RuntimeStateStoreTests: XCTestCase {
         let directory = makeDirectory()
         let calls = Mutex<[(String?, Bool)]>([])
         let store = RuntimeStateStore(directory: directory) { state, url in
-            calls.withLock { $0.append((state.launchOverlayPlayedVersion, Thread.isMainThread)) }
+            calls.withLock { $0.append((state.commandPaletteLastMode, Thread.isMainThread)) }
             try RuntimeStateStore.writeState(state, to: url)
         }
-        store.launchOverlayPlayedVersion = "first"
-        store.launchOverlayPlayedVersion = "second"
-        store.launchOverlayPlayedVersion = "latest"
+        store.commandPaletteLastMode = .menu
+        store.commandPaletteLastMode = .commands
+        store.commandPaletteLastMode = .applications
 
         await store.waitForPendingSave()
 
         let writes = calls.withLock { $0 }
         XCTAssertEqual(writes.count, 1)
-        XCTAssertEqual(writes.first?.0, "latest")
+        XCTAssertEqual(writes.first?.0, "applications")
         XCTAssertEqual(writes.first?.1, false)
-        XCTAssertEqual(try persistedState(store).launchOverlayPlayedVersion, "latest")
+        XCTAssertEqual(try persistedState(store).commandPaletteLastMode, "applications")
         let permissions = try FileManager.default.attributesOfItem(atPath: store.fileURL.path)[.posixPermissions]
         XCTAssertEqual((permissions as? NSNumber)?.intValue, 0o600)
     }
@@ -131,28 +117,28 @@ final class RuntimeStateStoreTests: XCTestCase {
         let directory = makeDirectory()
         try Data("blocked".utf8).write(to: directory)
         let store = RuntimeStateStore(directory: directory)
-        store.launchOverlayPlayedVersion = "retry"
+        store.commandPaletteLastMode = .files
         await store.waitForPendingSave()
         XCTAssertFalse(FileManager.default.fileExists(atPath: store.fileURL.path))
 
         try FileManager.default.removeItem(at: directory)
         store.flushNow()
 
-        XCTAssertEqual(try persistedState(store).launchOverlayPlayedVersion, "retry")
+        XCTAssertEqual(try persistedState(store).commandPaletteLastMode, "files")
     }
 
     func testImmediateSaveRemainsSynchronousAndRetryableAfterFailure() throws {
         let directory = makeDirectory()
         try Data("blocked".utf8).write(to: directory)
         let store = RuntimeStateStore(directory: directory, deferSaves: false)
-        store.launchOverlayPlayedVersion = "retry"
+        store.commandPaletteLastMode = .files
         XCTAssertFalse(FileManager.default.fileExists(atPath: store.fileURL.path))
 
         try FileManager.default.removeItem(at: directory)
         store.flushNow()
-        XCTAssertEqual(try persistedState(store).launchOverlayPlayedVersion, "retry")
-        store.launchOverlayPlayedVersion = "immediate"
-        XCTAssertEqual(try persistedState(store).launchOverlayPlayedVersion, "immediate")
+        XCTAssertEqual(try persistedState(store).commandPaletteLastMode, "files")
+        store.commandPaletteLastMode = .menu
+        XCTAssertEqual(try persistedState(store).commandPaletteLastMode, "menu")
     }
 
     func testUpdatesDuringWriteCoalesceToLatestSnapshot() async throws {
@@ -166,7 +152,7 @@ final class RuntimeStateStoreTests: XCTestCase {
         var starts = started.makeAsyncIterator()
         let store = RuntimeStateStore(directory: directory) { state, url in
             let first = writes.withLock { values in
-                values.append(state.launchOverlayPlayedVersion ?? "")
+                values.append(state.commandPaletteLastMode ?? "")
                 return values.count == 1
             }
             if first {
@@ -175,15 +161,15 @@ final class RuntimeStateStoreTests: XCTestCase {
             }
             try RuntimeStateStore.writeState(state, to: url)
         }
-        store.launchOverlayPlayedVersion = "first"
+        store.commandPaletteLastMode = .menu
         _ = await starts.next()
-        store.launchOverlayPlayedVersion = "superseded"
-        store.launchOverlayPlayedVersion = "latest"
+        store.commandPaletteLastMode = .commands
+        store.commandPaletteLastMode = .applications
         releaseFirst.signal()
         await store.waitForPendingSave()
 
-        XCTAssertEqual(writes.withLock { $0 }, ["first", "latest"])
-        XCTAssertEqual(try persistedState(store).launchOverlayPlayedVersion, "latest")
+        XCTAssertEqual(writes.withLock { $0 }, ["menu", "applications"])
+        XCTAssertEqual(try persistedState(store).commandPaletteLastMode, "applications")
     }
 
     func testOldAcknowledgmentCannotClearRestoredValueAfterSynchronousFlush() async throws {
@@ -197,7 +183,7 @@ final class RuntimeStateStoreTests: XCTestCase {
         var starts = started.makeAsyncIterator()
         let store = RuntimeStateStore(directory: directory) { state, url in
             let first = writes.withLock { values in
-                values.append(state.launchOverlayPlayedVersion ?? "")
+                values.append(state.commandPaletteLastMode ?? "")
                 return values.count == 1
             }
             if first {
@@ -206,17 +192,17 @@ final class RuntimeStateStoreTests: XCTestCase {
             }
             try RuntimeStateStore.writeState(state, to: url)
         }
-        store.launchOverlayPlayedVersion = "A"
+        store.commandPaletteLastMode = .menu
         _ = await starts.next()
-        store.launchOverlayPlayedVersion = "B"
+        store.commandPaletteLastMode = .commands
         releaseFirst.signal()
         store.flushNow()
-        XCTAssertEqual(try persistedState(store).launchOverlayPlayedVersion, "B")
-        store.launchOverlayPlayedVersion = "A"
+        XCTAssertEqual(try persistedState(store).commandPaletteLastMode, "commands")
+        store.commandPaletteLastMode = .menu
         await store.waitForPendingSave()
 
-        XCTAssertEqual(writes.withLock { $0 }, ["A", "B", "A"])
-        XCTAssertEqual(try persistedState(store).launchOverlayPlayedVersion, "A")
+        XCTAssertEqual(writes.withLock { $0 }, ["menu", "commands", "menu"])
+        XCTAssertEqual(try persistedState(store).commandPaletteLastMode, "menu")
     }
 
     func testFailureDoesNotDiscardNewerPendingSnapshot() async throws {
@@ -229,22 +215,22 @@ final class RuntimeStateStoreTests: XCTestCase {
         }
         var starts = started.makeAsyncIterator()
         let store = RuntimeStateStore(directory: directory) { state, url in
-            attempts.withLock { $0.append(state.launchOverlayPlayedVersion ?? "") }
-            if state.launchOverlayPlayedVersion == "fail" {
+            attempts.withLock { $0.append(state.commandPaletteLastMode ?? "") }
+            if state.commandPaletteLastMode == "commands" {
                 continuation.yield(())
                 releaseFailure.wait()
                 throw CocoaError(.fileWriteUnknown)
             }
             try RuntimeStateStore.writeState(state, to: url)
         }
-        store.launchOverlayPlayedVersion = "fail"
+        store.commandPaletteLastMode = .commands
         _ = await starts.next()
-        store.launchOverlayPlayedVersion = "latest"
+        store.commandPaletteLastMode = .applications
         releaseFailure.signal()
         await store.waitForPendingSave()
 
-        XCTAssertEqual(attempts.withLock { $0 }, ["fail", "latest"])
-        XCTAssertEqual(try persistedState(store).launchOverlayPlayedVersion, "latest")
+        XCTAssertEqual(attempts.withLock { $0 }, ["commands", "applications"])
+        XCTAssertEqual(try persistedState(store).commandPaletteLastMode, "applications")
     }
 
     private func makeDirectory() -> URL {

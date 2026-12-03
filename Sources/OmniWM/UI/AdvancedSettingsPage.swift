@@ -55,45 +55,11 @@ struct AdvancedSettingsPage: View {
                 if let sourceError { Label(sourceError, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
             }
             .id("Shell Development")
-            if let menu, menu.ipcMenuEnabled {
-                Section("Automation") {
-                    Toggle("Enable IPC", isOn: $settings.ipcEnabled)
-                        .settingsField(.generalIpcEnabled)
-                    SettingsCaption(localized: "Allows local commands and scripts to control OmniWM.")
-                }
-                .id("Automation")
-                Section("Command-Line Tools") {
-                    if let status = menu.cliStatus {
-                        switch status {
-                        case let .homebrewManaged(url):
-                            LabeledContent("Managed by Homebrew", value: url.path)
-                        case let .appManaged(url, onPath):
-                            LabeledContent("Installed CLI", value: url.path)
-                            if !onPath {
-                                SettingsCaption(
-                                    localized: "Add the CLI directory to your PATH to use omniwmctl in Terminal."
-                                )
-                            }
-                            Button("Remove CLI from PATH…") { menu.removeCLI() }
-                        case let .notInstalled(url, _):
-                            LabeledContent("CLI Location", value: url.path)
-                            Button("Install CLI to PATH…") { menu.installCLI() }
-                        case let .conflict(url):
-                            Label(
-                                String(localized: "Another file occupies \(url.path)."),
-                                systemImage: "exclamationmark.triangle"
-                            )
-                        }
-                    }
-                }
-                .id("Command-Line Tools")
-            }
         }
         .formStyle(.grouped)
         .task {
             do { try await configuration.refresh() }
             catch { sourceError = error.localizedDescription }
-            menu?.refreshCLIStatus()
         }
     }
 

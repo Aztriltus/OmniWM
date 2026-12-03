@@ -19,27 +19,6 @@ export type OmniWMSettings = {
         titleRegex: string?,
         titleSubstring: string?,
     } }?,
-    appTheming: {
-        custom: { {
-            darkTemplate: string?,
-            enabled: boolean?,
-            id: string?,
-            name: string?,
-            output: string?,
-            reload: ("none" | "ghostty" | "kitty")?,
-            template: string?,
-        } }?,
-        ghostty: {
-            enabled: boolean?,
-        }?,
-        kitty: {
-            enabled: boolean?,
-        }?,
-        neovim: {
-            enabled: boolean?,
-        }?,
-        terminalColors: ("palette" | "standard")?,
-    }?,
     appearance: {
         tabRailAppIcons: boolean?,
     }?,
@@ -106,17 +85,10 @@ export type OmniWMSettings = {
         }?,
         width: number?,
     }?,
-    clipboard: {
-        historyEnabled: boolean?,
-        ignoredTypes: { string }?,
-        maxItemBytes: number?,
-        maxItems: number?,
-        maxTotalBytes: number?,
-    }?,
     commandPalette: {
-        disabledModes: { "windows" | "menu" | "clipboard" | "commands" | "applications" | "files" }?,
+        disabledModes: { "windows" | "menu" | "commands" | "applications" | "files" }?,
         openExpanded: boolean?,
-        searchedModes: { "windows" | "menu" | "clipboard" | "commands" | "applications" | "files" }?,
+        searchedModes: { "windows" | "menu" | "commands" | "applications" | "files" }?,
         unifiedSearch: boolean?,
     }?,
     dwindle: {
@@ -157,10 +129,8 @@ export type OmniWMSettings = {
         defaultLayoutType: ("default" | "niri" | "dwindle")?,
         hotkeysEnabled: boolean?,
         hyperKeyModifiers: string?,
-        ipcEnabled: boolean?,
         language: string?,
         pausePalettePasteDuringSecureInput: boolean?,
-        preventSleepEnabled: boolean?,
         showSecureInputExplanation: boolean?,
         slideWorkspaceSwitches: boolean?,
         systemHyperTrigger: string?,
@@ -429,14 +399,6 @@ export type OmniWMSettings = {
         showControlHelp: boolean?,
         showControls: boolean?,
         showMenuItems: boolean?,
-    }?,
-    windowSwitcher: {
-        commandTab: ("disabled" | "remembered" | "activeWorkspace" | "visibleWorkspaces" | "allWorkspaces")?,
-        enabled: boolean?,
-        optionTab: ("disabled" | "remembered" | "activeWorkspace" | "visibleWorkspaces" | "allWorkspaces")?,
-        order: ("omniLayout" | "lastUsed")?,
-        scope: ("allWorkspaces" | "visibleWorkspaces" | "activeWorkspace")?,
-        showFooter: boolean?,
     }?,
     workspaceBar: {
         accentColor: {
@@ -782,7 +744,7 @@ export type ConfigCommands = {
     read moveWindowUp: () -> ConfigAction,
     read moveWindowUpOrToWorkspaceUp: () -> ConfigAction,
     read openCommandPalette: (() -> ConfigAction)
-        & ((palette_mode: "windows" | "menu" | "clipboard" | "commands" | "applications" | "files") -> ConfigAction),
+        & ((palette_mode: "windows" | "menu" | "commands" | "applications" | "files") -> ConfigAction),
     read openMenuAnywhere: () -> ConfigAction,
     read openSettings: () -> ConfigAction,
     read preselect: ((word2: "clear") -> ConfigAction)
@@ -824,8 +786,6 @@ export type ConfigCommands = {
     read volumeDown: () -> ConfigAction,
     read volumeMute: () -> ConfigAction,
     read volumeUp: () -> ConfigAction,
-    read windowSwitcher: ((switcher_direction: "next" | "previous") -> ConfigAction)
-        & ((switcher_direction: "next" | "previous", switcher_scope: "active-workspace" | "visible-workspaces" | "all-workspaces") -> ConfigAction),
 }
 
 export type ConfigDispatch =

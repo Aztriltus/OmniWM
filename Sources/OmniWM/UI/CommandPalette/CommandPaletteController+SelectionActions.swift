@@ -107,13 +107,6 @@ extension CommandPaletteController {
         actionExecutor.perform(action)
     }
 
-    func pasteClipboardItem(_ id: UUID, withoutFormatting: Bool = false) {
-        guard let wmController, isClipboardHistoryEnabled else { return }
-        let target = focusSession.clipboardPasteTarget()
-        dismiss(reason: .selection)
-        actionExecutor.perform(.pasteClipboard(wmController, id, target, withoutFormatting))
-    }
-
     func performLauncherContextAction(
         _ action: LauncherContextAction,
         for selection: LauncherSelection

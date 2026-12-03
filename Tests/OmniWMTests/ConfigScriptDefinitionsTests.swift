@@ -434,12 +434,6 @@ final class ConfigScriptDefinitionsTests: XCTestCase {
         XCTAssertTrue(definitions.contains("callbackOptions: ConfigReadOptions) -> ConfigTimer"))
         XCTAssertTrue(definitions.contains("read rearm: (seconds: number) -> boolean"))
         XCTAssertTrue(definitions.contains("read log: (...any) -> ()"))
-        let switcherDirections = union(IPCWindowSwitcherDirection.allCases.map(\.rawValue))
-        let scopes = union(IPCWindowSwitcherScope.allCases.map(\.rawValue))
-        let direction = "switcher_direction: \(switcherDirections)"
-        let switcher = try member("windowSwitcher")
-        XCTAssertTrue(switcher.contains("((\(direction)) -> ConfigAction)"))
-        XCTAssertTrue(switcher.contains("& ((\(direction), switcher_scope: \(scopes)) -> ConfigAction)"))
         XCTAssertEqual(
             try member("setContainerPrimarySpan"),
             "setContainerPrimarySpan: (size_change: string) -> ConfigAction,"

@@ -610,40 +610,6 @@ final class ActiveLayoutRoutingTests: XCTestCase {
         XCTAssertEqual(column.activeTileIdx, 0)
     }
 
-    func testWindowQueriesReportActiveLayoutFullscreen() throws {
-        let controller = makeController()
-        controller.dwindleLayoutHandler.enableDwindleLayout()
-        let dwindleEngine = try XCTUnwrap(controller.dwindleEngine)
-        let workspaceId = try makeTransientWorkspace(named: "76", layoutType: .dwindle, controller: controller)
-        let fullscreenToken = addManagedWindow(pid: 967, windowId: 1, to: workspaceId, controller: controller)
-        let tiledToken = addManagedWindow(pid: 967, windowId: 2, to: workspaceId, controller: controller)
-
-        controller.workspaceManager.withEngineMutationScope {
-            _ = dwindleEngine.addWindow(token: fullscreenToken, to: workspaceId, activeWindowFrame: nil)
-            _ = dwindleEngine.addWindow(token: tiledToken, to: workspaceId, activeWindowFrame: nil)
-            dwindleEngine.setSelectedNode(
-                dwindleEngine.findNode(for: fullscreenToken, in: workspaceId),
-                in: workspaceId
-            )
-            _ = dwindleEngine.toggleFullscreen(in: workspaceId)
-        }
-        _ = controller.workspaceManager.setManagedFocus(fullscreenToken, in: workspaceId)
-        let router = IPCQueryRouter(controller: controller, appVersion: nil, sessionToken: "fullscreen-query-tests")
-        router.windowOrderedInProvider = { _ in true }
-
-        let windows = router.windowsResult(IPCQueryRequest(name: .windows, fields: ["window-id", "is-fullscreen"]))
-            .windows
-        XCTAssertEqual(
-            Dictionary(uniqueKeysWithValues: windows.map { ($0.windowId, $0.isFullscreen) }),
-            [1: true, 2: false]
-        )
-        XCTAssertNil(
-            router.windowsResult(IPCQueryRequest(name: .windows, fields: ["window-id"])).windows.first?.isFullscreen
-        )
-        XCTAssertEqual(router.focusedWindowResult().window?.isFullscreen, true)
-        XCTAssertTrue(IPCAutomationManifest.windowFieldCatalog.contains("is-fullscreen"))
-    }
-
     private func makeTransientWorkspace(
         named name: String,
         layoutType: LayoutType,

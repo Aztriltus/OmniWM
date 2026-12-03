@@ -9,84 +9,6 @@ import XCTest
 
 @MainActor
 final class CommandPaletteControllerTests: XCTestCase {
-    func testTabCyclesForwardAndWrapsAcrossAvailableModes() {
-        let transitions: [(CommandPaletteMode, CommandPaletteMode)] = [
-            (.windows, .menu),
-            (.menu, .clipboard),
-            (.clipboard, .commands),
-            (.commands, .applications),
-            (.applications, .files),
-            (.files, .windows)
-        ]
-
-        for (currentMode, expectedMode) in transitions {
-            XCTAssertEqual(
-                modeNavigationTarget(currentMode: currentMode),
-                expectedMode
-            )
-        }
-    }
-
-    func testShiftTabCyclesBackwardAndWrapsAcrossAvailableModes() {
-        let transitions: [(CommandPaletteMode, CommandPaletteMode)] = [
-            (.windows, .files),
-            (.menu, .windows),
-            (.clipboard, .menu),
-            (.commands, .clipboard),
-            (.applications, .commands),
-            (.files, .applications)
-        ]
-
-        for (currentMode, expectedMode) in transitions {
-            XCTAssertEqual(
-                modeNavigationTarget(currentMode: currentMode, modifiers: .shift),
-                expectedMode
-            )
-        }
-    }
-
-    func testCycleSkipsUnavailableMenuAndIncludesLauncherModes() {
-        XCTAssertEqual(
-            modeNavigationTarget(currentMode: .windows, isMenuModeAvailable: false),
-            .clipboard
-        )
-        XCTAssertEqual(
-            modeNavigationTarget(currentMode: .clipboard, isMenuModeAvailable: false),
-            .commands
-        )
-        XCTAssertEqual(
-            modeNavigationTarget(currentMode: .commands, isMenuModeAvailable: false),
-            .applications
-        )
-        XCTAssertEqual(
-            modeNavigationTarget(currentMode: .applications, isMenuModeAvailable: false),
-            .files
-        )
-        XCTAssertEqual(
-            modeNavigationTarget(currentMode: .files, isMenuModeAvailable: false),
-            .windows
-        )
-        XCTAssertEqual(
-            modeNavigationTarget(currentMode: .windows, isMenuModeAvailable: false, modifiers: .shift),
-            .files
-        )
-        XCTAssertEqual(
-            modeNavigationTarget(currentMode: .files, isMenuModeAvailable: false, modifiers: .shift),
-            .applications
-        )
-        XCTAssertEqual(
-            modeNavigationTarget(currentMode: .applications, isMenuModeAvailable: false, modifiers: .shift),
-            .commands
-        )
-        XCTAssertEqual(
-            modeNavigationTarget(currentMode: .commands, isMenuModeAvailable: false, modifiers: .shift),
-            .clipboard
-        )
-        XCTAssertEqual(
-            modeNavigationTarget(currentMode: .clipboard, isMenuModeAvailable: false, modifiers: .shift),
-            .windows
-        )
-    }
 
     func testModifiedTabDoesNotNavigateModes() {
         let modifiers: [NSEvent.ModifierFlags] = [
@@ -105,72 +27,6 @@ final class CommandPaletteControllerTests: XCTestCase {
         }
     }
 
-    func testCommandShortcutsSelectModesAndPreserveMenuAvailability() {
-        XCTAssertEqual(
-            directModeTarget(keyCode: UInt16(kVK_ANSI_1)),
-            .windows
-        )
-        XCTAssertEqual(
-            directModeTarget(keyCode: UInt16(kVK_ANSI_2)),
-            .menu
-        )
-        XCTAssertEqual(
-            directModeTarget(keyCode: UInt16(kVK_ANSI_3)),
-            .clipboard
-        )
-        XCTAssertEqual(
-            directModeTarget(keyCode: UInt16(kVK_ANSI_4)),
-            .commands
-        )
-        XCTAssertEqual(
-            directModeTarget(keyCode: UInt16(kVK_ANSI_5)),
-            .applications
-        )
-        XCTAssertEqual(
-            directModeTarget(keyCode: UInt16(kVK_ANSI_6)),
-            .files
-        )
-        XCTAssertNil(
-            directModeTarget(
-                keyCode: UInt16(kVK_ANSI_2),
-                isMenuModeAvailable: false
-            )
-        )
-    }
-
-    func testCommandShortcutsUsePhysicalNumberRowOnAzerty() {
-        let azertyRow: [Int: (String, CommandPaletteMode)] = [
-            kVK_ANSI_1: ("&", .windows),
-            kVK_ANSI_2: ("é", .menu),
-            kVK_ANSI_3: ("\"", .clipboard),
-            kVK_ANSI_4: ("'", .commands),
-            kVK_ANSI_5: ("(", .applications),
-            kVK_ANSI_6: ("§", .files)
-        ]
-        let layout = Dictionary(uniqueKeysWithValues: azertyRow.compactMap { keyCode, entry in
-            entry.0.utf16.first.map { (UInt16(keyCode), $0) }
-        })
-        let shortcuts = PresentationShortcuts(bindings: HotkeyBindingRegistry.defaults(), layout: layout)
-        for (keyCode, (characters, mode)) in azertyRow {
-            XCTAssertEqual(directModeTarget(keyCode: UInt16(keyCode), shortcuts: shortcuts), mode, characters)
-        }
-    }
-
-    func testCommandShortcutsAcceptKeypadDigits() {
-        let keypad: [(Int, CommandPaletteMode)] = [
-            (kVK_ANSI_Keypad1, .windows),
-            (kVK_ANSI_Keypad2, .menu),
-            (kVK_ANSI_Keypad3, .clipboard),
-            (kVK_ANSI_Keypad4, .commands),
-            (kVK_ANSI_Keypad5, .applications),
-            (kVK_ANSI_Keypad6, .files)
-        ]
-        for (keyCode, mode) in keypad {
-            XCTAssertEqual(directModeTarget(keyCode: UInt16(keyCode)), mode)
-        }
-        XCTAssertNil(directModeTarget(keyCode: UInt16(kVK_ANSI_Keypad7)))
-    }
-
     func testNumberRowWithoutCommandDoesNotSwitchModes() {
         XCTAssertNil(
             directModeTarget(keyCode: UInt16(kVK_ANSI_1), modifiers: [])
@@ -185,76 +41,6 @@ final class CommandPaletteControllerTests: XCTestCase {
                 .init(title: mode.localizedDisplayName, shortcut: chord.displayString)
             )
         }
-    }
-
-    func testMarkActionShortcutsStayVisibleAndMapToPaletteActions() throws {
-        for action in [PaletteShortcut.setMark, .removeMark] {
-            let chord = try CommandPaletteTestShortcuts.chord(action)
-            let modifiers = CommandPaletteTestShortcuts.modifiers(chord)
-            XCTAssertEqual(PresentationShortcuts.defaults.paletteLabel(for: action), chord.displayString)
-            XCTAssertEqual(
-                PresentationShortcuts.defaults.paletteAction(
-                    keyCode: UInt16(chord.keyCode), modifiers: modifiers, mode: .windows
-                ),
-                action
-            )
-            XCTAssertNil(PresentationShortcuts.defaults.paletteAction(
-                keyCode: UInt16(chord.keyCode), modifiers: modifiers.subtracting(.shift), mode: .windows
-            ))
-            XCTAssertNil(PresentationShortcuts.defaults.paletteAction(
-                keyCode: UInt16(chord.keyCode), modifiers: modifiers, mode: .clipboard
-            ))
-        }
-    }
-
-    func testRebindingModeReplacesDefaultAndKeypadAliasAndRefreshesHints() throws {
-        let fixture = CommandPaletteFocusFixture()
-        defer { fixture.cleanup() }
-        _ = try fixture.show()
-
-        let target = CommandPaletteMode.clipboard
-        let action = PaletteShortcut.mode(target)
-        let spec = try XCTUnwrap(ActionCatalog.spec(for: .paletteShortcut(action)))
-        let defaultChord = try CommandPaletteTestShortcuts.chord(action)
-        let keypadAlias = KeyBinding(keyCode: UInt32(kVK_ANSI_Keypad3), modifiers: defaultChord.modifiers)
-        let replacement = KeyBinding(keyCode: UInt32(kVK_F8), modifiers: defaultChord.modifiers)
-        let initialMode = fixture.palette.selectedMode
-        XCTAssertEqual(
-            PresentationShortcuts.defaults.paletteAction(
-                keyCode: UInt16(keypadAlias.keyCode),
-                modifiers: CommandPaletteTestShortcuts.modifiers(keypadAlias),
-                mode: initialMode
-            ),
-            action
-        )
-        let expandedSize = fixture.palette.presentation.shellLayoutSize(expanded: true)
-        let before = fixture.palette.shellData(size: expandedSize).modes.first { $0.id == target.rawValue }
-        XCTAssertEqual(before?.shortcut, defaultChord.displayString)
-
-        fixture.controller.settings.updateTrigger(for: spec.id, newTrigger: .chord(replacement))
-        fixture.palette.refreshPaletteShortcutsIfVisible()
-
-        let after = fixture.palette.shellData(size: expandedSize).modes.first { $0.id == target.rawValue }
-        XCTAssertEqual(after?.shortcut, replacement.displayString)
-        fixture.palette.expandResults()
-        let menu = fixture.palette.shellMenuItems(for: "modes")
-        XCTAssertTrue(menu.contains {
-            guard case let .action(title, .mode(mode), true, _) = $0, mode == target else { return false }
-            return title.contains(replacement.displayString)
-        })
-
-        for chord in [defaultChord, keypadAlias] {
-            XCTAssertFalse(fixture.palette.handleKeyDown(try CommandPaletteTestShortcuts.event(chord)))
-            XCTAssertEqual(fixture.palette.selectedMode, initialMode)
-        }
-        XCTAssertTrue(fixture.palette.handleKeyDown(try CommandPaletteTestShortcuts.event(replacement)))
-        XCTAssertEqual(fixture.palette.selectedMode, target)
-
-        fixture.controller.settings.clearBinding(for: spec.id)
-        fixture.palette.refreshPaletteShortcutsIfVisible()
-        XCTAssertFalse(fixture.palette.handleKeyDown(try CommandPaletteTestShortcuts.event(replacement)))
-        let cleared = fixture.palette.shellData(size: expandedSize).modes.first { $0.id == target.rawValue }
-        XCTAssertEqual(cleared?.shortcut, "")
     }
 
     func testMarkChordsWorkInPaletteEvenWhenBoundGlobally() throws {
@@ -661,24 +447,6 @@ final class CommandPaletteControllerTests: XCTestCase {
         XCTAssertTrue(summonOwner === wmController)
         XCTAssertEqual(summoned.id, selected)
         XCTAssertEqual(captured.token, anchor)
-    }
-
-    func testClipboardSearchFindsFullContentAndKeepsPinnedResultsFirst() {
-        let unpinned = ClipboardPaletteItem(
-            id: UUID(), title: "Short", subtitle: "", kind: .text, sourceBundleIdentifier: nil,
-            lastCopiedAt: .distantPast, numberOfCopies: 1, byteCount: 20,
-            searchText: "matching full text"
-        )
-        let pinned = ClipboardPaletteItem(
-            id: UUID(), title: "Longer title", subtitle: "", kind: .text, sourceBundleIdentifier: nil,
-            lastCopiedAt: .distantPast, numberOfCopies: 1, byteCount: 20,
-            isPinned: true, searchText: "matching full text"
-        )
-
-        XCTAssertEqual(
-            CommandPaletteSearch.filterClipboardItems([unpinned, pinned], query: "matching").map(\.id),
-            [pinned.id, unpinned.id]
-        )
     }
 
     private func modeNavigationTarget(

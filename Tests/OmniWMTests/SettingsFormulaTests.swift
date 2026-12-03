@@ -125,30 +125,6 @@ final class SettingsFormulaTests: XCTestCase {
         XCTAssertNil(fixture.settings.configNotice)
     }
 
-    func testIPCServiceChangesOnlyAfterConsent() throws {
-        let source = "return { general = { ipcEnabled = not true } }"
-        let fixture = try Fixture(source)
-        defer { fixture.close() }
-        var serviceChanges: [Bool] = []
-        var accepted = 0
-        fixture.settings.onIPCEnabledChanged = { serviceChanges.append($0) }
-        fixture.settings.onConfirmedSettingsEdit = { accepted += 1 }
-        fixture.settings.onExternalSettingsReloaded = { XCTFail("A Settings edit is local") }
-        fixture.settings.ipcEnabled = true
-        let cancelled = try fixture.question
-        fixture.storage.confirmation.answer(cancelled.id, replace: false)
-        XCTAssertFalse(fixture.settings.ipcEnabled)
-        XCTAssertEqual(try fixture.source, source)
-        XCTAssertTrue(serviceChanges.isEmpty)
-        XCTAssertEqual(accepted, 0)
-        fixture.settings.ipcEnabled = true
-        let approved = try fixture.question
-        fixture.storage.confirmation.answer(approved.id, replace: true)
-        XCTAssertTrue(fixture.settings.ipcEnabled)
-        XCTAssertEqual(serviceChanges, [true])
-        XCTAssertEqual(accepted, 1)
-    }
-
     func testFormulaPreviewIncludesEveryDerivedChangeBeforeApplyingIt() throws {
         let file = """
         local other = 0

@@ -47,11 +47,7 @@ final class IPCCommandWireShapeTests: XCTestCase {
         case .layout:
             .layout(.niri)
         case .paletteMode:
-            .paletteMode(.clipboard)
-        case .switcherDirection:
-            .switcherDirection(.next)
-        case .switcherScope:
-            .switcherScope(.allWorkspaces)
+            .paletteMode(.commands)
         case .resizeAxis:
             .resizeAxis(.horizontal)
         case .resizeOperation:
@@ -134,8 +130,7 @@ final class IPCCommandWireShapeTests: XCTestCase {
         #"{"arguments":{"direction":"left"},"name":"preselect"}"#,
         #"{"name":"preselect-clear"}"#,
         #"{"name":"open-command-palette"}"#,
-        #"{"arguments":{"mode":"clipboard"},"name":"open-command-palette-mode"}"#,
-        #"{"arguments":{"direction":"next"},"name":"window-switcher"}"#,
+        #"{"arguments":{"mode":"commands"},"name":"open-command-palette-mode"}"#,
         #"{"name":"raise-all-floating-windows"}"#,
         #"{"name":"toggle-floating-focus"}"#,
         #"{"name":"rescue-offscreen-windows"}"#,

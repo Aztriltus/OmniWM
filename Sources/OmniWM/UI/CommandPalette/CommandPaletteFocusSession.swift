@@ -188,18 +188,4 @@ final class CommandPaletteFocusSession {
         return true
     }
 
-    func clipboardPasteTarget() -> CommandPaletteClipboardPasteTarget? {
-        guard let restoreFocusTarget,
-              let expectedWindowId = restoreFocusTarget.focusedWindowID,
-              !restoreFocusTarget.app.isTerminated,
-              restoreFocusTarget.app.bundleIdentifier != environment.ownBundleIdentifier(),
-              environment.runningApplication(restoreFocusTarget.app.processIdentifier) != nil
-        else {
-            return nil
-        }
-        return CommandPaletteClipboardPasteTarget(
-            focusTarget: restoreFocusTarget,
-            expectedWindowId: expectedWindowId
-        )
-    }
 }

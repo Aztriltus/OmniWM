@@ -3,58 +3,11 @@
 
 import AppKit
 @testable import OmniWM
-@testable import OmniWMCtl
 import OmniWMIPC
 import XCTest
 
 @MainActor
 final class HostedAppAuthoringTests: XCTestCase {
-    func testDiscoveredAppsHaveExactUnboundPaletteActionsAndExistingCLIIPCCommands() async throws {
-        let fixture = try HostedManagementFixture()
-        defer { fixture.close() }
-        let app = authoring(in: fixture)
-        defer { try? FileManager.default.removeItem(at: app.directory) }
-        try app.write()
-        await fixture.controller.shellAppCatalog.refresh()
-        let items = CommandPaletteSearch.buildCommandItems(from: fixture.controller)
-        let actions = [
-            (false, "app-open", "Open \(app.title)"),
-            (true, "app-new-window", "New \(app.title) Window")
-        ]
-        for (newWindow, word, title) in actions {
-            let expected = newWindow ? HotkeyCommand.shellAppNewWindow(app.id) : .shellAppOpen(app.id)
-            let item = try XCTUnwrap(items.first { $0.spec.command == expected })
-            XCTAssertEqual(item.spec.title, title)
-            XCTAssertEqual(item.spec.defaultBinding, .unassigned)
-            XCTAssertFalse(item.hasShortcut)
-            XCTAssertEqual(ActionCatalog.spec(for: item.spec.id)?.command, expected)
-            XCTAssertEqual(HotkeyBindingRegistry.command(for: item.spec.id), expected)
-            let reconciled = HotkeyBindingRegistry.reconcilingWorkspaceNumberBindings(
-                [try XCTUnwrap(HotkeyBindingRegistry.makeBinding(id: item.spec.id, binding: .unassigned))],
-                workspaceNames: []
-            )
-            XCTAssertEqual(reconciled.map(\.command), [expected])
-            let request = try XCTUnwrap(IPCCommandRequest(commandWords: [word, app.id]))
-            let cli = try CLIParser.parse(arguments: ["omniwmctl", "command", word, app.id])
-            XCTAssertEqual(cli.request.payload, .command(request))
-            XCTAssertEqual(
-                IPCCommandRouter(controller: fixture.controller, sessionToken: app.id).handle(request),
-                .executed
-            )
-        }
-        XCTAssertEqual(fixture.manager.runtimes.count, actions.count)
-        for runtime in fixture.manager.runtimes.values {
-            await readyHosted(runtime)
-            XCTAssertNil(runtime.failure)
-            XCTAssertEqual(runtime.context.viewName, app.view)
-            XCTAssertTrue(hostedSheetLabels(runtime.surface).contains("Local module fixture"))
-        }
-        let windows = fixture.manager.windows
-        XCTAssertEqual(fixture.controller.commandHandler.performCommand(.shellAppOpen(app.id)), .executed)
-        XCTAssertEqual(fixture.manager.windows, windows)
-        fixture.close()
-        await ShellWidgetHost.flushRetiredWork()
-    }
 
     func testCatalogReloadAndSourceRemovalPreserveOpenOwnersAndInput() async throws {
         let fixture = try HostedManagementFixture()

@@ -21,7 +21,7 @@ enum OverviewFrameTrace {
     }
 
     enum PreviewConsumer: String, Sendable {
-        case overview, workspaceSwipe, workspaceBarHover, windowSwitcher
+        case overview, workspaceSwipe, workspaceBarHover
     }
 
     enum PreviewReason: String, Sendable {

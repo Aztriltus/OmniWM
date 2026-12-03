@@ -21,8 +21,6 @@ extension CommandPaletteController {
                 selected: selectedMode,
                 enabledModes: enabledModes,
                 menuAvailable: isMenuModeAvailable,
-                clearHistory: selectedMode == .clipboard && isClipboardHistoryEnabled
-                    && clipboardItems.contains(where: { !$0.isPinned }),
                 shortcuts: shortcuts
             )
         }
@@ -30,15 +28,8 @@ extension CommandPaletteController {
             guard selectedMode == .applications, !isUnifiedSearch else { return [] }
             return CommandPaletteNativeMenu.launcherAdd
         }
-        switch shellSelection(for: target) {
-        case let .clipboard(id)?:
-            guard isClipboardHistoryEnabled, let item = clipboardItems.first(where: { $0.id == id }) else { return [] }
-            return CommandPaletteNativeMenu.clipboard(item)
-        case let selection?:
-            return launcherMenuItems(for: selection)
-        case nil:
-            return []
-        }
+        guard let selection = shellSelection(for: target) else { return [] }
+        return launcherMenuItems(for: selection)
     }
 
     private func launcherMenuItems(for selection: CommandPaletteSelectionID) -> [CommandPaletteNativeMenu.Item] {
@@ -70,14 +61,6 @@ extension CommandPaletteController {
         switch action {
         case let .mode(mode):
             selectMode(mode)
-        case let .clipboardPastePlain(id):
-            pasteClipboardItem(id, withoutFormatting: true)
-        case let .clipboardPin(id, pinned):
-            setClipboardItemPinned(pinned, id: id)
-        case let .clipboardDelete(id):
-            deleteClipboardItem(id)
-        case .clipboardClear:
-            clearClipboardHistory()
         case let .launcherAdd(kind):
             addLauncherEntry(kind)
         case .launcherManage:

@@ -54,7 +54,6 @@ final class WMController {
     var configScriptDiagnostic: String?
     private(set) var hotkeyRegistrationFailures: [HotkeyCommand: HotkeyRegistrationFailureReason] = [:]
     private(set) var systemHyperTriggerFailure: SystemHyperTriggerFailure?
-    private(set) var windowSwitcherInputAvailable = false
     var keyboardModeKind = KeyboardModeKind.normal
     @ObservationIgnored var scriptFocusObservers = ConfigScriptFocusObservers()
     @ObservationIgnored var scriptLifecycleObservers = ConfigScriptLifecycleObservers()
@@ -71,7 +70,6 @@ final class WMController {
             workspaceBarManager.setShellLocked(isLockScreenActive)
             publishPointerEdgeTopology()
             if isLockScreenActive {
-                windowSwitcherControllerStorage?.dismiss()
                 hotkeys.cancelArmedKeyboardMode()
                 layoutRefreshController.suspendForLockScreen()
                 resetWorkspaceBarReveal()
@@ -164,23 +162,8 @@ final class WMController {
     let mediaController = MediaController()
     @ObservationIgnored
     let calendarController = CalendarController()
-    @ObservationIgnored let appTheming = AppThemingHost()
     @ObservationIgnored
     lazy var commandPaletteController: CommandPaletteController = .init(motionPolicy: motionPolicy)
-    @ObservationIgnored var windowSwitcherControllerStorage: WindowSwitcherController?
-    var windowSwitcherController: WindowSwitcherController {
-        if let windowSwitcherControllerStorage { return windowSwitcherControllerStorage }
-        let switcher = WindowSwitcherController(controller: self)
-        windowSwitcherControllerStorage = switcher
-        return switcher
-    }
-
-    @ObservationIgnored
-    private(set) lazy var sponsorsWindowController: SponsorsWindowController = .init(
-        motionPolicy: motionPolicy,
-        ownedWindowRegistry: ownedWindowRegistry
-    )
-
     @ObservationIgnored
     lazy var settingsWindowController = SettingsWindowController.shared
 
@@ -225,8 +208,6 @@ final class WMController {
     }
 
     @ObservationIgnored
-    lazy var clipboardHistoryService = ClipboardHistoryService(configuration: clipboardHistoryConfiguration())
-    @ObservationIgnored
     private(set) lazy var focusNotificationDispatcher = FocusNotificationDispatcher(controller: self)
     @ObservationIgnored
     var hasStartedServices = false
@@ -243,13 +224,10 @@ final class WMController {
     var currentMouseLocation: () -> CGPoint = { NSEvent.mouseLocation }
     @ObservationIgnored
     var windowDispositionEvaluationForTests: ((WindowToken) -> WindowDecisionEvaluation?)?
-    @ObservationIgnored
-    weak var ipcApplicationBridge: IPCApplicationBridge?
 
     let animationClock = AnimationClock()
     let motionPolicy: MotionPolicy
     let diagnosticsDirectory: URL
-    private let clipboardHistoryDirectory: URL
     let windowFocusOperations: WindowFocusOperations
     weak var statusBarController: StatusBarController?
     @ObservationIgnored
@@ -263,7 +241,6 @@ final class WMController {
     init(
         settings: SettingsStore,
         hiddenBarController: HiddenBarController? = nil,
-        clipboardHistoryDirectory: URL = OmniWMStoragePaths.live.stateDirectory,
         diagnosticsDirectory: URL = OmniWMStoragePaths.live.diagnosticsDirectory,
         windowFocusOperations: WindowFocusOperations = .live,
         ownedWindowRegistry: OwnedWindowRegistry = .shared,
@@ -283,7 +260,6 @@ final class WMController {
         )
         self.hiddenBarController = hiddenBarController ?? HiddenBarController(settings: settings)
         appVolumeMixer = AppVolumeMixer(settings: settings)
-        self.clipboardHistoryDirectory = clipboardHistoryDirectory
         self.diagnosticsDirectory = diagnosticsDirectory
         traceCaptureCoordinator = RuntimeTraceCaptureCoordinator(diagnosticsDirectory: diagnosticsDirectory)
         self.windowFocusOperations = windowFocusOperations
@@ -404,7 +380,6 @@ extension WMController {
     func refreshHotkeyFailureSnapshots() {
         hotkeyRegistrationFailures = hotkeys.registrationFailures
         systemHyperTriggerFailure = hotkeys.systemHyperTriggerFailure
-        windowSwitcherInputAvailable = hotkeys.isWindowSwitcherAvailable
     }
 
     func handleRuntimeInvalidation(
@@ -431,17 +406,6 @@ extension WMController {
             placementResolver.floatingSpawnMonitorId(pid: pid)
         }
     #endif
-
-    func clipboardHistoryConfiguration() -> ClipboardHistoryConfiguration {
-        ClipboardHistoryConfiguration(
-            isEnabled: settings.clipboard.historyEnabled,
-            maxItems: settings.clipboard.maxItems,
-            maxItemBytes: settings.clipboard.maxItemBytes,
-            maxTotalBytes: settings.clipboard.maxTotalBytes,
-            storageDirectory: clipboardHistoryDirectory,
-            ignoredTypes: settings.clipboard.ignoredTypes
-        )
-    }
 
     @discardableResult
     func syncMouseWarpPolicy(for monitors: [Monitor]? = nil) -> Bool {

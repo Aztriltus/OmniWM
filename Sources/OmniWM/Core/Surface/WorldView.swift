@@ -146,7 +146,7 @@ struct WorldView {
     }
 
     var publishesNiriColumnsToIPC: Bool {
-        controller.hasWindowOrLayoutEventSubscribers
+        false
     }
 
     var observesScriptLayout: Bool {

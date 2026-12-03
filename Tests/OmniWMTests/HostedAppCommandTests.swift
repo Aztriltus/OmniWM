@@ -5,30 +5,11 @@ import AppKit
 import Foundation
 @testable import OmniWM
 import OmniWMAutomation
-@testable import OmniWMCtl
 import OmniWMIPC
 import XCTest
 
 @MainActor
 final class HostedAppCommandTests: XCTestCase {
-    func testTheExamplePaletteActionUsesTheSameCommandAsCLIAndIPC() throws {
-        let spec = try XCTUnwrap(ActionCatalog.spec(for: ActionCatalog.shellAppExampleActionID))
-        let appID = ShellAppWindowManager.exampleID
-        let command = HotkeyCommand.shellAppOpen(appID)
-        let descriptor = try XCTUnwrap(spec.ipcDescriptor)
-        let words = descriptor.commandWords + [appID]
-        let request = try XCTUnwrap(IPCCommandRequest(commandWords: words))
-
-        XCTAssertEqual(spec.command, command)
-        XCTAssertEqual(spec.title, "Open OmniShell Example")
-        XCTAssertEqual(spec.defaultBinding, .unassigned)
-        XCTAssertEqual(spec.layoutCompatibility, .shared)
-        XCTAssertTrue(ActionCatalog.allSpecs().contains(spec))
-        XCTAssertEqual(request, .init(.shellAppOpen(appID: appID)))
-        let cli = try CLIParser.parse(arguments: ["omniwmctl", "command"] + words)
-        XCTAssertEqual(cli.request.payload, .command(request))
-        XCTAssertEqual(try JSONDecoder().decode(IPCCommandRequest.self, from: JSONEncoder().encode(request)), request)
-    }
 
     func testHostedAppCommandsRequireOneNonemptyAppIdentifier() throws {
         for name in [IPCCommandName.shellAppOpen, .shellAppNewWindow] {
@@ -41,25 +22,6 @@ final class HostedAppCommandTests: XCTestCase {
             let json = #"{"name":"\#(name.rawValue)","arguments":{"appId":""}}"#
             XCTAssertThrowsError(try JSONDecoder().decode(IPCCommandRequest.self, from: Data(json.utf8)))
         }
-    }
-
-    func testNewWindowPaletteActionUsesTheSameCommandAsCLIAndIPC() throws {
-        let appID = "example"
-        let spec = try XCTUnwrap(ActionCatalog.spec(for: ActionCatalog.shellAppNewWindowExampleActionID))
-        let descriptor = try XCTUnwrap(spec.ipcDescriptor)
-        let words = ["app-new-window", appID]
-        let request = try XCTUnwrap(IPCCommandRequest(commandWords: words))
-
-        XCTAssertEqual(spec.command, .shellAppNewWindow(appID))
-        XCTAssertEqual(spec.title, "New OmniShell Example Window")
-        XCTAssertEqual(spec.defaultBinding, .unassigned)
-        XCTAssertEqual(spec.layoutCompatibility, .shared)
-        XCTAssertTrue(ActionCatalog.allSpecs().contains(spec))
-        XCTAssertEqual(descriptor.commandWords, ["app-new-window"])
-        XCTAssertEqual(request, .init(.shellAppNewWindow(appID: appID)))
-        let cli = try CLIParser.parse(arguments: ["omniwmctl", "command"] + words)
-        XCTAssertEqual(cli.request.payload, .command(request))
-        XCTAssertEqual(try JSONDecoder().decode(IPCCommandRequest.self, from: JSONEncoder().encode(request)), request)
     }
 
     func testMissingExampleResourceReturnsNotFoundWithoutCreatingAWindow() throws {

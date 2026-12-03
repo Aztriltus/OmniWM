@@ -16,13 +16,12 @@ WORKFLOWS = ROOT / ".github/workflows"
 class CIWorkflowTests(unittest.TestCase):
     def setUp(self):
         self.ci = (WORKFLOWS / "ci.yml").read_text()
-        self.website = (WORKFLOWS / "website.yml").read_text()
         self.jobs = dict(re.findall(r"^  ([\w-]+):\n(.*?)(?=^  [\w-]+:|\Z)",
                                     self.ci.split("\njobs:\n", 1)[1], re.MULTILINE | re.DOTALL))
 
     def test_automatic_pr_and_release_push_triggers(self):
         triggers = self.ci.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
-        ignored = "paths-ignore: ['docs/**', 'website/**', '*.md']"
+        ignored = "paths-ignore: ['docs/**', '*.md']"
         self.assertIn(f"  pull_request:\n    {ignored}\n", triggers)
         self.assertIn(f"  push:\n    branches: [main, '**-release']\n    {ignored}\n", triggers)
         self.assertIn("  workflow_dispatch:\n    inputs:\n      pr_number:\n", triggers)
@@ -32,10 +31,10 @@ class CIWorkflowTests(unittest.TestCase):
 
     def test_no_approval_coupling(self):
         for filename in ("approval.yml", "approval-events.yml", "approval-signal.yml",
-                         "approved-ci.yml", "approved-website.yml"):
+                         "approved-ci.yml", "approved-website.yml", "website.yml"):
             self.assertFalse((WORKFLOWS / filename).exists(), filename)
         self.assertFalse((ROOT / "Scripts/ci-approval.py").exists())
-        for workflow in (self.ci, self.website):
+        for workflow in (self.ci,):
             self.assertNotIn("approval", workflow)
             self.assertNotIn("pull_request_target", workflow)
             self.assertNotIn("secrets:", workflow)
@@ -44,7 +43,7 @@ class CIWorkflowTests(unittest.TestCase):
 
     def test_every_checkout_uses_the_resolved_immutable_sha(self):
         refs = {"cache-dependencies": "github.sha", "changes": "steps.source.outputs.sha",
-                **dict.fromkeys(("tooling", "verify", "script-arc-audit", "test-group"), "needs.changes.outputs.source-sha")}
+                **dict.fromkeys(("tooling", "verify", "test-group"), "needs.changes.outputs.source-sha")}
         self.assertEqual(set(self.jobs), {*refs, "tests"})
         for name, job in self.jobs.items():
             with self.subTest(job=name):
@@ -55,7 +54,7 @@ class CIWorkflowTests(unittest.TestCase):
                     self.assertEqual(re.findall(r"^          ref: (.+)$", checkout, re.MULTILINE),
                                      [f"${{{{ {refs[name]} }}}}"])
                     self.assertIn("persist-credentials: false", checkout)
-                if name in ("tooling", "verify", "script-arc-audit", "test-group"):
+                if name in ("tooling", "verify", "test-group"):
                     self.assertRegex(job, r"(?m)^    needs: (changes|\[changes, verify\])$")
                 if name != "changes":
                     self.assertNotIn("inputs.pr_number", job)
@@ -188,8 +187,6 @@ class CIWorkflowTests(unittest.TestCase):
                 marker = directory / ".build/localization/marker"
                 marker.parent.mkdir(parents=True)
                 marker.touch()
-                audit = directory / ".build/script-arc-audit"
-                audit.mkdir()
                 result = subprocess.run(
                     [script], cwd=directory, capture_output=True, text=True,
                     env={**os.environ, "PATH": f"{tmp}:{os.environ['PATH']}", "LIBRARY_PATH": "/fixture/extra",
@@ -202,15 +199,12 @@ class CIWorkflowTests(unittest.TestCase):
                 self.assertEqual((directory / "build-calls").read_text().splitlines(),
                                  [invocation] * (1 if keep_cache else 2))
                 self.assertEqual(marker.exists(), keep_cache)
-                self.assertTrue(audit.exists())
 
     def test_tests_gate_and_runtime_pipeline_remain(self):
-        self.assertIn("    name: Tests\n    needs: [changes, verify, script-arc-audit, test-group]\n    if: ${{ !cancelled() }}",
+        self.assertIn("    name: Tests\n    needs: [changes, verify, test-group]\n    if: ${{ !cancelled() }}",
                       self.jobs["tests"])
-        self.assertIn('[[ "$CHANGES" == success && "$VERIFY" == success && "$SCRIPT_ARC" == success '
+        self.assertIn('[[ "$CHANGES" == success && "$VERIFY" == success '
                       '&& "$TEST_GROUPS" == success ]]', self.jobs["tests"])
-        self.assertIn("make script-arc-audit", self.jobs["script-arc-audit"])
-        self.assertNotIn("script-arc-audit", self.jobs["verify"])
         self.assertIn('[[ "$CHANGES" == success && "$TEST_GROUPS" == skipped ]]', self.jobs["tests"])
         self.assertIn("matrix: ${{ fromJSON(needs.changes.outputs.matrix) }}", self.jobs["test-group"])
         for value in ("./.github/actions/setup-swift", "./.github/actions/setup-lix", "Archive the test runtime",
@@ -219,15 +213,6 @@ class CIWorkflowTests(unittest.TestCase):
         for value in ("./.github/actions/setup-audio", "./.github/actions/setup-swift", "./.github/actions/setup-lix",
                       "actions/download-artifact@", "Restore the test runtime", "swift test --skip-build"):
             self.assertIn(value, self.jobs["test-group"])
-
-    def test_website_pr_and_push_paths(self):
-        triggers = self.website.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
-        for event in ("push", "pull_request"):
-            block = re.findall(rf"^  {event}:\n(.*?)(?=^  \w+:|\Z)", triggers, re.MULTILINE | re.DOTALL)[0]
-            for path in ("website/**", "Sources/OmniWM/Resources/omniwm.d.luau", ".do/app.yaml", ".github/workflows/website.yml"):
-                self.assertIn(f"      - {path}\n", block)
-        for command in ("npm ci", "npm run reference:check", "npm run check", "npm run build"):
-            self.assertIn(f"      - run: {command}", self.website)
 
 
 if __name__ == "__main__":

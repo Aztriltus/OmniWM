@@ -10,11 +10,8 @@ import IOKit.hidsystem
 final class HotkeyCenter {
     var onCommand: ((HotkeyInvocation) -> Void)?
     var isMouseButtonCaptured: ((Int64) -> Bool)?
-    var onWindowSwitcherAction: ((WindowSwitcherAction, UInt64) -> Void)?
     var onKeyboardModeChange: ((KeyboardModeKind) -> Void)?
     var isKeyboardModeArmingBlocked: (() -> Bool)?
-    var windowSwitcherEnabled = false
-    var windowSwitcherInput = WindowSwitcherInput()
     var keyboardModeInput = KeyboardModeInput()
     var keyboardModeTable = KeyboardModeTable()
     var namedKeyModes = NamedKeyModes()
@@ -33,18 +30,6 @@ final class HotkeyCenter {
         keyboardModeSleep = sleep
         keyboardModeNow = now
         self.tapOverride = tapOverride
-    }
-
-    var isWindowSwitcherAvailable: Bool {
-        windowSwitcherEnabled && hyperTriggerTap != nil
-    }
-
-    func configureWindowSwitcher(_ settings: SettingsExport.WindowSwitcher) {
-        let enabled = settings.enabled && settings.shortcuts.isEnabled
-        guard windowSwitcherEnabled != enabled || windowSwitcherInput.shortcuts != settings.shortcuts else { return }
-        windowSwitcherEnabled = enabled
-        windowSwitcherInput.shortcuts = settings.shortcuts
-        if isRunning { refreshCommandHotkeyRegistrations() }
     }
 
     let carbonRegistrations = CarbonHotkeyRegistration()
@@ -69,8 +54,6 @@ final class HotkeyCenter {
     var ruleShortcutChords: [KeyBinding] = []
     var hyperTriggerTap: CFMachPort?
     var hyperTriggerRunLoopSource: CFRunLoopSource?
-    var externalWindowSwitcherTap: CFMachPort?
-    var externalWindowSwitcherRunLoopSource: CFRunLoopSource?
     var hyperTrigger = HyperTriggerStateMachine(trigger: .none, capsLockRemapped: false)
     private let capsLockHyperRemapper = CapsLockHyperRemapper()
     private var capsLockToggler = CapsLockToggler()
@@ -310,10 +293,6 @@ final class HotkeyCenter {
     }
 
     private func resetTapBoundInputState() {
-        let wasActive = windowSwitcherInput.isActive
-        windowSwitcherInput.reset()
-        if wasActive { onWindowSwitcherAction?(.cancel, windowSwitcherInput.generation) }
-        releaseExternalWindowSwitcherTapIfIdle()
         hyperTrigger.reset()
     }
 
@@ -337,12 +316,6 @@ extension HotkeyCenter {
            heldTapKeys.contains(UInt32(event.getIntegerValueField(.keyboardEventKeycode)))
         {
             return handleHyperTriggerKeyEvent(type: type, event: event)
-        }
-        if handleWindowSwitcherEvent(type: type, event: event, source: .shortcut) { return nil }
-        if type == .keyUp,
-           windowSwitcherInput.ownsKeyUp(Int(event.getIntegerValueField(.keyboardEventKeycode)), source: .external)
-        {
-            return Unmanaged.passUnretained(event)
         }
         switch type {
         case .tapDisabledByTimeout:
@@ -412,9 +385,6 @@ extension HotkeyCenter {
     private func handleHyperTriggerFlagsChanged(_ event: CGEvent) -> Unmanaged<CGEvent>? {
         let keyCode = UInt32(event.getIntegerValueField(.keyboardEventKeycode))
         let decision = hyperTrigger.handleFlagsChanged(keyCode: keyCode, rawFlags: event.flags.rawValue)
-        if decision == .suppress, windowSwitcherInput.activeSource == .external {
-            _ = handleWindowSwitcherEvent(type: .flagsChanged, event: event, source: .external)
-        }
         return applyHyperTriggerDecision(decision, to: event)
     }
 

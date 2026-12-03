@@ -204,8 +204,6 @@ extension CommandPaletteController {
             windowCandidates()
         case .menu:
             menuCandidates()
-        case .clipboard:
-            clipboardCandidates()
         case .commands:
             CommandPaletteSearch.filterCommandItems(commandItems, query: searchText)
                 .filter(\.isLayoutCompatible)
@@ -258,17 +256,6 @@ extension CommandPaletteController {
                 title: item.title,
                 otherFields: [item.fullPath],
                 pickKey: bundleID.map { .menuItem(bundleID: $0, path: item.fullPath) }
-            )
-        }
-    }
-
-    private func clipboardCandidates() -> [UnifiedSearchCandidate] {
-        guard isClipboardHistoryEnabled else { return [] }
-        return CommandPaletteSearch.filterClipboardItems(clipboardItems, query: searchText).map { item in
-            UnifiedSearchCandidate(
-                id: .clipboard(item.id),
-                title: item.title,
-                otherFields: [item.searchText, item.subtitle]
             )
         }
     }

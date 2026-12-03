@@ -42,53 +42,6 @@ final class ConfigScriptShellReadTests: XCTestCase {
         XCTAssertEqual(reports, [["shell.luau has unknown key \(unknown)"], rejected, []])
     }
 
-    func testFlexAndCLIReadTheSamePublishedReport() async throws {
-        let fixture = try scene()
-        let controller = fixture.controller
-        let host = makeHost(in: fixture.controller.settings.settingsFileURL.deletingLastPathComponent())
-        controller.workspaceBarManager.shellHost = host
-        let profile = "fixture-shell-profile"
-        let problem = "Configuration warning"
-        let widgetRows = seedWidgets(on: host)
-        host.config.profile = profile
-        host.applyConfig(host.config, problems: [problem])
-
-        let reads: ConfigScriptReads = [.shell, .workspaces]
-        let cli = IPCQueryRouter(controller: controller, sessionToken: "").shellWidgetsResult()
-        XCTAssertEqual(cli, IPCShellWidgetsQueryResult(profile: profile, widgets: widgetRows, problems: [problem]))
-        host.config.profile = "unpublished-profile"
-        host.configProblems = []
-        host.widgets.removeAll()
-        let snapshot = capture(reads, from: controller)
-        XCTAssertEqual(IPCQueryRouter(controller: controller, sessionToken: "").shellWidgetsResult(), cli)
-        try await assertScript(
-            """
-            local expected = { \(cli.widgets.map(luaWidget).joined(separator: ",\n")) }
-            omniwm.on('config.reloaded', function(ctx)
-                local report = assert(ctx.shell)
-                assert(report.profile == \(String(reflecting: cli.profile)))
-                assert(table.isfrozen(report) and table.isfrozen(report.widgets) and table.isfrozen(report.problems))
-                assert(#report.problems == 1 and report.problems[1] == \(String(reflecting: problem)))
-                assert(#report.widgets == #expected)
-                for i, widget in report.widgets do
-                    local row = expected[i]
-                    assert(table.isfrozen(widget) and table.isfrozen(widget.placements))
-                    assert(widget.name == row.name and widget.source == row.source)
-                    assert(widget.state == row.state and widget.error == row.error)
-                    assert(#widget.placements == #row.placements)
-                    for j, placement in widget.placements do assert(placement == row.placements[j]) end
-                end
-                assert(ctx.truncated.shell == false and ctx.truncated.workspaces == nil)
-                assert(ctx.workspaces == nil)
-            end, { reads = { 'shell' } })
-            omniwm.on('config.reloaded', function(ctx)
-                assert(ctx.shell == nil and ctx.truncated.shell == nil)
-                assert(ctx.workspaces and ctx.truncated.workspaces == false)
-            end, { reads = { 'workspaces' } })
-            """, expecting: reads, snapshot: snapshot
-        )
-    }
-
     func testShellReportDefaultAndTruncation() async throws {
         let fixture = try scene()
         let controller = fixture.controller

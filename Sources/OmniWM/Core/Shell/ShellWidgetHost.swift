@@ -97,7 +97,6 @@ enum ShellAction: Equatable, Sendable {
     case microphone(ShellMicrophoneCommand)
     case brightness(ShellBrightnessCommand)
     case nightShift(ShellNightShiftCommand)
-    case awake(ShellAwakeCommand)
     case media(ShellMediaCommand)
     case calendar(ShellCalendarCommand)
     case reminders(ShellRemindersCommand)
@@ -124,10 +123,7 @@ enum ShellAction: Equatable, Sendable {
         "wifi": { ShellWiFiCommand(words: $0).map(ShellAction.wifi) },
         "bluetooth": { ShellBluetoothCommand(words: $0).map(ShellAction.bluetooth) },
         "appearance": { ShellAppearanceCommand(words: $0).map(ShellAction.appearance) },
-        "session": {
-            ShellAwakeCommand(words: $0).map(ShellAction.awake)
-                ?? ShellSessionCommand(words: $0).map(ShellAction.session)
-        }
+        "session": { ShellSessionCommand(words: $0).map(ShellAction.session) }
     ]
 
     init?(_ text: String) {

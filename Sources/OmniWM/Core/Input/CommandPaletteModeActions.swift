@@ -16,10 +16,6 @@ extension IPCCommandPaletteMode {
                 "command.palette.mode.menu", defaultValue: "Command Palette: Menu", table: "Commands",
                 bundle: .omniWM
             )
-        case .clipboard: LocalizedStringResource(
-                "command.palette.mode.clipboard", defaultValue: "Command Palette: Clipboard", table: "Commands",
-                bundle: .omniWM
-            )
         case .commands: LocalizedStringResource(
                 "command.palette.mode.commands", defaultValue: "Command Palette: Commands", table: "Commands",
                 bundle: .omniWM
@@ -39,7 +35,6 @@ extension IPCCommandPaletteMode {
         let keywords: [String] = switch self {
         case .windows: ["palette", "windows", "switch"]
         case .menu: ["palette", "menu"]
-        case .clipboard: ["palette", "clipboard", "history", "paste"]
         case .commands: ["palette", "commands"]
         case .applications: ["palette", "applications", "apps", "launcher"]
         case .files: ["palette", "files", "search"]

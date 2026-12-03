@@ -58,34 +58,25 @@ final class SettingsExportApplicationTests: XCTestCase {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let settings = makeSettings(directory: directory)
-        settings.ipcEnabled = false
         settings.focus.followsMouse = false
         settings.gestures.scrollEnabled = false
         settings.gestures.workspaceSwipeEnabled = false
         var events: [String] = []
-        settings.onIPCEnabledChanged = { enabled in
-            events.append("ipc")
-            XCTAssertTrue(enabled)
-            XCTAssertTrue(settings.focus.followsMouse)
-            XCTAssertFalse(settings.gestures.scrollEnabled)
-        }
         settings.onTrackpadGestureAvailabilityChanged = { available in
             events.append("gestures")
             XCTAssertTrue(available)
             XCTAssertTrue(settings.gestures.scrollEnabled)
         }
         defer {
-            settings.onIPCEnabledChanged = nil
             settings.onTrackpadGestureAvailabilityChanged = nil
         }
         var export = settings.toExport()
         export.focus.followsMouse = true
-        export.ipcEnabled = true
         export.gestures.scrollEnabled = true
 
         settings.applyExport(export)
 
-        XCTAssertEqual(events, ["ipc", "gestures"])
+        XCTAssertEqual(events, ["gestures"])
     }
 
     func testGestureNotificationsResumeAfterExportApplication() {

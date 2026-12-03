@@ -15,7 +15,6 @@ extension SettingsStore {
             defaultLayoutType: workspaces.defaultLayoutType,
             borders: borders.export(),
             overview: overview.export(),
-            windowSwitcher: windowSwitcher.export(),
             keyboardModes: keyboardModes.export(),
             workspaceAutoBackAndForth: workspaces.autoBackAndForth,
             workspaceSwitchWrapAround: workspaces.switchWrapAround,
@@ -32,8 +31,6 @@ extension SettingsStore {
             dwindle: dwindle.export(),
             monitorDwindleSettings: dwindle.monitorOverrides,
             monitorGapSettings: gaps.monitorOverrides.filter(\.hasOverrides),
-            preventSleepEnabled: preventSleepEnabled,
-            ipcEnabled: ipcEnabled,
             gestures: gestures.export(),
             statusBar: statusBar.export(),
             statusMenu: statusMenu.export(),
@@ -46,16 +43,12 @@ extension SettingsStore {
             language: language,
             launcher: launcher,
             commandPalette: commandPalette.export(),
-            clipboard: clipboard.export(),
-            appTheming: appTheming.export(),
             tabRailAppIcons: tabRailAppIcons,
             shellPermissions: shellPermissions.export()
         )
     }
 
     func applyServiceSettings(_ export: SettingsExport) {
-        preventSleepEnabled = export.preventSleepEnabled
-        ipcEnabled = export.ipcEnabled
         gestures.apply(export.gestures)
         statusBar.apply(export.statusBar)
         statusMenu.apply(export.statusMenu)
@@ -66,13 +59,11 @@ extension SettingsStore {
         pausePalettePasteDuringSecureInput = export.pausePalettePasteDuringSecureInput
         showSecureInputExplanation = export.showSecureInputExplanation
         language = export.language
-        clipboard.apply(export.clipboard)
         launcher = export.launcher
         commandPalette.apply(export.commandPalette)
 
 
         tabRailAppIcons = export.tabRailAppIcons
         shellPermissions.apply(export.shellPermissions)
-        appTheming.apply(export.appTheming)
     }
 }

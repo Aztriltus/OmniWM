@@ -78,11 +78,6 @@ final class SettingsFilePersistence {
         return false
     }
 
-    func retainFailedIPCState() {
-        guard let document, !document.hasLiteral(at: ["general", "ipcEnabled"]) else { return }
-        appliedExport?.ipcEnabled = false
-    }
-
     func setExternalChangeHandler(_ handler: @escaping @MainActor (SettingsFileLoadOutcome) -> Void) {
         onExternalChange = handler
     }

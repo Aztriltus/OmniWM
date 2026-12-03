@@ -81,7 +81,6 @@ extension WMController {
 
     func cleanupUIOnStop() {
         niriEdgePictures.reset()
-        windowSwitcherControllerStorage?.dismiss()
         workspaceBarRevealMonitor.stop()
         workspaceBarManager.cleanup()
     }
@@ -95,20 +94,13 @@ extension WMController {
             && (settings.statusBar.showWorkspaceName || settings.statusBar.showLayout)
     }
 
-    var hasWindowOrLayoutEventSubscribers: Bool {
-        ipcApplicationBridge?.hasSubscribers(for: .windowsChanged) == true
-            || ipcApplicationBridge?.hasSubscribers(for: .layoutChanged) == true
-    }
-
     var hasNiriColumnSummaryConsumers: Bool {
-        hasWindowOrLayoutEventSubscribers || scriptLayoutObserver != nil
+        scriptLayoutObserver != nil
     }
 
     var hasWorkspaceBarDataConsumers: Bool {
         workspaceBarRefreshIsEnabled
             || statusBarRefreshIsEnabled
-            || ipcApplicationBridge?.hasSubscribers(for: .workspaceBar) == true
-            || hasWindowOrLayoutEventSubscribers
     }
 
     func setWorkspaceBarEnabled(_ enabled: Bool) {
@@ -263,12 +255,6 @@ extension WMController {
         let channels = Self.workspaceDataChannels(from: previous, to: desired)
         if channels.contains(.workspaceBar), statusBarRefreshIsEnabled {
             refreshStatusBar()
-        }
-        guard !channels.isEmpty, let ipcApplicationBridge else { return }
-        Task {
-            for channel in channels {
-                await ipcApplicationBridge.publishEvent(channel)
-            }
         }
     }
 

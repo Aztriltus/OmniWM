@@ -97,8 +97,7 @@ final class MonitorOverrideLuauTests: XCTestCase {
                 runtimeState: RuntimeStateStore(directory: directory)
             )
             let controller = WMController(
-                settings: settings, clipboardHistoryDirectory: directory.appendingPathComponent("clipboard"),
-                diagnosticsDirectory: directory.appendingPathComponent("diagnostics"),
+                settings: settings, diagnosticsDirectory: directory.appendingPathComponent("diagnostics"),
                 ownedWindowRegistry: OwnedWindowRegistry()
             )
             let panel = OverridePickerPanel()

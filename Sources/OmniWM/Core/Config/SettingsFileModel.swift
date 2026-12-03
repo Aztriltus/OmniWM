@@ -14,7 +14,6 @@ struct SettingsFileModel: Codable, Equatable {
     var dwindle: SettingsExport.Dwindle
     var borders: SettingsExport.Borders
     var overview: SettingsExport.Overview
-    var windowSwitcher: SettingsExport.WindowSwitcher
     var keyboardModes: SettingsExport.KeyboardModes
     var workspaceBar: SettingsExport.WorkspaceBar
     var island: SettingsExport.Island
@@ -24,8 +23,6 @@ struct SettingsFileModel: Codable, Equatable {
     var hiddenBar: SettingsExport.HiddenBar
     var launcher: LauncherConfiguration
     var commandPalette: SettingsExport.CommandPalette
-    var clipboard: SettingsExport.Clipboard
-    var appTheming: SettingsExport.AppTheming
     var scratchpads: SettingsExport.Scratchpads
     var appearance: Appearance
     var hotkeys: [HotkeyBinding]
@@ -43,8 +40,6 @@ struct SettingsFileModel: Codable, Equatable {
         var systemHyperTrigger: SystemHyperTrigger
         var hyperKeyModifiers: HyperKeyModifiers
         var defaultLayoutType: LayoutType
-        var preventSleepEnabled: Bool
-        var ipcEnabled: Bool
         var animationsEnabled: Bool
         var animationSpeed: Double?
         var slideWorkspaceSwitches: Bool?
@@ -71,8 +66,6 @@ extension SettingsFileModel.General {
             systemHyperTrigger: export.systemHyperTrigger,
             hyperKeyModifiers: export.hyperKeyModifiers,
             defaultLayoutType: export.defaultLayoutType,
-            preventSleepEnabled: export.preventSleepEnabled,
-            ipcEnabled: export.ipcEnabled,
             animationsEnabled: export.animationsEnabled,
             animationSpeed: AnimationSpeed.normalized(export.animationSpeed),
             slideWorkspaceSwitches: export.slideWorkspaceSwitches,
@@ -110,7 +103,6 @@ extension SettingsFileModel {
         dwindle = try container.decode(SettingsExport.Dwindle.self, forKey: .dwindle)
         borders = try container.decode(SettingsExport.Borders.self, forKey: .borders)
         overview = try container.decode(SettingsExport.Overview.self, forKey: .overview)
-        windowSwitcher = try Self.decodeOptionalTable(.windowSwitcher, from: container) ?? .init()
         keyboardModes = try Self.decodeOptionalTable(.keyboardModes, from: container) ?? .init()
         workspaceBar = try container.decode(SettingsExport.WorkspaceBar.self, forKey: .workspaceBar)
         island = try container.decodeIfPresent(SettingsExport.Island.self, forKey: .island) ?? .defaults()
@@ -120,8 +112,6 @@ extension SettingsFileModel {
         hiddenBar = try container.decode(SettingsExport.HiddenBar.self, forKey: .hiddenBar)
         launcher = try container.decodeIfPresent(LauncherConfiguration.self, forKey: .launcher) ?? .init()
         commandPalette = try Self.decodeOptionalTable(.commandPalette, from: container) ?? .init()
-        clipboard = try container.decode(SettingsExport.Clipboard.self, forKey: .clipboard)
-        appTheming = try Self.decodeOptionalTable(.appTheming, from: container) ?? .init()
         scratchpads = try container.decode(SettingsExport.Scratchpads.self, forKey: .scratchpads)
         appearance = try container.decode(Appearance.self, forKey: .appearance)
         hotkeys = try Self.decodeHotkeys(from: container)
@@ -159,7 +149,6 @@ extension SettingsFileModel {
         dwindle = export.dwindle
         borders = export.borders
         overview = export.overview
-        windowSwitcher = export.windowSwitcher
         keyboardModes = export.keyboardModes
         workspaceBar = export.workspaceBar
         island = export.island
@@ -169,7 +158,6 @@ extension SettingsFileModel {
         hiddenBar = export.hiddenBar
         launcher = export.launcher
         commandPalette = export.commandPalette
-        clipboard = export.clipboard
         scratchpads = export.scratchpads
         appearance = Appearance(tabRailAppIcons: export.tabRailAppIcons)
         hotkeys = export.hotkeyBindings
@@ -181,7 +169,6 @@ extension SettingsFileModel {
         monitorDwindleOverrides = export.monitorDwindleSettings
         monitorGapOverrides = export.monitorGapSettings
         shellPermissions = export.shellPermissions
-        appTheming = export.appTheming
     }
 
     func toSettingsExport() -> SettingsExport {
@@ -197,7 +184,6 @@ extension SettingsFileModel {
             defaultLayoutType: general.defaultLayoutType,
             borders: borders,
             overview: overviewForExport(),
-            windowSwitcher: windowSwitcher,
             keyboardModes: keyboardModes,
             workspaceAutoBackAndForth: general.workspaceAutoBackAndForth ?? false,
             workspaceSwitchWrapAround: general.workspaceSwitchWrapAround ?? true,
@@ -214,8 +200,6 @@ extension SettingsFileModel {
             dwindle: dwindle,
             monitorDwindleSettings: monitorDwindleOverrides,
             monitorGapSettings: monitorGapOverrides,
-            preventSleepEnabled: general.preventSleepEnabled,
-            ipcEnabled: general.ipcEnabled,
             gestures: gesturesForExport(),
             statusBar: statusBarForExport(),
             statusMenu: statusMenuForExport(),
@@ -228,8 +212,6 @@ extension SettingsFileModel {
             language: general.language,
             launcher: launcher,
             commandPalette: commandPalette,
-            clipboard: clipboard,
-            appTheming: appTheming,
             tabRailAppIcons: appearance.tabRailAppIcons,
             shellPermissions: shellPermissions
         )

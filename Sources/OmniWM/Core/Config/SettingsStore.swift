@@ -29,7 +29,6 @@ final class SettingsStore {
     @ObservationIgnored private var lastEffectiveTrackpadAvailability: Bool?
     @ObservationIgnored private(set) var layoutConfigurationRevision: UInt64 = 0
 
-    var onIPCEnabledChanged: (@MainActor (Bool) -> Void)?
     var onSlideWorkspaceSwitchesChanged: (@MainActor () -> Void)?
     var onShowSecureInputExplanationChanged: (@MainActor (Bool) -> Void)?
     var onExternalSettingsReloaded: (@MainActor () -> Void)?
@@ -55,10 +54,8 @@ final class SettingsStore {
     let borders = BorderSettings()
 
     let overview = OverviewSettings()
-    let windowSwitcher = WindowSwitcherSettings()
     let keyboardModes = KeyboardModeSettings()
     let commandPalette = CommandPaletteSettings()
-    let appTheming = AppThemingSettings()
 
     var hotkeyBindings = SettingsStore.defaultExport.hotkeyBindings {
         didSet { scheduleSave() }
@@ -102,14 +99,6 @@ final class SettingsStore {
     @discardableResult
     func setScriptAppRules(_ rules: [AppRule]) -> Bool {
         ruleSet.setScriptRules(rules, configured: appRules)
-    }
-
-    var preventSleepEnabled = SettingsStore.defaultExport.preventSleepEnabled {
-        didSet { scheduleSave() }
-    }
-
-    var ipcEnabled = SettingsStore.defaultExport.ipcEnabled {
-        didSet { saveChange(\.ipcEnabled, from: oldValue) { onIPCEnabledChanged?($0) } }
     }
 
     let statusBar = StatusBarSettings()
@@ -165,7 +154,6 @@ final class SettingsStore {
         }
     }
 
-    let clipboard = ClipboardSettings()
 
     var tabRailAppIcons = SettingsStore.defaultExport.tabRailAppIcons {
         didSet { scheduleSave() }
@@ -201,7 +189,6 @@ final class SettingsStore {
         workspaceBar.onNotificationBadgesChange = { [weak self] in self?.scheduleSave() }
         island.onChange = { [weak self] in self?.scheduleSave() }
         shellPermissions.onChange = { [weak self] in self?.scheduleSave() }
-        appTheming.onChange = { [weak self] in self?.scheduleSave() }
         workspaces.onChange = { [weak self] in self?.workspacesDidChange(configuredNamesChanged: $0) }
         borders.onChange = { [weak self] in self?.layoutConfigurationDidChange() }
         overview.onChange = { [weak self] in
@@ -242,11 +229,6 @@ final class SettingsStore {
 
     func permitsWorkspaceLayoutEdit(for id: UUID) -> Bool {
         persistence.permitsWorkspaceLayoutEdit(for: id)
-    }
-
-    func recordFailedIPCStart() {
-        persistence.retainFailedIPCState()
-        ipcEnabled = false
     }
 
     func ensureSettingsFileAvailable() throws {
@@ -406,7 +388,6 @@ extension SettingsStore {
         borders.apply(export.borders)
 
         overview.apply(export.overview, baseline: SettingsStore.defaultExport.overview)
-        windowSwitcher.apply(export.windowSwitcher)
         keyboardModes.apply(export.keyboardModes)
 
         hyperKeyModifiersStorage = export.hyperKeyModifiers

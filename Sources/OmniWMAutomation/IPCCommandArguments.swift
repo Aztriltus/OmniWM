@@ -42,17 +42,6 @@ struct IPCCommandArgumentSource {
         return value
     }
 
-    func windowSwitcher() throws(IPCCommandRequestConstructionError) -> IPCCommand {
-        guard (1 ... 2).contains(values.count), case let .switcherDirection(direction) = values[0] else {
-            throw .invalidArgumentType
-        }
-        guard values.count == 2 else { return .windowSwitcher(direction: direction, scope: nil) }
-        guard case let .switcherScope(scope) = values[1] else {
-            throw .invalidArgumentType
-        }
-        return .windowSwitcher(direction: direction, scope: scope)
-    }
-
     func sizeChange() throws(IPCCommandRequestConstructionError) -> IPCSizeChange {
         guard values.count == 1, case let .sizeChange(value) = values[0] else {
             throw .invalidArgumentType

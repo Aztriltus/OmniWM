@@ -84,10 +84,8 @@ final class ShellDataFeed {
     let calendar: CalendarController?
     let devices: ShellDevices?
     let notifications: ShellNotificationsController?
-    let awakeManager: SleepPreventionManager
     let microphone: ShellMicrophoneMonitor
     let audioOutput: ShellAudioOutputAccess?
-    var awakeSubscription: UUID?
 
     init(
         permissions: ShellNetworkPermissions = ShellNetworkPermissions(),
@@ -98,7 +96,6 @@ final class ShellDataFeed {
         calendar: CalendarController? = nil,
         devices: ShellDevices? = nil,
         notifications: ShellNotificationsController? = nil,
-        awakeManager: SleepPreventionManager = .shared,
         microphone: ShellMicrophoneMonitor = ShellMicrophoneMonitor(),
         audioOutput: ShellAudioOutputAccess? = nil,
         onBadgesDemandChange: @escaping @MainActor (Bool) -> Void = { _ in },
@@ -115,7 +112,6 @@ final class ShellDataFeed {
         self.calendar = calendar
         self.devices = devices
         self.notifications = notifications
-        self.awakeManager = awakeManager
         self.microphone = microphone
         self.audioOutput = audioOutput
         clockFormatter = DateFormatter()
@@ -171,7 +167,6 @@ final class ShellDataFeed {
     func start() {
         guard !started else { return }
         started = true
-        listenToAwake(!paused && demands(.awake))
         listenToMicrophone(!paused && demands(.microphone))
         listenToBadges()
         listenToNotifications(!paused && demands(.notifications))
@@ -186,7 +181,6 @@ final class ShellDataFeed {
         listenToBadges()
         cancelTimer()
         removeAudioListeners()
-        listenToAwake(false)
         listenToMicrophone(false)
         listAudioApps(false)
         listenToMedia(false)

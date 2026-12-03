@@ -76,63 +76,6 @@ final class CommandPaletteShellFailureTests: XCTestCase {
         XCTAssertNil(resources.bitmap(bitmap))
     }
 
-    func testTerminalFailureClosesReleasesInputAndReopensFromTheBundledPalette() throws {
-        let app = NSRunningApplication.current
-        var focusRequests: [pid_t] = []
-        var clipboardObserved = false
-        let fixture = CommandPaletteFocusFixture(initialMode: .clipboard) { environment in
-            environment.frontmostApplication = { app }
-            environment.ownBundleIdentifier = { app.bundleIdentifier }
-            environment.runningApplication = { pid in
-                focusRequests.append(pid)
-                return nil
-            }
-            environment.observeClipboardItems = { _, callback in clipboardObserved = callback != nil }
-        }
-        defer { fixture.cleanup() }
-        let panel = try fixture.show(mode: .clipboard)
-        let failed = try XCTUnwrap(fixture.palette.presentation.shell)
-        let target = try XCTUnwrap(fixture.palette.focusSession.restoreFocusTarget)
-        XCTAssertTrue(clipboardObserved)
-        XCTAssertEqual(fixture.controller.focusPolicyEngine.activeLease?.owner, .commandPalette)
-        let chord = try CommandPaletteTestShortcuts.chord(.mode(.clipboard))
-        XCTAssertTrue(fixture.controller.hotkeys.yieldsToPalette(chord))
-        fixture.palette.prewarmShell(from: fixture.controller.workspaceBarManager)
-        XCTAssertNotNil(fixture.palette.deferredShellSource)
-        focusRequests.removeAll()
-        try XCTUnwrap(failed.onFailure)()
-        XCTAssertFalse(fixture.palette.isVisible)
-        XCTAssertFalse(panel.isVisible)
-        XCTAssertNil(fixture.palette.presentation.shell)
-        XCTAssertNil(fixture.palette.deferredShellSource)
-        XCTAssertNil(fixture.controller.focusPolicyEngine.activeLease)
-        XCTAssertFalse(fixture.controller.hotkeys.yieldsToPalette(chord))
-        XCTAssertFalse(clipboardObserved)
-        XCTAssertEqual(focusRequests, [target.app.processIdentifier])
-        XCTAssertNil(fixture.palette.focusSession.restoreFocusTarget)
-        XCTAssertTrue(fixture.palette.searchText.isEmpty)
-        let reopenedPanel = try fixture.show(mode: .clipboard)
-        let reopened = try XCTUnwrap(fixture.palette.presentation.shell)
-        XCTAssertFalse(reopened === failed)
-        XCTAssertTrue(reopened.fallback)
-        let placeholder = CommandPalettePresentation.searchPlaceholder(for: .clipboard)
-        try awaitPaletteTree(reopened) {
-            guard let field = reopened.surface.layout.handle(forKey: CommandPaletteShellPresenter.queryKey) else {
-                return false
-            }
-            return reopened.surface.text?
-                .string(reopened.surface.layout.core.content(of: field).placeholder) == placeholder
-        }
-        let editing = expectation(description: "The rebuilt bundled query receives keyboard focus")
-        let observation = reopenedPanel.publisher(for: \.firstResponder, options: [.initial, .new])
-            .first { $0 is NSTextView }
-            .sink { _ in editing.fulfill() }
-        defer { observation.cancel() }
-        wait(for: [editing], timeout: failureBound)
-        try fixture.insertText("reopened")
-        XCTAssertEqual(fixture.palette.searchText, "reopened")
-    }
-
     func testTerminalFailureWhilePrewarmedDoesNotRestoreFocusAndNextOpenUsesBundled() throws {
         var focusRequests: [pid_t] = []
         let fixture = CommandPaletteFocusFixture { environment in

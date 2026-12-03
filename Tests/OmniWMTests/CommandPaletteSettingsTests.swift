@@ -15,18 +15,6 @@ final class CommandPaletteSettingsTests: XCTestCase {
         XCTAssertEqual(decoded.commandPalette.searchedModes, [.windows, .applications, .commands, .files])
     }
 
-    func testRoundTripKeepsUnifiedSearchAndSearchedModeOrder() throws {
-        var settings = SettingsExport.defaults()
-        settings.commandPalette.unifiedSearch = true
-        settings.commandPalette.searchedModes = [.files, .clipboard, .windows]
-        settings.commandPalette.openExpanded = true
-        settings.commandPalette.disabledModes = [.applications, .clipboard]
-
-        let decoded = try SettingsLuauFixture.decode(SettingsLuauDocument.initialSource(settings))
-
-        XCTAssertEqual(decoded.commandPalette, settings.commandPalette)
-    }
-
     func testUnknownAndDuplicateSearchedModesAreDropped() throws {
         let source = "return { commandPalette = { unifiedSearch = true, searchedModes = { 'files', 'everything', 'windows', 'files' } } }"
 

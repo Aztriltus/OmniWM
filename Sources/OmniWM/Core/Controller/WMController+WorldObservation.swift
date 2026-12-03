@@ -18,28 +18,13 @@ extension WMController {
         switch surfaceScope {
         case .full:
             surfaceReconciler.noteWorldChanged()
-            windowSwitcherControllerStorage?.refreshWindows()
         case .border,
              .layoutEdge:
             surfaceReconciler.noteBorderChanged()
         }
-        let changeSet = focusNotificationDispatcher.notifyFocusChangesIfNeeded()
+        focusNotificationDispatcher.notifyFocusChangesIfNeeded()
         if statusBarRefreshIsEnabled {
             refreshStatusBar()
-        }
-        if let ipcApplicationBridge {
-            Task {
-                if changeSet.focusChanged {
-                    await ipcApplicationBridge.publishEvent(.focus)
-                }
-                if changeSet.workspaceChanged || changeSet.monitorChanged {
-                    await ipcApplicationBridge.publishEvent(.activeWorkspace)
-                }
-                if changeSet.monitorChanged {
-                    await ipcApplicationBridge.publishEvent(.focusedMonitor)
-                    await ipcApplicationBridge.publishEvent(.displayChanged)
-                }
-            }
         }
     }
 

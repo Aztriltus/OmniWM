@@ -33,7 +33,7 @@ EXECUTED = re.compile(r"Executed \d+ tests?, .* in ([\d.]+) \(")
 
 
 def needs_tests(path):
-    if path.startswith(("docs/", "website/", "Tests/DevToolingTests/")):
+    if path.startswith(("docs/", "Tests/DevToolingTests/")):
         return False
     if path.startswith("Scripts/") and path.count("/") == 1 and path.endswith(".py"):
         return False

@@ -37,8 +37,6 @@ extension SettingsExport {
             dwindle: Dwindle.defaults(),
             monitorDwindleSettings: [],
             monitorGapSettings: [],
-            preventSleepEnabled: false,
-            ipcEnabled: false,
             gestures: Gestures.defaults(),
             statusBar: StatusBar.defaults(),
             statusMenu: StatusMenu.defaults(),
@@ -46,20 +44,7 @@ extension SettingsExport {
             animationsEnabled: true,
             animationSpeed: 1,
             language: nil,
-            clipboard: Clipboard.defaults(),
             tabRailAppIcons: false
-        )
-    }
-}
-
-extension SettingsExport.Clipboard {
-    static func defaults() -> Self {
-        Self(
-            historyEnabled: false,
-            maxItems: 200,
-            maxItemBytes: 8_388_608,
-            maxTotalBytes: 67_108_864,
-            ignoredTypes: []
         )
     }
 }

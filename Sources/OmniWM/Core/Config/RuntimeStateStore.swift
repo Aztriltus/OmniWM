@@ -30,10 +30,8 @@ struct RuntimeState: Codable, Equatable, Sendable {
     var launcherShortcuts: [String: LauncherShortcut]?
     var launcherHiddenSuggestions: [String]?
     var unifiedSearchPickHistory: UnifiedSearchPickHistory?
-    var welcomePresented: Bool?
     var screenRecordingPromptDeclined: Bool?
     var monitorSetupStatus: MonitorSetupStatus?
-    var launchOverlayPlayedVersion: String?
     var appVolumes: [String: AppVolumeSetting]?
     var menuBarHideHold: MenuBarHideHold?
 }
@@ -207,15 +205,6 @@ final class RuntimeStateStore {
         }
     }
 
-    var welcomePresented: Bool {
-        get { state.welcomePresented ?? false }
-        set {
-            guard welcomePresented != newValue else { return }
-            state.welcomePresented = newValue
-            scheduleSave()
-        }
-    }
-
     var monitorSetupStatus: MonitorSetupStatus {
         get { state.monitorSetupStatus ?? Self.defaultMonitorSetupStatus }
         set {
@@ -230,15 +219,6 @@ final class RuntimeStateStore {
         set {
             guard menuBarHideHold != newValue else { return }
             state.menuBarHideHold = newValue
-            scheduleSave()
-        }
-    }
-
-    var launchOverlayPlayedVersion: String? {
-        get { state.launchOverlayPlayedVersion }
-        set {
-            guard state.launchOverlayPlayedVersion != newValue else { return }
-            state.launchOverlayPlayedVersion = newValue
             scheduleSave()
         }
     }

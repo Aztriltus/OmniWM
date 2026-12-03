@@ -109,7 +109,6 @@ extension CommandPaletteController {
         switch selection {
         case .window,
              .menu,
-             .clipboard,
              .command: return shellSourceRow(selection)
         default: break
         }
@@ -165,9 +164,6 @@ extension CommandPaletteController {
         case let .menu(id):
             if let row = shellMenuRowCache[id] { return row }
             return menuItems.first { $0.id == id }.map { cachedShellRow($0) }
-        case let .clipboard(id):
-            if let row = shellClipboardRowCache[id] { return row }
-            return clipboardItems.first { $0.id == id }.map { cachedShellRow($0) }
         case let .command(id):
             if let row = shellCommandRowCache[id] { return row }
             return commandItems.first { $0.id == id }.map { cachedShellRow($0) }

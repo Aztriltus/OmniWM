@@ -16,8 +16,6 @@ private struct PerformanceOwnerSnapshots {
     let intake: EventIntake.PerformanceSnapshot?
     let input: MouseEventHandler.PerformanceSnapshot?
     let hiddenBar: HiddenBarController.PerformanceSnapshot?
-    let clipboard: ClipboardHistoryService.PerformanceSnapshot?
-    let sleep: SleepPreventionManager.PerformanceSnapshot?
     let ax: AppAXContextRuntimeSnapshot
     let pidBuffer: AXManagerPIDBufferRuntimeSnapshot
     let focus: ManagedFocusRetryRuntimeSnapshot
@@ -30,7 +28,6 @@ private struct PerformanceOwnerSnapshots {
         appendIntake(to: &lines)
         appendInput(to: &lines)
         appendHiddenBar(to: &lines)
-        appendPeriodicServices(to: &lines)
         appendAX(to: &lines)
         lines.append(
             "pidScratch current=\(pidBuffer.currentSize) highWater=\(pidBuffer.highWater)"
@@ -145,16 +142,6 @@ private struct PerformanceOwnerSnapshots {
                     + " deferrals=\(hiddenBar.menuGuardDeferrals)"
                     + " maxDeferrals=\(hiddenBar.maximumConsecutiveDeferrals)"
                     + " terminal=\(hiddenBar.terminalReason.map { String(describing: $0) } ?? "none")"
-            )
-        }
-    }
-
-    private func appendPeriodicServices(to lines: inout [String]) {
-        if let clipboard,
-           let sleep
-        {
-            lines.append(
-                "periodic clipboard=\(clipboard.timerFires) sleepAssertions=\(sleep.assertionAcquisitions)"
             )
         }
     }
@@ -284,8 +271,6 @@ extension WMController {
             "bordersEnabled=\(settings.borders.enabled)",
             "workspaceBarEnabled=\(settings.workspaceBar.enabled)",
             "hiddenBarEnabled=\(settings.hiddenBar.enabled)",
-            "clipboardHistoryEnabled=\(settings.clipboard.historyEnabled)",
-            "preventSleepEnabled=\(settings.preventSleepEnabled)",
             "worldSeq=\(workspaceManager.worldSeq)",
             "monitors=\(workspaceManager.monitors.count)",
             "workspaces=\(workspaceManager.workspaces.count)",
@@ -319,8 +304,6 @@ extension WMController {
         eventIntake.beginPerformanceCapture()
         mouseEventHandler.beginPerformanceCapture()
         hiddenBarController.performance.begin()
-        clipboardHistoryService.beginPerformanceCapture()
-        SleepPreventionManager.shared.beginPerformanceCapture()
         AppAXContextRuntimeMetrics.shared.beginCapture(
             initialDepths: AppAXContextRegistry.aggregateRuntimeMailboxDepths()
         )
@@ -337,8 +320,6 @@ extension WMController {
             intake: eventIntake.performanceSnapshot(),
             input: mouseEventHandler.performanceSnapshot(),
             hiddenBar: hiddenBarController.performance.snapshot(),
-            clipboard: clipboardHistoryService.performanceSnapshot(),
-            sleep: SleepPreventionManager.shared.performanceSnapshot(),
             ax: AppAXContextRuntimeMetrics.shared.snapshot(),
             pidBuffer: axManager.pidBufferRuntimeSnapshot(),
             focus: intentLedger.managedFocusRetryRuntimeSnapshot(),
@@ -353,8 +334,6 @@ extension WMController {
             intake: eventIntake.endPerformanceCapture(),
             input: mouseEventHandler.endPerformanceCapture(),
             hiddenBar: hiddenBarController.performance.end(),
-            clipboard: clipboardHistoryService.endPerformanceCapture(),
-            sleep: SleepPreventionManager.shared.endPerformanceCapture(),
             ax: endAXRuntimeCapture(),
             pidBuffer: endPIDBufferRuntimeCapture(),
             focus: endFocusRuntimeCapture(),

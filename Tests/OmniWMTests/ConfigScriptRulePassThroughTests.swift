@@ -118,36 +118,4 @@ final class ConfigScriptRulePassThroughTests: XCTestCase {
         XCTAssertEqual(reopened.export.appRules.map(\.passThrough), savedLists)
     }
 
-    func testRuleReplaceCarriesTheSavedChordList() async throws {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let persistence = SettingsFilePersistence(directory: directory, startWatching: false, deferSaves: false)
-        let settings = SettingsStore(
-            persistence: persistence, runtimeState: RuntimeStateStore(directory: directory), autosaveEnabled: false
-        )
-        let controller = WMController(settings: settings)
-        controller.layoutRefreshController.suspendForLockScreen()
-        defer { controller.layoutRefreshController.resetState() }
-
-        let matching = AppRule(bundleId: bundle, passThrough: try AppRuleShortcutPassThrough(keys))
-        let ordinary = AppRule(bundleId: "com.example.Editor", layout: .tile)
-        settings.appRules = [matching, ordinary]
-        let title = "Project"
-        let router = IPCRuleRouter(controller: controller, sessionToken: "")
-        let invocation = try CLIParser.parse(arguments: [
-            "omniwmctl", "rule", "replace", matching.id.uuidString, "--bundle-id", bundle, "--title-substring", title
-        ])
-        guard case let .rule(request) = invocation.request.payload else { return XCTFail("Expected a rule request") }
-        let report = try await router.handle(request).get()
-        XCTAssertTrue(try XCTUnwrap(report.rules.first).isValid)
-        let saved = try XCTUnwrap(settings.appRules.first)
-        XCTAssertEqual(saved.id, matching.id)
-        XCTAssertEqual(saved.titleSubstring, title)
-        XCTAssertEqual(saved.passThrough, matching.passThrough)
-        let ordinaryResult = await router.handle(
-            .replace(id: ordinary.id.uuidString, rule: IPCRuleDefinition(bundleId: ordinary.bundleId))
-        )
-        XCTAssertEqual(ordinaryResult, .failure(.invalidArguments))
-        XCTAssertEqual(settings.appRules, [saved, ordinary])
-    }
 }

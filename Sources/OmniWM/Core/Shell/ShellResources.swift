@@ -17,7 +17,6 @@ final class ShellResources {
     let devices = ShellDevices()
     let notifications: ShellNotificationsController
     var resourceImages: ShellResourceImages?
-    let keepAwake: @MainActor (ShellAwakeCommand) -> Void
     private let iconOverride: @MainActor (String) -> NSImage?
     private let windowIcon: @MainActor (String) -> NSImage?
     private let processIcon: @MainActor (pid_t) -> NSImage?
@@ -37,8 +36,7 @@ final class ShellResources {
         notifications: ShellNotificationsController? = nil,
         windowIcon: @escaping @MainActor (String) -> NSImage? = { _ in nil },
         processIcon: @escaping @MainActor (pid_t) -> NSImage? = { NSRunningApplication(processIdentifier: $0)?.icon },
-        iconOverride: @escaping @MainActor (String) -> NSImage? = { _ in nil },
-        keepAwake: @escaping @MainActor (ShellAwakeCommand) -> Void = { SleepPreventionManager.shared.perform($0) }
+        iconOverride: @escaping @MainActor (String) -> NSImage? = { _ in nil }
     ) {
         self.motion = motion
         self.appVolumes = appVolumes
@@ -48,7 +46,6 @@ final class ShellResources {
         self.windowIcon = windowIcon
         self.processIcon = processIcon
         self.iconOverride = iconOverride
-        self.keepAwake = keepAwake
     }
 
     func setBitmap(_ image: CGImage?, for id: String) {

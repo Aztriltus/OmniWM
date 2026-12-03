@@ -12,7 +12,6 @@ final class StatusMenuControlHelpTests: XCTestCase {
         let expectedIdentifiers: Set<String> = [
             "bordersEnabled",
             "workspaceBarEnabled",
-            "preventSleepEnabled",
             "focusFollowsMouse",
             "focusCrossesMonitorAtEdge",
             "moveMouseToFocusedWindow",
@@ -41,7 +40,6 @@ final class StatusMenuControlHelpTests: XCTestCase {
         let expectedPreviews: [StatusMenuControl: StatusMenuControlPreview] = [
             .bordersEnabled: .focusedWindow,
             .workspaceBarEnabled: .workspaceBar,
-            .preventSleepEnabled: .keepAwake,
             .focusFollowsMouse: .focusMouse,
             .focusCrossesMonitorAtEdge: .focusEdge,
             .moveMouseToFocusedWindow: .mouseToFocused,
@@ -165,16 +163,16 @@ final class StatusMenuControlHelpTests: XCTestCase {
         selection.hoverEntered(.workspaceBarEnabled)
         XCTAssertTrue(selection.presentHovered(.workspaceBarEnabled))
 
-        selection.focusChanged(.preventSleepEnabled, isFocused: true)
+        selection.focusChanged(.focusFollowsMouse, isFocused: true)
 
-        XCTAssertEqual(selection.focusedControl, .preventSleepEnabled)
+        XCTAssertEqual(selection.focusedControl, .focusFollowsMouse)
         XCTAssertEqual(selection.presentedControl, .workspaceBarEnabled)
         XCTAssertTrue(selection.hoverExited(.workspaceBarEnabled))
         XCTAssertEqual(selection.presentedControl, .workspaceBarEnabled)
 
         selection.settleAfterHoverExit()
 
-        XCTAssertEqual(selection.presentedControl, .preventSleepEnabled)
+        XCTAssertEqual(selection.presentedControl, .focusFollowsMouse)
     }
 
     func testFocusAlonePresentsImmediately() {
@@ -427,7 +425,6 @@ final class StatusMenuControlHelpTests: XCTestCase {
                     try PropertyListSerialization.data(fromPropertyList: [[String: Any]](), format: .binary, options: 0)
                 }, write: { _ in XCTFail("The status-menu settings must not change native preferences") }) : nil
             )),
-            clipboardHistoryDirectory: root.appendingPathComponent("clipboard", isDirectory: true),
             diagnosticsDirectory: root.appendingPathComponent("diagnostics", isDirectory: true)
         )
         controller.workspaceBarManager.setup(controller: controller, settings: settings)

@@ -147,16 +147,13 @@ final class OverviewGesturePersistenceTests: XCTestCase {
         )
         let liveBefore = settings.toExport()
         var availabilityChanges: [Bool] = []
-        var ipcChanges: [Bool] = []
         var externalReloads = 0
         var noticeChanges = 0
         settings.onTrackpadGestureAvailabilityChanged = { availabilityChanges.append($0) }
-        settings.onIPCEnabledChanged = { ipcChanges.append($0) }
         settings.onExternalSettingsReloaded = { externalReloads += 1 }
         settings.onConfigNoticeChanged = { noticeChanges += 1 }
         var candidate = overviewExport()
         candidate.gaps.size = 29
-        candidate.ipcEnabled = !initial.ipcEnabled
         let rejectedData = try SettingsLuauDocument.initialSource(candidate)
         try rejectedData.write(to: fixture.fileURL, options: .atomic)
 
@@ -167,7 +164,6 @@ final class OverviewGesturePersistenceTests: XCTestCase {
         assertRejected(settings.configNotice)
         XCTAssertEqual(try Data(contentsOf: fixture.fileURL), rejectedData)
         XCTAssertTrue(availabilityChanges.isEmpty)
-        XCTAssertTrue(ipcChanges.isEmpty)
         XCTAssertEqual(externalReloads, 0)
         XCTAssertEqual(noticeChanges, 1)
 
@@ -177,12 +173,10 @@ final class OverviewGesturePersistenceTests: XCTestCase {
         persistence.handlePossibleSettingsFileChange()
 
         XCTAssertEqual(settings.gaps.size, candidate.gaps.size)
-        XCTAssertEqual(settings.ipcEnabled, candidate.ipcEnabled)
         XCTAssertTrue(settings.gestures.overviewGestureEnabled)
         XCTAssertEqual(settings.gestures.fingerCount, .three)
         XCTAssertNil(settings.configNotice)
         XCTAssertEqual(availabilityChanges, [true])
-        XCTAssertEqual(ipcChanges, [candidate.ipcEnabled])
         XCTAssertEqual(externalReloads, 1)
         XCTAssertEqual(noticeChanges, 2)
         XCTAssertEqual(try Data(contentsOf: fixture.fileURL), repairedData)

@@ -36,14 +36,6 @@ extension WMController {
             guard let self else { return true }
             return secureInputMonitor.isSecureInputActive || isLockScreenActive
         }
-        hotkeys.onWindowSwitcherAction = { [weak self] action, generation in
-            guard let self else { return }
-            if !eventIntake.enqueue(.windowSwitcherAction(action, generation: generation)) {
-                DispatchQueue.main.async { [weak self] in
-                    self?.handleWindowSwitcherAction(action, generation: generation)
-                }
-            }
-        }
         settings.onDynamicHotkeysChanged = { [weak self] in
             guard let self else { return }
             updateHotkeyBindings(settings.hotkeyBindings)
@@ -64,7 +56,6 @@ extension WMController {
     }
 
     func configureSurfaceCallbacks() {
-        configureAppTheming()
         settings.focus.onParkingEdgeSettingsChange = { [weak self] in
             self?.surfaceReconciler.noteWorldChanged()
         }

@@ -55,10 +55,6 @@ extension WorkspaceBarManager {
             applyShellProfile(config)
             commandPaletteConfigCache = nil
             updateShellTheme(config, needed: usesShellThemeWithoutHost)
-            controller?.appThemeShellIsOff(
-                theme: { [weak self] in self?.appThemeFallbackTheme() ?? .native },
-                refresh: true
-            )
         }
         if shellHost != nil || commandPaletteResources != nil {
             controller?.commandPaletteController.prewarmShell(from: self)
@@ -97,7 +93,6 @@ extension WorkspaceBarManager {
         if let host {
             updateShellTheme(host.config, needed: usesShellThemeWithoutHost)
         }
-        controller?.appThemeShellIsOff { [weak self] in self?.appThemeFallbackTheme() ?? .native }
         setShellBadgeDemand(false)
         controller?.mouseEventHandler.reconcileMouseMoveSubscription()
     }
@@ -161,9 +156,6 @@ extension WorkspaceBarManager {
             self?.controller?.enqueueWidgetFlexCommand(name) ?? .unavailable
         }
         host.setBarColors(accent: settings.workspaceBar.accentColor, foreground: settings.workspaceBar.textColor)
-        host.onPaletteChange = { [weak self] theme in
-            self?.controller?.appThemePaletteDidChange(theme)
-        }
         shellPermissionPrompts?.observe(host)
         setShellLocked(controller?.isLockScreenActive == true)
         host.start()
@@ -223,8 +215,7 @@ extension WorkspaceBarManager {
             windowIcon: { [weak self] id in self?.shellItemIcons[id] },
             iconOverride: { [weak self] bundleId in
                 self?.controller?.workspaceBarIconResolver.image(for: bundleId)
-            },
-            keepAwake: { [weak self] command in self?.controller?.performKeepAwake(command) }
+            }
         )
     }
 
@@ -232,12 +223,8 @@ extension WorkspaceBarManager {
         host.onToggleNamesChange = { [weak self] in
             self?.controller?.settings.reconcileDynamicHotkeys()
         }
-        host.onWidgetsChange = { [weak self] in
+        host.onWidgetsChange = {
             NotificationCenter.default.post(name: .shellWidgetsDidChange, object: nil)
-            guard let bridge = self?.controller?.ipcApplicationBridge else { return }
-            Task {
-                await bridge.publishEvent(.shellWidgets)
-            }
         }
         host.onWidgetMenu = { [weak self] request in
             self?.showWidgetMenu(request)
@@ -403,36 +390,10 @@ extension WorkspaceBarManager {
 }
 
 extension WorkspaceBarManager {
-    func appTheme() -> ShellTheme {
-        guard let shellHost else { return appThemeFallbackTheme() }
-        return ShellWidgetHost.paletteTheme(
-            config: shellHost.config,
-            accent: shellHost.barColors.accent,
-            foreground: shellHost.barColors.foreground
-        )
-    }
-
-    func offerAppTheme(to service: AppThemeService) {
-        if shellHost != nil {
-            service.setTheme(appTheme())
-        } else {
-            updateShellTheme(commandPaletteConfig)
-            service.setFallbackTheme { [weak self] in self?.appThemeFallbackTheme() ?? .native }
-        }
-    }
-
     func stopShellThemeObservationIfUnused() {
         guard shellHost == nil, !usesShellThemeWithoutHost else { return }
         shellConfiguration.stopObserving(for: .shellTheme)
         stopWallpaperPalette()
-    }
-
-    func appThemeFallbackTheme() -> ShellTheme {
-        ShellWidgetHost.paletteTheme(
-            config: commandPaletteConfig,
-            accent: controller?.settings.workspaceBar.accentColor,
-            foreground: controller?.settings.workspaceBar.textColor
-        )
     }
 
     func updateShellTheme(_ config: ShellConfig, needed: Bool = true) {
@@ -475,7 +436,7 @@ extension WorkspaceBarManager {
     }
 
     private var usesShellThemeWithoutHost: Bool {
-        commandPaletteResources != nil || controller?.appThemeService != nil
+        commandPaletteResources != nil
     }
 
     private func stopWallpaperPalette() {

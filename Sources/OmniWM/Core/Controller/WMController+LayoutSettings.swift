@@ -46,14 +46,6 @@ extension WMController {
         workspaceManager.invalidateNiriCachedPrimarySpans()
         workspaceManager.invalidateAllLayouts()
         layoutRefreshController.requestRelayout(reason: .monitorSettingsChanged)
-        publishDisplayChanged()
-    }
-
-    func publishDisplayChanged() {
-        guard let ipcApplicationBridge else { return }
-        Task {
-            await ipcApplicationBridge.publishEvent(.displayChanged)
-        }
     }
 
     func updateWorkspaceConfig() {

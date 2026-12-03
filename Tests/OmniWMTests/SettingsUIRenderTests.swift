@@ -58,7 +58,6 @@ import XCTest
                 ]
                 controller = WMController(
                     settings: settings,
-                    clipboardHistoryDirectory: directory.appendingPathComponent("clipboard"),
                     diagnosticsDirectory: directory.appendingPathComponent("diagnostics"),
                     ownedWindowRegistry: OwnedWindowRegistry()
                 )

@@ -195,14 +195,13 @@ extension HotkeyCenter {
         let enabled = keyboardTapRequiredOutsideModes
             || keyboardModeInput.capturesKeys
             || heldTapKeys.hasSuppressedKeys
-            || windowSwitcherInput.holdsKeyboard(for: .shortcut)
         if isTapEnabled(tap) != enabled {
             setTap(tap, enabled: enabled)
         }
     }
 
     var keyboardTapRequiredOutsideModes: Bool {
-        configuration.systemHyperTrigger.isEnabled || !sideSpecificDispatch.isEmpty || windowSwitcherEnabled
+        configuration.systemHyperTrigger.isEnabled || !sideSpecificDispatch.isEmpty
     }
 
     private var keyboardModeCaptureUnavailable: Bool {
@@ -241,10 +240,6 @@ extension HotkeyCenter {
         } else if kind == .paused, previousKind != .paused {
             retireHeldBindings()
             applyRegistrationFilters()
-        }
-        if kind != .normal, previousKind == .normal, windowSwitcherInput.isActive {
-            windowSwitcherInput.cancel(generation: windowSwitcherInput.generation)
-            onWindowSwitcherAction?(.cancel, windowSwitcherInput.generation)
         }
         scheduleKeyboardModeTimer()
         if reconcileTap { updateEventTapEnablement() }

@@ -26,20 +26,8 @@ extension ShellWidgetPackage {
 final class ShellControlServiceTests: XCTestCase {
     @MainActor
     private final class ControlEnvironment {
-        var deadline: (@MainActor () -> Void)?
         var listenerAdds = 0
         var listenerRemoves = 0
-
-        func manager() -> SleepPreventionManager {
-            SleepPreventionManager(
-                now: { Date(timeIntervalSince1970: 1000) },
-                scheduleDeadline: { [self] _, action in
-                    deadline = action
-                    return { self.deadline = nil }
-                },
-                createAssertion: { 1 }, releaseAssertion: { _ in }, observeWorkspace: false
-            )
-        }
 
         func microphone() -> ShellMicrophoneMonitor {
             ShellMicrophoneMonitor(access: ShellMicrophoneAccess(
@@ -61,17 +49,11 @@ final class ShellControlServiceTests: XCTestCase {
     }
 
     func testActionsRouteToTheirExistingOwnersAndRejectInvalidCommands() {
-        XCTAssertEqual(ShellAction("session awake on"), .awake(.on))
-        XCTAssertEqual(ShellAction("session awake 30"), .awake(.timed(minutes: 30)))
-        XCTAssertEqual(ShellAction("session awake off"), .awake(.off))
         XCTAssertEqual(ShellAction("microphone set 40"), .microphone(.set(percent: 40)))
         XCTAssertEqual(ShellAction("microphone mute"), .microphone(.toggleMute))
         XCTAssertEqual(ShellAction("calendar day 2024-02-29"), .calendar(.day("2024-02-29")))
         XCTAssertEqual(ShellAction("reminders add Call mom"), .reminders(.add(text: "Call mom")))
         for text in [
-            "session awake",
-            "session awake 0",
-            "session awake nan",
             "microphone set inf",
             "microphone set -1",
             "microphone mute now",
@@ -141,45 +123,28 @@ final class ShellControlServiceTests: XCTestCase {
         await package.close()
     }
 
-    func testFeedDemandPauseAndStopDetachWithoutChangingTheAwakeReason() {
+    func testFeedDemandPauseAndStopDetachTheMicrophoneListener() {
         let environment = ControlEnvironment()
-        let manager = environment.manager()
-        let feed = ShellDataFeed(awakeManager: manager, microphone: environment.microphone(), deliver: { _ in })
+        let feed = ShellDataFeed(microphone: environment.microphone(), deliver: { _ in })
         defer { feed.stop() }
-        let deps = ShellDataKey.awake.bit | ShellDataKey.microphone.bit
+        let deps = ShellDataKey.microphone.bit
         feed.setDemand(deps, cadence: .of([(deps, nil)]))
         XCTAssertEqual(environment.listenerAdds, 0)
-        XCTAssertNil(feed.current.awake)
         feed.start()
-        XCTAssertEqual(feed.current.awake, ShellAwake(on: false, until: nil))
         XCTAssertEqual(feed.current.microphone, ShellMicrophone())
         XCTAssertEqual(environment.listenerAdds, 1)
-        manager.perform(.timed(minutes: 15))
-        XCTAssertEqual(feed.current.awake?.until, 1900)
         feed.setPaused(true)
         XCTAssertEqual(environment.listenerRemoves, 1)
-        XCTAssertNil(feed.current.awake)
         XCTAssertNil(feed.current.microphone)
-        XCTAssertTrue(manager.awake.on)
-        environment.deadline?()
-        XCTAssertFalse(manager.awake.on)
         feed.setPaused(false)
         XCTAssertEqual(environment.listenerAdds, 2)
-        XCTAssertEqual(feed.current.awake, ShellAwake(on: false, until: nil))
         feed.setDemand(0, cadence: .init())
         XCTAssertEqual(environment.listenerRemoves, 2)
-        XCTAssertNil(feed.current.awake)
-        manager.perform(.on)
-        XCTAssertNil(feed.current.awake)
         feed.setDemand(deps, cadence: .of([(deps, nil)]))
-        XCTAssertEqual(feed.current.awake, ShellAwake(on: true, until: nil))
         XCTAssertEqual(environment.listenerAdds, 3)
         feed.stop()
         XCTAssertEqual(environment.listenerRemoves, 3)
-        XCTAssertNil(feed.current.awake)
         XCTAssertNil(feed.current.microphone)
-        XCTAssertTrue(manager.awake.on)
-        manager.perform(.off)
     }
 
     func testSelectedDayAndItsReminderSnapshotHydrateWithCalendarDemandOnly() async {

@@ -128,32 +128,4 @@ final class ConfigScriptAppSystemInputTests: XCTestCase {
         XCTAssertEqual(received, cases.map(\.0))
     }
 
-    func testThemePublishesAfterNativeAppearanceWithAppThemingOff() {
-        let controller = InputControllerTestSupport.controller(for: self)
-        XCTAssertFalse(controller.settings.appTheming.values.anyEnabled)
-        let initial = WMController.effectiveAppearanceUsesDarkAqua
-        controller.refreshEffectiveAppearance(dark: initial)
-        var observed: [Bool] = []
-        let registration = ConfigScriptEventObservers(controller: controller, kinds: [.systemTheme]) { kind, payload in
-            XCTAssertEqual(kind, .systemTheme)
-            guard case let .appearance(dark) = payload.edge else {
-                XCTFail("Missing the new appearance")
-                return
-            }
-            XCTAssertEqual(controller.borderUsesDarkAppearance, dark)
-            observed.append(dark)
-        }
-        XCTAssertTrue(observed.isEmpty)
-        controller.refreshEffectiveAppearance(dark: initial)
-        XCTAssertTrue(observed.isEmpty)
-        controller.refreshEffectiveAppearance(dark: !initial)
-        controller.refreshEffectiveAppearance(dark: !initial)
-        XCTAssertEqual(observed, [!initial])
-        controller.borderUsesDarkAppearance = initial
-        controller.refreshEffectiveAppearance(dark: initial)
-        XCTAssertEqual(observed, [!initial, initial])
-        registration.stop()
-        controller.refreshEffectiveAppearance(dark: !initial)
-        XCTAssertEqual(observed, [!initial, initial])
-    }
 }

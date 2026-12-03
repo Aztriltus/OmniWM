@@ -15,9 +15,6 @@ extension IPCAutomationManifest {
     }
 
     private static func commandSummary(for form: IPCCommandForm) -> String {
-        if form.name == .windowSwitcher, form.arguments.contains(.switcherScope) {
-            return "Open the window switcher in a scope, or move its selection if open; releasing the modifiers commits."
-        }
         guard let summary = commandSummaries[form.name] else {
             preconditionFailure("Missing command summary for \(form.name.rawValue)")
         }
@@ -37,8 +34,6 @@ extension IPCAutomationManifest {
         case .visibleContainerCount: .visibleContainerCount
         case .layout: .layout
         case .paletteMode: .paletteMode
-        case .switcherDirection: .switcherDirection
-        case .switcherScope: .switcherScope
         case .resizeAxis: .resizeAxis
         case .resizeOperation: .resizeOperation
         case .sizeChange: .sizeChange
@@ -125,7 +120,6 @@ extension IPCAutomationManifest {
         .dwindle(.preselectClear): "Clear the Dwindle preselection.",
         .openCommandPalette: "Toggle the command palette.",
         .openCommandPaletteMode: "Open the command palette in a mode; switch to it if open, close it if already there.",
-        .windowSwitcher: "Open the window switcher, or move its selection if open; releasing the modifiers commits.",
         .raiseAllFloatingWindows: "Raise all visible floating windows.",
         .toggleFloatingFocus: "Toggle focus between the floating and tiled windows of the active workspace.",
         .rescueOffscreenWindows: "Clamp tracked floating windows back onto their visible monitors.",

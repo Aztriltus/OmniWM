@@ -197,51 +197,6 @@ final class ConfigScriptDwindleReadTests: XCTestCase {
         try await niri.run(named: "Absent")
     }
 
-    func testATreeOutOfStepWithItsWindowsIsAbsentUntilDwindleResyncs() async throws {
-        let fixture = try ConfigScriptWindowFixture(monitors: [display], layouts: [.dwindle])
-        let base = fixture.base
-        let manager = base.manager
-        let workspace = base.workspace("1")
-        base.add([1, 2, 3], to: workspace)
-        try await fixture.focus(1, on: "1")
-        guard case .ready = manager.dwindleTreeAccess(for: workspace) else { return XCTFail("A synced tree reads") }
-        let closed = base.token(2)
-        XCTAssertNotNil(manager.removeWindow(pid: closed.pid, windowId: closed.windowId))
-        guard case .unavailable = manager.dwindleTreeAccess(for: workspace) else {
-            return XCTFail("A closed window still in the tree is out of step")
-        }
-        _ = WindowAdmissionTestSupport.track(base.token(4), in: workspace, controller: base.controller)
-        let engine = try dwindle(fixture)
-        XCTAssertEqual(
-            engine.windowCount(in: workspace),
-            manager.windowQueries.tokens(in: workspace, mode: .tiling).count
-        )
-        try await fixture.load("""
-        omniwm.command('Absent', function(ctx)
-            assert(ctx.dwindle == nil and ctx.truncated.dwindle == false)
-        end, { reads = { 'dwindle' } })
-        omniwm.command('Present', function(ctx)
-            assert(#assert(ctx.dwindle).nodes == 5 and ctx.truncated.dwindle == false)
-        end, { reads = { 'dwindle' } })
-        """)
-        try await fixture.run(named: "Absent")
-        let router = IPCQueryRouter(controller: base.controller, appVersion: nil, sessionToken: "out-of-step")
-        func query() -> IPCDwindleTreeQueryResult? {
-            guard case let .dwindleTree(payload) = IPCResult(
-                query: IPCQueryRequest(name: .dwindleTree), queryRouter: router
-            ).payload else { return nil }
-            return payload
-        }
-        let stale = try XCTUnwrap(query())
-        XCTAssertNil(stale.tree)
-        XCTAssertFalse(stale.tooLarge)
-        let tiled = manager.windowQueries.tokens(in: workspace, mode: .tiling)
-        try mutate(fixture) { _ = $0.syncWindows(tiled, in: workspace, focusedToken: nil) }
-        XCTAssertNil(engine.existingState(for: workspace)?.leafByToken[closed])
-        try await fixture.run(named: "Present")
-        XCTAssertNotNil(try XCTUnwrap(query()).tree)
-    }
-
     func testAWindowCloseCallbackNeverReadsTheClosedWindow() async throws {
         let fixture = try ConfigScriptWindowFixture(monitors: [display], layouts: [.dwindle])
         let base = fixture.base

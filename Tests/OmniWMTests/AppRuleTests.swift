@@ -69,30 +69,6 @@ final class AppRuleTests: XCTestCase {
         XCTAssertEqual(try SettingsLuauFixture.decode(data).appRules.first?.scratchpad, 3)
     }
 
-    @MainActor
-    func testWorkspaceAssignmentForAllWindowsRoundTripsThroughEditorAndLuau() throws {
-        let oldRule = AppRule(bundleId: "com.test.app", assignToWorkspace: "32")
-        var settings = SettingsExport.defaults()
-        settings.appRules = [oldRule]
-        let original = try SettingsLuauDocument.initialSource(settings)
-        let loaded = try XCTUnwrap(SettingsLuauFixture.decode(original).appRules.first)
-        var draft = AppRuleDraft(rule: loaded)
-        XCTAssertFalse(draft.assignToWorkspaceForAllWindows)
-
-        draft.assignToWorkspaceForAllWindows = true
-        XCTAssertFalse(draft.represents(loaded))
-        settings.appRules = [draft.makeRule()]
-        let enabled = try SettingsLuauFixture.editing(original, to: settings)
-        let enabledRule = try XCTUnwrap(SettingsLuauFixture.decode(enabled).appRules.first)
-        XCTAssertTrue(AppRuleDraft(rule: enabledRule).assignToWorkspaceForAllWindows)
-        XCTAssertEqual(IPCRuleProjection.definition(from: enabledRule).assignToWorkspaceForAllWindows, true)
-
-        draft.assignToWorkspaceForAllWindows = false
-        settings.appRules = [draft.makeRule()]
-        let disabled = try SettingsLuauFixture.editing(enabled, to: settings)
-        XCTAssertFalse(String(decoding: disabled, as: UTF8.self).contains("assignToWorkspaceForAllWindows"))
-        XCTAssertEqual(try SettingsLuauFixture.decode(disabled).appRules.first, loaded)
-    }
 
     func testValidScratchpadRequiresRangeAndNoConflict() {
         let slots = ScratchpadIndex.range
@@ -212,83 +188,9 @@ final class AppRuleTests: XCTestCase {
         XCTAssertEqual(settings.appRulesRevision, baseline + 1)
     }
 
-    @MainActor
-    func testIPCProjectionRoundTripsInitialContainerPrimarySpan() {
-        let rule = AppRule(bundleId: "com.test.app", initialContainerPrimarySpan: 0.5)
-        let definition = IPCRuleProjection.definition(from: rule)
-        let projectedRule = AppRule(definition: definition, id: rule.id)
-        let snapshot = IPCRuleProjection.snapshot(
-            from: projectedRule,
-            position: 1,
-            invalidRegexMessagesByRuleId: [:]
-        )
 
-        XCTAssertEqual(definition.initialContainerPrimarySpan, 0.5)
-        XCTAssertEqual(projectedRule, rule)
-        XCTAssertEqual(snapshot.initialContainerPrimarySpan, 0.5)
-        XCTAssertTrue(snapshot.isValid)
-    }
 
-    @MainActor
-    func testIPCProjectionReportsInvalidInitialContainerPrimarySpan() {
-        let rule = AppRule(bundleId: "com.test.app", initialContainerPrimarySpan: 1.001)
-        let snapshot = IPCRuleProjection.snapshot(
-            from: rule,
-            position: 1,
-            invalidRegexMessagesByRuleId: [:]
-        )
 
-        XCTAssertFalse(snapshot.isValid)
-        XCTAssertTrue(snapshot.validationMessages.contains { $0.hasPrefix("Initial container primary span") })
-    }
-
-    @MainActor
-    func testIPCProjectionRoundTripsScratchpad() {
-        let rule = AppRule(bundleId: "com.test.app", scratchpad: 4)
-        let definition = IPCRuleProjection.definition(from: rule)
-        let projectedRule = AppRule(definition: definition, id: rule.id)
-        let snapshot = IPCRuleProjection.snapshot(
-            from: projectedRule,
-            position: 1,
-            invalidRegexMessagesByRuleId: [:]
-        )
-
-        XCTAssertEqual(definition.scratchpad, 4)
-        XCTAssertEqual(projectedRule, rule)
-        XCTAssertEqual(snapshot.scratchpad, 4)
-        XCTAssertTrue(snapshot.isValid)
-    }
-
-    @MainActor
-    func testIPCProjectionReportsLuauLoadedInvalidScratchpadWithRawValue() throws {
-        let cases: [(rule: AppRule, message: String)] = [
-            (
-                AppRule(bundleId: "com.test.app", scratchpad: ScratchpadIndex.range.upperBound + 1),
-                "Scratchpad must be a slot from 1 to 10"
-            ),
-            (
-                AppRule(bundleId: "com.test.app", assignToWorkspace: "2", scratchpad: 3),
-                "Choose a scratchpad or a workspace, not both"
-            ),
-            (
-                AppRule(bundleId: "com.test.app", layout: .tile, scratchpad: 3),
-                "Scratchpad windows float, so the layout can't be Tile"
-            )
-        ]
-        for testCase in cases {
-            var export = SettingsExport.defaults()
-            export.appRules = [testCase.rule]
-            let loaded = try XCTUnwrap(
-                SettingsLuauFixture.decode(SettingsLuauDocument.initialSource(export)).appRules.first
-            )
-
-            let snapshot = IPCRuleProjection.snapshot(from: loaded, position: 1, invalidRegexMessagesByRuleId: [:])
-
-            XCTAssertEqual(snapshot.scratchpad, testCase.rule.scratchpad)
-            XCTAssertFalse(snapshot.isValid)
-            XCTAssertTrue(snapshot.validationMessages.contains(testCase.message), testCase.message)
-        }
-    }
 
     func testDraftDefaultsAndRoundTripsInitialContainerPrimarySpan() {
         let emptyDraft = AppRuleDraft()

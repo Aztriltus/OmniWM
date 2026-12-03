@@ -11,20 +11,6 @@ import XCTest
 final class CommandPaletteShellWindowSessionTests: XCTestCase {
     private static let process: pid_t = 94_320
 
-    func testUnifiedEmptyQueryDrawsWindowsAfterAClipboardSession() throws {
-        let fixture = makeFixture(initialMode: .clipboard)
-        defer { fixture.cleanup() }
-        let tokens = try addWindows([94_321, 94_322], to: fixture.controller)
-
-        _ = try fixture.show(mode: .clipboard)
-        XCTAssertFalse(fixture.palette.isUnifiedSearch)
-        XCTAssertTrue(fixture.palette.filteredWindowItems.isEmpty)
-        fixture.palette.dismiss(reason: .cancel)
-
-        _ = try fixture.show()
-        try assertUnifiedWindows(tokens, fixture: fixture)
-    }
-
     func testASecondUnifiedOpenDrawsTheChangedWindowMembership() throws {
         let fixture = makeFixture(initialMode: .windows)
         defer { fixture.cleanup() }

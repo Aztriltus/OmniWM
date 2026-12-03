@@ -10,7 +10,6 @@ extension CommandPaletteController {
         switch selection {
         case let .window(token): key = Self.shellRowID(token)
         case let .menu(id): key = "menu-" + id.uuidString
-        case let .clipboard(id): key = "clipboard-" + id.uuidString
         case let .command(id): key = id
         default:
             shellUnifiedKeySequence &+= 1

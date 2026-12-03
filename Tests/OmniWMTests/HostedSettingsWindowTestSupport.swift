@@ -107,13 +107,6 @@ final class HostedSettingsWindowFixture {
         await WindowAdmissionTestSupport.drainLayoutRefreshes(controller)
     }
 
-    func queriedVisibility(of token: WindowToken) -> Bool? {
-        IPCWindowQueryProjection(
-            controller: controller, sessionToken: "", request: IPCQueryRequest(name: .windows),
-            windowOrderedInProvider: { _ in true }
-        ).result().windows.first { $0.windowId == token.windowId }?.isVisible
-    }
-
     func close() {
         for window in windows + settingsControllers.compactMap(\.window) {
             window.close()

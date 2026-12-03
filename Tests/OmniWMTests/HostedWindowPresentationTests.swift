@@ -62,62 +62,6 @@ final class HostedWindowPresentationTests: XCTestCase {
             try assertHostedSymbol(tile.appIcon, named: metadata.icon)
             XCTAssertEqual(fixture.controller.windowMarkRegistry.set(metadata.appId, for: entry.token), .inserted)
         }
-        let response = IPCWindowMarkRequestExecutor(controller: fixture.controller).response(for: .list, id: "marks")
-        guard case let .windowMarks(result)? = response.result?.payload else {
-            return XCTFail("Expected hosted window marks")
-        }
-        let marks = result.marks
-        let query = IPCWindowQueryProjection(
-            controller: fixture.controller, sessionToken: "", request: IPCQueryRequest(name: .windows),
-            windowOrderedInProvider: { _ in true }
-        ).result()
-        for (entry, metadata) in zip(entries, [fixture.notes, fixture.timer]) {
-            let mark = try XCTUnwrap(marks.first { $0.name == metadata.appId })
-            XCTAssertEqual(mark.app.name, metadata.title)
-            XCTAssertEqual(mark.app.bundleId, metadata.appId)
-            XCTAssertEqual(mark.title, metadata.title)
-            let window = try XCTUnwrap(query.windows.first { $0.windowId == entry.windowId })
-            XCTAssertEqual(window.app, mark.app)
-            XCTAssertEqual(window.title, mark.title)
-            XCTAssertEqual(window.pid, getpid())
-        }
-    }
-
-    func testSwitcherPresentsDeclaredTitlesAndIconsWithTheExactHandles() throws {
-        let fixture = try HostedPresentationFixture()
-        defer { fixture.close() }
-        let hosted = try fixture.add(fixture.notes)
-        let external = try fixture.addExternal()
-        let controller = fixture.controller
-        controller.settings.windowSwitcher.enabled = true
-        _ = fixture.world.setManagedFocus(hosted.token, in: fixture.workspace)
-        controller.commandHandler.frontmostAppPidProvider = { hosted.pid }
-        controller.commandHandler.frontmostFocusedWindowTokenProvider = { hosted.token }
-        let driver = OverviewPreviewTestDriver()
-        let capture = driver.makeCapture(consumer: .windowSwitcher, hasCaptureAccess: { false })
-        let switcher = WindowSwitcherController(controller: controller, previewCapture: capture)
-        defer { switcher.shutdown()
-            driver.finish()
-        }
-        switcher.handle(.begin(reverse: false, scope: .activeWorkspace))
-        let panel = try XCTUnwrap(controller.ownedWindowRegistry.visibleWindows().first as? WindowSwitcherPanel)
-        let cards = presentationSubviews(WindowSwitcherTile.self, in: try XCTUnwrap(panel.contentView))
-        let card = try XCTUnwrap(cards.first { $0.handle.id == hosted.token })
-        XCTAssertTrue(card.handle === fixture.world.handle(for: hosted.token))
-        XCTAssertEqual(card.toolTip, fixture.notes.title)
-        let labels = presentationSubviews(NSTextField.self, in: card).map(\.stringValue)
-        XCTAssertTrue(labels.contains(fixture.notes.title))
-        let image = try XCTUnwrap(presentationSubviews(NSImageView.self, in: card).first?.image)
-        try assertHostedSymbol(image, named: fixture.notes.icon)
-        let control = try XCTUnwrap(cards.first { $0.handle.id == external.token })
-        let nativeTitle = AXWindowService.titlePreferFast(windowId: UInt32(external.windowId)) ?? ""
-        XCTAssertEqual(
-            control.toolTip,
-            nativeTitle.isEmpty
-                ? NSRunningApplication.current.localizedName ?? String(localized: "Window") : nativeTitle
-        )
-        switcher.handle(.cancel)
-        XCTAssertEqual(fixture.world.nativeManagedFocusToken, hosted.token)
     }
 
     func testDefinitionIconReachesComponentAndRegisteredMetadata() async throws {

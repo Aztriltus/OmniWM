@@ -3,9 +3,6 @@
 
 import Dispatch
 import OmniWMScriptHost
-#if OMNIWM_SCRIPT_ARC_AUDIT
-    import ScriptARCCounters
-#endif
 
 enum ConfigScriptLaunchOrigin {
     case event(Int)
@@ -194,18 +191,6 @@ extension ConfigScriptController {
     }
 
     private func completeLaunch(_ id: UInt64, with result: consuming LauncherCaptureResult) {
-        #if OMNIWM_SCRIPT_ARC_AUDIT
-            let measured = auditNextLaunchDelivery
-            auditNextLaunchDelivery = false
-            if measured { script_arc_begin() }
-            defer {
-                if measured {
-                    script_arc_end()
-                    let worker = callbackQueue!.worker!
-                    script_arc_follow(unsafeBitCast(worker, to: UnsafeRawPointer.self), false)
-                }
-            }
-        #endif
         let queue = callbackQueue
         guard let callback = launchJobs.handoff(id, generation: queue?.ruleApplyGeneration), let queue else {
             launchJobs.delivered(id)

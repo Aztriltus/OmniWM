@@ -58,9 +58,6 @@ final class ConfigScriptController {
     @ObservationIgnored var launchJobs = ConfigScriptLaunchJobs()
     @ObservationIgnored var launchExpiry: (@MainActor () -> LauncherExpiry)?
     @ObservationIgnored var launchBurstNow: ConfigScriptTimerNow?
-    #if OMNIWM_SCRIPT_ARC_AUDIT
-        @ObservationIgnored var auditNextLaunchDelivery = false
-    #endif
     private(set) var acceptedBindings: [ConfigScriptBinding] = []
     @ObservationIgnored private(set) var acceptedNamedModes: [ConfigScriptNamedMode] = []
     private(set) var acceptedRules: [ConfigScriptRule] = []

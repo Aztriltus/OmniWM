@@ -15,10 +15,10 @@ final class CommandPaletteNativeMenuTests: XCTestCase {
     }
 
     func testModeMenuUsesModeOrderHintsAvailabilityAndSelection() throws {
-        let selected = CommandPaletteMode.clipboard
-        let items = CommandPaletteNativeMenu.modes(selected: selected, menuAvailable: false, clearHistory: true)
+        let selected = CommandPaletteMode.menu
+        let items = CommandPaletteNativeMenu.modes(selected: selected, menuAvailable: false)
         let selectedActions = actions(in: items)
-        XCTAssertEqual(selectedActions, CommandPaletteMode.allCases.map { .mode($0) } + [.clipboardClear])
+        XCTAssertEqual(selectedActions, CommandPaletteMode.allCases.map { .mode($0) })
         for (mode, item) in zip(CommandPaletteMode.allCases, items) {
             guard case let .action(title, action, enabled, checked) = item else {
                 return XCTFail("Every mode is an action")
@@ -30,16 +30,11 @@ final class CommandPaletteNativeMenuTests: XCTestCase {
             XCTAssertEqual(enabled, mode != .menu)
             XCTAssertEqual(checked, mode == selected)
         }
-        XCTAssertEqual(items.dropLast().last, .separator)
-        let withoutClear = CommandPaletteNativeMenu.modes(
-            selected: selected, menuAvailable: true, clearHistory: false
-        )
-        XCTAssertEqual(actions(in: withoutClear), CommandPaletteMode.allCases.map { .mode($0) })
-        XCTAssertFalse(withoutClear.contains(.separator))
+        XCTAssertFalse(items.contains(.separator))
     }
 
     func testDisabledModesStayOutOfThePickerAndIgnoreDirectOpenCommands() throws {
-        let disabled: [CommandPaletteMode] = [.clipboard, .applications, .files]
+        let disabled: [CommandPaletteMode] = [.menu, .applications, .files]
         let explicitMode = try XCTUnwrap(disabled.first)
         let restoredMode = try XCTUnwrap(disabled.last)
         let fixture = CommandPaletteFocusFixture(initialMode: restoredMode)
@@ -92,38 +87,6 @@ final class CommandPaletteNativeMenuTests: XCTestCase {
         XCTAssertFalse(fixture.palette.isVisible)
         XCTAssertNil(fixture.palette.presentation.panel)
         XCTAssertFalse(capturedFocus)
-    }
-
-    func testDisablingAnOpenClipboardClosesItAndRejectsItsSelectionImmediately() async throws {
-        let fixture = CommandPaletteFocusFixture()
-        defer { fixture.cleanup() }
-        _ = try fixture.show(mode: .clipboard)
-        fixture.palette.expandResults()
-        let row = try XCTUnwrap(fixture.palette.clipboardItems.first)
-        fixture.palette.selectedItemID = .clipboard(row.id)
-        XCTAssertNotNil(fixture.palette.resolvedSelectionAction(for: .primary))
-        let closed = expectation(description: "The open clipboard closes after its mode is disabled")
-        withObservationTracking {
-            _ = fixture.palette.isVisible
-        } onChange: { closed.fulfill() }
-
-        fixture.controller.settings.commandPalette.disabledModes = [.clipboard]
-
-        XCTAssertNil(fixture.palette.resolvedSelectionAction(for: .primary))
-        XCTAssertTrue(fixture.palette.shellMenuItems(for: "modes").isEmpty)
-        await fulfillment(of: [closed], timeout: failureBound)
-        XCTAssertFalse(fixture.palette.isVisible)
-    }
-
-    func testClipboardMenuKeepsOrderAndCurrentPinAndPlainTextAvailability() {
-        let plain = clipboardItem(canPastePlainText: false)
-        XCTAssertEqual(actions(in: CommandPaletteNativeMenu.clipboard(plain)), [
-            .clipboardPin(plain.id, true), .clipboardDelete(plain.id)
-        ])
-        let pinned = clipboardItem(isPinned: true, canPastePlainText: true)
-        XCTAssertEqual(actions(in: CommandPaletteNativeMenu.clipboard(pinned)), [
-            .clipboardPastePlain(pinned.id), .clipboardPin(pinned.id, false), .clipboardDelete(pinned.id)
-        ])
     }
 
     func testNativeMenuCarriesTypedActionsAndDeclaredAvailability() throws {
@@ -179,89 +142,6 @@ final class CommandPaletteNativeMenuTests: XCTestCase {
         XCTAssertNil(CommandPaletteNativeMenu.location(for: anchor, in: NSView()))
     }
 
-    func testControllerRejectsRemovedFilteredAndDisabledClipboardTargets() throws {
-        let item = clipboardItem(canPastePlainText: true)
-        let fixture = CommandPaletteFocusFixture(initialMode: .clipboard) { environment in
-            environment.clipboardItems = { _ in [item] }
-            environment.clipboardItemPreview = { _, _ in nil }
-        }
-        defer { fixture.cleanup() }
-        _ = try fixture.show(mode: .clipboard)
-        fixture.palette.expandResults()
-        let target = try clipboardTarget(fixture)
-        XCTAssertEqual(actions(in: fixture.palette.shellMenuItems(for: target)), [
-            .clipboardPastePlain(item.id), .clipboardPin(item.id, true), .clipboardDelete(item.id)
-        ])
-        fixture.palette.searchText = "does not match the declared item"
-        XCTAssertTrue(fixture.palette.shellMenuItems(for: target).isEmpty)
-        XCTAssertFalse(fixture.palette.performShellMenuAction(.clipboardDelete(item.id), target: target))
-        fixture.palette.searchText = ""
-        fixture.palette.isClipboardHistoryEnabled = false
-        XCTAssertTrue(fixture.palette.shellMenuItems(for: target).isEmpty)
-        fixture.palette.isClipboardHistoryEnabled = true
-        fixture.palette.clipboardItems = []
-        XCTAssertFalse(fixture.palette.performShellMenuAction(.clipboardPastePlain(item.id), target: target))
-    }
-
-    func testControllerRevalidatesPinStateBeforeDispatching() async throws {
-        let item = clipboardItem()
-        let changed = clipboardItem(id: item.id, isPinned: true)
-        let pinned = expectation(description: "The current menu dispatches the requested unpin")
-        var requests: [(UUID, Bool)] = []
-        let fixture = CommandPaletteFocusFixture(initialMode: .clipboard) { environment in
-            environment.clipboardItems = { _ in [item] }
-            environment.clipboardItemPreview = { _, _ in nil }
-            environment.setClipboardItemPinned = { _, id, state in
-                requests.append((id, state))
-                pinned.fulfill()
-                return [item]
-            }
-        }
-        defer { fixture.cleanup() }
-        _ = try fixture.show(mode: .clipboard)
-        fixture.palette.expandResults()
-        let target = try clipboardTarget(fixture)
-        fixture.palette.clipboardItems = [changed]
-        XCTAssertFalse(fixture.palette.performShellMenuAction(.clipboardPin(item.id, true), target: target))
-        XCTAssertTrue(fixture.palette.performShellMenuAction(.clipboardPin(item.id, false), target: target))
-        await fulfillment(of: [pinned], timeout: failureBound)
-        XCTAssertEqual(requests.map(\.0), [item.id])
-        XCTAssertEqual(requests.map(\.1), [false])
-    }
-
-    func testClearHistoryCancellationKeepsThePaletteAndItems() throws {
-        let item = clipboardItem()
-        var confirmations = 0
-        let fixture = CommandPaletteFocusFixture(initialMode: .clipboard) { environment in
-            environment.clipboardItems = { _ in [item] }
-            environment.clipboardItemPreview = { _, _ in nil }
-            environment.confirmClearClipboardHistory = {
-                confirmations += 1
-                return false
-            }
-            environment.clearClipboardHistory = { _ in
-                XCTFail("Cancelled confirmation cannot clear history")
-                return []
-            }
-        }
-        defer { fixture.cleanup() }
-        _ = try fixture.show(mode: .clipboard)
-        fixture.palette.expandResults()
-        XCTAssertTrue(fixture.palette.performShellMenuAction(.clipboardClear, target: "modes"))
-        XCTAssertEqual(confirmations, 1)
-        XCTAssertTrue(fixture.palette.isVisible)
-        XCTAssertFalse(fixture.palette.isConfirmingClipboardClear)
-        XCTAssertEqual(fixture.palette.clipboardItems.map(\.id), [item.id])
-        fixture.palette.isUnifiedSearch = true
-        XCTAssertTrue(fixture.palette.shellMenuItems(for: "modes").isEmpty)
-        XCTAssertFalse(fixture.palette.performShellMenuAction(.clipboardClear, target: "modes"))
-    }
-
-    private func clipboardTarget(_ fixture: CommandPaletteFocusFixture) throws -> String {
-        let data = fixture.palette.shellData(size: fixture.palette.presentation.shellLayoutSize(expanded: true))
-        return try XCTUnwrap(data.rows.first { $0.kind == .clipboard }?.id)
-    }
-
     private func actions(in items: [CommandPaletteNativeMenu.Item]) -> [CommandPaletteNativeMenu.Action] {
         items.compactMap { item in
             guard case let .action(_, action, _, _) = item else { return nil }
@@ -269,13 +149,4 @@ final class CommandPaletteNativeMenuTests: XCTestCase {
         }
     }
 
-    private func clipboardItem(
-        id: UUID = UUID(), isPinned: Bool = false, canPastePlainText: Bool = false
-    ) -> ClipboardPaletteItem {
-        ClipboardPaletteItem(
-            id: id, title: "Declared clipboard item", subtitle: "Fixture", kind: .text,
-            sourceBundleIdentifier: nil, lastCopiedAt: Date(timeIntervalSince1970: 0), numberOfCopies: 1,
-            byteCount: 0, isPinned: isPinned, canPastePlainText: canPastePlainText
-        )
-    }
 }

@@ -59,7 +59,6 @@ enum HotkeyCommand: Equatable, Hashable {
     case openCommandPaletteMode(IPCCommandPaletteMode)
     case paletteShortcut(PaletteShortcut)
     case overviewShortcut(OverviewShortcut)
-    case windowSwitcher(direction: IPCWindowSwitcherDirection, scope: WindowSwitcherScope?)
 
     case raiseAllFloatingWindows
     case toggleFloatingFocus
@@ -68,7 +67,6 @@ enum HotkeyCommand: Equatable, Hashable {
 
     case openMenuAnywhere
     case openSettings
-    case openWelcome
     case windowMark(WindowMarkHotkeyAction)
     case renameWorkspace
 

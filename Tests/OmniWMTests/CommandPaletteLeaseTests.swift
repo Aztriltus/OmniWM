@@ -24,7 +24,6 @@ final class CommandPaletteLeaseTests: XCTestCase {
         )
         let controller = WMController(
             settings: settings,
-            clipboardHistoryDirectory: root.appendingPathComponent("clipboard", isDirectory: true),
             diagnosticsDirectory: root.appendingPathComponent("diagnostics", isDirectory: true),
             windowFocusOperations: WindowFocusOperations(
                 activateApp: { _ in },

@@ -103,55 +103,6 @@ enum CommandPaletteSearch {
             .map(\.0)
     }
 
-    static func filterClipboardItems(
-        _ items: [ClipboardPaletteItem],
-        query rawQuery: String
-    ) -> [ClipboardPaletteItem] {
-        let trimmedQuery = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmedQuery.isEmpty {
-            return items
-        }
-        let query = trimmedQuery.lowercased()
-
-        let scored: [(ClipboardPaletteItem, Int)] = items.compactMap { item in
-            let titleLower = item.title.lowercased()
-            let searchLower = item.searchText.lowercased()
-            let subtitleLower = item.subtitle.lowercased()
-            let kindLower = item.kind.rawValue.lowercased()
-
-            if let range = titleLower.range(of: query) {
-                let pos = titleLower.distance(from: titleLower.startIndex, to: range.lowerBound)
-                return (item, pos)
-            }
-
-            if let range = searchLower.range(of: query) {
-                let pos = searchLower.distance(from: searchLower.startIndex, to: range.lowerBound)
-                return (item, 1000 + pos)
-            }
-
-            if let range = subtitleLower.range(of: query) {
-                let pos = subtitleLower.distance(from: subtitleLower.startIndex, to: range.lowerBound)
-                return (item, 2000 + pos)
-            }
-
-            if let range = kindLower.range(of: query) {
-                let pos = kindLower.distance(from: kindLower.startIndex, to: range.lowerBound)
-                return (item, 3000 + pos)
-            }
-
-            return nil
-        }
-
-        return scored
-            .sorted { lhs, rhs in
-                if lhs.0.isPinned != rhs.0.isPinned { return lhs.0.isPinned }
-                if lhs.1 != rhs.1 { return lhs.1 < rhs.1 }
-                if lhs.0.title.count != rhs.0.title.count { return lhs.0.title.count < rhs.0.title.count }
-                return lhs.0.title < rhs.0.title
-            }
-            .map(\.0)
-    }
-
     static func filterCommandItems(
         _ items: [CommandPaletteCommandItem],
         query rawQuery: String

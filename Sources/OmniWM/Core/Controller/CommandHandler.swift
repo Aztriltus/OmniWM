@@ -7,7 +7,6 @@ import Foundation
 @MainActor
 final class CommandHandler {
     weak var controller: WMController?
-    var openWelcome: (() -> Void)?
     private(set) lazy var scriptNotice = ShellTooltip(wrapping: true)
     var nativeFullscreenStateProvider: ((AXWindowRef) -> Bool)?
     var nativeFullscreenSetter: ((AXWindowRef, Bool) -> Bool)?
@@ -121,9 +120,6 @@ final class CommandHandler {
              .overviewShortcut: return .notFound
         case .openCommandPalette: controller.openCommandPalette()
         case let .openCommandPaletteMode(mode): controller.openCommandPalette(mode: CommandPaletteMode(ipc: mode))
-        case let .windowSwitcher(direction, scope):
-            let reverse = direction == .previous
-            return controller.windowSwitcherController.advanceFromAutomation(reverse: reverse, scope: scope)
         case .raiseAllFloatingWindows: return controller.raiseAllFloatingWindows()
         case .toggleFloatingFocus: return controller.toggleFloatingFocus()
         case .rescueOffscreenWindows: return controller.rescueOffscreenWindows() > 0 ? .executed : .noChange
@@ -132,7 +128,6 @@ final class CommandHandler {
         case let .scratchpad(action): return handler.perform(action, controller: controller)
         case .openMenuAnywhere: controller.openMenuAnywhere()
         case .openSettings: controller.openSettings()
-        case .openWelcome: handler.openWelcome?()
         case let .windowMark(action):
             return handler.performWindowMarkAction(action, for: controller.workspaceManager.nativeManagedFocusToken)
         case .renameWorkspace: return controller.renameActiveWorkspace()
@@ -361,11 +356,6 @@ extension CommandHandler {
         guard controller.settings.workspaces.configurations == configs else { return .noChange }
         controller.refreshStatusBar()
         controller.layoutRefreshController.requestRelayout(reason: .workspaceLayoutToggled)
-        if let ipcApplicationBridge = controller.ipcApplicationBridge {
-            Task {
-                await ipcApplicationBridge.publishEvent(.layoutChanged)
-            }
-        }
         return .executed
     }
 }

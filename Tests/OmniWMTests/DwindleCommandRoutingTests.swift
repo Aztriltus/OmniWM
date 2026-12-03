@@ -420,9 +420,6 @@ final class DwindleCommandRoutingTests: XCTestCase {
         XCTAssertEqual(root.children.map(\.id), children)
         XCTAssertEqual(fixture.engine.tileSnapshot(for: fixture.activeToken, in: fixture.sourceWorkspaceId), before)
         XCTAssertNil(fixture.controller.layoutRefreshController.layoutState.pendingRefresh)
-        let response = IPCApplicationBridge.response(for: result, id: "root-promotion", kind: .command)
-        XCTAssertEqual(response.status, .ignored)
-        XCTAssertEqual(response.code, .noChange)
     }
 
     func testIPCRootPromotionExecutesOnceForNestedTile() throws {

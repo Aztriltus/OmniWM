@@ -127,7 +127,6 @@ extension ShellWidgetHost {
         case let .microphone(command): ShellAudio.perform(command)
         case let .brightness(command): resources.devices.brightness.perform(command)
         case let .nightShift(command): resources.devices.nightShift.perform(command)
-        case let .awake(command): resources.keepAwake(command)
         case let .media(command): resources.media?.perform(command)
         case let .calendar(command): resources.calendar?.perform(command)
         case let .reminders(command): resources.calendar?.perform(command)

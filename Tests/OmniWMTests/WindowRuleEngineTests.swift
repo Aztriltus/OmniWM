@@ -629,19 +629,6 @@ final class WindowRuleEngineTests: XCTestCase {
         )
     }
 
-    func testRuleProjectionValidityMatrix() {
-        let cases: [(label: String, rule: AppRule, valid: Bool)] = [
-            ("anchored app name", AppRule(bundleId: "", appNameSubstring: "VMD", layout: .float), true),
-            ("no anchor", AppRule(bundleId: "", layout: .float), false),
-            ("effectless", AppRule(bundleId: "com.test.app", appNameSubstring: "Test"), false)
-        ]
-        for row in cases {
-            let snapshot = IPCRuleProjection.snapshot(from: row.rule, position: 1, invalidRegexMessagesByRuleId: [:])
-            XCTAssertEqual(snapshot.isValid, row.valid, row.label)
-            XCTAssertEqual(snapshot.validationMessages.isEmpty, row.valid, row.label)
-        }
-    }
-
     func testEffectlessRuleDoesNotShadowEffectiveRule() {
         let engine = WindowRuleEngine()
         // More specific (bundle + app name) but effect-less: must be dropped, not shadow.

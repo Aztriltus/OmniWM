@@ -14,56 +14,6 @@ final class MacOSHiddenAppTests: XCTestCase {
         XCTAssertFalse(RefreshReason.appUnhidden.recoversFocusAfterVisibilityChange)
     }
 
-    func testIPCWindowVisibilityExposesOrthogonalAppHiddenState() throws {
-        let controller = makeController()
-        let workspaceId = try XCTUnwrap(
-            controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
-        )
-        _ = controller.workspaceManager.focusWorkspace(named: "1")
-        let hiddenToken = addWindow(
-            pid: 880_031,
-            windowId: 880_131,
-            to: workspaceId,
-            controller: controller
-        )
-        let visibleToken = addWindow(
-            pid: 880_032,
-            windowId: 880_132,
-            to: workspaceId,
-            controller: controller
-        )
-        controller.workspaceManager.setAppHidden(true, pid: hiddenToken.pid, source: .ax)
-        let router = IPCQueryRouter(controller: controller, appVersion: nil, sessionToken: "hidden-app-tests")
-        router.windowOrderedInProvider = { _ in true }
-
-        let windows = router.windowsResult(IPCQueryRequest(name: .windows)).windows
-        let hiddenWindow = try XCTUnwrap(windows.first { $0.pid == hiddenToken.pid })
-        let visibleWindow = try XCTUnwrap(windows.first { $0.pid == visibleToken.pid })
-
-        XCTAssertEqual(hiddenWindow.layoutReason, .standard)
-        XCTAssertEqual(hiddenWindow.isVisible, false)
-        XCTAssertEqual(hiddenWindow.isAppHidden, true)
-        XCTAssertNil(hiddenWindow.hiddenReason)
-        XCTAssertEqual(visibleWindow.isVisible, true)
-        XCTAssertEqual(visibleWindow.isAppHidden, false)
-        let hiddenWindowJSON = try XCTUnwrap(
-            JSONSerialization.jsonObject(with: JSONEncoder().encode(hiddenWindow)) as? [String: Any]
-        )
-        XCTAssertEqual(hiddenWindowJSON["isAppHidden"] as? Bool, true)
-
-        let visibleWindows = router.windowsResult(
-            IPCQueryRequest(
-                name: .windows,
-                selectors: IPCQuerySelectors(visible: true),
-                fields: ["pid", "is-visible", "is-app-hidden"]
-            )
-        ).windows
-        XCTAssertEqual(visibleWindows.compactMap(\.pid), [visibleToken.pid])
-        XCTAssertEqual(visibleWindows.first?.isVisible, true)
-        XCTAssertEqual(visibleWindows.first?.isAppHidden, false)
-        XCTAssertTrue(IPCAutomationManifest.windowFieldCatalog.contains("is-app-hidden"))
-    }
-
     func testLayoutRefreshInputRetainsAndMarksMacOSHiddenAppWindows() throws {
         let controller = makeController()
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
@@ -689,52 +639,6 @@ final class MacOSHiddenAppTests: XCTestCase {
             engine.columns(in: workspaceId).map { $0.windowNodes.map(\.token) },
             [[firstToken], [hiddenToken], [thirdToken]]
         )
-    }
-
-    func testIPCWindowVisibilityReportsOrderedOutWindowAsNotVisible() throws {
-        let controller = makeController()
-        let workspaceId = try XCTUnwrap(
-            controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
-        )
-        _ = controller.workspaceManager.focusWorkspace(named: "1")
-        let orderedOutToken = addWindow(
-            pid: 880_041,
-            windowId: 880_141,
-            to: workspaceId,
-            controller: controller
-        )
-        let orderedInToken = addWindow(
-            pid: 880_042,
-            windowId: 880_142,
-            to: workspaceId,
-            controller: controller
-        )
-        let router = IPCQueryRouter(controller: controller, appVersion: nil, sessionToken: "ordered-in-tests")
-        router.windowOrderedInProvider = { $0 != UInt32(orderedOutToken.windowId) }
-
-        let windows = router.windowsResult(IPCQueryRequest(name: .windows)).windows
-
-        XCTAssertEqual(windows.first { $0.pid == orderedOutToken.pid }?.isVisible, false)
-        XCTAssertEqual(windows.first { $0.pid == orderedInToken.pid }?.isVisible, true)
-        let visibleWindows = router.windowsResult(
-            IPCQueryRequest(name: .windows, selectors: IPCQuerySelectors(visible: true))
-        ).windows
-        XCTAssertEqual(visibleWindows.compactMap(\.pid), [orderedInToken.pid])
-    }
-
-    func testIPCWindowVisibilityTreatsUnknownOrderedInStateAsVisible() throws {
-        let controller = makeController()
-        let workspaceId = try XCTUnwrap(
-            controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
-        )
-        _ = controller.workspaceManager.focusWorkspace(named: "1")
-        let token = addWindow(pid: 880_043, windowId: 880_143, to: workspaceId, controller: controller)
-        let router = IPCQueryRouter(controller: controller, appVersion: nil, sessionToken: "ordered-in-tests")
-        router.windowOrderedInProvider = { _ in nil }
-
-        let windows = router.windowsResult(IPCQueryRequest(name: .windows)).windows
-
-        XCTAssertEqual(windows.first { $0.pid == token.pid }?.isVisible, true)
     }
 
     private func makeController(

@@ -20,7 +20,6 @@ enum CommandPalettePresentation {
         switch mode {
         case .windows: String(localized: "Search windows...")
         case .menu: String(localized: "Search menu items...")
-        case .clipboard: String(localized: "Search clipboard history...")
         case .commands: String(localized: "Search OmniWM commands...")
         case .applications: String(localized: "Search apps and saved entries...")
         case .files: String(localized: "Search files...")
@@ -86,7 +85,6 @@ extension CommandPaletteMode {
         switch self {
         case .windows: String(localized: "Windows")
         case .menu: String(localized: "Menu")
-        case .clipboard: String(localized: "Clipboard")
         case .commands: String(localized: "Commands")
         case .applications: String(localized: "Launcher")
         case .files: String(localized: "Files")

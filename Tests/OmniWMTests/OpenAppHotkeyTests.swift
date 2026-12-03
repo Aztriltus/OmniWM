@@ -296,7 +296,6 @@ final class OpenAppHotkeyTests: XCTestCase {
     ) -> WMController {
         let controller = WMController(
             settings: makeSettings(root),
-            clipboardHistoryDirectory: root.appendingPathComponent("clipboard"),
             diagnosticsDirectory: root.appendingPathComponent("diagnostics"),
             windowFocusOperations: WindowFocusOperations(
                 activateApp: { _ in },

@@ -83,9 +83,6 @@ final class HostedWindowShutdownTests: XCTestCase {
     func testQuitPreparationAwaitsActualHostedPackageRetirement() async throws {
         let fixture = try HostedManagementFixture()
         defer { fixture.close() }
-        let clipboard = try HostedShutdownClipboard()
-        defer { try? clipboard.close() }
-        fixture.controller.clipboardHistoryService = clipboard.service
         let held = try fixture.open()
         let sibling = try fixture.open()
         await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
@@ -105,10 +102,7 @@ final class HostedWindowShutdownTests: XCTestCase {
         var preparationCompleted = false
         var events: [RetirementEvent] = []
         let preparation = Task {
-            let accepted = await delegate.prepareShellForQuit(controller: fixture.controller) { error in
-                XCTFail("Empty fixture clipboard should flush: \(error)")
-                return false
-            }
+            let accepted = await delegate.prepareShellForQuit(controller: fixture.controller)
             preparationCompleted = true
             events.append(.preparationCompleted)
             return accepted
@@ -134,67 +128,6 @@ final class HostedWindowShutdownTests: XCTestCase {
         XCTAssertNil(fixture.world.entry(for: held.token))
         XCTAssertNil(fixture.world.entry(for: sibling.token))
         XCTAssertNotNil(fixture.world.entry(for: fixture.external))
-    }
-
-    func testDecliningClipboardDiscardPreservesHostedSessionsAndInput() async throws {
-        let fixture = try HostedManagementFixture()
-        defer { fixture.close() }
-        let first = try fixture.open()
-        let second = try fixture.open()
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-        let firstText = "Keep the first hosted document"
-        let secondText = "Keep the independent sibling document"
-        try await applyHosted(firstText, to: first.session)
-        try await applyHosted(secondText, to: second.session)
-        let firstPackage = first.session.package
-        let secondPackage = second.session.package
-        let clipboard = try HostedShutdownClipboard()
-        defer { try? clipboard.close() }
-        try clipboard.preventSaving()
-        fixture.controller.clipboardHistoryService = clipboard.service
-        let captured = expectation(description: "Fixture clipboard capture is published")
-        clipboard.service.onPaletteItemsChanged = { items in
-            guard items.map(\.title) == [clipboard.value] else { return }
-            clipboard.service.onPaletteItemsChanged = nil
-            captured.fulfill()
-        }
-        clipboard.capture()
-        await fulfillment(of: [captured], timeout: completionFailureDeadline)
-        XCTAssertNotNil(clipboard.timer.action)
-        var confirmations = 0
-        fixture.clearOperations()
-
-        let accepted = await AppDelegate().prepareShellForQuit(controller: fixture.controller) { _ in
-            confirmations += 1
-            return false
-        }
-
-        XCTAssertFalse(accepted)
-        XCTAssertEqual(confirmations, 1)
-        XCTAssertNotNil(clipboard.timer.action)
-        XCTAssertEqual(clipboard.service.paletteItems.map(\.title), [clipboard.value])
-        XCTAssertFalse(fixture.manager.isShuttingDown)
-        XCTAssertTrue(fixture.manager.windows[first.token] === first.window)
-        XCTAssertTrue(fixture.manager.windows[second.token] === second.window)
-        XCTAssertTrue(fixture.manager.runtime(for: first.token) === first.session)
-        XCTAssertTrue(fixture.manager.runtime(for: second.token) === second.session)
-        XCTAssertTrue(first.session.package === firstPackage)
-        XCTAssertTrue(second.session.package === secondPackage)
-        XCTAssertNotNil(fixture.world.entry(for: first.token))
-        XCTAssertNotNil(fixture.world.entry(for: second.token))
-        XCTAssertFalse(first.session.closed)
-        XCTAssertFalse(second.session.closed)
-        XCTAssertEqual(fixture.activationCount, 0)
-        assertHostedContent(firstText, in: first.session)
-        assertHostedContent(secondText, in: second.session)
-        let nextFirstText = firstText + " after canceling quit"
-        let nextSecondText = secondText + " after canceling quit"
-        try await applyHosted(nextFirstText, to: first.session)
-        try await applyHosted(nextSecondText, to: second.session)
-        assertHostedContent(nextFirstText, in: first.session)
-        assertHostedContent(nextSecondText, in: second.session)
-        fixture.close()
-        await ShellWidgetHost.flushRetiredWork()
     }
 
     private func assertLateTreeRejected(by session: ShellAppRuntime) {

@@ -45,7 +45,6 @@ final class NiriResizeIncrementTests: XCTestCase {
         let fixture = try makeFixture()
         let controller = fixture.controller
         controller.settings.hotkeyBindings = []
-        controller.settings.ipcEnabled = false
         controller.settings.workspaceBar.enabled = false
         let directory = controller.settings.settingsFileURL.deletingLastPathComponent()
         let fileURL = directory.appendingPathComponent("init.luau")

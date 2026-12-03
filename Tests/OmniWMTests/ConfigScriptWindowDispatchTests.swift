@@ -170,41 +170,6 @@ final class ConfigScriptWindowDispatchTests: XCTestCase {
         XCTAssertEqual(manager.nativeManagedFocusToken, second)
     }
 
-    func testOnlyThisSessionsIDForTheSameProcessMovesAWindowAndIPCStartKeepsIt() throws {
-        let fixture = try Fixture(test: self)
-        let wm = fixture.controller
-        defer { wm.stopConfigScript() }
-        let manager = wm.workspaceManager
-        let source = try XCTUnwrap(manager.workspaceId(named: fixture.origin))
-        let destination = try XCTUnwrap(manager.workspaceId(named: fixture.destination))
-        let window = WindowToken(pid: getpid(), windowId: Int(getpid()))
-        _ = WindowAdmissionTestSupport.track(window, in: source, controller: wm)
-        XCTAssertTrue(manager.setWindowMode(.floating, for: window))
-        let session = wm.scriptSession.identity
-        let otherProcess = WindowToken(pid: window.pid + 1, windowId: window.windowId)
-        let refused: [(String, ExternalCommandResult)] = [
-            (ConfigScriptWindowID.string(window, session: ConfigScriptSession(id: session.id &+ 1)), .staleWindowId),
-            (ConfigScriptWindowID.string(otherProcess, session: session), .notFound)
-        ]
-        for (id, result) in refused {
-            let move = try ConfigScriptWindowRequest(testWords: ["move-to-workspace", id, fixture.destination])
-            XCTAssertEqual(wm.performConfigScriptDispatch(.window(move), target: wm.configScriptTarget()), result)
-            XCTAssertEqual(manager.workspace(for: window), source)
-        }
-        let socket = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
-        let first = IPCServer(controller: wm, socketPath: socket)
-        try first.start()
-        first.stop()
-        let restarted = IPCServer(controller: wm, socketPath: socket)
-        try restarted.start()
-        defer { restarted.stop() }
-        XCTAssertEqual(wm.scriptSession.identity, session)
-        let id = ConfigScriptWindowID.string(window, session: session)
-        let move = try ConfigScriptWindowRequest(testWords: ["move-to-workspace", id, fixture.destination])
-        XCTAssertEqual(wm.performConfigScriptDispatch(.window(move), target: wm.configScriptTarget()), .executed)
-        XCTAssertEqual(manager.workspace(for: window), destination)
-    }
-
     func testControllerRefusalComesBeforeTheSuppliedIDSession() throws {
         let fixture = try Fixture(test: self)
         let wm = fixture.controller

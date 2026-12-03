@@ -764,20 +764,6 @@ final class WindowMinimizationTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(manager.entry(for: replacement)).observedState.isMinimized)
     }
 
-    func testMinimizedWindowIsNotVisibleInIPCWithoutChangingAppHiddenState() throws {
-        let controller = WindowAdmissionTestSupport.controller()
-        let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
-        _ = controller.workspaceManager.focusWorkspace(named: "1")
-        let token = WindowToken(pid: 688_006, windowId: 688_601)
-        _ = WindowAdmissionTestSupport.track(token, in: workspaceId, controller: controller)
-        controller.workspaceManager.setWindowMinimized(true, token: token)
-        let router = IPCQueryRouter(controller: controller, appVersion: nil, sessionToken: "minimize-tests")
-        router.windowOrderedInProvider = { _ in true }
-        let window = try XCTUnwrap(router.windowsResult(IPCQueryRequest(name: .windows)).windows.first)
-        XCTAssertEqual(window.isVisible, false)
-        XCTAssertEqual(window.isAppHidden, false)
-    }
-
     func testRestoreNotificationRechecksNativeFocusAfterRescanAlreadyRestoredState() throws {
         let controller = WindowAdmissionTestSupport.controller()
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))

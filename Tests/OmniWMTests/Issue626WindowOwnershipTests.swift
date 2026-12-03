@@ -131,21 +131,6 @@ final class Issue626WindowOwnershipTests: XCTestCase {
         )
         XCTAssertEqual(notifications.tokens, [rootToken, nil])
 
-        let queryRouter = IPCQueryRouter(
-            controller: controller,
-            appVersion: nil,
-            sessionToken: "issue-626"
-        )
-        XCTAssertNil(queryRouter.focusedWindowResult().window)
-        XCTAssertTrue(
-            queryRouter.windowsResult(
-                IPCQueryRequest(
-                    name: .windows,
-                    selectors: IPCQuerySelectors(focused: true)
-                )
-            ).windows.isEmpty
-        )
-
         for _ in 0 ..< 2 {
             let missingEntries = controller.layoutRefreshController
                 .confirmedMissingEntriesDuringFullRescan(

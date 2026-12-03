@@ -412,7 +412,6 @@ final class TrackpadWindowMoveFrameTests: XCTestCase {
             let reconciler = fixture.controller.surfaceReconciler
             beginMoveWithStartedServices(fixture)
             XCTAssertTrue(reconciler.appliedScene.tabRails.isEmpty)
-            XCTAssertFalse(fixture.controller.hasWindowOrLayoutEventSubscribers)
 
             sendChangedPoint(fixture)
 
@@ -452,31 +451,6 @@ final class TrackpadWindowMoveFrameTests: XCTestCase {
             XCTAssertEqual(reconciler.pendingReconcileScope, .fullScene, "\(kind)")
             fixture.cancel()
             fixture.controller.tabRailManager.removeAll()
-        }
-    }
-
-    func testChangedTrackpadPointSchedulesTheFullSceneForWindowEventSubscribers() async throws {
-        for kind in MoveKind.allCases {
-            let fixture = try makeMoveFixture(kind)
-            let controller = fixture.controller
-            let bridge = IPCApplicationBridge(
-                controller: controller,
-                appVersion: "0.0.0-test",
-                sessionToken: "session",
-                authorizationToken: "token"
-            )
-            controller.ipcApplicationBridge = bridge
-            let stream = await bridge.stream(for: .windowsChanged)
-            XCTAssertTrue(controller.hasWindowOrLayoutEventSubscribers)
-            beginMoveWithStartedServices(fixture)
-
-            sendChangedPoint(fixture)
-
-            XCTAssertEqual(controller.surfaceReconciler.pendingReconcileScope, .fullScene, "\(kind)")
-            fixture.cancel()
-            withExtendedLifetime(stream) {}
-            controller.ipcApplicationBridge = nil
-            await bridge.shutdown()
         }
     }
 

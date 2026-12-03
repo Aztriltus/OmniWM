@@ -119,8 +119,6 @@ package struct IPCCommandForm: Sendable {
         .init(.dwindle(.preselectClear), words: ["preselect", "clear"], layoutCompatibility: .dwindle),
         .init(.openCommandPalette),
         .init(.openCommandPaletteMode, words: ["open-command-palette"], arguments: [.paletteMode]),
-        .init(.windowSwitcher, arguments: [.switcherDirection]),
-        .init(.windowSwitcher, arguments: [.switcherDirection, .switcherScope]),
         .init(.raiseAllFloatingWindows),
         .init(.toggleFloatingFocus),
         .init(.rescueOffscreenWindows),

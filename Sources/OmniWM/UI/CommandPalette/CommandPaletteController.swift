@@ -47,7 +47,6 @@ final class CommandPaletteController: NSObject, NSWindowDelegate {
         didSet {
             if selectedItemID != oldValue {
                 actionFeedbackText = nil
-                loadSelectedClipboardPreview()
             }
         }
     }
@@ -67,13 +66,6 @@ final class CommandPaletteController: NSObject, NSWindowDelegate {
     }
 
     private(set) var isMenuLoading = false
-    var clipboardItems: [ClipboardPaletteItem] = [] {
-        didSet {
-            shellClipboardRowCache.removeAll(keepingCapacity: true)
-            filterInputDidChange()
-        }
-    }
-
     private(set) var commandItems: [CommandPaletteCommandItem] = [] {
         didSet {
             shellCommandRowCache.removeAll(keepingCapacity: true)
@@ -83,11 +75,6 @@ final class CommandPaletteController: NSObject, NSWindowDelegate {
 
     private(set) var filteredItems = CommandPaletteFilteredItems.windows([])
 
-    var isClipboardHistoryEnabled = false
-    var clipboardPreview: ClipboardPalettePreview?
-    var clipboardPreviewImage: NSImage?
-    var isClipboardPreviewLoading = false
-    var clipboardErrorText: String?
     var selectionScrollRequest = 0
 
     var applicationSections: [LauncherSection<LauncherApplicationResult>] = [] {
@@ -126,16 +113,12 @@ final class CommandPaletteController: NSObject, NSWindowDelegate {
     let actionExecutor: CommandPaletteActionExecutor
     private let menuSession: CommandPaletteMenuSession
     private var isProgrammaticDismiss = false
-    var isConfirmingClipboardClear = false
     var isPresentingModalPrompt = false
-    var clipboardPreviewGeneration = 0
     @ObservationIgnored var shellObservationGeneration = 0
     @ObservationIgnored var shellRowCache: [WindowToken: ShellCommandPaletteData.Row] = [:]
     @ObservationIgnored var shellCommandRowCache: [String: ShellCommandPaletteData.Row] = [:]
     @ObservationIgnored var shellMenuRowCache: [UUID: ShellCommandPaletteData.Row] = [:]
-    @ObservationIgnored var shellClipboardRowCache: [UUID: ShellCommandPaletteData.Row] = [:]
     @ObservationIgnored let nativeMenu = CommandPaletteNativeMenu()
-    @ObservationIgnored var shellPreviewCache: CommandPaletteShellPreviewCache?
     @ObservationIgnored var shellUnifiedRowCache: [CommandPaletteSelectionID: ShellCommandPaletteData.Row] = [:]
     @ObservationIgnored var shellRowKeys: [CommandPaletteSelectionID: String] = [:]
     @ObservationIgnored var shellUnifiedKeySequence = 0
@@ -201,9 +184,6 @@ final class CommandPaletteController: NSObject, NSWindowDelegate {
             from: wmController, focusedWindow: focusSession.restoreFocusTarget
         )
         menuItems = []
-        isClipboardHistoryEnabled = environment.isClipboardHistoryEnabled(wmController)
-        clipboardItems = isClipboardHistoryEnabled ? environment.clipboardItems(wmController) : []
-        clipboardErrorText = nil
         CommandPaletteSearch.observeCommandItems(from: wmController) { [weak self] in self?.commandItems = $0 }
         menuSession.resetCache()
         isMenuLoading = false
@@ -229,13 +209,7 @@ final class CommandPaletteController: NSObject, NSWindowDelegate {
 
         isVisible = true
         claimPaletteInput(wmController)
-        environment.observeClipboardItems(wmController) { [weak self] items in
-            guard let self, self.isVisible else { return }
-            self.isClipboardHistoryEnabled = self.environment.isClipboardHistoryEnabled(wmController)
-            self.clipboardItems = self.isClipboardHistoryEnabled ? items : []
-        }
         updateSelectionAfterFilterChange()
-        loadSelectedClipboardPreview()
         syncShellContent()
         panel.orderFrontRegardless()
         panel.makeKey()
@@ -279,8 +253,6 @@ final class CommandPaletteController: NSObject, NSWindowDelegate {
         wmController?.settings.commandPaletteLastMode = selectedMode
         if selectedMode == .menu {
             loadMenuItemsIfNeeded()
-        } else if selectedMode == .clipboard {
-            refreshClipboardItems()
         } else if isLauncherMode {
             startLauncherSearch()
         }
@@ -303,8 +275,6 @@ final class CommandPaletteController: NSObject, NSWindowDelegate {
             .windows(CommandPaletteSearch.filterWindowItems(windows, query: searchText))
         case .menu:
             .menu(CommandPaletteSearch.filterMenuItems(menuItems, query: searchText))
-        case .clipboard:
-            .clipboard(CommandPaletteSearch.filterClipboardItems(clipboardItems, query: searchText))
         case .commands:
             .commands(CommandPaletteSearch.filterCommandItems(commandItems, query: searchText))
         case .applications,
@@ -353,17 +323,12 @@ extension CommandPaletteController {
         let wasVisible = isVisible
         if reason == .failure { deferredShellSource = nil }
         nativeMenu.cancel()
-        shellPreviewCache = nil
         shellImageCache.removeAll(keepingCapacity: true)
         finishShellFileIconDemand([])
         removeEventMonitor()
         invalidateLauncherSearch()
         isVisible = false
         closeLauncherQuickLook()
-        clipboardPreviewGeneration &+= 1
-        clipboardPreview = nil
-        clipboardPreviewImage = nil
-        isClipboardPreviewLoading = false
         isMenuLoading = false
         menuSession.invalidate()
         if let wmController {
@@ -412,7 +377,6 @@ extension CommandPaletteController {
 
     private func releasePaletteSession(_ wmController: WMController) {
         wmController.configScript?.onCommandsChanged = nil
-        environment.observeClipboardItems(wmController, nil)
         wmController.focusPolicyEngine.endLease(owner: .commandPalette)
         wmController.hotkeys.setPaletteShortcutChords([])
     }
@@ -424,12 +388,10 @@ extension CommandPaletteController {
         selectedItemID = nil
         windows = []
         menuItems = []
-        clipboardItems = []
         commandItems = []
         shellRowKeys.removeAll(keepingCapacity: true)
         shellGridKeys.removeAll(keepingCapacity: true)
         clearShellLauncherRows()
-        isClipboardHistoryEnabled = false
         if let source = deferredShellSource {
             prewarmShell(from: source)
         }
@@ -478,7 +440,7 @@ extension CommandPaletteController {
     }
 
     func windowDidResignKey(_: Notification) {
-        guard isVisible, !isProgrammaticDismiss, !isConfirmingClipboardClear, !isPresentingModalPrompt,
+        guard isVisible, !isProgrammaticDismiss, !isPresentingModalPrompt,
               !nativeMenu.isTracking, launcherQuickLook == nil
         else {
             return

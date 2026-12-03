@@ -123,8 +123,6 @@ final class CommandPaletteActionExecutor {
         case summonMarkedWindowRight(WMController, WindowHandle, CommandPaletteSummonAnchor?)
         case moveWindowToWorkspace(WMController, WindowHandle, WorkspaceDescriptor.ID)
         case pressMenu(CommandPaletteFocusTarget, AXUIElement)
-        case copyClipboard(WMController, UUID)
-        case pasteClipboard(WMController, UUID, CommandPaletteClipboardPasteTarget?, Bool)
         case command(WMController, HotkeyCommand, CommandPaletteFocusTarget?)
         case openApplication(WMController, LauncherApplicationResult, String)
         case launchEntry(WMController, LauncherEntry, String)
@@ -156,12 +154,6 @@ final class CommandPaletteActionExecutor {
             environment.scheduleMenuAction { [environment] in
                 environment.performMenuAction(element)
             }
-        case let .copyClipboard(wmController, id):
-            Task { @MainActor [environment] in
-                _ = await environment.copyClipboardItem(wmController, id)
-            }
-        case let .pasteClipboard(wmController, id, target, withoutFormatting):
-            pasteClipboard(wmController, id: id, target: target, withoutFormatting: withoutFormatting)
         case let .command(wmController, command, target):
             performCommand(command, controller: wmController, target: target)
         case .openApplication,
@@ -172,39 +164,6 @@ final class CommandPaletteActionExecutor {
             performLauncherAction(action)
         }
         return nil
-    }
-
-    private func pasteClipboard(
-        _ wmController: WMController,
-        id: UUID,
-        target: CommandPaletteClipboardPasteTarget?,
-        withoutFormatting: Bool
-    ) {
-        cancelPendingCommand()
-        let requestGeneration = activationGeneration
-        Task { @MainActor [weak self, environment] in
-            let didCopy = if withoutFormatting {
-                await environment.copyClipboardItemPlainText(wmController, id)
-            } else {
-                await environment.copyClipboardItem(wmController, id)
-            }
-            guard didCopy,
-                  let self,
-                  self.activationGeneration == requestGeneration,
-                  let target,
-                  !environment.isLockScreenActive(wmController),
-                  environment.isAccessibilityTrusted(),
-                  !(environment.isSecureInputActive() && wmController.settings.pausePalettePasteDuringSecureInput)
-            else {
-                return
-            }
-            self.beginFocusedAction(
-                .paste(wmController),
-                target: target.focusTarget,
-                expectedWindowID: target.expectedWindowId,
-                restoreFocus: { self.focusSession.focus(target: target.focusTarget) }
-            )
-        }
     }
 
     func cancelPendingCommand() {

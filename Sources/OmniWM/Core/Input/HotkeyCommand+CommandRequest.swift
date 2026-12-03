@@ -28,8 +28,6 @@ extension HotkeyCommand {
         case let .monitorFocus(action): self = .monitorFocus(action)
         case let .swapWorkspaceWithMonitor(direction): self = .workspace(.swapWithMonitor(Direction(ipc: direction)))
         case let .openCommandPaletteMode(mode): self = .openCommandPaletteMode(mode)
-        case let .windowSwitcher(direction, scope):
-            self = .windowSwitcher(direction: direction, scope: scope.map(WindowSwitcherScope.init(ipc:)))
         case .raiseAllFloatingWindows: self = .raiseAllFloatingWindows
         case .rescueOffscreenWindows: self = .rescueOffscreenWindows
         case let .workspaceLayout(.set(layout)): self = .workspace(.setLayout(LayoutType(ipc: layout)))
@@ -283,27 +281,12 @@ extension CommandPaletteMode {
             self = .windows
         case .menu:
             self = .menu
-        case .clipboard:
-            self = .clipboard
         case .commands:
             self = .commands
         case .applications:
             self = .applications
         case .files:
             self = .files
-        }
-    }
-}
-
-extension WindowSwitcherScope {
-    init(ipc value: IPCWindowSwitcherScope) {
-        switch value {
-        case .activeWorkspace:
-            self = .activeWorkspace
-        case .visibleWorkspaces:
-            self = .visibleWorkspaces
-        case .allWorkspaces:
-            self = .allWorkspaces
         }
     }
 }

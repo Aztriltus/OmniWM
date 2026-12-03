@@ -243,12 +243,6 @@ struct StatusMenuFooterView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if model.isMenuItemVisible(.sponsors) {
-                MenuActionRow(icon: "sparkles", label: String(localized: "Omni Sponsors")) {
-                    model.openSponsors()
-                }
-                MenuDivider()
-            }
             MenuActionRow(icon: "power", label: String(localized: "Quit OmniWM"), isDestructive: true) {
                 model.quit()
             }
@@ -261,52 +255,12 @@ struct StatusMenuAdvancedView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if model.ipcMenuEnabled {
-                MenuSectionLabel(text: String(localized: "IPC / CLI"))
-                MenuToggleRow(
-                    icon: "point.3.connected.trianglepath.dotted",
-                    label: String(localized: "Enable IPC"),
-                    isOn: ipcEnabled
-                )
-                cliStatusRow
-                MenuDivider()
-            }
             MenuSectionLabel(text: String(localized: "SETTINGS FILE"))
             MenuActionRow(icon: "folder", label: String(localized: "Reveal Settings File")) {
                 model.performSettingsFileAction(.reveal)
             }
             MenuActionRow(icon: "pencil", label: String(localized: "Edit Settings File")) {
                 model.performSettingsFileAction(.open)
-            }
-        }
-    }
-
-    private var ipcEnabled: Binding<Bool> {
-        Binding(
-            get: { model.settings.ipcEnabled },
-            set: { model.settings.ipcEnabled = $0 }
-        )
-    }
-
-    @ViewBuilder
-    private var cliStatusRow: some View {
-        if model.cliManager != nil, let status = model.cliStatus {
-            switch status {
-            case .appManaged:
-                MenuActionRow(icon: "trash", label: String(localized: "Remove CLI from PATH…")) {
-                    model.removeCLI()
-                }
-            case .conflict:
-                MenuInfoRow(
-                    icon: "exclamationmark.triangle.fill",
-                    label: String(localized: "CLI path is already occupied")
-                )
-            case .homebrewManaged:
-                MenuInfoRow(icon: "checkmark.circle.fill", label: String(localized: "CLI available via Homebrew"))
-            case .notInstalled:
-                MenuActionRow(icon: "terminal", label: String(localized: "Install CLI to PATH…")) {
-                    model.installCLI()
-                }
             }
         }
     }
@@ -381,14 +335,8 @@ struct StatusMenuHelpLinksView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            MenuActionRow(icon: "sparkles", label: String(localized: "Welcome to OmniWM")) {
-                model.openWelcome()
-            }
             MenuActionRow(icon: "link", label: String(localized: "GitHub"), isExternal: true) {
                 open("https://github.com/OmniNull/OmniWM")
-            }
-            MenuActionRow(icon: "heart", label: String(localized: "Sponsor on GitHub"), isExternal: true) {
-                open("https://github.com/sponsors/BarutSRB")
             }
         }
     }

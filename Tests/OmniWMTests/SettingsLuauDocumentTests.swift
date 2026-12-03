@@ -131,26 +131,6 @@ final class SettingsLuauDocumentTests: XCTestCase {
         XCTAssertEqual(settings.gaps.size, changed)
     }
 
-    func testFailedIPCStartPreservesItsFormulaWhenAnotherFieldIsSaved() throws {
-        let root = try directory()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let storage = SettingsFilePersistence(directory: root, startWatching: false, deferSaves: false)
-        let source = "return { general = { ipcEnabled = not false }, gaps = { size = 5 } }"
-        try Data(source.utf8).write(to: storage.fileURL)
-        let settings = SettingsStore(persistence: storage, runtimeState: RuntimeStateStore(directory: root))
-        XCTAssertTrue(settings.ipcEnabled)
-        settings.recordFailedIPCStart()
-        XCTAssertFalse(settings.ipcEnabled)
-        let changed = settings.gaps.size + 1
-        settings.gaps.size = changed
-        XCTAssertNil(settings.configNotice)
-        XCTAssertEqual(
-            try String(contentsOf: storage.fileURL, encoding: .utf8),
-            source.replacingOccurrences(of: "size = 5", with: "size = \(Int(changed))")
-        )
-        XCTAssertFalse(settings.ipcEnabled)
-    }
-
     func testExternalRevisionWinsOverAnUnflushedGUIEdit() throws {
         let root = try directory()
         defer { try? FileManager.default.removeItem(at: root) }

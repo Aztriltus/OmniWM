@@ -275,45 +275,6 @@ final class GapSettingsTests: XCTestCase {
         XCTAssertEqual(settings.dwindle.resolved(for: monitor).innerGap, 16)
     }
 
-    @MainActor
-    func testDisplaysQueryProjectsOnlyRequestedResolvedGapSettings() throws {
-        let settings = makeSettingsStore()
-        let monitor = makeMonitor(displayId: 1, name: "Built-in")
-        settings.gaps.fullscreenUsesOuterGaps = true
-        settings.gaps.update(
-            MonitorGapSettings(
-                monitorName: monitor.name,
-                monitorDisplayId: monitor.displayId,
-                innerGap: 6,
-                fullscreenUsesOuterGaps: false
-            ),
-            for: monitor
-        )
-        let controller = WMController(settings: settings)
-        controller.workspaceManager.applyMonitorConfigurationChange([monitor])
-        let router = IPCQueryRouter(controller: controller, appVersion: nil, sessionToken: "gap-tests")
-
-        XCTAssertTrue(IPCAutomationManifest.displayFieldCatalog.contains("inner-gap"))
-        XCTAssertTrue(IPCAutomationManifest.displayFieldCatalog.contains("fullscreen-uses-outer-gaps"))
-        let projected = try XCTUnwrap(
-            router.displaysResult(
-                IPCQueryRequest(
-                    name: .displays,
-                    fields: ["id", "inner-gap", "fullscreen-uses-outer-gaps"]
-                )
-            ).displays.first
-        )
-        XCTAssertEqual(projected.innerGap, 6)
-        XCTAssertEqual(projected.fullscreenUsesOuterGaps, false)
-        XCTAssertNotNil(projected.id)
-        XCTAssertNil(projected.outerGapLeft)
-
-        let omitted = try XCTUnwrap(
-            router.displaysResult(IPCQueryRequest(name: .displays, fields: ["id"])).displays.first
-        )
-        XCTAssertNil(omitted.innerGap)
-        XCTAssertNil(omitted.fullscreenUsesOuterGaps)
-    }
 
     @MainActor
     func testNiriLayoutRoutesInnerGapByWorkspaceDisplay() throws {
@@ -431,6 +392,7 @@ final class GapSettingsTests: XCTestCase {
         XCTAssertEqual(externalFrame, CGRect(x: 1440, y: 0, width: 1440, height: 859))
     }
 
+
     @MainActor
     func testLiveReloadOfDisplayTopGapOverrideMovesNextLayout() throws {
         let settings = makeSettingsStore()
@@ -485,11 +447,6 @@ final class GapSettingsTests: XCTestCase {
         frames = laidOutFrames(controller: controller, workspaces: [leftWorkspace, rightWorkspace])
         XCTAssertEqual(frames[rightToken]?.maxY, 859)
         XCTAssertEqual(frames[leftToken]?.maxY ?? 850, 850)
-
-        let projected = IPCQueryRouter(controller: controller, appVersion: nil, sessionToken: "gap-tests")
-            .displaysResult(IPCQueryRequest(name: .displays, fields: ["id", "outer-gap-top"]))
-            .displays
-        XCTAssertEqual(projected.map { $0.outerGapTop }, [50, 41])
     }
 
     @MainActor
