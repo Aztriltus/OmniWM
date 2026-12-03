@@ -25,18 +25,18 @@ SIGNING_IDENTITY="${OMNIWM_SIGNING_IDENTITY:-Developer ID Application: Oliver Ni
 NOTARIZE_PROFILE="${OMNIWM_NOTARIZE_PROFILE:-OmniWM-Notarize}"
 ENTITLEMENTS="$ROOT_DIR/OmniWM.entitlements"
 
-echo "Running release checks..."
-make -C "$ROOT_DIR" release-check
+if [ "$CONFIG" = "release" ]; then
+  echo "Running release checks..."
+  make -C "$ROOT_DIR" release-check
+fi
 
 echo "Building ZmniWM arm64 binary ($CONFIG)..."
 swift build "${SWIFT_BUILD_ARGS[@]}"
 BUILD_DIR="$(swift build "${SWIFT_BUILD_ARGS[@]}" --show-bin-path)"
 EXECUTABLE="$BUILD_DIR/OmniWM"
-CLI_EXECUTABLE="$BUILD_DIR/omniwmctl"
 
 echo "Verifying arm64 binaries..."
 lipo -info "$EXECUTABLE"
-lipo -info "$CLI_EXECUTABLE"
 
 echo "Packaging $APP_DIR"
 rm -rf "$APP_DIR"
@@ -44,7 +44,6 @@ mkdir -p "$APP_DIR/Contents/MacOS"
 mkdir -p "$APP_DIR/Contents/Resources"
 
 cp "$EXECUTABLE" "$APP_DIR/Contents/MacOS/OmniWM"
-cp "$CLI_EXECUTABLE" "$APP_DIR/Contents/MacOS/omniwmctl"
 cp "$ROOT_DIR/Info.plist" "$APP_DIR/Contents/Info.plist"
 if command -v plutil >/dev/null 2>&1; then
   plutil -replace OMNIWMGitHash -string "$(git -C "$ROOT_DIR" rev-parse --short HEAD 2>/dev/null || echo SNAPSHOT)" "$APP_DIR/Contents/Info.plist"
@@ -72,7 +71,6 @@ fi
 
 if [ "$SIGN_AND_NOTARIZE" = "true" ]; then
   echo "Signing $APP_DIR with hardened runtime..."
-  codesign --force --options runtime --sign "$SIGNING_IDENTITY" --timestamp "$APP_DIR/Contents/MacOS/omniwmctl"
   codesign --force --options runtime --entitlements "$ENTITLEMENTS" --sign "$SIGNING_IDENTITY" --timestamp "$APP_DIR/Contents/MacOS/OmniWM"
   codesign --force --options runtime --entitlements "$ENTITLEMENTS" --sign "$SIGNING_IDENTITY" --timestamp "$APP_DIR"
 
@@ -106,7 +104,6 @@ elif [ "$SIGN_AND_NOTARIZE" = "dev" ]; then
     echo "No '$SIGNING_IDENTITY' certificate found; using ad-hoc signing. macOS may request permissions again after rebuilding. See CONTRIBUTING.md for certificate setup." >&2
   fi
   echo "Signing $APP_DIR for development (identity: $IDENTITY)..."
-  codesign --force --sign "$IDENTITY" "$APP_DIR/Contents/MacOS/omniwmctl"
   codesign --force --entitlements "$ENTITLEMENTS" --sign "$IDENTITY" "$APP_DIR/Contents/MacOS/OmniWM"
   codesign --force --entitlements "$ENTITLEMENTS" --sign "$IDENTITY" "$APP_DIR"
   codesign --verify --verbose "$APP_DIR"

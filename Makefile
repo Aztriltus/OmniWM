@@ -6,7 +6,7 @@ NIX_BUILD := nix --extra-experimental-features "nix-command flakes" build
 DEV_TOOLS := $(if $(OMNIWM_DEV_TOOLS),$(OMNIWM_DEV_TOOLS),$(CURDIR)/.cache/flake-tools)
 SWIFTFORMAT := $(DEV_TOOLS)/bin/swiftformat
 SWIFTLINT := $(DEV_TOOLS)/bin/swiftlint
-SWIFT := $(or $(SWIFTLY_HOME_DIR),$(HOME)/.swiftly)/bin/swift
+SWIFT := swift
 
 setup: setup-tools
 

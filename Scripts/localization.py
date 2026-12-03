@@ -546,7 +546,7 @@ def compiler_stringsdata():
     environment = os.environ.copy()
     scratch = ROOT / ".build/localization"
     subprocess.run([
-        str(swiftly_bin() / "swift"), "build",
+        "swift", "build",
         "--build-system", "swiftbuild", "--arch", "arm64",
         "--configuration", "debug", "--product", "OmniWM",
         "--scratch-path", str(scratch),
