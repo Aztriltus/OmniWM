@@ -65,7 +65,9 @@ extension LayoutRefreshController {
         layoutState.activeRefreshTask = Task { @MainActor [weak self] in
             guard let self else { return }
             let didComplete = await self.execute(refresh, generation: refreshGeneration)
-            self.finishRefresh(refresh, didComplete: didComplete, generation: refreshGeneration)
+            OverviewMainThreadProfiler.shared.measure(.layoutRefresh) {
+                self.finishRefresh(refresh, didComplete: didComplete, generation: refreshGeneration)
+            }
         }
     }
 

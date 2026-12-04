@@ -121,7 +121,7 @@ final class OverviewController {
             maximumRetainedBytes: OverviewCapturePolicy.budgetBytes(displayPixels: Self.largestDisplayPixels())
         )
         stills = OverviewStillCapture()
-        recorder = OverviewSessionRecorder()
+        recorder = OverviewSessionRecorder(watchdog: .shared)
         input = OverviewInputHandler(
             projection: projection,
             windowSession: windowSession,
@@ -246,7 +246,8 @@ extension OverviewController {
         // Ready before the cards exist: the kept picture, or the one asked for when the fingers touched down.
         var readyPicture: OverviewPreviewFrame??
         let pictureSkip: OverviewCropSkip?
-        if let warm = pictureMonitor.flatMap(warmDisplayPicture(on:)) {
+        let warmLookup = pictureMonitor.map(warmDisplayPicture(on:)) ?? (nil, .wrongDisplay)
+        if let warm = warmLookup.frame {
             readyPicture = .some(warm)
             pictureSkip = nil
             displayPicturePending = true
@@ -270,7 +271,9 @@ extension OverviewController {
         focusSession.pendingPostCloseHandoffValidity = nil
 
         prepareOpenState()
-        let stillRequests = planOpeningPictures(on: pictureMonitor, pictureRequested: pictureRequested)
+        let stillRequests = profiler.measure(.sessionSetup) {
+            planOpeningPictures(on: pictureMonitor, pictureRequested: pictureRequested)
+        }
         profiler.measure(.panelBuild) {
             windowSession.createWindows(
                 controller: self,
@@ -278,7 +281,7 @@ extension OverviewController {
                 palette: presentation.renderPalette
             )
         }
-        beginOwnedSession()
+        profiler.measure(.sessionSetup) { beginOwnedSession() }
 
         if motionPolicy.animationsEnabled {
             state = .opening
@@ -290,6 +293,7 @@ extension OverviewController {
         updateWindowDisplays()
         profiler.measure(.panelShow) { windowSession.showWindows() }
         beginMeasuredSession(startedAt: startedAt, on: pictureMonitor)
+        recorder.warmPicture(skipped: warmLookup.skip)
         if let pictureSkip {
             recorder.displayCropsSkipped(pictureSkip)
         } else if pendingDisplayCrops.isEmpty {
@@ -332,7 +336,7 @@ extension OverviewController {
         let now = CACurrentMediaTime()
         if let earlyPicture, now - earlyPicture.requestedAt < Self.earlyPictureLifetime { return }
         guard let monitor = wmController.monitorForInteraction() ?? wmController.workspaceManager.monitors.first,
-              warmDisplayPicture(on: monitor) == nil,
+              warmDisplayPicture(on: monitor).frame == nil,
               wmController.layoutRefreshController.layoutState.displayLinksByDisplay[monitor.displayId] == nil
         else { return }
         let scale = NSScreen.screens.first { $0.displayId == monitor.displayId }?.backingScaleFactor ?? 2
@@ -363,14 +367,18 @@ extension OverviewController {
         return early
     }
 
-    /// The kept picture of `monitor`'s display, when it still shows every window where it is.
-    private func warmDisplayPicture(on monitor: Monitor) -> OverviewPreviewFrame? {
-        guard motionPolicy.animationsEnabled else { return nil }
+    /// The kept picture of `monitor`'s display, when it still shows every window where it is, or why not.
+    private func warmDisplayPicture(on monitor: Monitor) -> (frame: OverviewPreviewFrame?, skip: OverviewWarmSkip?) {
         let scale = NSScreen.screens.first { $0.displayId == monitor.displayId }?.backingScaleFactor ?? 2
-        return OverviewWarmDisplayCapture.shared.usableFrame(
+        let stripMoving = wmController?.layoutRefreshController.layoutState
+            .displayLinksByDisplay[monitor.displayId] != nil
+        let result = OverviewWarmDisplayCapture.shared.frame(
             displayId: monitor.displayId,
-            pixelSize: (Int((monitor.frame.width * scale).rounded()), Int((monitor.frame.height * scale).rounded()))
-        )?.picture
+            pixelSize: (Int((monitor.frame.width * scale).rounded()), Int((monitor.frame.height * scale).rounded())),
+            animationsEnabled: motionPolicy.animationsEnabled,
+            stripMoving: stripMoving
+        )
+        return (result.frame?.picture, result.skip)
     }
 
     private func beginMeasuredSession(startedAt: CFTimeInterval, on pictureMonitor: Monitor?) {
@@ -876,9 +884,11 @@ extension OverviewController {
     }
 
     func activateForInteraction() {
-        environment.activateOmniWM()
-        guard let window = windowSession.primaryOverviewWindow() else { return }
-        window.show(asKeyWindow: true)
+        profiler.measure(.activate) {
+            environment.activateOmniWM()
+            guard let window = windowSession.primaryOverviewWindow() else { return }
+            window.show(asKeyWindow: true)
+        }
     }
 
 

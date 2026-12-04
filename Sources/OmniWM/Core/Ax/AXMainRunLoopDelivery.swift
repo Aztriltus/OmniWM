@@ -10,7 +10,7 @@ func scheduleOnMainRunLoop(_ work: @escaping @MainActor () -> Void) {
     let mainRunLoop = CFRunLoopGetMain()
     CFRunLoopPerformBlock(mainRunLoop, CFRunLoopMode.commonModes.rawValue) {
         MainActor.assumeIsolated {
-            work()
+            OverviewMainThreadProfiler.shared.measure(.axDelivery) { work() }
         }
     }
     CFRunLoopWakeUp(mainRunLoop)

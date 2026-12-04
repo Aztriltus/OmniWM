@@ -132,6 +132,12 @@ struct OverviewSessionStats {
     var attribution = OverviewStallAttribution()
     /// Outermost main-thread section time measured during the transitions.
     var mainMilliseconds = 0.0
+    /// How late each display-link callback ran behind the refresh it was for (callback time less `timestamp`).
+    var lateness = OverviewSampleBuffer(capacity: 4_096)
+    /// `used`, `skip:<reason>`, or nil when the open did not look at the kept picture.
+    var warm: String?
+    /// Main-thread stacks sampled by the stall watchdog.
+    var stallSamples = 0
 
     mutating func reset(windowCount: Int, displaySize: CGSize, refreshRate: Int) {
         frames.removeAll()
@@ -148,6 +154,9 @@ struct OverviewSessionStats {
         streamsAfterTransition = 0
         attribution.reset()
         mainMilliseconds = 0
+        lateness.removeAll()
+        warm = nil
+        stallSamples = 0
         self.windowCount = windowCount
         self.displaySize = displaySize
         self.refreshRate = max(1, refreshRate)
@@ -172,6 +181,13 @@ struct OverviewSessionStats {
     static func isStall(gap: Double, budget: Double) -> Bool {
         gap > budget * 2
     }
+
+    /// How late a display-link callback ran, in milliseconds: the time it ran less the refresh `timestamp` it
+    /// carries. This is not the gap between frames: a callback can run late every time while the timestamps still
+    /// advance one refresh at a time, and the gaps (`frames`) come only from the timestamps.
+    static func lateness(timestamp: Double, callbackAt: Double) -> Double {
+        max(0, callbackAt - timestamp) * 1000
+    }
 }
 
 /// Measures every Overview session and writes one line to the log when it closes. Always on and cheap: frame times
@@ -188,7 +204,7 @@ final class OverviewSessionRecorder {
         var link: CADisplayLink?
 
         @objc func tick(_ link: CADisplayLink) {
-            recorder?.frame(at: link.timestamp)
+            recorder?.frame(at: link.timestamp, callbackAt: CACurrentMediaTime())
         }
     }
 
@@ -206,15 +222,26 @@ final class OverviewSessionRecorder {
     private(set) var isClosing = false
     private(set) var lastLine: String?
 
-    init(sink: @escaping Sink = { Log.overview.notice($0) }, profiler: OverviewMainThreadProfiler = .shared) {
+    /// Samples the main thread's stack during stalls. Only the app's own recorder has one; tests get none.
+    private let watchdog: OverviewStallWatchdog?
+
+    init(
+        sink: @escaping Sink = { Log.overview.notice($0) },
+        profiler: OverviewMainThreadProfiler = .shared,
+        watchdog: OverviewStallWatchdog? = nil
+    ) {
         self.sink = sink
         self.profiler = profiler
+        self.watchdog = watchdog
     }
 
     func begin(windowCount: Int, displaySize: CGSize, refreshRate: Int, at time: CFTimeInterval = CACurrentMediaTime()) {
         stats.reset(windowCount: windowCount, displaySize: displaySize, refreshRate: refreshRate)
         // The profiler may already be running: the session starts it before the snapshot, so that is timed too.
         if !profiler.isActive { profiler.begin() }
+        watchdog?.beginSession()
+        // The open's transition may already have started the watchdog with the last session's refresh rate.
+        watchdog?.updateBudget(seconds: stats.budgetMilliseconds / 1000)
         lastFrameTime = nil
         beganAt = time
         openInterval = OverviewSignposts.beginOpen()
@@ -224,6 +251,11 @@ final class OverviewSessionRecorder {
     /// never across the edge of one.
     func transitionChanged(active: Bool, closing: Bool) {
         if active != isInTransition || closing != isClosing { lastFrameTime = nil }
+        if active, !isInTransition || closing != isClosing {
+            watchdog?.transitionBegan(closing: closing, budgetSeconds: stats.budgetMilliseconds / 1000)
+        } else if !active, isInTransition {
+            watchdog?.transitionEnded()
+        }
         isInTransition = active
         isClosing = closing
         profiler.isInTransition = active
@@ -252,10 +284,15 @@ final class OverviewSessionRecorder {
         lastFrameTime = nil
     }
 
-    /// One presented frame. Counted only inside a transition.
-    func frame(at time: CFTimeInterval) {
+    /// One display refresh, from the link's `timestamp`; `callbackAt` is when the callback ran. Counted only inside
+    /// a transition.
+    func frame(at time: CFTimeInterval, callbackAt: CFTimeInterval? = nil) {
         guard isInTransition else { return }
+        watchdog?.beat(at: callbackAt ?? CACurrentMediaTime())
         profiler.measure(.recorder) {
+            if let callbackAt {
+                stats.lateness.append(OverviewSessionStats.lateness(timestamp: time, callbackAt: callbackAt))
+            }
             OverviewSignposts.trackedFrame()
             if let lastFrameTime, time > lastFrameTime {
                 let gap = (time - lastFrameTime) * 1000
@@ -299,6 +336,11 @@ final class OverviewSessionRecorder {
         if stats.cropSkip == nil { stats.cropSkip = reason }
     }
 
+    /// The open looked at the kept display picture: nil when it served, otherwise why not.
+    func warmPicture(skipped reason: OverviewWarmSkip?) {
+        stats.warm = reason.map { "skip:\($0.rawValue)" } ?? "used"
+    }
+
     func streamStarted(duringTransition: Bool) {
         if duringTransition {
             stats.streamsDuringTransition += 1
@@ -312,9 +354,14 @@ final class OverviewSessionRecorder {
         transitionChanged(active: false, closing: false)
         stats.mainMilliseconds = profiler.transitionMilliseconds
         profiler.end()
+        let samples = watchdog?.takeSamples() ?? []
+        stats.stallSamples = samples.count
         let line = Self.line(&stats)
         lastLine = line
         sink(line)
+        for stall in OverviewStallReport.lines(samples) {
+            sink(stall)
+        }
     }
 
     nonisolated static func frameBudgetMilliseconds(refreshRate: Int) -> Double {
@@ -324,7 +371,7 @@ final class OverviewSessionRecorder {
     /// `overview windows=10 display=3456x2234@120 frames=82 p50=8.3ms p95=8.4ms max=12.5ms over=1 budget=8.3ms
     /// open_p95=8.4ms open_max=9.1ms close_p95=8.4ms close_max=12.5ms stalls=0 stall_ms=0ms first_sharp=38ms
     /// crops=3 crop_skip=- stills=61ms streams_during=0 streams_after=10 solves=0 solve_p50=- solve_max=-
-    /// stall_top=- main_ms=14ms unattributed_ms=0ms`
+    /// stall_top=- main_ms=14ms unattributed_ms=0ms late_p95=0.4ms late_max=1.1ms warm=used stall_samples=0`
     static func line(_ stats: inout OverviewSessionStats) -> String {
         let budget = stats.budgetMilliseconds
         // A frame is over budget when it took longer than one refresh plus a quarter, so timer jitter is not counted.
@@ -355,6 +402,10 @@ final class OverviewSessionRecorder {
             + " stall_top=\(stats.attribution.topField())"
             + " main_ms=\(Int(stats.mainMilliseconds.rounded()))ms"
             + " unattributed_ms=\(Int(stats.attribution.unattributedMilliseconds.rounded()))ms"
+            + " late_p95=\(milliseconds(stats.lateness.percentile(95)))"
+            + " late_max=\(milliseconds(stats.lateness.maximum))"
+            + " warm=\(stats.warm ?? "-")"
+            + " stall_samples=\(stats.stallSamples)"
     }
 
     private static func milliseconds(_ value: Double?) -> String {

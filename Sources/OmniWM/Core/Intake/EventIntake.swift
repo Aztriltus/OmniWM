@@ -379,9 +379,11 @@ final class EventIntake {
             recycleDrainedEvents(events)
         }
         guard let sink else { return }
-        for stamped in events {
-            EventIntakeTrace.measure(stamped) {
-                sink.handleIntakeEvent(stamped)
+        OverviewMainThreadProfiler.shared.measure(.eventIntake) {
+            for stamped in events {
+                EventIntakeTrace.measure(stamped) {
+                    sink.handleIntakeEvent(stamped)
+                }
             }
         }
     }

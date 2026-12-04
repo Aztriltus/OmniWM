@@ -191,7 +191,8 @@ class NiriEdgePictureWindow: NSPanel, NiriEdgePictureSurface {
     }
 
     @objc private func occlusionChanged() {
-        visibilityChanged?()
+        // Overview's panels cover and uncover these windows as it opens and closes.
+        OverviewMainThreadProfiler.shared.measure(.edgePictures) { visibilityChanged?() }
     }
 
     func hide() {

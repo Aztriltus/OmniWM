@@ -267,14 +267,16 @@ final class InputTapThread: @unchecked Sendable {
 
         return DispatchQueue.main.sync {
             MainActor.assumeIsolated {
-                MouseEventHandler._instance?.dispatchAuthoritativeTap(
-                    type: type,
-                    location: location,
-                    modifiers: modifiers,
-                    buttonNumber: buttonNumber,
-                    scrollPayload: scrollPayload,
-                    clickCount: clickCount
-                ) ?? false
+                OverviewMainThreadProfiler.shared.measure(.scrollTap) {
+                    MouseEventHandler._instance?.dispatchAuthoritativeTap(
+                        type: type,
+                        location: location,
+                        modifiers: modifiers,
+                        buttonNumber: buttonNumber,
+                        scrollPayload: scrollPayload,
+                        clickCount: clickCount
+                    ) ?? false
+                }
             }
         }
     }

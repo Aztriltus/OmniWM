@@ -18,14 +18,14 @@ case "$APP_NAME" in
     ;;
 esac
 APP_DIR="$ROOT_DIR/dist/$APP_NAME.app"
-SWIFT_BUILD_ARGS=(-c "$CONFIG" --arch arm64)
+SWIFT_BUILD_ARGS=(-c "$CONFIG" --arch arm64 -j "${OMNIWM_BUILD_JOBS:-4}")
 
 # Signing identity and notarization profile
 SIGNING_IDENTITY="${OMNIWM_SIGNING_IDENTITY:-Developer ID Application: Oliver Nikolic (VF8LDJRGFM)}"
 NOTARIZE_PROFILE="${OMNIWM_NOTARIZE_PROFILE:-OmniWM-Notarize}"
 ENTITLEMENTS="$ROOT_DIR/OmniWM.entitlements"
 
-if [ "$CONFIG" = "release" ]; then
+if [ "$CONFIG" = "release" ] && [ "$SIGN_AND_NOTARIZE" != "dev" ]; then
   echo "Running release checks..."
   make -C "$ROOT_DIR" release-check
 fi

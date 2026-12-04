@@ -149,13 +149,21 @@ extension LayoutRefreshController {
             case .fullRescan:
                 return try await executeFullRefresh(refresh: refresh, generation: generation)
             case .relayout:
-                return executeScheduledRelayout(refresh: refresh, generation: generation)
+                return OverviewMainThreadProfiler.shared.measure(.layoutRefresh) {
+                    executeScheduledRelayout(refresh: refresh, generation: generation)
+                }
             case .immediateRelayout:
-                return executeImmediateRelayout(refresh: refresh, generation: generation)
+                return OverviewMainThreadProfiler.shared.measure(.layoutRefresh) {
+                    executeImmediateRelayout(refresh: refresh, generation: generation)
+                }
             case .visibilityRefresh:
-                return executeVisibilityRefresh(refresh: refresh, generation: generation)
+                return OverviewMainThreadProfiler.shared.measure(.layoutRefresh) {
+                    executeVisibilityRefresh(refresh: refresh, generation: generation)
+                }
             case .windowRemoval:
-                return executeWindowRemoval(refresh: refresh, generation: generation)
+                return OverviewMainThreadProfiler.shared.measure(.layoutRefresh) {
+                    executeWindowRemoval(refresh: refresh, generation: generation)
+                }
             }
         } catch {
             return false

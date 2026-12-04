@@ -23,7 +23,7 @@ final class OverviewAnimationCompletion: NSObject, CAAnimationDelegate {
     nonisolated func animationDidStop(_: CAAnimation, finished flag: Bool) {
         guard flag else { return }
         Task { @MainActor [self] in
-            complete()
+            OverviewMainThreadProfiler.shared.measure(.animationComplete) { complete() }
         }
     }
 }

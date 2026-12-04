@@ -46,10 +46,12 @@ final class OverviewInputSession {
         removeLocalEventMonitor()
         localEventMonitor = environment.addLocalEventMonitor([.keyDown, .magnify]) { [weak self] event in
             guard let self else { return event }
-            let handled = if event.type == .magnify {
-                self.inputHandler?.handleMagnification(event) == true
-            } else {
-                self.inputHandler?.handleKeyDown(event) == true
+            let handled = OverviewMainThreadProfiler.shared.measure(.overviewInput) {
+                if event.type == .magnify {
+                    self.inputHandler?.handleMagnification(event) == true
+                } else {
+                    self.inputHandler?.handleKeyDown(event) == true
+                }
             }
             return handled ? nil : event
         }

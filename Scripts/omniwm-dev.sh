@@ -108,7 +108,7 @@ install_dev() {
   OMNIWM_APP_NAME="$DEV_APP_NAME" \
   OMNIWM_BUNDLE_ID="$DEV_BUNDLE_ID" \
   OMNIWM_SIGNING_IDENTITY="$DEV_IDENTITY" \
-    "$ROOT_DIR/Scripts/package-app.sh" debug dev
+    "$ROOT_DIR/Scripts/package-app.sh" "${OMNIWM_DEV_CONFIG:-release}" dev
 
   quit_other_copies >/dev/null
   wait_for_no_other_omniwm

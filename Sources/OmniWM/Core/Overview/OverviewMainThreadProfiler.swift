@@ -54,6 +54,24 @@ enum OverviewSection: Int, CaseIterable {
     case caCommit
     /// The measuring itself.
     case recorder
+    /// Overview's own session setup in `beginOpening`: input monitors, observers, picture planning.
+    case sessionSetup
+    /// The event intake's drain: mouse, CGS window-server and Accessibility notifications, app activation, hotkeys.
+    case eventIntake
+    /// Results of Accessibility work coming back from the per-app threads (frame writes finishing, focus, binds).
+    case axDelivery
+    /// Multitouch frames reaching the main thread: gesture recognition and the finger-tracked zoom inside it.
+    case gestureFrame
+    /// The event tap waiting synchronously on the main thread for a scroll-wheel decision.
+    case scrollTap
+    /// A scheduled layout refresh of the strip (relayout, visibility, window removal) and its completion.
+    case layoutRefresh
+    /// The once-a-second Accessibility permission check (a synchronous call to the system).
+    case permissionPoll
+    /// Overview's key and pinch monitor and its view's mouse handlers.
+    case overviewInput
+    /// The zoom's completion arriving from Core Animation and the state change it makes.
+    case animationComplete
 
     var name: String {
         switch self {
@@ -81,6 +99,15 @@ enum OverviewSection: Int, CaseIterable {
         case .axFrameWrite: "ax_frame_write"
         case .caCommit: "ca_commit"
         case .recorder: "recorder"
+        case .sessionSetup: "session_setup"
+        case .eventIntake: "event_intake"
+        case .axDelivery: "ax_delivery"
+        case .gestureFrame: "gesture_frame"
+        case .scrollTap: "scroll_tap"
+        case .layoutRefresh: "layout_refresh"
+        case .permissionPoll: "permission_poll"
+        case .overviewInput: "overview_input"
+        case .animationComplete: "animation_complete"
         }
     }
 }

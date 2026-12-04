@@ -236,8 +236,10 @@ final class OverviewView: NSView {
     }
 
     override func mouseMoved(with event: NSEvent) {
-        let point = convert(event.locationInWindow, from: nil)
-        updateHoverState(at: camera.scenePoint(at: point))
+        OverviewMainThreadProfiler.shared.measure(.overviewInput) {
+            let point = convert(event.locationInWindow, from: nil)
+            updateHoverState(at: camera.scenePoint(at: point))
+        }
     }
 
     override func mouseDown(with event: NSEvent) {
