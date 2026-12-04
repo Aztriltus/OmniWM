@@ -109,6 +109,7 @@ Status: **Built**. The permanent tile holding every standalone floating window l
 
 - Every floating window that stands on its own lives in one tile on the strip, the desktop tile, however it came to float. Inside it the user moves and resizes each floating window freely.
 - The desktop tile behaves like any other column: it has a width from the same presets, can be resized by dragging, reordered and scrolled to. No tiled window ever covers it, so a floating window cannot end up behind tiled windows.
+- A floating window keeps its place in the tile exactly: scrolling the strip away and back returns it to the same spot. Only dragging it with the pointer, or the app resizing its own window, changes that place.
 - A floating window stays inside the desktop tile. When the tile is resized or the screen changes, its windows keep their relative positions and are pulled back inside if they would fall outside.
 - Focusing a floating window scrolls the strip to the desktop tile.
 - The desktop tile is always on the strip, even when it holds no windows.
@@ -178,7 +179,5 @@ Status: **Built**. All removed on 2026-12-03.
 
 ## Known issues
 
-- A floating window in the desktop tile does not keep its place: after scrolling the strip away and back it sits somewhere else, and while the strip moves it lags and can overlap the next window. Reported by the owner with a recording on 2026-12-04; a rework is in progress.
-- The screen-recording indicator stays on all the time. Reported by the owner; caused by a background picture stream that is being removed.
 - Overview's opening and closing are not yet smooth or sharp from the first frame. Five real sessions on 2026-12-04 (MacBook display at 120 Hz, 9 windows, after the first performance change): sharp pictures arrived 77 to 269 ms after the swipe began, every session had 3 to 6 stalls of two or more frames, and the 95th percentile frame was 16.7 to 27 ms against a budget of 8.3 ms. The single shared display picture was never used in any of them. Confirmed by the app's own log. A second fix (a kept picture of the screen, cards that move by transform only, Overview kept built between sessions, and stalls named in the log) is built and not yet measured.
 - The owner tried the build on 2026-12-04 and reported problems without detail yet; treat features marked "not yet tried" as unverified.

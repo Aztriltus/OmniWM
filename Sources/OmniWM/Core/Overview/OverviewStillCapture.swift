@@ -61,7 +61,7 @@ final class OverviewStillCapture {
     }
 
     static func screenshot(_ request: OverviewPreviewRequest) async -> OverviewPreviewFrame? {
-        guard ScreenCapturePermissionMonitor.shared.isGranted,
+        guard ScreenCapturePermissionMonitor.shared.isGranted, OverviewScreenCaptureGate.allowsCaptureNow,
               let window = await PreviewCaptureCoordinator.shared.window(for: request.token).window
         else { return nil }
         let config = SCStreamConfiguration()

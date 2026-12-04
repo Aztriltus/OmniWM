@@ -10,7 +10,7 @@ import ScreenCaptureKit
 ///
 /// ScreenCaptureKit's display screenshot: public, captured and scaled on the GPU off the main thread, returned as an
 /// IOSurface the cards share through `contentsRect`, and filtered by application so none of this app's panels
-/// (Overview itself, tab rails, edge pictures) can be in it whenever it lands. The request goes out synchronously from
+/// (Overview itself, tab rails) can be in it whenever it lands. The request goes out synchronously from
 /// the gesture's first event, before Overview's panel exists. The SkyLight backing-store capture used for the
 /// wallpaper is synchronous on the main thread, per window, and returns CGImages that would need a copy into a
 /// surface, which is the cost this replaces. Shadows are left out so no window's shadow falls into a neighbour's crop.
@@ -29,6 +29,7 @@ enum OverviewDisplayCapture {
         completion: @escaping Completion
     ) -> OverviewCropSkip? {
         guard ScreenCapturePermissionMonitor.shared.isGranted else { return .noPermission }
+        guard OverviewScreenCaptureGate.allowsCaptureNow else { return .overviewClosed }
         guard pixelWidth > 0, pixelHeight > 0, let filter = coordinator.displayFilter(for: displayId) else {
             coordinator.scheduleContentRefresh()
             return .noCaptureTarget

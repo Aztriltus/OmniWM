@@ -60,8 +60,7 @@ struct LayoutVisibilityApplication {
         var deferredParkEntries: [(entry: WindowState, side: HideSide)] = []
         for hidden in hiddenEntries {
             if hidden.side == AxisHideEdge.minimum.encodedHideSide,
-               diff.edgeHiddenFrames[hidden.entry.token] != nil
-               || controller.axManager.pendingParkFrameRequest(for: hidden.entry.windowId)?.pid == hidden.entry.pid
+               controller.axManager.pendingParkFrameRequest(for: hidden.entry.windowId)?.pid == hidden.entry.pid
             {
                 nativeParkEntries.append(hidden)
             } else {

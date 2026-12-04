@@ -151,7 +151,6 @@ final class ServiceLifecycleManager {
         startLockScreenObserver()
         performStartupRefresh()
         startSecureInputMonitor()
-        controller.windowActionHandler.updateOverviewWarmCapture()
         controller.windowActionHandler.scheduleOverviewPrewarm()
     }
 
@@ -286,7 +285,6 @@ final class ServiceLifecycleManager {
         controller.tabRailManager.removeAll()
         controller.nativeFullscreenPlaceholderManager.removeAll()
         controller.surfaceReconciler.cleanup()
-        controller.cleanupUIOnStop()
 
         if retainingAXWorkers {
             controller.axManager.prepareForStopRestoration()
@@ -341,10 +339,6 @@ extension ServiceLifecycleManager {
 extension ServiceLifecycleManager {
     func connectAXFrameCallbacks(_ controller: WMController) {
         controller.axManager.onTerminalFrameRefusal = { [weak controller] refusal in
-            controller?.niriEdgePictures.frameApplicationEnded(
-                token: WindowToken(pid: refusal.pid, windowId: refusal.windowId),
-                targetFrame: refusal.targetFrame, applied: false
-            )
             controller?.axEventHandler.handleTerminalFrameRefusal(refusal)
             controller?.niriLayoutHandler.reportSizeTaken(
                 pid: refusal.pid,
@@ -355,10 +349,6 @@ extension ServiceLifecycleManager {
             controller?.axEventHandler.releaseFocusLossRescan(windowId: refusal.windowId)
         }
         controller.axManager.onFrameApplyTerminated = { [weak controller] result in
-            controller?.niriEdgePictures.frameApplicationEnded(
-                token: WindowToken(pid: result.pid, windowId: result.windowId),
-                targetFrame: result.targetFrame, applied: false
-            )
             controller?.mouseEventHandler.handleNativeTitleBarDragFrameApplyTerminated(result)
             controller?.axEventHandler.releaseFocusLossRescan(windowId: result.windowId)
         }
@@ -387,10 +377,6 @@ extension ServiceLifecycleManager {
 
     func handleFrameApplySucceeded(_ result: AXFrameApplyResult) {
         guard let controller else { return }
-        controller.niriEdgePictures.frameApplicationEnded(
-            token: WindowToken(pid: result.pid, windowId: result.windowId),
-            targetFrame: result.targetFrame
-        )
         controller.axEventHandler.releaseFocusLossRescan(windowId: result.windowId)
         controller.axEventHandler.clearTerminalFrameFailure(windowId: result.windowId)
         controller.mouseEventHandler.handleNativeTitleBarDragFrameApplySucceeded(result)

@@ -125,11 +125,7 @@ extension NiriLayoutEngine {
         let visibility = pass.viewport.columnVisibility(
             for: prepared, at: (index: index, isActive: index == pass.activeIndex), viewPosition: pass.viewPosition,
             hiddenPlacementMonitor: pass.context.hiddenPlacementMonitor,
-            hiddenPlacementMonitors: pass.context.hiddenPlacementMonitors,
-            edgePictures: pass.context.orientation == .vertical ? pass.context.edgePictures.columnState(
-                column, activeTab: column.column.isTabbed ? projectedActiveWindow(in: column) : nil,
-                isActive: index == pass.activeIndex, isSettled: pass.isSettled
-            ) : .none
+            hiddenPlacementMonitors: pass.context.hiddenPlacementMonitors
         )
         if pass.context.recordsPresentationGeometry {
             column.column.edgeHiddenFrame = visibility.isEdgeHidden ? visibility.visibleRect : nil
@@ -155,36 +151,6 @@ extension NiriLayoutEngine {
             ),
             result: &result.frames
         )
-        if visibility.isEdgeHidden {
-            recordEdgeHiddenFrames(column, visibility: visibility, pass: pass, result: &result.edgeHiddenFrames)
-        }
-    }
-
-    private func recordEdgeHiddenFrames(
-        _ column: NiriProjectedColumn,
-        visibility: NiriColumnVisibility,
-        pass: NiriColumnLayoutPass,
-        result: inout [WindowToken: CGRect]
-    ) {
-        let activeTab = column.column.isTabbed ? projectedActiveWindow(in: column) : nil
-        for window in column.windows {
-            guard window.sizingMode == .normal,
-                  activeTab == nil || window === activeTab,
-                  let canonicalFrame = window.frame
-            else { continue }
-            let baseFrame = canonicalFrame.offsetBy(
-                dx: visibility.visibleRect.minX - visibility.canonicalRect.minX,
-                dy: visibility.visibleRect.minY - visibility.canonicalRect.minY
-            )
-            let frame = window.animatedFrame(
-                from: baseFrame,
-                within: visibility.visibleRect,
-                at: pass.context.time,
-                orientation: pass.context.orientation
-            ).roundedToPhysicalPixels(scale: pass.context.area.scale)
-            guard frame.intersects(pass.context.area.viewFrame) else { continue }
-            result[window.token] = frame
-        }
     }
 
     private func renderedColumnFrame(

@@ -4,78 +4,78 @@
 import AppKit
 import Foundation
 
+/// A floating window in the desktop tile is as dumb as a tiled window: the layout derives its frame from the tile's
+/// rectangle and its stored relative frame, in the same pass and through the same writes and parking as the tiled
+/// windows. Its relative frame changes only when the user drags or resizes it with the pointer (settled on release,
+/// `MouseEventHandler+DesktopTilePointer`), or when the app resizes its own window.
 extension WMController {
-    private static let desktopTileReleasePollInterval: Duration = .milliseconds(50)
-    /// How long a release that lands during a gesture or scroll animation waits for it to end before giving up.
-    private static let desktopTileBusyWaitLimit: Duration = .seconds(2)
+    /// Whether anything is moving the strip, so frames observed now are frames this app is still writing.
+    func isDesktopTileStripMoving(in workspaceId: WorkspaceDescriptor.ID) -> Bool {
+        if isInteractiveGestureActive || niriLayoutHandler.hasScrollAnimation(for: workspaceId) { return true }
+        if workspaceManager.animationDriver.hasMotion(in: workspaceId) { return true }
+        return niriEngine?.hasAnyColumnAnimationsRunning(in: workspaceId) == true
+    }
 
-    /// The user moved or resized a floating window in the desktop tile. While the mouse button is held the move is
-    /// still going on; the window's new frame is adopted, pulled back inside the tile, once the button is released.
-    func adoptDesktopTileFrame(of token: WindowToken, observedFrame: CGRect, requeueWhileBusy: Bool = true) {
-        if isLeftMouseButtonPressed {
-            awaitDesktopTileRelease(of: token)
-            return
-        }
-        guard let entry = workspaceManager.entry(for: token), entry.isDesktopTileMember,
-              workspaceManager.hiddenState(for: token) == nil
-        else { return }
-        if isDesktopTileAdoptionBusy(in: entry.workspaceId) {
-            if requeueWhileBusy { awaitDesktopTileRelease(of: token) }
-            return
-        }
-        guard let engine = niriEngine else { return }
+    /// Accessibility reported a new frame for a window in the desktop tile. It never moves the window's place: an
+    /// echo of our own write is ignored, a size the app chose is kept with the window's top-left corner fixed, and
+    /// any other move is undone by writing the derived frame again.
+    func handleDesktopTileMemberFrameChange(_ entry: WindowState, observedFrame: CGRect) {
         let workspaceId = entry.workspaceId
-        let adopted = workspaceManager.withEngineMutationScope(in: workspaceId, label: "desktop_tile_adopt") {
-            engine.adoptDesktopTileFrame(observedFrame, for: token, in: workspaceId)
-        }
-        guard let adopted else { return }
-        workspaceManager.updateFloatingGeometry(
-            frame: adopted,
-            for: token,
-            referenceMonitor: workspaceManager.monitor(for: workspaceId),
-            restoreToFloating: true
+        guard workspaceManager.hiddenState(for: entry.token) == nil,
+              let engine = niriEngine,
+              let relative = engine.desktopTileRelativeFrame(of: entry.token, in: workspaceId)
+        else { return }
+        let decision = DesktopTileMemberObservation.decide(
+            observed: observedFrame,
+            storedSize: relative.size,
+            disposition: axManager.frameObservationDisposition(for: entry.windowId, observedFrame: observedFrame),
+            isPointerHeld: mouseEventHandler.holdsDesktopTileWindow(entry.token),
+            isStripMoving: isDesktopTileStripMoving(in: workspaceId)
         )
-        // The window may have been dropped where the strip last put it; the clamped frame must still be written.
-        axManager.forceApplyNextFrame(for: entry.windowId)
+        switch decision {
+        case .ignore:
+            return
+        case .reassert:
+            break
+        case let .resize(size):
+            workspaceManager.withEngineMutationScope(in: workspaceId, label: "desktop_tile_app_resize") {
+                _ = engine.resizeDesktopTileMember(entry.token, to: size, in: workspaceId)
+            }
+        }
+        // As for a tiled window moved from outside: forget the frame we last wrote, so the relayout writes the
+        // derived one again, under the ledger's usual retry budget and refusal handling.
+        axManager.invalidateAppliedFrame(for: entry.windowId)
         layoutRefreshController.requestRelayout(reason: .axWindowChanged, affectedWorkspaceIds: [workspaceId])
     }
 
-    private var isLeftMouseButtonPressed: Bool {
-        mouseEventHandler.pressedMouseButtonsProvider() & MouseEventHandler.MouseButton.left.pressedMask != 0
-    }
-
-    private func awaitDesktopTileRelease(of token: WindowToken) {
-        guard desktopTileAdoptionsAwaitingRelease.insert(token).inserted else { return }
-        pollDesktopTileRelease(of: token)
-    }
-
-    private func isDesktopTileAdoptionBusy(in workspaceId: WorkspaceDescriptor.ID) -> Bool {
-        isInteractiveGestureActive || niriLayoutHandler.hasScrollAnimation(for: workspaceId)
-    }
-
-    private func pollDesktopTileRelease(of token: WindowToken) {
-        Task { @MainActor [weak self] in
-            while true {
-                try? await Task.sleep(for: Self.desktopTileReleasePollInterval)
-                guard let self else { return }
-                guard self.isLeftMouseButtonPressed else { break }
+    /// The pointer that dragged inside the desktop tile was released: each window the drag moved or resized keeps
+    /// the frame it was left at, read once now and measured against the tile as drawn now, pulled back inside.
+    func settleDesktopTilePointerDrag(in workspaceId: WorkspaceDescriptor.ID, tokens: [WindowToken]) {
+        guard let engine = niriEngine else { return }
+        for token in tokens {
+            guard let entry = workspaceManager.entry(for: token), entry.isDesktopTileMember,
+                  entry.workspaceId == workspaceId,
+                  workspaceManager.hiddenState(for: token) == nil,
+                  let observed = mouseEventHandler.terminalNativeWindowFrame(for: entry),
+                  let relative = engine.desktopTileRelativeFrame(of: token, in: workspaceId),
+                  let tileRect = engine.desktopTile(in: workspaceId)?.renderedFrame,
+                  !observed.approximatelyEqual(
+                      to: DesktopTileGeometry.absolute(relative, in: tileRect),
+                      tolerance: FrameTolerance.frameWrite
+                  )
+            else { continue }
+            let settled = workspaceManager.withEngineMutationScope(in: workspaceId, label: "desktop_tile_pointer") {
+                engine.settleDesktopTilePointerMove(observed, for: token, in: workspaceId)
             }
-            // The release can land while the strip is still animating or a gesture is still going; wait that out,
-            // bounded, and adopt once it has ended.
-            let deadline = ContinuousClock.now.advanced(by: Self.desktopTileBusyWaitLimit)
-            while let self,
-                  let entry = self.workspaceManager.entry(for: token),
-                  self.isDesktopTileAdoptionBusy(in: entry.workspaceId),
-                  ContinuousClock.now < deadline
-            {
-                try? await Task.sleep(for: Self.desktopTileReleasePollInterval)
-            }
-            guard let self else { return }
-            self.desktopTileAdoptionsAwaitingRelease.remove(token)
-            guard let entry = self.workspaceManager.entry(for: token),
-                  let frame = self.liveFrame(for: entry)
-            else { return }
-            self.adoptDesktopTileFrame(of: token, observedFrame: frame, requeueWhileBusy: false)
+            guard let settled else { continue }
+            workspaceManager.updateFloatingGeometry(
+                frame: settled,
+                for: token,
+                referenceMonitor: workspaceManager.monitor(for: workspaceId),
+                restoreToFloating: true
+            )
+            axManager.forceApplyNextFrame(for: entry.windowId)
         }
+        layoutRefreshController.requestRelayout(reason: .axWindowChanged, affectedWorkspaceIds: [workspaceId])
     }
 }

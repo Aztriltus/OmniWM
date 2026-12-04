@@ -105,6 +105,8 @@ enum OverviewCropSkip: String, Equatable {
     case captureFailed = "capture_failed"
     /// Overview had closed before the picture came.
     case closedEarly = "closed_early"
+    /// Asked for while Overview was closed (`OverviewScreenCaptureGate`).
+    case overviewClosed = "overview_closed"
 }
 
 /// What one session measured, formatted into its log line.
@@ -134,8 +136,6 @@ struct OverviewSessionStats {
     var mainMilliseconds = 0.0
     /// How late each display-link callback ran behind the refresh it was for (callback time less `timestamp`).
     var lateness = OverviewSampleBuffer(capacity: 4_096)
-    /// `used`, `skip:<reason>`, or nil when the open did not look at the kept picture.
-    var warm: String?
     /// Main-thread stacks sampled by the stall watchdog.
     var stallSamples = 0
 
@@ -155,7 +155,6 @@ struct OverviewSessionStats {
         attribution.reset()
         mainMilliseconds = 0
         lateness.removeAll()
-        warm = nil
         stallSamples = 0
         self.windowCount = windowCount
         self.displaySize = displaySize
@@ -336,11 +335,6 @@ final class OverviewSessionRecorder {
         if stats.cropSkip == nil { stats.cropSkip = reason }
     }
 
-    /// The open looked at the kept display picture: nil when it served, otherwise why not.
-    func warmPicture(skipped reason: OverviewWarmSkip?) {
-        stats.warm = reason.map { "skip:\($0.rawValue)" } ?? "used"
-    }
-
     func streamStarted(duringTransition: Bool) {
         if duringTransition {
             stats.streamsDuringTransition += 1
@@ -371,7 +365,7 @@ final class OverviewSessionRecorder {
     /// `overview windows=10 display=3456x2234@120 frames=82 p50=8.3ms p95=8.4ms max=12.5ms over=1 budget=8.3ms
     /// open_p95=8.4ms open_max=9.1ms close_p95=8.4ms close_max=12.5ms stalls=0 stall_ms=0ms first_sharp=38ms
     /// crops=3 crop_skip=- stills=61ms streams_during=0 streams_after=10 solves=0 solve_p50=- solve_max=-
-    /// stall_top=- main_ms=14ms unattributed_ms=0ms late_p95=0.4ms late_max=1.1ms warm=used stall_samples=0`
+    /// stall_top=- main_ms=14ms unattributed_ms=0ms late_p95=0.4ms late_max=1.1ms stall_samples=0`
     static func line(_ stats: inout OverviewSessionStats) -> String {
         let budget = stats.budgetMilliseconds
         // A frame is over budget when it took longer than one refresh plus a quarter, so timer jitter is not counted.
@@ -404,7 +398,6 @@ final class OverviewSessionRecorder {
             + " unattributed_ms=\(Int(stats.attribution.unattributedMilliseconds.rounded()))ms"
             + " late_p95=\(milliseconds(stats.lateness.percentile(95)))"
             + " late_max=\(milliseconds(stats.lateness.maximum))"
-            + " warm=\(stats.warm ?? "-")"
             + " stall_samples=\(stats.stallSamples)"
     }
 

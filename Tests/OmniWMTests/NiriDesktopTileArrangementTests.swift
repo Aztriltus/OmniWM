@@ -128,12 +128,10 @@ final class NiriDesktopTileArrangementTests: XCTestCase {
         XCTAssertEqual(order(), [[1], [-1, 10, 11], [2], [3]])
         XCTAssertEqual(tile?.width, .proportion(2.0 / 3.0))
         XCTAssertEqual(window(10).tileFrame, onLarge)
-        // The window floated on the laptop is centred in the tile at its size.
-        let centred = try XCTUnwrap(window(11).tileFrame)
-        XCTAssertEqual(centred.minX, 0.3, accuracy: 1e-9)
-        XCTAssertEqual(centred.minY, 0.4, accuracy: 1e-9)
-        XCTAssertEqual(centred.width, 0.4, accuracy: 1e-9)
-        XCTAssertEqual(centred.height, 0.2, accuracy: 1e-9)
+        // The window floated on the laptop is placed afresh, centred in the tile at its size, at the next layout.
+        XCTAssertNil(window(11).tileFrame)
+        XCTAssertEqual(window(11).tileArrivalSize, CGSize(width: 0.4, height: 0.2))
+        XCTAssertNil(window(11).tileArrivalOrigin)
 
         switchScreen(to: laptop)
 

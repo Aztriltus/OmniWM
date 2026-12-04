@@ -62,7 +62,7 @@ final class OverviewSessionRecorderTests: XCTestCase {
                 + " budget=8.3ms open_p95=9.0ms open_max=9.0ms close_p95=25.0ms close_max=25.0ms"
                 + " stalls=1 stall_ms=25ms first_sharp=38ms crops=3 crop_skip=- stills=41ms streams_during=1 streams_after=9"
                 + " solves=2 solve_p50=0.4ms solve_max=1.2ms stall_top=- main_ms=0ms unattributed_ms=0ms"
-                + " late_p95=- late_max=- warm=- stall_samples=0"
+                + " late_p95=- late_max=- stall_samples=0"
         )
     }
 
@@ -75,7 +75,7 @@ final class OverviewSessionRecorderTests: XCTestCase {
             "overview windows=0 display=0x0@60 frames=0 p50=- p95=- max=- over=0 budget=16.7ms"
                 + " open_p95=- open_max=- close_p95=- close_max=- stalls=0 stall_ms=0ms first_sharp=- crops=0"
                 + " crop_skip=- stills=- streams_during=0 streams_after=0 solves=0 solve_p50=- solve_max=-"
-                + " stall_top=- main_ms=0ms unattributed_ms=0ms late_p95=- late_max=- warm=- stall_samples=0"
+                + " stall_top=- main_ms=0ms unattributed_ms=0ms late_p95=- late_max=- stall_samples=0"
         )
     }
 

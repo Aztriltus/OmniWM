@@ -50,6 +50,8 @@ final class AXManager {
     private var pendingFrameRetryRequestsByWindowId: [Int: AXFrameRetryRequest] = [:]
     private var nextFrameRetryGeneration: UInt64 = 1
     private var nativeTitleBarDrag: (token: WindowToken, excludedFrameWrite: Bool)?
+    /// Desktop-tile windows the pointer is dragging: the user owns their frames until the button is released.
+    private(set) var pointerHeldWindowIds: Set<Int> = []
     private(set) var inactiveWorkspaceWindowIds: Set<Int> = []
     private(set) var macOSHiddenAppPIDs: Set<pid_t> = []
 
@@ -75,7 +77,7 @@ final class AXManager {
 
     var needsFrameWriteFiltering: Bool {
         !macOSHiddenAppPIDs.isEmpty || !AppAXContextRegistry.nativeSuppressedWindowTokens
-            .isEmpty || nativeTitleBarDrag != nil
+            .isEmpty || nativeTitleBarDrag != nil || !pointerHeldWindowIds.isEmpty
     }
 
     func markAppHidden(_ pid: pid_t) {
@@ -186,6 +188,17 @@ final class AXManager {
         let excludedFrameWrite = nativeTitleBarDrag?.excludedFrameWrite == true
         nativeTitleBarDrag = nil
         return excludedFrameWrite
+    }
+
+    /// Stops every frame write to `tokens` until `releasePointerHold`, as for a tiled window being dragged natively.
+    func holdFramesForPointer(_ tokens: [WindowToken]) {
+        let fresh = tokens.filter { pointerHeldWindowIds.insert($0.windowId).inserted }
+        guard !fresh.isEmpty else { return }
+        cancelPendingFrameJobs(fresh.map { (pid: $0.pid, windowId: $0.windowId) }, reason: "pointer-hold")
+    }
+
+    func releasePointerHold() {
+        pointerHeldWindowIds.removeAll()
     }
 
     func isNativeTitleBarDragActive(for token: WindowToken) -> Bool {

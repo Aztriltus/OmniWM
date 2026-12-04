@@ -66,8 +66,6 @@ struct NiriColumnVisibility {
 }
 
 struct NiriLayoutViewport {
-    static let minimumNativeBottomVisibility: CGFloat = 32
-
     private let area: WorkingAreaContext
     private let orientation: Monitor.Orientation
     private let workspaceOffset: CGFloat
@@ -93,8 +91,7 @@ struct NiriLayoutViewport {
         at selection: (index: Int, isActive: Bool),
         viewPosition viewPos: CGFloat,
         hiddenPlacementMonitor: HiddenPlacementMonitorContext?,
-        hiddenPlacementMonitors: [HiddenPlacementMonitorContext],
-        edgePictures: NiriColumnPictureState = .none
+        hiddenPlacementMonitors: [HiddenPlacementMonitorContext]
     ) -> NiriColumnVisibility {
         let canonicalContainerRect = area.canonicalContainerRect(
             position: column.position, span: column.span, orientation: orientation
@@ -114,17 +111,10 @@ struct NiriLayoutViewport {
             hiddenPlacementMonitors: hiddenPlacementMonitors
         )
         var isEdgeHidden = false
-        if let bottom = bottomMotionVisibility(
-            column: column, isActive: selection.isActive, rect: visibilityRect,
-            monitor: hiddenPlacementMonitor, pictures: edgePictures
-        ) {
-            visibilityState = bottom.state
-            isEdgeHidden = bottom.isPicture
-        }
         if case .visible = visibilityState {
             if let edge = verticalHiddenEdge(
                 column: column, isActive: selection.isActive, rect: visibilityRect,
-                monitor: hiddenPlacementMonitor, monitors: hiddenPlacementMonitors, pictures: edgePictures
+                monitor: hiddenPlacementMonitor, monitors: hiddenPlacementMonitors
             ) {
                 visibilityState = .hidden(edge)
                 isEdgeHidden = edge == .maximum
@@ -153,40 +143,16 @@ struct NiriLayoutViewport {
         isActive: Bool,
         rect: CGRect,
         monitor: HiddenPlacementMonitorContext?,
-        monitors: [HiddenPlacementMonitorContext],
-        pictures: NiriColumnPictureState = .none
+        monitors: [HiddenPlacementMonitorContext]
     ) -> AxisHideEdge? {
         guard orientation == .vertical,
               !(isActive && column.span > area.workingFrame.height),
               let monitor else { return nil }
-        if isActive, pictures.holdsActive, pictures.isReady || rect.minY >= monitor.frame.maxY {
-            return .maximum
-        }
         let hasAnotherMonitor = monitors.contains { $0.id != monitor.id }
-        if !isActive, pictures.isAvailable || hasAnotherMonitor, rect.maxY > monitor.frame.maxY {
+        if !isActive, hasAnotherMonitor, rect.maxY > monitor.frame.maxY {
             return .maximum
         }
-        guard !pictures.isAvailable || pictures.isSettled else { return nil }
-        return (pictures.isAvailable || hasAnotherMonitor) && rect.maxY <= area.workingFrame.minY ? .minimum : nil
-    }
-
-    private func bottomMotionVisibility(
-        column: NiriPreparedLayoutColumn,
-        isActive: Bool,
-        rect: CGRect,
-        monitor: HiddenPlacementMonitorContext?,
-        pictures: NiriColumnPictureState
-    ) -> (state: ContainerVisibilityState, isPicture: Bool)? {
-        guard orientation == .vertical, pictures.isAvailable, !pictures.isSettled,
-              !(isActive && column.span > area.workingFrame.height), let monitor else { return nil }
-        let floor = monitor.visibleFrame.minY + Self.minimumNativeBottomVisibility
-        if pictures.isReady, !isActive || pictures.holdsActiveBelow, rect.maxY < floor {
-            return (.hidden(.minimum), true)
-        }
-        if rect.maxY >= floor, rect.maxY <= area.workingFrame.minY {
-            return (.visible, false)
-        }
-        return nil
+        return hasAnotherMonitor && rect.maxY <= area.workingFrame.minY ? .minimum : nil
     }
 
     func sampledContainerVisibilityState(

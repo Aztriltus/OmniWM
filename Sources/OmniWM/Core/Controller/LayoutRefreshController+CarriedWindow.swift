@@ -43,7 +43,6 @@ extension LayoutRefreshController {
             applyCarriedWindowFrame(
                 change,
                 in: workspaceId,
-                isVertical: context.orientation == .vertical,
                 controller: controller
             )
             return
@@ -87,8 +86,7 @@ extension LayoutRefreshController {
         func isInWorkspace(_ windowId: Int) -> Bool {
             manager.withEntry(forWindowId: windowId) { $0.workspaceId == workspaceId } == true
         }
-        if controller.niriEdgePictures.requiresFullCarryDraw(in: workspaceId)
-            || ax.pendingParkWindowIds.contains(where: isInWorkspace)
+        if ax.pendingParkWindowIds.contains(where: isInWorkspace)
             || ax.frameLedger.forceApplyWindowIds.contains(where: { $0 != token.windowId && isInWorkspace($0) })
             || nativeFullscreenRestoredFrameApplyTokens.contains(where: { manager.workspace(for: $0) == workspaceId })
             || hasPendingNiriAnimationWork(
@@ -101,11 +99,10 @@ extension LayoutRefreshController {
     }
 
     private func applyCarriedWindowFrame(
-        _ change: LayoutFrameChange, in workspaceId: WorkspaceDescriptor.ID, isVertical: Bool, controller: WMController
+        _ change: LayoutFrameChange, in workspaceId: WorkspaceDescriptor.ID, controller: WMController
     ) {
         controller.withRuntimeFrameJobCancellationSuppressed {
             let enforced = controller.axManager.enforcedSizeFrameChange(change)
-            if isVertical { controller.niriEdgePictures.updatePendingCapture(for: enforced, in: workspaceId) }
             let prepared = diffExecutor.prepareFrameOnlyUpdates([enforced], controller: controller)
             LayoutDiffExecutor.applyFrameUpdates(prepared.frameUpdates, isAnimationTick: false, controller: controller)
         }

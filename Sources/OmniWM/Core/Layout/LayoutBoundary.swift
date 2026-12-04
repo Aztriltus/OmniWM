@@ -98,7 +98,6 @@ struct NiriWorkspaceSnapshot {
     let displayRefreshRate: Double
     let isActiveWorkspace: Bool
     let quietArrivalTokens: Set<WindowToken>
-    var edgePictures: NiriEdgePictureState = .none
 }
 
 struct FrameMutationComponents: OptionSet, Equatable, Hashable, Sendable {
@@ -171,8 +170,6 @@ struct WorkspaceLayoutDiff {
     var frameChanges: [LayoutFrameChange] = []
     var visibilityChanges: [LayoutVisibilityChange] = []
     var restoreChanges: [LayoutRestoreChange] = []
-    var edgeHiddenFrames: [WindowToken: CGRect] = [:]
-    var picturePreparation: NiriPicturePreparation?
     var nativeFullscreenSlots: [WindowToken: NativeFullscreenSlotProjection] = [:]
     var tabRailGeometryCommands: [TabRailGeometryCommand] = []
     var desktopTileFrame: DesiredDesktopTileFrame?

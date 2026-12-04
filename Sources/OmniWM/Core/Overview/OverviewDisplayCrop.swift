@@ -35,7 +35,7 @@ enum OverviewDisplayCrop {
 
     /// The source of each window's opening picture, in the order given. Tiles separated by the strip's gaps never
     /// overlap; a window parked at the screen edge shows less than `tolerance` and is off the display; this app's
-    /// own panels (tab rails, edge pictures, Overview) are not windows here and are left out of the picture.
+    /// own panels (tab rails, Overview) are not windows here and are left out of the picture.
     static func sources(for windows: [Window], displayFrame: CGRect) -> [Source] {
         let onDisplay = windows.map { $0.isDrawn && isOnDisplay($0.frame, displayFrame: displayFrame) }
         return windows.indices.map { index in

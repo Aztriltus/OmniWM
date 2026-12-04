@@ -59,9 +59,12 @@ struct NiriLayoutSnapshot {
         let sizing: NiriColumnSizing
         let displayMode: ColumnDisplay
         let activeTile: Int
-        /// The desktop tile, with each window's place in it as shares of the tile (`DesktopTileGeometry`).
+        /// The desktop tile, with each window's place in it relative to the tile's top-left corner, in points
+        /// (`DesktopTileGeometry.relative`).
         var isDesktopTile = false
         var tileFrames: [WindowToken: CGRect] = [:]
+        /// Windows of the desktop tile that are placed afresh, centred at this size, when the snapshot is restored.
+        var tileArrivalSizes: [WindowToken: CGSize] = [:]
 
         /// Where floating windows sit inside the tile is not a layout change: moving one is not an undo step.
         func hasSameLayout(as other: Column) -> Bool {
@@ -348,8 +351,13 @@ extension NiriLayoutEngine {
                         window.tileFrame = frame
                         window.tileArrivalSize = nil
                         window.tileArrivalOrigin = nil
+                    } else if let size = column.tileArrivalSizes[window.token] {
+                        window.tileFrame = nil
+                        window.tileArrivalSize = size
+                        window.tileArrivalOrigin = nil
                     }
                 }
+                container.desktopTileValidatedSize = nil
             }
         }
         mergeDesktopTiles(in: workspaceId)

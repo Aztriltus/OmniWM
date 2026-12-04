@@ -274,7 +274,6 @@ extension NiriLayoutEngine {
         isSettled: Bool = false,
         edgeTuck: NiriEdgeTuck = .settledOnly,
         excludedTokens: Set<WindowToken>? = nil,
-        edgePictures: NiriEdgePictureState = .none,
         recordsPresentationGeometry: Bool = false,
         projection: consuming [NiriProjectedColumn]? = nil
     ) -> (frames: [WindowToken: CGRect], hiddenHandles: [WindowToken: HideSide]) {
@@ -303,7 +302,7 @@ extension NiriLayoutEngine {
             viewOffsetOverride: viewOffsetOverride,
             settledVisibilityOffset: settledVisibilityOffset,
             isSettled: isSettled, tucksStationaryEdges: edgeTuck.permitsTuck(orientation: orientation),
-            excludedTokens: excludedTokens, edgePictures: edgePictures,
+            excludedTokens: excludedTokens,
             recordsPresentationGeometry: recordsPresentationGeometry,
             projection: consume projection
         )

@@ -42,8 +42,6 @@ enum OverviewSection: Int, CaseIterable {
     case closePrepare
     /// Tearing the session down once the zoom back lands.
     case closeTeardown
-    /// Edge-picture streams stopping or starting with Overview.
-    case edgePictures
     /// Tab rails, parking fins and other strip surfaces.
     case surfaces
     /// The strip's own display link moving windows.
@@ -93,7 +91,6 @@ enum OverviewSection: Int, CaseIterable {
         case .shareableContent: "shareable_content"
         case .closePrepare: "close_prepare"
         case .closeTeardown: "close_teardown"
-        case .edgePictures: "edge_pictures"
         case .surfaces: "surfaces"
         case .stripTick: "strip_tick"
         case .axFrameWrite: "ax_frame_write"

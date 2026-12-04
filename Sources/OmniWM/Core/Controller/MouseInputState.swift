@@ -158,6 +158,9 @@ struct MouseInputState {
     var leftPressModifiers: CGEventFlags = []
     var leftPressWasDragged = false
     var leftReleaseLocation: CGPoint?
+    /// A left press inside the desktop tile: its windows, and whether the pointer has since dragged (then the user
+    /// owns their frames until release).
+    var desktopTilePress: DesktopTilePress?
     var nativeResizeStart: NativeResizeStart?
     var nativeResizeStartRejections: [WindowToken: NativeResizeStartRejection] = [:]
     var nativeResizeCorrectionsByWindowId: [Int: NativeResizeCorrection] = [:]
@@ -240,4 +243,10 @@ struct LiveStripTrace: Equatable {
     private static func ids(_ windowIds: [Int]) -> String {
         windowIds.map(String.init).joined(separator: "+")
     }
+}
+
+struct DesktopTilePress: Equatable {
+    let workspaceId: WorkspaceDescriptor.ID
+    let tokens: [WindowToken]
+    var isHeld = false
 }

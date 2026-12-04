@@ -149,7 +149,6 @@ struct NiriSettledCoverageEvaluator {
         let monitors: [HiddenPlacementMonitorContext]
         let orientation: Monitor.Orientation
         let scale: CGFloat
-        var edgePicturesAvailable = true
 
         fileprivate func renderedContainerRect(
             position: CGFloat,
@@ -188,7 +187,7 @@ struct NiriSettledCoverageEvaluator {
             within revealFrame: CGRect,
             isActive: Bool
         ) -> CGRect? {
-            if orientation == .vertical, !edgePicturesAvailable, !isActive,
+            if orientation == .vertical, !isActive,
                renderedRect.maxY > sourceMonitor.frame.maxY,
                monitors.contains(where: { $0.id != sourceMonitor.id })
             {
@@ -460,8 +459,7 @@ extension NiriLayoutEngine {
                     sourceMonitor: HiddenPlacementMonitorContext(sourceMonitor),
                     monitors: monitors.values.map(HiddenPlacementMonitorContext.init),
                     orientation: context.orientation,
-                    scale: sourceMonitor.scale,
-                    edgePicturesAvailable: edgePicturesAvailable
+                    scale: sourceMonitor.scale
                 )
             )
             guard abs(offset - projectedState.viewOffset) > 0.0001 else { return false }

@@ -257,84 +257,6 @@ final class OverviewStallWatchdogTests: XCTestCase {
         XCTAssertNotEqual(OverviewStallReport.signature(deep), OverviewStallReport.signature(other))
     }
 
-    // MARK: Kept picture
-
-    private func conditions(
-        capturedAt: Double = 10.2,
-        lastChange: Double = 10.0,
-        runningSince: Double? = 1,
-        now: Double = 10.21
-    ) -> OverviewWarmFrameRule.Conditions {
-        .init(
-            wanted: true,
-            animationsEnabled: true,
-            lowPower: false,
-            permitted: true,
-            sameDisplay: true,
-            runningSince: runningSince,
-            stripMoving: false,
-            picture: (capturedAt, 3_456, 2_234),
-            expectedSize: (3_456, 2_234),
-            lastGeometryChange: lastChange,
-            now: now
-        )
-    }
-
-    func testWarmSkipReasonsInOrder() {
-        XCTAssertNil(OverviewWarmFrameRule.skipReason(conditions()))
-        var value = conditions()
-        value.animationsEnabled = false
-        value.lowPower = true
-        XCTAssertEqual(OverviewWarmFrameRule.skipReason(value), .disabled)
-        value = conditions()
-        value.wanted = false
-        XCTAssertEqual(OverviewWarmFrameRule.skipReason(value), .disabled)
-        value = conditions()
-        value.lowPower = true
-        value.permitted = false
-        XCTAssertEqual(OverviewWarmFrameRule.skipReason(value), .lowPower)
-        value = conditions()
-        value.permitted = false
-        value.sameDisplay = false
-        XCTAssertEqual(OverviewWarmFrameRule.skipReason(value), .noPermission)
-        value = conditions()
-        value.sameDisplay = false
-        value.runningSince = nil
-        XCTAssertEqual(OverviewWarmFrameRule.skipReason(value), .wrongDisplay)
-        value = conditions()
-        value.runningSince = nil
-        value.stripMoving = true
-        XCTAssertEqual(OverviewWarmFrameRule.skipReason(value), .off)
-        value = conditions()
-        value.stripMoving = true
-        value.picture = nil
-        XCTAssertEqual(OverviewWarmFrameRule.skipReason(value), .stripMoving)
-        value = conditions()
-        value.picture = nil
-        XCTAssertEqual(OverviewWarmFrameRule.skipReason(value), .noFrameYet)
-        value = conditions(capturedAt: 10.01)
-        value.expectedSize = (3_024, 1_964)
-        XCTAssertEqual(OverviewWarmFrameRule.skipReason(value), .sizeMismatch)
-        XCTAssertEqual(OverviewWarmFrameRule.skipReason(conditions(capturedAt: 10.01)), .staleGeometry)
-    }
-
-    /// The stream delivers only when the screen changes, so the frame showing windows where they stopped is taken
-    /// within a frame or two of the move and no later one comes. Once a quiet period has passed it serves.
-    func testAFrameTakenOnTheHeelsOfTheLastMoveServesOnceTheStreamHasBeenQuiet() {
-        let quiet = OverviewWarmFrameRule.quietPeriod
-        XCTAssertEqual(OverviewWarmFrameRule.skipReason(conditions(capturedAt: 10.016, now: 10.1)), .staleGeometry)
-        XCTAssertNil(OverviewWarmFrameRule.skipReason(conditions(capturedAt: 10.016, now: 10 + quiet + 0.001)))
-        // Overview's close bumps the clock but its panel is not in the picture: an older frame serves after the quiet.
-        XCTAssertNil(OverviewWarmFrameRule.skipReason(conditions(capturedAt: 5, now: 10 + quiet + 0.001)))
-        // A stream that started after the move has not had the quiet period yet.
-        XCTAssertEqual(
-            OverviewWarmFrameRule.skipReason(conditions(capturedAt: 10.016, runningSince: 10.2, now: 10 + quiet + 0.001)),
-            .staleGeometry
-        )
-        // Taken well after the move: serves at once.
-        XCTAssertNil(OverviewWarmFrameRule.skipReason(conditions(capturedAt: 10.06, now: 10.07)))
-    }
-
     // MARK: Lateness and gaps
 
     func testLatenessIsCallbackTimeBehindTheTimestamp() {
@@ -358,19 +280,6 @@ final class OverviewStallWatchdogTests: XCTestCase {
         let line = recorder.lastLine ?? ""
         XCTAssertTrue(line.contains(" stalls=0 "), line)
         XCTAssertTrue(line.contains(" late_p95=1.0ms late_max=20.0ms "), line)
-        XCTAssertTrue(line.hasSuffix(" warm=- stall_samples=0"), line)
-    }
-
-    @MainActor
-    func testTheWarmFieldSaysWhetherTheKeptPictureServed() {
-        let recorder = OverviewSessionRecorder(sink: { _ in })
-        recorder.begin(windowCount: 1, displaySize: .zero, refreshRate: 120, at: 0)
-        recorder.warmPicture(skipped: .staleGeometry)
-        recorder.end()
-        XCTAssertTrue(recorder.lastLine?.contains(" warm=skip:stale_geometry ") == true, recorder.lastLine ?? "")
-        recorder.begin(windowCount: 1, displaySize: .zero, refreshRate: 120, at: 0)
-        recorder.warmPicture(skipped: nil)
-        recorder.end()
-        XCTAssertTrue(recorder.lastLine?.contains(" warm=used ") == true, recorder.lastLine ?? "")
+        XCTAssertTrue(line.hasSuffix(" late_max=20.0ms stall_samples=0"), line)
     }
 }

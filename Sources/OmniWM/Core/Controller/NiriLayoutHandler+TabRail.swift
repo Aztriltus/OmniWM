@@ -41,12 +41,8 @@ extension NiriLayoutHandler {
                 ))
                 continue
             }
-            let picture = monitor.orientation == .vertical
-                ? engine.projectedActiveWindow(in: column, workspaceId: workspaceId).flatMap {
-                    controller?.niriEdgePictures.presentation(for: $0.token)
-                } : nil
             commands.append(tabRailGeometry(
-                column: column, workspaceId: workspaceId, visibleFrame: monitor.visibleFrame, picture: picture
+                column: column, workspaceId: workspaceId, visibleFrame: monitor.visibleFrame
             ))
         }
         return commands
@@ -77,10 +73,8 @@ extension NiriLayoutHandler {
             ).map { tab in
                 tab.token.map { engine.isLiveDraggedWindow($0, in: workspaceId) } == true ? Self.blankTab(tab) : tab
             }
-            let picture = engine.monitor(for: monitor.id)?.orientation == .vertical
-                ? controller.niriEdgePictures.presentation(for: activeWindow.token) : nil
             let geometry = tabRailGeometry(
-                column: column, workspaceId: workspaceId, visibleFrame: monitor.visibleFrame, picture: picture,
+                column: column, workspaceId: workspaceId, visibleFrame: monitor.visibleFrame,
                 nativeFrame: column.renderedFrame ?? column.frame
             )
 
@@ -107,18 +101,15 @@ extension NiriLayoutHandler {
         column: NiriContainer,
         workspaceId: WorkspaceDescriptor.ID,
         visibleFrame: CGRect,
-        picture: NiriEdgePicturePresentation?,
         nativeFrame: CGRect? = nil
     ) -> TabRailGeometryCommand {
-        let frame = column.edgeHiddenFrame.map { picture == nil ? CGRect.zero : $0 }
-            ?? nativeFrame ?? column.renderedFrame ?? .zero
+        // A column hidden past the top of a portrait screen has no rail.
+        let frame = column.edgeHiddenFrame != nil ? CGRect.zero : nativeFrame ?? column.renderedFrame ?? .zero
         let isValid = !frame.isNull && !frame.isInfinite && frame.width > 0 && frame.height > 0
         return TabRailGeometryCommand(
             key: TabRailKey(workspaceId: workspaceId, owner: .niriColumn(column.id)),
             tileFrame: isValid ? frame : .zero,
-            visibleTileFrame: isValid ? frame.intersection(visibleFrame) : .null,
-            orderingWindowId: picture.map { Int($0.windowId) },
-            displayFrame: picture?.displayFrame
+            visibleTileFrame: isValid ? frame.intersection(visibleFrame) : .null
         )
     }
 

@@ -56,13 +56,10 @@ extension WMController {
         workspaceManager.onWindowPresenceObserved = { [weak self] handle in
             self?.layoutRefreshController.recordWindowPresence(handle)
             self?.axEventHandler.probeUnresolvedNativeFocus(after: handle.token)
-            // Overview's capture list stays warm, so opening it never waits on a ScreenCaptureKit query.
-            PreviewCaptureCoordinator.shared.scheduleContentRefresh()
             OverviewGeometryClock.noteChange()
         }
         workspaceManager.onWindowRemoved = { [weak self] entry in
             self?.windowActionHandlerStorage?.handleOverviewWindowRemoved(entry)
-            self?.niriEdgePictures.remove(entry.token)
             PreviewCaptureCoordinator.shared.windowRemoved(entry.token)
             OverviewGeometryClock.noteChange()
         }

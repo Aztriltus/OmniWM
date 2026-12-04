@@ -357,22 +357,24 @@ final class NiriDesktopTileTests: XCTestCase {
         let third = layout()
         let widenedRect = try XCTUnwrap(column.renderedFrame)
         XCTAssertGreaterThan(widenedRect.width, rect.width + 100)
-        assertEqual(third[token(10)], DesktopTileGeometry.denormalized(relative, in: widenedRect))
+        // Held at the same place from the tile's top-left corner, at the same size: a wider tile moves no window.
+        assertEqual(third[token(10)], DesktopTileGeometry.absolute(relative, in: widenedRect))
+        XCTAssertEqual(third[token(10)]?.size, first[token(10)]?.size)
         XCTAssertEqual(window(10).tileFrame, relative)
     }
 
-    func testAMovedWindowIsKeptWherePutAndPulledBackInsideTheTile() throws {
+    func testAWindowDraggedWithThePointerIsKeptWherePutAndPulledBackInsideTheTile() throws {
         open(1 ... 1)
         float(10)
         _ = layout()
         let rect = try XCTUnwrap(tile?.renderedFrame)
 
         let inside = CGRect(x: rect.minX + 20, y: rect.minY + 30, width: 300, height: 200)
-        assertEqual(engine.adoptDesktopTileFrame(inside, for: token(10), in: workspaceId), inside)
+        assertEqual(engine.settleDesktopTilePointerMove(inside, for: token(10), in: workspaceId), inside)
         assertEqual(layout()[token(10)], inside)
 
         let hangingOut = CGRect(x: rect.maxX - 100, y: rect.minY + 30, width: 300, height: 2 * rect.height)
-        let adopted = engine.adoptDesktopTileFrame(hangingOut, for: token(10), in: workspaceId)
+        let adopted = engine.settleDesktopTilePointerMove(hangingOut, for: token(10), in: workspaceId)
         // Pulled in to the inside of the tile's frame, not to its outer edge.
         let inner = DesktopTileFrameGeometry.innerRect(tile: rect)
         assertEqual(adopted, CGRect(x: inner.maxX - 300, y: inner.minY, width: 300, height: inner.height))
@@ -386,7 +388,7 @@ final class NiriDesktopTileTests: XCTestCase {
         let rect = try XCTUnwrap(tile?.renderedFrame)
 
         let flush = CGRect(x: rect.minX, y: rect.minY, width: 300, height: 200)
-        let adopted = try XCTUnwrap(engine.adoptDesktopTileFrame(flush, for: token(10), in: workspaceId))
+        let adopted = try XCTUnwrap(engine.settleDesktopTilePointerMove(flush, for: token(10), in: workspaceId))
         let border = DesktopTileFrameGeometry.borderWidth
         XCTAssertEqual(adopted.minX, rect.minX + border, accuracy: 0.5)
         XCTAssertEqual(adopted.minY, rect.minY + border, accuracy: 0.5)

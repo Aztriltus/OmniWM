@@ -9,6 +9,9 @@ class NiriContainer: NiriNode {
     var displayMode: ColumnDisplay = .normal
     /// The desktop tile: the one column that holds the user's floating windows, each at its own place inside it.
     var isDesktopTile = false
+    /// The desktop tile's size when its windows' relative frames were last checked against it. A layout pass that
+    /// finds the tile at another (settled) size checks them again; nil forces a check.
+    var desktopTileValidatedSize: CGSize?
 
     private(set) var activeTileIdx: Int = 0
 

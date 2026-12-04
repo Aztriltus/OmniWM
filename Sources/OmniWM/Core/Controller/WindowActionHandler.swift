@@ -26,7 +26,6 @@ final class WindowActionHandler {
         guard let controller else { fatal("WindowActionHandler requires controller") }
         let oc = OverviewController(wmController: controller, motionPolicy: controller.motionPolicy)
         oc.onVisibilityChanged = { [weak self] in
-            self?.controller?.niriEdgePictures.reconcileLiveStreams()
             self?.controller?.surfaceReconciler.noteWorldChanged()
         }
         oc.onPrepareActivation = { [weak self] handle, workspaceId in
@@ -36,7 +35,6 @@ final class WindowActionHandler {
             self?.activateWindowFromOverview(handle: handle, workspaceId: workspaceId)
         }
         oc.onActivateWorkspace = { _ in true }
-        oc.onSessionEnded = { [weak self] in self?.updateOverviewWarmCapture() }
         oc.onCloseWindow = { [weak self] handle in
             self?.closeWindow(handle: handle) ?? false
         }
@@ -103,19 +101,6 @@ final class WindowActionHandler {
             guard let self, controller?.isEnabled == true else { return }
             overviewController.prewarm()
         }
-    }
-
-    /// Keeps the low-rate display picture running on the screen Overview opens on, while tiling is on.
-    func updateOverviewWarmCapture() {
-        guard let controller else { return }
-        let wanted = FixedSettings.overviewEnabled && controller.isEnabled && controller.hasStartedServices
-            && controller.motionPolicy.animationsEnabled
-        let monitor = controller.monitorForInteraction() ?? controller.workspaceManager.monitors.first
-        let scale = NSScreen.screens.first { $0.displayId == monitor?.displayId }?.backingScaleFactor ?? 2
-        let size = monitor.map {
-            (width: Int(($0.frame.width * scale).rounded()), height: Int(($0.frame.height * scale).rounded()))
-        } ?? (width: 0, height: 0)
-        OverviewWarmDisplayCapture.shared.update(wanted: wanted, displayId: monitor?.displayId, pixelSize: size)
     }
 
     func openOverview() {

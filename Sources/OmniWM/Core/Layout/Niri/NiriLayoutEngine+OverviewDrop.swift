@@ -119,10 +119,19 @@ extension NiriLayoutEngine {
             if !isInDesktopTile(window) {
                 moveIntoDesktopTile(window, arrivalSize: window.frame?.size, in: workspaceId)
             }
-            guard isInDesktopTile(window) else { return false }
-            window.tileFrame = relativeFrame
-            window.tileArrivalSize = nil
+            guard isInDesktopTile(window), let tile = window.parent as? NiriContainer else { return false }
+            // Overview names the place as shares of the tile's card; the tile keeps it in points from its corner.
+            if let rect = tile.frame ?? tile.renderedFrame, rect.width > 1, rect.height > 1 {
+                window.tileFrame = DesktopTileGeometry.relative(
+                    DesktopTileGeometry.denormalized(relativeFrame, in: rect), in: rect
+                )
+                window.tileArrivalSize = nil
+            } else {
+                window.tileFrame = nil
+                window.tileArrivalSize = window.tileArrivalSize ?? window.frame?.size
+            }
             window.tileArrivalOrigin = nil
+            tile.desktopTileValidatedSize = nil
             return true
         }
     }

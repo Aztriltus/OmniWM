@@ -35,6 +35,7 @@ extension MouseEventHandler {
         {
             state.leftPressWasDragged = true
         }
+        if state.leftPressWasDragged { holdDesktopTilePressIfNeeded() }
         if let start = state.nativeResizeStart, !start.wasDragged,
            abs(location.x - start.location.x) <= FrameTolerance.frameWrite,
            abs(location.y - start.location.y) <= FrameTolerance.frameWrite
@@ -271,7 +272,7 @@ extension MouseEventHandler {
                 || point.y < frame.minY + inset || point.y >= frame.maxY - inset)
     }
 
-    private func finishNiriSlideBeforeDrag(in workspaceId: WorkspaceDescriptor.ID, controller: WMController) {
+    func finishNiriSlideBeforeDrag(in workspaceId: WorkspaceDescriptor.ID, controller: WMController) {
         guard let engine = controller.niriEngine,
               !engine.isLiveColumnMoveActive(in: workspaceId),
               !engine.isLiveStackDropPending(in: workspaceId),

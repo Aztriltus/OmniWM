@@ -172,6 +172,7 @@ extension AXManager {
         positions.filter {
             (allowInactive || !inactiveWorkspaceWindowIds.contains($0.token.windowId))
                 && !macOSHiddenAppPIDs.contains($0.token.pid)
+                && !pointerHeldWindowIds.contains($0.token.windowId)
                 && !isWindowNativeSuppressed($0.token)
                 && !excludeFrameWriteForNativeTitleBarDrag(pid: $0.token.pid, windowId: $0.token.windowId)
         }

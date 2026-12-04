@@ -205,34 +205,6 @@ final class OverviewDisplayCropTests: XCTestCase {
         XCTAssertEqual(sources, [.displayPicture, .offDisplay])
     }
 
-    // MARK: The kept display picture
-
-    func testTheKeptPictureServesOnlyWhenTakenAfterWindowsLastMoved() {
-        let size = (width: 3_456, height: 2_234)
-        XCTAssertTrue(OverviewWarmFrameRule.isUsable(
-            capturedAt: 10.06, lastGeometryChange: 10.0, pictureSize: size, expectedSize: size
-        ))
-        // Taken on the heels of a move: the window server may not have drawn it yet.
-        XCTAssertFalse(OverviewWarmFrameRule.isUsable(
-            capturedAt: 10.03, lastGeometryChange: 10.0, pictureSize: size, expectedSize: size
-        ))
-        XCTAssertFalse(OverviewWarmFrameRule.isUsable(
-            capturedAt: 9.0, lastGeometryChange: 10.0, pictureSize: size, expectedSize: size
-        ))
-    }
-
-    func testTheKeptPictureMustBeTheDisplaysSize() {
-        XCTAssertTrue(OverviewWarmFrameRule.isUsable(
-            capturedAt: 20, lastGeometryChange: 0, pictureSize: (3_456, 2_234), expectedSize: (3_457, 2_234)
-        ))
-        XCTAssertFalse(OverviewWarmFrameRule.isUsable(
-            capturedAt: 20, lastGeometryChange: 0, pictureSize: (3_024, 1_964), expectedSize: (3_456, 2_234)
-        ))
-        XCTAssertFalse(OverviewWarmFrameRule.isUsable(
-            capturedAt: 20, lastGeometryChange: 0, pictureSize: (0, 0), expectedSize: (0, 0)
-        ))
-    }
-
     // MARK: The crop on a layer
 
     /// Renders a layer through Core Animation's software renderer: a picture whose top half is red and bottom half

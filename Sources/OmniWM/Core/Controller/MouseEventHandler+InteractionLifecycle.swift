@@ -122,6 +122,7 @@ extension MouseEventHandler {
         let pressedButtons = pressedMouseButtonsProvider()
         if pressedButtons & MouseButton.left.pressedMask == 0 {
             finishNativeTitleBarDragIfNeeded(button: .left)
+            finishDesktopTilePress()
         }
         if let button = tapInputs.capturedInteractionButton, pressedButtons & button.pressedMask == 0 {
             tapInputs.capturedInteractionButton = nil

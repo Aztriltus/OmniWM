@@ -45,7 +45,7 @@ extension MouseEventHandler {
            excludingWindow != nil || !controller.isOwnedWindow(windowNumber: windowIdUnderPointer)
         {
             return controller.ownedWindowRegistry.contains(
-                point: location, excluding: [.niriEdgePicture], excludingWindow: excludingWindow
+                point: location, excluding: [], excludingWindow: excludingWindow
             )
         }
         return true

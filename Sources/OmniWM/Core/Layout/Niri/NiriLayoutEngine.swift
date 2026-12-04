@@ -35,8 +35,6 @@ final class NiriLayoutEngine {
 
     var shrinkToFit = false
 
-    var edgePicturesAvailable = true
-
     var renderStyle: NiriRenderStyle = .default
 
     var interactiveResize: InteractiveResize?

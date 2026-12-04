@@ -24,14 +24,13 @@ final class NiriStationarySwapTests: XCTestCase {
 
         func plan(at time: TimeInterval? = nil, settled: Bool = false) throws -> WorkspaceLayoutPlan {
             let state = controller.workspaceManager.niriViewportState(for: workspace)
-            var snapshot = try XCTUnwrap(handler.makeWorkspaceSnapshot(
+            let snapshot = try XCTUnwrap(handler.makeWorkspaceSnapshot(
                 workspaceId: workspace,
                 monitor: monitor,
                 options: .init(
                     viewportState: state, useScrollAnimationPath: true, removalSeed: nil, isActiveWorkspace: true
                 )
             ))
-            snapshot.edgePictures = .none
             return handler.buildOnDemandLayoutPlan(
                 snapshot: snapshot, engine: engine, monitor: monitor,
                 animationTime: time, settlesAnimation: settled

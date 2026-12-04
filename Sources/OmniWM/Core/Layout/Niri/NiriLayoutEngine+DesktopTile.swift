@@ -5,7 +5,7 @@ import CoreGraphics
 import Foundation
 
 /// The desktop tile: one column of the strip that holds the user's floating windows. It orders, scrolls, widens and
-/// animates like any column; inside it each window keeps its own place, stored as shares of the tile's rectangle.
+/// animates like any column; inside it each window keeps its own place, stored relative to the tile's top-left corner.
 extension NiriLayoutEngine {
     func desktopTile(in workspaceId: WorkspaceDescriptor.ID) -> NiriContainer? {
         columns(in: workspaceId).first(where: \.isDesktopTile)
@@ -150,34 +150,77 @@ extension NiriLayoutEngine {
         return true
     }
 
-    /// The user moved or resized a floating window: keep where they put it, pulled back inside the tile.
-    /// Returns the frame the window should have, or nil when the window is not in a laid-out, shown tile.
+    /// The user dragged or resized a window in the tile with the pointer and let go: keep where they put it,
+    /// measured against the tile as it is drawn now and pulled back inside the frame. Returns the frame the window
+    /// should have, or nil when the window is not in a laid-out, shown tile. The only way a member's place moves.
     @discardableResult
-    func adoptDesktopTileFrame(
+    func settleDesktopTilePointerMove(
         _ observed: CGRect,
         for token: WindowToken,
         in workspaceId: WorkspaceDescriptor.ID
     ) -> CGRect? {
         assertSanctionedMutation()
+        guard let (window, _, rect) = shownDesktopTileMember(token, in: workspaceId) else { return nil }
+        let settled = DesktopTileGeometry.clamped(
+            observed,
+            in: DesktopTileFrameGeometry.innerRect(tile: rect),
+            minimumSize: window.constraints.normalized().minSize
+        )
+        window.tileFrame = DesktopTileGeometry.relative(settled, in: rect)
+        window.tileArrivalSize = nil
+        window.tileArrivalOrigin = nil
+        return settled
+    }
+
+    /// The app resized its own window in the tile: take the new size, keep the window's top-left corner where it
+    /// was in the tile, and pull it back inside. Returns whether the stored frame changed.
+    @discardableResult
+    func resizeDesktopTileMember(
+        _ token: WindowToken,
+        to size: CGSize,
+        in workspaceId: WorkspaceDescriptor.ID
+    ) -> Bool {
+        assertSanctionedMutation()
+        guard size.hasFinitePositiveDimensions(),
+              let (window, tile, _) = shownDesktopTileMember(token, in: workspaceId),
+              let relative = window.tileFrame,
+              let rect = tile.frame, rect.width > 1, rect.height > 1
+        else { return false }
+        let resized = DesktopTileGeometry.revalidated(
+            DesktopTileGeometry.resized(relative, to: size),
+            in: rect,
+            minimumSize: window.constraints.normalized().minSize
+        )
+        guard resized != relative else { return false }
+        window.tileFrame = resized
+        return true
+    }
+
+    /// The window's stored relative frame, when it is a placed member of the tile.
+    func desktopTileRelativeFrame(of token: WindowToken, in workspaceId: WorkspaceDescriptor.ID) -> CGRect? {
+        guard let window = states[workspaceId]?.nodesByToken[token], isInDesktopTile(window) else { return nil }
+        return window.tileFrame
+    }
+
+    private func shownDesktopTileMember(
+        _ token: WindowToken,
+        in workspaceId: WorkspaceDescriptor.ID
+    ) -> (NiriWindow, NiriContainer, CGRect)? {
         guard let window = states[workspaceId]?.nodesByToken[token],
               let tile = window.parent as? NiriContainer, tile.isDesktopTile, !tile.isParked,
               let rect = tile.renderedFrame ?? tile.frame,
               rect.width > 1, rect.height > 1
         else { return nil }
-        let adopted = DesktopTileGeometry.clamped(
-            observed,
-            in: DesktopTileFrameGeometry.innerRect(tile: rect),
-            minimumSize: window.constraints.normalized().minSize
-        )
-        window.tileFrame = DesktopTileGeometry.normalized(adopted, in: rect)
-        window.tileArrivalSize = nil
-        window.tileArrivalOrigin = nil
-        return adopted
+        return (window, tile, rect)
     }
 
-    /// Frames for the tile's windows: each from its shares of the tile, kept inside the tile. Windows that have just
-    /// joined are placed first: where they already are on screen when that lies inside the tile, otherwise centred
-    /// at their own size and stepped past any window already exactly there.
+    /// Frames for the tile's windows. Each is derived, every pass, as the tile's rectangle as drawn plus the
+    /// window's stored relative frame: no clamp, no observation, so the windows move rigidly with the tile and come
+    /// back to the identical frame. The relative frames are checked against the tile only when its settled
+    /// (canonical) size differs from the size they were last checked against (a width step, a screen change), not
+    /// on animation ticks. Windows that have just joined are placed first: where they already are on screen when
+    /// that lies inside the tile, otherwise centred at their own size and stepped past any window already exactly
+    /// there.
     func layoutDesktopTile(
         _ tile: NiriContainer,
         windows: [NiriWindow],
@@ -187,40 +230,48 @@ extension NiriLayoutEngine {
     ) {
         let canonical = placement.canonicalRect
         let rendered = placement.renderedRect
-        guard canonical.width > 1, canonical.height > 1 else { return }
-        let canonicalInner = DesktopTileFrameGeometry.innerRect(tile: canonical)
+        guard canonical.width > 1, canonical.height > 1, rendered.width > 1, rendered.height > 1 else { return }
+        if tile.desktopTileValidatedSize != canonical.size {
+            for window in windows {
+                guard let relative = window.tileFrame else { continue }
+                window.tileFrame = DesktopTileGeometry.revalidated(
+                    relative, in: canonical, minimumSize: window.constraints.normalized().minSize
+                )
+            }
+            tile.desktopTileValidatedSize = canonical.size
+        }
         let renderedInner = DesktopTileFrameGeometry.innerRect(tile: rendered)
         var occupied = windows.compactMap { window in
-            window.tileFrame.map { DesktopTileGeometry.denormalized($0, in: rendered) }
+            window.tileFrame.map { DesktopTileGeometry.absolute($0, in: rendered) }
         }
         for window in windows {
-            let minimum = window.constraints.normalized().minSize
             if window.tileFrame == nil {
                 let size = window.tileArrivalSize ?? CGSize(width: canonical.width / 2, height: canonical.height / 2)
                 let placed = DesktopTileGeometry.arrived(
                     size: size,
                     origin: window.tileArrivalOrigin,
                     in: renderedInner,
-                    minimumSize: minimum,
+                    minimumSize: window.constraints.normalized().minSize,
                     occupied: occupied
                 )
-                window.tileFrame = DesktopTileGeometry.normalized(placed, in: rendered)
+                window.tileFrame = DesktopTileGeometry.relative(placed, in: rendered)
                 window.tileArrivalSize = nil
                 window.tileArrivalOrigin = nil
                 occupied.append(placed)
             }
             guard let relative = window.tileFrame else { continue }
-            let canonicalFrame = DesktopTileGeometry.clamped(
-                DesktopTileGeometry.denormalized(relative, in: canonical), in: canonicalInner, minimumSize: minimum
-            ).roundedToPhysicalPixels(scale: scale)
-            let renderedFrame = DesktopTileGeometry.clamped(
-                DesktopTileGeometry.denormalized(relative, in: rendered), in: renderedInner, minimumSize: minimum
-            ).roundedToPhysicalPixels(scale: scale)
-            window.frame = canonicalFrame
+            let renderedFrame = DesktopTileGeometry.derived(relative, in: rendered, scale: scale)
+            window.frame = DesktopTileGeometry.derived(relative, in: canonical, scale: scale)
             window.renderedFrame = renderedFrame
             window.isHiddenInTabbedMode = false
             result[window.token] = renderedFrame
         }
+    }
+
+    /// The tile's windows' relative frames were set from outside a layout pass (a drop, an undo, a screen's
+    /// remembered arrangement): check them against the tile at the next pass.
+    func invalidateDesktopTileValidation(in workspaceId: WorkspaceDescriptor.ID) {
+        desktopTile(in: workspaceId)?.desktopTileValidatedSize = nil
     }
 
     /// The strip's desktop tile, made when there is none: the first column, at the screen's narrowest width. It is

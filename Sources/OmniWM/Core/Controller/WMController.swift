@@ -41,8 +41,6 @@ final class WMController {
 
     let axManager = AXManager()
     let appInfoCache = AppInfoCache()
-    @ObservationIgnored
-    lazy var niriEdgePictures = makeEdgePictures()
 
     let eventIntake = EventIntake()
     let factResolver = FactResolver()
@@ -71,8 +69,6 @@ final class WMController {
     private var runtimeFrameJobCancellationSuppressionDepth: Int = 0
     @ObservationIgnored
     let floatDemotionTracker = FloatDemotionTracker()
-    /// Floating windows in the desktop tile whose move or resize waits for the mouse button to be released.
-    var desktopTileAdoptionsAwaitingRelease: Set<WindowToken> = []
     @ObservationIgnored
     lazy var settingsWindowController = SettingsWindowController.shared
 
@@ -192,7 +188,6 @@ extension WMController {
             hotkeys.stop()
         }
         refreshHotkeyPresentation()
-        windowActionHandlerStorage?.updateOverviewWarmCapture()
     }
 
     func handleRuntimeInvalidation(
@@ -200,7 +195,6 @@ extension WMController {
         domains: InvalidationDomain,
         surfaceScope: SessionSurfaceInvalidationScope
     ) {
-        pruneEdgePictures()
         surfaceReconciler.noteInvalidation(surfaceScope)
         guard domains.contains(.workspace) || domains.contains(.fullscreen) else { return }
         guard runtimeFrameJobCancellationSuppressionDepth == 0 else { return }

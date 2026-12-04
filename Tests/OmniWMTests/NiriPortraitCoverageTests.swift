@@ -6,36 +6,31 @@ import Foundation
 @testable import OmniWM
 import XCTest
 
-final class NiriPictureCoverageTests: NiriInteractionTestCase {
+/// Settled coverage on a portrait screen. Edge pictures are gone (nothing is captured outside Overview), so a column
+/// past the top of a screen with another display beside it is parked and does not count as covering.
+final class NiriPortraitCoverageTests: NiriInteractionTestCase {
     private let sourceFrame = CGRect(x: 0, y: 0, width: 800, height: 600)
     private let scale: CGFloat = 2
 
-    @MainActor private final class PermissionState {
-        var granted = true
-    }
-
-    func testDeniedPicturesExcludeOnlyTheParkedMultiDisplayTopNeighbor() {
-        let enabled = input(available: true)
-        let disabled = input(available: false)
-        let nativeSingleDisplay = input(available: false, hasOtherMonitor: false)
+    func testOnlyTheParkedMultiDisplayTopNeighborIsExcluded() {
+        let disabled = input()
+        let nativeSingleDisplay = input(hasOtherMonitor: false)
         let expectedTrailingOffset = -(sourceFrame.height - disabled.containerSpans[disabled.selectedIndex])
 
-        XCTAssertEqual(NiriSettledCoverageEvaluator.bestOffset(for: enabled), enabled.semanticOffset)
         XCTAssertEqual(NiriSettledCoverageEvaluator.bestOffset(for: disabled), expectedTrailingOffset)
         XCTAssertEqual(
             NiriSettledCoverageEvaluator.bestOffset(for: nativeSingleDisplay), nativeSingleDisplay.semanticOffset
         )
-        let recovered = input(available: false, semanticOffset: expectedTrailingOffset)
+        let recovered = input(semanticOffset: expectedTrailingOffset)
         XCTAssertEqual(NiriSettledCoverageEvaluator.bestOffset(for: recovered), expectedTrailingOffset)
     }
 
-    func testActiveOversizedColumnRemainsCountedWithoutPictures() {
+    func testActiveOversizedColumnRemainsCounted() {
         let source = monitor(id: 100, frame: sourceFrame)
         let oversized = NiriSettledCoverageEvaluator.Input(
             containerSpans: [sourceFrame.height + sourceFrame.height / 2, sourceFrame.height / 2],
             selectedIndex: 0, activeIndex: 0, semanticOffset: 0, gap: 0, workingFrame: sourceFrame,
-            sourceMonitor: source, monitors: [source, otherMonitor], orientation: .vertical, scale: scale,
-            edgePicturesAvailable: false
+            sourceMonitor: source, monitors: [source, otherMonitor], orientation: .vertical, scale: scale
         )
         XCTAssertEqual(NiriSettledCoverageEvaluator.bestOffset(for: oversized), oversized.semanticOffset)
     }
@@ -44,23 +39,19 @@ final class NiriPictureCoverageTests: NiriInteractionTestCase {
         let working = sourceFrame.insetBy(dx: 0, dy: sourceFrame.height / 10)
         let half = working.height / 2
         let upperSpan = sourceFrame.maxY - (working.minY + half)
-        let touching = input(available: false, spans: [half, half, upperSpan], workingFrame: working)
-        let crossing = input(
-            available: false, spans: [half, half, upperSpan + 1 / scale], workingFrame: working
-        )
+        let touching = input(spans: [half, half, upperSpan], workingFrame: working)
+        let crossing = input(spans: [half, half, upperSpan + 1 / scale], workingFrame: working)
 
         XCTAssertEqual(NiriSettledCoverageEvaluator.bestOffset(for: touching), touching.semanticOffset)
         XCTAssertEqual(NiriSettledCoverageEvaluator.bestOffset(for: crossing), -(working.height - half))
     }
 
-    func testHorizontalCoverageIgnoresPictureCapability() {
-        let enabled = input(available: true, orientation: .horizontal)
-        let disabled = input(available: false, orientation: .horizontal)
-        XCTAssertEqual(NiriSettledCoverageEvaluator.bestOffset(for: enabled), enabled.semanticOffset)
-        XCTAssertEqual(NiriSettledCoverageEvaluator.bestOffset(for: disabled), disabled.semanticOffset)
+    func testHorizontalCoverageKeepsTheOffset() {
+        let horizontal = input(orientation: .horizontal)
+        XCTAssertEqual(NiriSettledCoverageEvaluator.bestOffset(for: horizontal), horizontal.semanticOffset)
     }
 
-    func testCommandTimeRecoveryReadsEngineCapabilityWithoutCaptureReadiness() {
+    func testCommandTimeRecoveryMovesOffTheParkedTopNeighbor() {
         let engine = NiriLayoutEngine()
         let workspaceId = WorkspaceDescriptor.ID()
         let source = nativeMonitor(id: 100, frame: sourceFrame)
@@ -82,47 +73,11 @@ final class NiriPictureCoverageTests: NiriInteractionTestCase {
         let context = NiriInteractionContext(
             workspaceId: workspaceId, motion: .disabled, workingFrame: sourceFrame, gaps: 0, orientation: .vertical
         )
-        engine.edgePicturesAvailable = false
         XCTAssertTrue(engine.recoverSettledCoverage(context: context, state: &state))
         XCTAssertEqual(state.viewOffset, -(sourceFrame.height - spans[selectedIndex]))
-
-        state.jumpOffset(to: 0)
-        engine.edgePicturesAvailable = true
-        XCTAssertFalse(engine.recoverSettledCoverage(context: context, state: &state))
-        XCTAssertEqual(state.viewOffset, 0)
-    }
-
-    @MainActor
-    func testPermissionChangesUpdateEngineEvenWithNoActiveVerticalWorkspace() throws {
-        let controller = WindowAdmissionTestSupport.controller(prefix: "OmniWMNiriPictureCoverageTests")
-        let monitor = nativeMonitor(id: 100, frame: sourceFrame)
-        controller.workspaceManager.applyMonitorConfigurationChange([monitor])
-        controller.enableNiriLayout()
-        let engine = try XCTUnwrap(controller.niriEngine)
-        XCTAssertEqual(engine.edgePicturesAvailable, ScreenCapturePermissionMonitor.shared.isGranted)
-        let permissionState = PermissionState()
-        let permission = ScreenCapturePermissionMonitor(
-            preflight: { permissionState.granted }, notificationCenter: NotificationCenter()
-        )
-        XCTAssertTrue(permission.isGranted)
-        let pictures = NiriEdgePictures(capture: { _, completion in
-            XCTFail("Capability propagation must not capture a window")
-            completion(nil)
-            return nil
-        }, activate: { _, _ in })
-        controller.observePictureCaptureState(pictures, permission: permission)
-        controller.workspaceManager.withEngineMutationScope { engine.edgePicturesAvailable = true }
-
-        permissionState.granted = false
-        XCTAssertFalse(permission.refresh())
-        XCTAssertFalse(engine.edgePicturesAvailable)
-        permissionState.granted = true
-        XCTAssertTrue(permission.refresh())
-        XCTAssertTrue(engine.edgePicturesAvailable)
     }
 
     private func input(
-        available: Bool,
         hasOtherMonitor: Bool = true,
         semanticOffset: CGFloat = 0,
         spans: [CGFloat]? = nil,
@@ -135,7 +90,7 @@ final class NiriPictureCoverageTests: NiriInteractionTestCase {
             containerSpans: spans ?? [span / 2, span / 2, span], selectedIndex: 1, activeIndex: 1,
             semanticOffset: semanticOffset, gap: 0, workingFrame: workingFrame ?? sourceFrame,
             sourceMonitor: source, monitors: hasOtherMonitor ? [source, otherMonitor] : [source],
-            orientation: orientation, scale: scale, edgePicturesAvailable: available
+            orientation: orientation, scale: scale
         )
     }
 

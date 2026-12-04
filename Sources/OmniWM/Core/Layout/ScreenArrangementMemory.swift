@@ -264,9 +264,9 @@ enum ScreenArrangement {
             guard let source = current.columns.first(where: { $0.windows.contains(token) }) else { continue }
             if source.isDesktopTile, let tileIndex = columns.firstIndex(where: \.isDesktopTile) {
                 let tile = columns[tileIndex]
-                var frames = tile.tileFrames
-                frames[token] = source.tileFrames[token].map(centredTileFrame)
-                columns[tileIndex] = tile.with(windows: tile.windows + [token], tileFrames: frames)
+                var arrivals = tile.tileArrivalSizes
+                arrivals[token] = source.tileFrames[token]?.size
+                columns[tileIndex] = tile.with(windows: tile.windows + [token], tileArrivalSizes: arrivals)
                 placed.insert(token)
                 continue
             }
@@ -283,7 +283,7 @@ enum ScreenArrangement {
                     displayMode: .normal,
                     activeTile: 0,
                     isDesktopTile: true,
-                    tileFrames: source.tileFrames[token].map { [token: centredTileFrame($0)] } ?? [:]
+                    tileArrivalSizes: source.tileFrames[token].map { [token: $0.size] } ?? [:]
                 )
                 : singleWindowColumn(
                     token,
@@ -415,13 +415,6 @@ enum ScreenArrangement {
         )
     }
 
-    /// A window's place in the tile moved to the tile's centre, its size kept.
-    static func centredTileFrame(_ relative: CGRect) -> CGRect {
-        let width = min(max(relative.width, 0), 1)
-        let height = min(max(relative.height, 0), 1)
-        return CGRect(x: (1 - width) / 2, y: (1 - height) / 2, width: width, height: height)
-    }
-
     /// A column of one window; the window's row height goes back to the default since it has the column to itself.
     private static func singleWindowColumn(
         _ token: WindowToken,
@@ -453,7 +446,8 @@ extension NiriLayoutSnapshot.Column {
         windows: [WindowToken]? = nil,
         sizing: NiriColumnSizing? = nil,
         activeTile: Int? = nil,
-        tileFrames: [WindowToken: CGRect]? = nil
+        tileFrames: [WindowToken: CGRect]? = nil,
+        tileArrivalSizes: [WindowToken: CGSize]? = nil
     ) -> NiriLayoutSnapshot.Column {
         let windows = windows ?? self.windows
         let kept = Set(windows)
@@ -464,7 +458,8 @@ extension NiriLayoutSnapshot.Column {
             displayMode: displayMode,
             activeTile: activeTile ?? self.activeTile,
             isDesktopTile: isDesktopTile,
-            tileFrames: (tileFrames ?? self.tileFrames).filter { kept.contains($0.key) }
+            tileFrames: (tileFrames ?? self.tileFrames).filter { kept.contains($0.key) },
+            tileArrivalSizes: (tileArrivalSizes ?? self.tileArrivalSizes).filter { kept.contains($0.key) }
         )
     }
 }

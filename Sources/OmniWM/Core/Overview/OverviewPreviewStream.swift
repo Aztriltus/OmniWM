@@ -94,6 +94,8 @@ protocol OverviewPreviewStreamReconfigurable: AnyObject {
 @MainActor
 final class OverviewNativePreviewStream: OverviewPreviewStreamControl, OverviewPreviewStreamReconfigurable {
     private let stream: SCStream
+    /// Counted in `OverviewScreenCaptureGate.liveStreamCount` from a successful start until `stop`.
+    private var isCounted = false
 
     convenience init(window: SCWindow, request: OverviewPreviewRequest, output: OverviewPreviewStream) throws {
         try self.init(
@@ -152,14 +154,23 @@ final class OverviewNativePreviewStream: OverviewPreviewStreamControl, OverviewP
     }
 
     func start() async throws {
+        guard OverviewScreenCaptureGate.allowsCaptureNow else { throw OverviewCaptureRefused() }
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
             stream.startCapture { error in
                 if let error { continuation.resume(throwing: error) } else { continuation.resume() }
             }
         }
+        if !isCounted {
+            isCounted = true
+            OverviewScreenCaptureGate.streamStarted()
+        }
     }
 
     func stop() {
+        if isCounted {
+            isCounted = false
+            OverviewScreenCaptureGate.streamStopped()
+        }
         stream.stopCapture { [self] error in
             withExtendedLifetime(self) {}
             if error != nil { FallbackFiringRecorder.shared.note(.capture, "overviewStreamStopException") }

@@ -257,7 +257,7 @@ final class PreviewCaptureCoordinator {
     }
 
     /// What the display picture needs, from the last shareable-content query: the display, and this app so the
-    /// picture leaves out every Overview, tab-rail and edge-picture panel. Nil until a query has run.
+    /// picture leaves out every Overview and tab-rail panel. Nil until a query has run.
     func displayPictureTarget(for displayId: CGDirectDisplayID) -> (display: SCDisplay, ownApplication: SCRunningApplication)? {
         guard let display = displaysById[displayId], let ownApplication else { return nil }
         return (display, ownApplication)
@@ -274,10 +274,10 @@ final class PreviewCaptureCoordinator {
         return SCContentFilter(display: display, excludingWindows: ownWindows)
     }
 
-    /// Keeps the window and display list warm so opening Overview never waits on a query: called when windows
-    /// appear, coalesced, and run off the main thread by ScreenCaptureKit.
+    /// Refreshes the window and display list, coalesced, off the main thread by ScreenCaptureKit. Only while
+    /// Overview is opening, open or closing (`OverviewScreenCaptureGate`): with it closed nothing is queried.
     func scheduleContentRefresh() {
-        guard ScreenCapturePermissionMonitor.shared.isGranted else { return }
+        guard ScreenCapturePermissionMonitor.shared.isGranted, OverviewScreenCaptureGate.allowsCaptureNow else { return }
         refreshTask?.cancel()
         refreshTask = Task { @MainActor [weak self, sleep] in
             do {
@@ -291,9 +291,20 @@ final class PreviewCaptureCoordinator {
         }
     }
 
+    /// Capture-list queries scheduled or running; zero once Overview has closed.
+    var pendingCaptureListQueries: Int {
+        (refreshTask == nil ? 0 : 1) + (discoveryTask == nil ? 0 : 1)
+    }
+
+    func cancelScheduledRefresh() {
+        refreshTask?.cancel()
+        refreshTask = nil
+    }
+
     @discardableResult
     func refreshContent() async -> Int? {
         if let discoveryTask { return await discoveryTask.value }
+        guard OverviewScreenCaptureGate.allowsCaptureNow else { return nil }
         let task = Task { @MainActor [weak self] () -> Int? in
             guard let self else { return nil }
             do {

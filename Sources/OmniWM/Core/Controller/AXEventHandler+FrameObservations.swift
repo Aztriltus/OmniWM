@@ -179,13 +179,16 @@ extension AXEventHandler {
         controller: WMController
     ) {
         if entry.mode == .floating {
+            if entry.isDesktopTileMember {
+                // Never adopted from here: the layout owns a member's place (`WMController+DesktopTile`).
+                if let frame = focusedObservedFrame ?? observedFrame(for: entry) {
+                    controller.handleDesktopTileMemberFrameChange(entry, observedFrame: frame)
+                }
+                return
+            }
             if let frame = focusedObservedFrame ?? observedFrame(for: entry),
                !shouldSuppressFrameChangedRelayout(for: entry, observedFrame: frame)
             {
-                if entry.isDesktopTileMember {
-                    controller.adoptDesktopTileFrame(of: entry.token, observedFrame: frame)
-                    return
-                }
                 updateFloatingWindowGeometryAndMonitorMembership(
                     entry: entry,
                     frame: frame

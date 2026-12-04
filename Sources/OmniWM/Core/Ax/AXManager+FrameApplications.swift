@@ -14,7 +14,7 @@ extension AXManager {
     ) {
         let writable = framesAllowedToWrite(frames)
         guard !writable.isEmpty else { return }
-        // Windows are about to move: a kept picture of the display no longer shows them where they will be.
+        // Windows are about to move: a touch-down picture of the display no longer shows them where they will be.
         OverviewGeometryClock.noteChange()
         OverviewMainThreadProfiler.shared.measure(.axFrameWrite) {
             applyWritableFramesParallel(
@@ -103,6 +103,7 @@ extension AXManager {
 
     private func isFrameAllowedToWrite(_ target: AXFrameApplicationTarget) -> Bool {
         !macOSHiddenAppPIDs.contains(target.pid)
+            && !pointerHeldWindowIds.contains(target.windowId)
             && !isWindowNativeSuppressed(WindowToken(pid: target.pid, windowId: target.windowId))
             && !excludeFrameWriteForNativeTitleBarDrag(
                 pid: target.pid,

@@ -76,7 +76,6 @@ extension NiriLayoutHandler {
 
         let effectiveViewportState = viewportState ?? controller.workspaceManager.niriViewportState(for: wsId)
         let gap = controller.innerGap(for: monitor, scale: refreshInput.monitor.scale)
-        let pictures = edgePictureState(for: refreshInput)
 
         return NiriWorkspaceSnapshot(
             workspaceId: wsId, monitor: refreshInput.monitor,
@@ -84,9 +83,7 @@ extension NiriLayoutHandler {
             excludedTokens: refreshInput.excludedTokens,
             plannedSeq: refreshInput.plannedSeq,
             viewportState: effectiveViewportState,
-            preferredFocusToken: picturePreferredFocus(
-                in: wsId, state: effectiveViewportState, pictures: pictures, isRelayout: isRelayoutSnapshot
-            ),
+            preferredFocusToken: isRelayoutSnapshot ? controller.workspaceManager.preferredFocusToken(in: wsId) : nil,
             hasCompletedInitialRefresh: controller.layoutRefreshController.layoutState.hasCompletedInitialRefresh,
             useScrollAnimationPath: useScrollAnimationPath,
             removalSeed: removalSeed,
@@ -103,8 +100,7 @@ extension NiriLayoutHandler {
             isActiveWorkspace: refreshInput.isActiveWorkspace,
             quietArrivalTokens: isRelayoutSnapshot
                 ? controller.workspaceManager.quietArrivalTokens.intersection(refreshInput.windows.map(\.token))
-                : [],
-            edgePictures: pictures
+                : []
         )
     }
 
@@ -138,13 +134,6 @@ extension NiriLayoutHandler {
                 settledContext: isSettled ? (snapshot.monitor, snapshot.viewportState) : nil
             )
         )
-        diff.edgeHiddenFrames = edgeHiddenFrames(engine: engine, snapshot: snapshot)
-        if shouldPreparePictures(snapshot: snapshot, animationTime: sampledAnimationTime) {
-            diff.picturePreparation = picturePreparation(
-                engine: engine, snapshot: snapshot, state: snapshot.viewportState,
-                isSettled: isSettled, time: sampledAnimationTime ?? CACurrentMediaTime()
-            )
-        }
         let isInteractiveResize = animationTime == nil && engine.interactiveResize?.workspaceId == snapshot.workspaceId
         enforceOnDemandFrameSizes(&diff, animated: sampledAnimationTime != nil || isInteractiveResize)
         diff.desktopTileFrame = desktopTileFrame(
@@ -432,7 +421,7 @@ extension NiriLayoutHandler {
             viewOffsetOverride: offsets?.liveOffset,
             settledVisibilityOffset: offsets?.settledVisibilityOffset,
             isSettled: isSettled, edgeTuck: edgeTuck,
-            excludedTokens: snapshot.excludedTokens, edgePictures: snapshot.edgePictures,
+            excludedTokens: snapshot.excludedTokens,
             recordsPresentationGeometry: recordsPresentationGeometry
         )
     }

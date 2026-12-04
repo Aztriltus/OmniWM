@@ -71,6 +71,7 @@ extension MouseEventHandler {
             state.leftPressLocation = location
             state.leftPressModifiers = modifiers
             state.leftPressWasDragged = false
+            finishDesktopTilePress()
         }
         let blocked = shouldBlockOwnWindowInput(at: location, windowIdUnderPointer: windowIdUnderPointer)
         if MouseTrace.shared.isActive {
@@ -89,6 +90,7 @@ extension MouseEventHandler {
         }
         if button == .left {
             clearNativeTitleBarDrag()
+            beginDesktopTilePress(at: location)
         }
         let suppress = handleMouseDownFromTap(
             at: location,
@@ -119,6 +121,7 @@ extension MouseEventHandler {
         if state.parkingEdgePressButton == button {
             state.parkingEdgePressButton = nil
         }
+        if button == .left { finishDesktopTilePress() }
         guard !isInputSuppressed else {
             handleInputSuppressionBegan()
             return
