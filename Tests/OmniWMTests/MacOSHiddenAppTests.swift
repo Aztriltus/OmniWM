@@ -118,42 +118,6 @@ final class MacOSHiddenAppTests: XCTestCase {
         XCTAssertEqual(controller.workspaceManager.hiddenState(for: token), hiddenState)
     }
 
-    func testUnhideReparksWindowThatBelongsToInactiveWorkspace() async throws {
-        let controller = makeController()
-        let sourceWorkspaceId = try XCTUnwrap(
-            controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
-        )
-        _ = try XCTUnwrap(
-            controller.workspaceManager.workspaceId(for: "2", createIfMissing: true)
-        )
-        _ = controller.workspaceManager.focusWorkspace(named: "1")
-        let token = addWindow(pid: 880_015, windowId: 880_115, to: sourceWorkspaceId, controller: controller)
-        XCTAssertTrue(controller.workspaceManager.setWindowMode(.floating, for: token))
-        var frameReadCount = 0
-        controller.layoutRefreshController.fastFrameProvider = { _, _ in
-            frameReadCount += 1
-            return CGRect(x: 100, y: 100, width: 500, height: 350)
-        }
-        controller.workspaceManager.setAppHidden(true, pid: token.pid, source: .service)
-        controller.axManager.setMacOSAppHidden(
-            true,
-            pid: token.pid,
-            entries: [(pid: token.pid, windowId: token.windowId)]
-        )
-        _ = controller.workspaceManager.focusWorkspace(named: "2")
-        controller.layoutRefreshController.hideInactiveWorkspacesSync()
-
-        XCTAssertTrue(controller.workspaceManager.hiddenState(for: token)?.workspaceInactive == true)
-        XCTAssertNil(controller.axManager.pendingParkFrameRequest(for: token.windowId))
-        let frameReadsBeforeUnhide = frameReadCount
-
-        controller.axEventHandler.handleAppUnhidden(pid: token.pid, source: .service)
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(controller)
-
-        XCTAssertTrue(controller.workspaceManager.hiddenState(for: token)?.workspaceInactive == true)
-        XCTAssertGreaterThan(frameReadCount, frameReadsBeforeUnhide)
-    }
-
     func testUnhidingAnAppWithAFloatingWindowRescansItSoItsKindIsReadAgain() throws {
         let controller = makeController()
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))

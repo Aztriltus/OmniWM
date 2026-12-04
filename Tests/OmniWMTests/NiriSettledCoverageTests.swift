@@ -86,31 +86,6 @@ final class NiriSettledCoverageTests: NiriInteractionTestCase {
         )
     }
 
-    func testMirroredLowerNeighborSelectsLeadingFit() {
-        let source = monitorContext(displayId: 10, frame: sourceFrame)
-        let lowerNeighbor = monitorContext(
-            displayId: 11,
-            frame: CGRect(x: 328, y: -1_080, width: 1_920, height: 1_080)
-        )
-
-        let recovered = NiriSettledCoverageEvaluator.bestOffset(
-            for: .init(
-                containerSpans: [traceNeighborSpan, traceSelectedSpan, traceNeighborSpan],
-                selectedIndex: 1,
-                activeIndex: 1,
-                semanticOffset: traceTrailingOffset,
-                gap: traceGap,
-                workingFrame: traceWorkingFrame,
-                sourceMonitor: source,
-                monitors: [source, lowerNeighbor],
-                orientation: .vertical,
-                scale: 2
-            )
-        )
-
-        XCTAssertEqual(recovered, -traceGap)
-    }
-
     func testHorizontalNeighborUsesTheSameAxisGenericRecovery() {
         let horizontalSourceFrame = CGRect(x: 0, y: 0, width: 2_560, height: 1_440)
         let horizontalWorkingFrame = CGRect(x: 16, y: 16, width: 2_498, height: 1_408)

@@ -159,41 +159,6 @@ final class VerticalOverflowTests: XCTestCase {
         }
     }
 
-    func testCenteredVerticalParksSitOnThePhysicalPixelGrid() throws {
-        let controller = WindowAdmissionTestSupport.controller()
-        for scale: CGFloat in [1, 2] {
-            func monitor(_ context: HiddenPlacementMonitorContext) -> Monitor {
-                Monitor(
-                    id: context.id, displayId: context.id.displayId,
-                    frame: context.frame, visibleFrame: context.visibleFrame,
-                    hasNotch: false, backingScale: scale, name: "Parking"
-                )
-            }
-            let source = monitor(portrait)
-            controller.workspaceManager.applyMonitorConfigurationChange([source, monitor(laptop)])
-            let pixel = 1 / scale
-            for (shortfallInPixels, offsetFromCenter) in [(CGFloat(1), pixel / 2), (2, 0)] {
-                let size = CGSize(
-                    width: workingFrame.width,
-                    height: portrait.visibleFrame.height - shortfallInPixels * pixel
-                )
-                let origin = try XCTUnwrap(controller.layoutRefreshController.liveFrameHideOrigin(
-                    for: CGRect(origin: workingFrame.origin, size: size),
-                    monitor: source, side: AxisHideEdge.maximum.encodedHideSide, reason: .layoutTransient
-                ))
-                let centered = portrait.visibleFrame.midY - size.height / 2
-                XCTAssertEqual(abs(origin.y - centered), offsetFromCenter)
-                XCTAssertEqual((origin.y * scale).rounded(), origin.y * scale)
-                let parked = CGRect(origin: origin, size: size)
-                XCTAssertFalse(parked.intersects(laptop.frame))
-                XCTAssertEqual(
-                    parked.intersection(portrait.frame).width,
-                    LayoutRefreshController.hiddenWindowEdgeRevealEpsilon
-                )
-            }
-        }
-    }
-
     private func visibility(
         position: CGFloat,
         samples: [CGFloat],

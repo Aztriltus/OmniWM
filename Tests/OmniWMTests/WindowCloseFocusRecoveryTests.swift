@@ -68,7 +68,6 @@ final class WindowCloseFocusRecoveryTests: XCTestCase {
         let controller: WMController
         let engine: NiriLayoutEngine
         let localWorkspaceId: WorkspaceDescriptor.ID
-        let remoteWorkspaceId: WorkspaceDescriptor.ID
         let pid: pid_t
         let leftToken: WindowToken
         let closingToken: WindowToken
@@ -209,7 +208,7 @@ final class WindowCloseFocusRecoveryTests: XCTestCase {
         fixture.controller.axEventHandler.handleIntentExpired(probeId)
         fixture.controller.eventIntake.drainNow()
 
-        XCTAssertEqual(fixture.controller.activeWorkspace()?.id, fixture.remoteWorkspaceId)
+        XCTAssertEqual(fixture.controller.activeWorkspace()?.id, fixture.localWorkspaceId)
         XCTAssertEqual(fixture.controller.workspaceManager.selectedManagedToken, fixture.remoteToken)
         XCTAssertNil(fixture.controller.intentLedger.openSameAppCloseProbe())
     }
@@ -258,7 +257,7 @@ final class WindowCloseFocusRecoveryTests: XCTestCase {
             await queryTask.value
             controller.eventIntake.drainNow()
 
-            XCTAssertEqual(controller.activeWorkspace()?.id, fixture.remoteWorkspaceId)
+            XCTAssertEqual(controller.activeWorkspace()?.id, fixture.localWorkspaceId)
             XCTAssertEqual(controller.workspaceManager.selectedManagedToken, fixture.remoteToken)
             XCTAssertNotNil(controller.workspaceManager.entry(for: fixture.closingToken))
             XCTAssertNil(controller.intentLedger.openSameAppCloseProbe())
@@ -289,7 +288,7 @@ final class WindowCloseFocusRecoveryTests: XCTestCase {
             )
             fixture.controller.eventIntake.drainNow()
 
-            XCTAssertEqual(fixture.controller.activeWorkspace()?.id, fixture.remoteWorkspaceId)
+            XCTAssertEqual(fixture.controller.activeWorkspace()?.id, fixture.localWorkspaceId)
             XCTAssertEqual(fixture.controller.workspaceManager.selectedManagedToken, fixture.remoteToken)
             XCTAssertNil(fixture.controller.intentLedger.openSameAppCloseProbe())
             await fixture.controller.axEventHandler.awaitPendingManagedReplacementBursts(for: [fixture.pid])
@@ -338,7 +337,7 @@ final class WindowCloseFocusRecoveryTests: XCTestCase {
         )
         fixture.controller.eventIntake.drainNow()
 
-        XCTAssertEqual(fixture.controller.activeWorkspace()?.id, fixture.remoteWorkspaceId)
+        XCTAssertEqual(fixture.controller.activeWorkspace()?.id, fixture.localWorkspaceId)
         XCTAssertEqual(fixture.controller.workspaceManager.selectedManagedToken, fixture.remoteToken)
         XCTAssertNil(fixture.controller.intentLedger.openSameAppCloseProbe())
     }
@@ -561,9 +560,6 @@ final class WindowCloseFocusRecoveryTests: XCTestCase {
         let localWorkspaceId = try XCTUnwrap(
             controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
         )
-        let remoteWorkspaceId = try XCTUnwrap(
-            controller.workspaceManager.workspaceId(for: "2", createIfMissing: true)
-        )
         _ = controller.workspaceManager.focusWorkspace(named: "1")
         controller.niriLayoutHandler.enableNiriLayout()
         controller.axEventHandler.windowInfoProvider = { _ in nil }
@@ -595,7 +591,7 @@ final class WindowCloseFocusRecoveryTests: XCTestCase {
         addWindow(rightToken, workspaceId: localWorkspaceId, controller: controller)
         let remoteAXRef = addWindow(
             remoteToken,
-            workspaceId: remoteWorkspaceId,
+            workspaceId: localWorkspaceId,
             controller: controller
         )
         let engine = try XCTUnwrap(controller.niriEngine)
@@ -612,8 +608,13 @@ final class WindowCloseFocusRecoveryTests: XCTestCase {
             afterSelection: closingNode.id,
             focusedToken: closingToken
         )
-        let remoteNode = engine.addWindow(token: remoteToken, to: remoteWorkspaceId, afterSelection: nil)
-        for node in [leftNode, closingNode, rightNode] {
+        let remoteNode = engine.addWindow(
+            token: remoteToken,
+            to: localWorkspaceId,
+            afterSelection: rightNode.id,
+            focusedToken: rightToken
+        )
+        for node in [leftNode, closingNode, rightNode, remoteNode] {
             engine.column(of: node)?.cachedWidth = 700
         }
 
@@ -636,9 +637,6 @@ final class WindowCloseFocusRecoveryTests: XCTestCase {
         localViewport.selectedNodeId = closingNode.id
         localViewport.viewOffset = 315
         controller.workspaceManager.updateNiriViewportState(localViewport, for: localWorkspaceId)
-        var remoteViewport = controller.workspaceManager.niriViewportState(for: remoteWorkspaceId)
-        remoteViewport.selectedNodeId = remoteNode.id
-        controller.workspaceManager.updateNiriViewportState(remoteViewport, for: remoteWorkspaceId)
 
         controller.factResolver.factProvider = { observedPid in
             guard observedPid == pid else { return nil }
@@ -655,7 +653,6 @@ final class WindowCloseFocusRecoveryTests: XCTestCase {
             controller: controller,
             engine: engine,
             localWorkspaceId: localWorkspaceId,
-            remoteWorkspaceId: remoteWorkspaceId,
             pid: pid,
             leftToken: leftToken,
             closingToken: closingToken,

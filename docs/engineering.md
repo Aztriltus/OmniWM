@@ -7,7 +7,7 @@ Paths are relative to `Sources/OmniWM/` unless they start at the repo root. Line
 ## Targets and identifiers
 
 - Swift package, tools 6.5, macOS 26, Apple Silicon. Bundle id today `com.barut.OmniWM` (upstream's). The fork is ZmniWM and needs its own bundle id.
-- Source: about 334k lines of Swift and 88k of vendored C++. Tests: about 405k lines in `Tests/OmniWMTests` (flat, 1,314 Swift files).
+- Source: about 334k lines of Swift and 88k of vendored C++. Tests: about 404k lines in `Tests/OmniWMTests` (flat, 1,313 Swift files).
 - Upstream's architecture guide is `website/src/content/docs/developers/architecture.md` (1,272 lines). Move it into `docs/` before `website/` is deleted.
 
 ## Core pipeline (keep)
@@ -40,7 +40,7 @@ Notes:
 - A profile is a set of divisions (2, 3, 4), an opening width and rows. Widths are the union of k / n for each ticked n, and replace the stored preset list. Drag snapping reads the same list. Opening width maps onto the existing per-screen `defaultContainerPrimarySpan`.
 - There is no built-in-display check in the code today. Screen profiles need one (`CGDisplayIsBuiltin`) plus the working-area width.
 - There is no limit on windows per column today. Automatic rows adds one in `addWindow`.
-- Sizing code branches on strip orientation (horizontal / vertical) throughout. Vertical strips are to be removed; until then every sizing change must handle both.
+- Sizing code branches on strip orientation (horizontal / vertical) throughout. A screen taller than wide still gets a vertical strip (`Monitor.autoOrientation`), so every sizing change must handle both until the owner decides whether to pin the strip horizontal.
 - Switching the preset list must reset each column's remembered preset index, since it points into the old list.
 
 ## Overview
@@ -193,7 +193,7 @@ Audited on 2026-12-03. Public APIs are used wherever one exists; the private one
 | Shortcuts | Carbon `RegisterEventHotKey` (public) | |
 | Start at login | `SMAppService` (public) | |
 
-Dead private code still present: the SkyLight window-surface functions and the layer-context and rim exports in `OmniWMLayerCorners` served the removed window borders and have no caller.
+Dead private code still present: `createBorderWindow`, `releaseBorderWindow` and `configureWindow` in SkyLight served the removed window borders and are used only by `SkyLightNativeSpaceInventoryLiveTests`. The shape, blur, tags, flush and layer-context functions and the rim exports in `OmniWMLayerCorners` were deleted on 2026-12-04.
 
 Motion:
 
@@ -209,7 +209,7 @@ Finished on 2026-12-03 in six commits (`0ee2a960` to `b73bd215`). Source went fr
 
 Left in place because it is woven through live code (a cleanup pass on 2026-12-03 removed everything provably unreachable):
 
-- Vertical strip orientation: about 60 files branch on it through the sizing maths. Orientation is fixed horizontal.
+- Vertical strip orientation: about 60 files branch on it through the sizing maths. A portrait screen still gets a vertical strip through `Monitor.autoOrientation`; pinning it horizontal is an open owner decision. The inactive-workspace park path (`repairWorkspaceInactivePark`, `hideInactiveWorkspaces`) is also still wired in, with nothing to act on.
 - Engine options behind fixed values in `FixedSettings.swift`: shrink-to-fit and infinite loop. (Edge peeks, edge overscroll, the centring modes and centred strip, the centre commands, the strip-ends policy, momentum scrolling and single-window fit were deleted on 2026-12-04; see "Scrolling the strip".)
 - The `.focusFollowsMouse` focus origin and its policy checks; nothing produces it any more.
 - App-rule title, regex and app-name matchers; only the floating list and built-in minimum sizes use the rule engine.
@@ -249,10 +249,8 @@ Dev settings live in `~/.config/zmniwm-dev`, release settings in `~/.config/zmni
 
 ## Code-level issues
 
-- Two controller-building tests were seen failing on 2026-12-04 and have not been looked at: `VerticalOverflowTests.testCenteredVerticalParksSitOnThePhysicalPixelGrid` and `NiriSettledCoverageTests.testMirroredLowerNeighborSelectsLeadingFit`. Both concern vertical strips, which the product no longer uses.
 
-- `ManagedWindowIdentityTests.testWorkspaceManagerRejectsDuplicateWindowIdBeforeReconcileMutation` failed because it asked for workspace "2", which no longer exists (only "1" is configured, `FixedSettings.workspaceConfigurations`), so `XCTUnwrap` threw before anything was tested; rewritten on 2026-12-04 to admit the duplicate to the one strip. Duplicate rejection itself (`WorkspaceManager.addWindow`) is unchanged. 14 more calls in 12 controller test files still ask for workspaces "2" and up and will fail the same way.
-- `OverviewStructuralMotionTests.testViewportEntrySlidesAnExistingCardWithoutStructuralArrivalFade` fails since the refit (73d839de): it expects a card outside the old strip ribbon to be culled, and ribbon culling went with panning. The test describes removed behaviour and should be deleted or rewritten.
+- `ManagedWindowIdentityTests.testWorkspaceManagerRejectsDuplicateWindowIdBeforeReconcileMutation` failed because it asked for workspace "2", which no longer exists (only "1" is configured, `FixedSettings.workspaceConfigurations`), so `XCTUnwrap` threw before anything was tested; rewritten on 2026-12-04 to admit the duplicate to the one strip. Duplicate rejection itself (`WorkspaceManager.addWindow`) is unchanged. The remaining tests that asked for workspaces "2" and up were deleted or moved to the one strip on 2026-12-04; no test names another workspace now. The moved ones (three frame-observation tests in `DurableParkTests`, the `WindowCloseFocusRecoveryTests` fixture) compile but have not been run, since they build a controller. Coverage of frame-observation burst coalescing and of a window leaving its Space went with the deleted fixture.
 - The controller suites `OverviewBehaviorTests`, `OverviewStructuralMotionTests` and `NiriSingleWindowRemovalTests` were repaired on 2026-12-04 (all failures were tests describing removed behaviour) and pass. They may flash a panel; ask the owner before running them.
 
 - `docs/architecture-upstream.md` is upstream's architecture guide, kept as reference. It describes removed subsystems too.

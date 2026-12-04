@@ -2279,65 +2279,50 @@ final class AXFullRescanBoundaryTests: XCTestCase {
         }
     }
 
-    func testDeferredFullRescanRejectsStaleWorkspaceAndMinimizedState() async throws {
-        let cases: [(minimize: Bool, pid: pid_t, windowId: Int)] = [
-            (false, 2_147_483_497, 72_399),
-            (true, 2_147_483_496, 72_398)
-        ]
-        for row in cases {
-            let controller = WindowAdmissionTestSupport.controller()
-            let manager = controller.workspaceManager
-            let source = try XCTUnwrap(manager.workspaceId(for: "1", createIfMissing: true))
-            let destination = try XCTUnwrap(manager.workspaceId(for: "2", createIfMissing: true))
-            let token = WindowToken(pid: row.pid, windowId: row.windowId)
-            manager.addWindow(
-                WindowAdmissionTestSupport.axRef(for: token),
-                pid: token.pid, windowId: token.windowId, to: source, mode: .tiling
-            )
-            let refresh = controller.layoutRefreshController
-            defer {
-                refresh.resetState()
-                controller.axManager.cleanup()
-            }
-            let entered = expectation(description: "Inventory read awaiting result")
-            let gate = AXBoundaryAsyncGate()
-            addTeardownBlock {
-                await gate.releaseAll()
-            }
-            controller.axManager.fullRescanWindowInfoProvider = { ids in
-                entered.fulfill()
-                await gate.wait()
-                return Dictionary(uniqueKeysWithValues: ids.map {
-                    ($0, WindowServerInfo(id: $0, pid: token.pid, level: 0, frame: .zero))
-                })
-            }
-            refresh.beginPerformanceCapture()
-            refresh.layoutState.pendingRefresh = .init(
-                kind: .fullRescan, reason: .appLaunched,
-                rescanScope: .targeted(appPIDs: [token.pid], nativeSpaceIds: [])
-            )
-            refresh.startNextRefreshIfNeeded()
-            await fulfillment(of: [entered], timeout: failureBound)
-            let active = try XCTUnwrap(refresh.layoutState.activeRefreshTask)
-            refresh.layoutState.inventoryStabilityHoldFullRescans = true
-            if row.minimize {
-                controller.axEventHandler.updateWindowMinimizedState(true, token: token, requestRefresh: false)
-            } else {
-                manager.setWorkspace(for: token, to: destination)
-            }
-            await gate.releaseAll()
-            await active.value
-
-            XCTAssertEqual(refresh.performanceSnapshot()?.refreshesIncomplete, 1)
-            XCTAssertEqual(refresh.performanceSnapshot()?.refreshesCompleted, 0)
-            let entry = try XCTUnwrap(manager.entry(for: token))
-            if row.minimize {
-                XCTAssertTrue(entry.observedState.isMinimized)
-            } else {
-                XCTAssertEqual(manager.workspace(for: token), destination)
-            }
-            XCTAssertFalse(refresh.layoutState.didExecuteEffectPlan)
+    func testDeferredFullRescanRejectsStaleMinimizedState() async throws {
+        let controller = WindowAdmissionTestSupport.controller()
+        let manager = controller.workspaceManager
+        let source = try XCTUnwrap(manager.workspaceId(for: "1", createIfMissing: true))
+        let token = WindowToken(pid: 2_147_483_496, windowId: 72_398)
+        manager.addWindow(
+            WindowAdmissionTestSupport.axRef(for: token),
+            pid: token.pid, windowId: token.windowId, to: source, mode: .tiling
+        )
+        let refresh = controller.layoutRefreshController
+        defer {
+            refresh.resetState()
+            controller.axManager.cleanup()
         }
+        let entered = expectation(description: "Inventory read awaiting result")
+        let gate = AXBoundaryAsyncGate()
+        addTeardownBlock {
+            await gate.releaseAll()
+        }
+        controller.axManager.fullRescanWindowInfoProvider = { ids in
+            entered.fulfill()
+            await gate.wait()
+            return Dictionary(uniqueKeysWithValues: ids.map {
+                ($0, WindowServerInfo(id: $0, pid: token.pid, level: 0, frame: .zero))
+            })
+        }
+        refresh.beginPerformanceCapture()
+        refresh.layoutState.pendingRefresh = .init(
+            kind: .fullRescan, reason: .appLaunched,
+            rescanScope: .targeted(appPIDs: [token.pid], nativeSpaceIds: [])
+        )
+        refresh.startNextRefreshIfNeeded()
+        await fulfillment(of: [entered], timeout: failureBound)
+        let active = try XCTUnwrap(refresh.layoutState.activeRefreshTask)
+        refresh.layoutState.inventoryStabilityHoldFullRescans = true
+        controller.axEventHandler.updateWindowMinimizedState(true, token: token, requestRefresh: false)
+        await gate.releaseAll()
+        await active.value
+
+        XCTAssertEqual(refresh.performanceSnapshot()?.refreshesIncomplete, 1)
+        XCTAssertEqual(refresh.performanceSnapshot()?.refreshesCompleted, 0)
+        let entry = try XCTUnwrap(manager.entry(for: token))
+        XCTAssertTrue(entry.observedState.isMinimized)
+        XCTAssertFalse(refresh.layoutState.didExecuteEffectPlan)
     }
 }
 

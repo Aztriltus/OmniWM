@@ -220,16 +220,13 @@ final class ForeignTransientFocusRecoveryTests: XCTestCase {
 
     func testNativeFullscreenOwnerSuppressesAutomaticRecovery() throws {
         let fixture = try makeFixture(prefix: "OmniWMFullscreenOwnerRecoveryScopeTests")
-        let ownerWorkspaceId = try XCTUnwrap(
-            fixture.controller.workspaceManager.workspaceId(for: "2", createIfMissing: true)
-        )
         let ownerToken = fixture.controller.workspaceManager.addWindow(
             WindowAdmissionTestSupport.axRef(
                 for: WindowToken(pid: 559_010, windowId: 559_212)
             ),
             pid: 559_010,
             windowId: 559_212,
-            to: ownerWorkspaceId
+            to: fixture.workspaceId
         )
 
         XCTAssertTrue(fixture.controller.workspaceManager.markNativeFullscreenSuspended(ownerToken))
@@ -246,10 +243,9 @@ final class ForeignTransientFocusRecoveryTests: XCTestCase {
         let manager = controller.workspaceManager
         let fullscreen = fixture.mainToken
         XCTAssertTrue(manager.markNativeFullscreenSuspended(fullscreen))
-        let destination = try XCTUnwrap(manager.workspaceId(for: "2", createIfMissing: true))
+        let destination = fixture.workspaceId
         let target = WindowToken(pid: fullscreen.pid + 1, windowId: fullscreen.windowId + 1)
         _ = WindowAdmissionTestSupport.track(target, in: destination, controller: controller)
-        _ = manager.focusWorkspace(id: destination)
         let request = try XCTUnwrap(controller.focusWindow(target))
         XCTAssertEqual(manager.activeNativeFullscreenFocusOwnerToken, fullscreen)
         XCTAssertEqual(manager.pendingFocusedToken, target)

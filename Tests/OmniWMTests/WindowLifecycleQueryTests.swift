@@ -378,8 +378,7 @@ final class WindowLifecycleQueryTests: XCTestCase {
     func testCloseThenCreatePreservesOrderAndCreationPlacement() async throws {
         let controller = WindowAdmissionTestSupport.controller()
         defer { cleanup(controller) }
-        _ = try track(token, controller: controller)
-        let nextWorkspace = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "2", createIfMissing: true))
+        let workspace = try track(token, controller: controller)
         let handler = controller.axEventHandler
         let gate = LifecycleQueryGate()
         defer { gate.resume() }
@@ -400,7 +399,7 @@ final class WindowLifecycleQueryTests: XCTestCase {
             XCTAssertNil(controller?.workspaceManager.entry(for: self.token))
             XCTAssertEqual(
                 handler?.pendingCreatePlacementContext(for: Int(windowId))?.interactionWorkspaceId,
-                nextWorkspace
+                workspace
             )
             lookup.fulfill()
             _ = await lookupGate.wait()
@@ -409,11 +408,9 @@ final class WindowLifecycleQueryTests: XCTestCase {
         handler.handleCGSEvent(.closed(windowId: windowId))
         let task = try XCTUnwrap(handler.lifecycleQueries.task)
         await fulfillment(of: [started], timeout: failureBound)
-        _ = controller.workspaceManager.focusWorkspace(named: "2")
         handler.handleCGSEvent(.created(windowId: windowId, spaceId: 0))
         let context = try XCTUnwrap(handler.pendingCreatePlacementContext(for: Int(windowId)))
-        XCTAssertEqual(context.interactionWorkspaceId, nextWorkspace)
-        _ = controller.workspaceManager.focusWorkspace(named: "1")
+        XCTAssertEqual(context.interactionWorkspaceId, workspace)
         gate.resume()
         await task.value
         await fulfillment(of: [lookup], timeout: failureBound)
