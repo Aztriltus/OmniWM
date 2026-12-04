@@ -67,6 +67,13 @@ enum ScreenKind: String, CaseIterable, Sendable {
         return widthInPoints >= largeWidthInPoints ? .large : .external
     }
 
+    /// The kinds settings offers options for: those of the connected screens, each once, in the order the kinds
+    /// are declared. With no screen connected it is `fallback` alone, so the page never loses its screen options.
+    static func shown(forConnected kinds: [ScreenKind], fallback: ScreenKind) -> [ScreenKind] {
+        let shown = allCases.filter(kinds.contains)
+        return shown.isEmpty ? [fallback] : shown
+    }
+
     var defaultRows: Int {
         self == .large ? 2 : 1
     }

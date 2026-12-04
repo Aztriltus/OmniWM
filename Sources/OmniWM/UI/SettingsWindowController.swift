@@ -6,34 +6,114 @@ import ServiceManagement
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// One window, one page: start at login, the modifier keys with the shortcut list, the three
-/// kinds of screen, and the apps that float. Every change applies as it is made.
+/// One window, one page: start at login, the modifier keys with the shortcut list, the kinds of
+/// screen connected right now, and the apps that float. Every change applies as it is made.
 @MainActor
 final class SettingsWindowController {
     static let shared = SettingsWindowController()
 
+    private static let contentWidth: CGFloat = 520
+    private static let styleMask: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable]
+
     private let presenter = HostedWindowPresenter()
+    private let screens = SettingsScreens()
+    private var screenObserver: (any NSObjectProtocol)?
 
     func show(settings: SettingsStore, controller: WMController) {
+        if presenter.window == nil {
+            screens.kinds = Self.connectedKinds(controller: controller)
+        }
+        let content = SettingsView(settings: settings, controller: controller, screens: screens)
         presenter.present(
             title: String(localized: "ZmniWM settings"),
             styleMask: [.titled, .closable, .miniaturizable],
-            contentSize: NSSize(width: 520, height: 680),
-            minSize: NSSize(width: 520, height: 480),
-            configure: { $0.styleMask.insert(.resizable) }
+            contentSize: NSSize(
+                width: Self.contentWidth,
+                height: Self.fittedContentHeight(of: content, width: Self.contentWidth, on: NSScreen.main)
+            ),
+            minSize: NSSize(width: Self.contentWidth, height: 480),
+            configure: { $0.styleMask.insert(.resizable) },
+            onWillClose: { [weak self] in self?.stopWatchingScreens() },
+            onPresented: { [weak self] _ in
+                self?.watchScreens(settings: settings, controller: controller)
+            }
         ) {
-            SettingsView(settings: settings, controller: controller)
+            content
         }
     }
 
     func close() {
         presenter.close()
     }
+
+    /// The kinds of the screens connected now; with none, the kind being tiled.
+    private static func connectedKinds(controller: WMController) -> [ScreenKind] {
+        ScreenKind.shown(forConnected: Monitor.current().map(\.screenKind), fallback: controller.activeScreenKind)
+    }
+
+    /// While the window is open, a screen connected or disconnected changes which kinds it lists, and the window
+    /// follows to the new height.
+    private func watchScreens(settings: SettingsStore, controller: WMController) {
+        stopWatchingScreens()
+        screenObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self, weak settings, weak controller] _ in
+            MainActor.assumeIsolated {
+                guard let self, let settings, let controller else { return }
+                let kinds = Self.connectedKinds(controller: controller)
+                guard kinds != self.screens.kinds else { return }
+                self.screens.kinds = kinds
+                self.fitWindow(settings: settings, controller: controller)
+            }
+        }
+    }
+
+    private func stopWatchingScreens() {
+        if let screenObserver {
+            NotificationCenter.default.removeObserver(screenObserver)
+        }
+        screenObserver = nil
+    }
+
+    /// Resizes the window to its content, keeping the title bar where it is.
+    private func fitWindow(settings: SettingsStore, controller: WMController) {
+        guard let window = presenter.window else { return }
+        let width = window.contentRect(forFrameRect: window.frame).width
+        let height = Self.fittedContentHeight(
+            of: SettingsView(settings: settings, controller: controller, screens: screens),
+            width: width,
+            on: window.screen ?? NSScreen.main
+        )
+        var frame = window.frameRect(forContentRect: NSRect(x: 0, y: 0, width: width, height: height))
+        frame.origin = NSPoint(x: window.frame.minX, y: window.frame.maxY - frame.height)
+        if let visible = (window.screen ?? NSScreen.main)?.visibleFrame {
+            frame.origin.y = min(max(frame.origin.y, visible.minY), max(visible.minY, visible.maxY - frame.height))
+        }
+        window.setFrame(frame, display: true, animate: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+    }
+
+    /// The height the page needs at `width`, or what the screen can show of it; past that the page scrolls.
+    private static func fittedContentHeight(of content: SettingsView, width: CGFloat, on screen: NSScreen?) -> CGFloat {
+        let probe = NSHostingController(rootView: content.fixedSize(horizontal: false, vertical: true))
+        let ideal = probe.sizeThatFits(in: NSSize(width: width, height: .greatestFiniteMagnitude)).height.rounded(.up)
+        guard let screen else { return ideal }
+        let chrome = NSWindow.frameRect(forContentRect: .zero, styleMask: styleMask).height
+        return min(ideal, screen.visibleFrame.height - chrome)
+    }
+}
+
+/// The kinds of screen the settings page lists.
+@MainActor @Observable
+final class SettingsScreens {
+    var kinds: [ScreenKind] = []
 }
 
 struct SettingsView: View {
     let settings: SettingsStore
     let controller: WMController
+    let screens: SettingsScreens
     @State private var loginItems = LoginItemManager()
 
     var body: some View {
@@ -66,7 +146,7 @@ struct SettingsView: View {
                 ShortcutList(modifier: settings.shortcutModifier)
             }
             Section(String(localized: "Screens")) {
-                ForEach(ScreenKind.allCases, id: \.self) { kind in
+                ForEach(screens.kinds, id: \.self) { kind in
                     ScreenRow(
                         kind: kind,
                         profile: settings.profile(for: kind),

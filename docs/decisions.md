@@ -95,10 +95,11 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 **Replaced:** Command+Option default → Control+Command (2026-12-03) · focus shortcuts → none (2026-12-03) · about 20 shortcuts → about a dozen (2026-12-03)
 
 <details>
-<summary>8 decisions</summary>
+<summary>9 decisions</summary>
 
 | Date | Decision | Why | Turned down |
 | --- | --- | --- | --- |
+| 2026-12-04 | **Shortcuts accepted as they are.** | Owner: "Shortcuts are sound, lets keep for now". | n/a |
 | 2026-12-03 | **Superseded 2026-12-03.** One modifier combination set once; every shortcut is that plus one key. Default Command+Option. | Owner: "we can just set a hyper key once, and all keyboard shortcuts require that hyper key + something else. I would default to CMD+Option". | Control+Option (Claude's recommendation); Option alone (types symbols, clashes with word jumping); the four-key hyper as the default. |
 | 2026-12-03 | **The default modifier is Control+Command.** The set-once rule stands. | Command+Option+arrows switch tabs in Chrome and Safari and Command+Option+I / J / C open browser developer tools; a global shortcut would take those keys. Owner: "How about Command+Control?" | Command+Option; letter keys on Command+Option. |
 | 2026-12-03 | **Shift plus an arrow moves the column or window.** | Owner: "This works". Kept after focus shortcuts were dropped, so the arrows without Shift stay free for apps such as Xcode. *(keeping Shift is a default)* | Separate letter keys for moving; arrows without Shift. |
@@ -167,15 +168,16 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 
 ## Settings
 
-**Where it stands:** Five settings on one page: start at login, the shortcut modifier, how each kind of screen divides, its opening width, and apps that float. The product decides everything else.
+**Where it stands:** Five settings on one page: start at login, the shortcut modifier, how each kind of screen divides, its opening width, and apps that float. Per-screen options are shown only for the kinds of screen connected now. The product decides everything else.
 
-**Replaced:** about a dozen settings → three (2026-12-03) → four, adding columns across (2026-12-03) → five, adding opening width (2026-12-03)
+**Replaced:** about a dozen settings → three (2026-12-03) → four, adding columns across (2026-12-03) → five, adding opening width (2026-12-03) · all three kinds of screen → connected kinds only (2026-12-04)
 
 <details>
-<summary>6 decisions</summary>
+<summary>7 decisions</summary>
 
 | Date | Decision | Why | Turned down |
 | --- | --- | --- | --- |
+| 2026-12-04 | **Settings show per-screen options only for the kinds of screen connected now**; with no screen, the kind being tiled. | Owner: "I would expect it to only show the screen we're currently using instead of not-connected screens... if my mac is used with external, it shows both. But if mac is lid closed, then only show the external monitor". | Listing all three kinds always; a "show all" toggle. |
 | 2026-12-03 | **Superseded 2026-12-03.** Cut settings from 221 to about a dozen on one page. | Owner: "strip down the settings dramatically so its easier to use". | Hiding advanced settings behind a toggle. |
 | 2026-12-03 | **Three settings only: start at login, shortcut modifier, apps that float.** Gap, animation, presets, rows, gestures and shortcut keys are fixed. | Owner, on seeing the dozen: "Settings page need to be much cleaner... We should strip and opinionate rather than making it customisable". The exact three are Claude's reading of that. | A dozen settings including per-profile presets, gap size and trackpad options. |
 | 2026-12-03 | **Columns across per kind of screen is the fourth setting.** | Owner: "Make it a setting". | Keeping it fixed. |
@@ -249,6 +251,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 
 ## Open questions
 
+- **Portrait screens.** Should a screen turned to portrait keep its vertical strip (it does today via `Monitor.autoOrientation`) or be pinned horizontal?
 - **Control+Command+F.** It is the system's own fullscreen toggle; the plan reuses it for the tiler's fullscreen. Acceptable? (Q, Space and D are avoided.)
 - **Fixed shortcut keys.** Is "only the modifier can change" right, or should each key be rebindable?
 - **The five settings.** Is anything missing that you would change more than once, such as gap size?

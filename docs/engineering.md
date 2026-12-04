@@ -162,7 +162,7 @@ There are no focus shortcuts; plain Mod + arrow is left unbound so apps keep it.
 
 Gestures: three-finger sideways swipe scrolls the strip; three-finger swipe up opens Overview, swipe down closes it.
 
-Settings: one window, one page, five rows (start at login, shortcut modifier, halves / thirds / quarters checkboxes with icons for Laptop / External / Large, opening width for each, apps that float). Fixed values: gap 6, animations on.
+Settings: one window, one page, five rows (start at login, shortcut modifier, halves / thirds / quarters checkboxes with icons for Laptop / External / Large, opening width for each, apps that float). Fixed values: gap 6, animations on. Only the connected kinds of screen are listed: `ScreenKind.shown(forConnected:fallback:)` (pure) feeds the `SettingsScreens` model in `UI/SettingsWindowController.swift`, tested by `SettingsScreenKindsTests`.
 
 ## Where the new pieces live
 

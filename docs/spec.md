@@ -136,7 +136,7 @@ Status: **Built.** Confirmed by the owner on 2026-12-04: windows keep their plac
 
 ## Shortcuts
 
-Status: **Built**, not yet tried by the owner
+Status: **Built.** Confirmed by the owner on 2026-12-04.
 
 - Every shortcut is one modifier combination plus a single key. The default combination is Control+Command. The user sets the combination once and all shortcuts follow it. It can use Control, Option and Command, not Shift.
 - Shift plus an arrow moves the column or window in that direction.
@@ -145,7 +145,7 @@ Status: **Built**, not yet tried by the owner
 
 ## Settings
 
-Status: **Built**, not yet tried by the owner
+Status: **Built.** Confirmed by the owner on 2026-12-04 ("look good for now"); showing only connected screens was added the same day and is not yet tried.
 
 | Setting | Options | Default |
 | --- | --- | --- |
@@ -155,6 +155,8 @@ Status: **Built**, not yet tried by the owner
 | Opening width, for each kind of screen | any of that screen's widths | Laptop 100, External 50, Large 33 |
 | Rows, for each kind of screen | 1 or 2 | Large 2, others 1 |
 | Apps that float | list of apps | empty |
+
+The per-screen options appear only for the kinds of screen connected right now (with no screen connected, the kind being tiled). They update as screens are connected or disconnected, and the options for kinds that are not shown are kept.
 
 Everything else is decided by the product: gap size, animation, trackpad gestures, and shortcut keys.
 
@@ -193,5 +195,6 @@ Status: **Built**. All removed on 2026-12-03.
 
 ## Known issues
 
+- Open question: a screen turned to portrait keeps its vertical strip today (through `Monitor.autoOrientation`). Should it stay vertical or be pinned horizontal?
 - Overview drops about one frame per session. Measured in the owner's real use on 2026-12-04 at 14:46 (three sessions, MacBook display at 120 Hz, 8 windows): one frame of 20.8 ms in each, against a target of none over 16.7 ms. In most of them the app's main thread was idle, so the delay is outside the app; two single samples were in the app's own work at the start of a close (moving windows, and laying out the desktop tile's frame).
 - The owner tried the build on 2026-12-04 and reported problems without detail yet; treat features marked "not yet tried" as unverified.
