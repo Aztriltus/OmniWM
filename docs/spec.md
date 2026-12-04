@@ -104,7 +104,7 @@ Status: **Built**
 
 ## Floating windows and the desktop tile
 
-Status: **Changing**. Built so that only user-floated windows join a tile that comes and goes; a permanent tile holding every standalone floating window is planned
+Status: **Built**. The permanent tile holding every standalone floating window landed on 2026-12-04 and is not yet tried by the owner
 
 - Every floating window that stands on its own lives in one tile on the strip, the desktop tile, however it came to float. Inside it the user moves and resizes each floating window freely.
 - The desktop tile behaves like any other column: it has a width from the same presets, can be resized by dragging, reordered and scrolled to. No tiled window ever covers it, so a floating window cannot end up behind tiled windows.
@@ -113,6 +113,7 @@ Status: **Changing**. Built so that only user-floated windows join a tile that c
 - The desktop tile is always on the strip, even when it holds no windows.
 - The user can switch a window between floating and tiled, and list apps whose windows always float.
 - Only windows attached to another window stay out of the tile and over their parent: sheets, and dialogs and panels that belong to a parent window.
+- A new strip starts with the desktop tile as its first column at the screen's narrowest width. While it is empty, it can be moved and resized from Overview.
 - Known apps have a minimum tiled size so they are never squeezed below what they can draw.
 
 

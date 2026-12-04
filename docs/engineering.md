@@ -175,5 +175,7 @@ Dev settings live in `~/.config/zmniwm-dev`, release settings in `~/.config/zmni
 
 ## Code-level issues
 
+- Two suites that build a live controller failed when a subagent ran them by mistake on 2026-12-04 and have not been re-run or fixed: `NiriSingleWindowRemovalTests` and `OverviewBehaviorTests`. The likely cause is that the desktop tile is now column 0 on every strip, which shifts the column indices they assume.
+
 - `docs/architecture-upstream.md` is upstream's architecture guide, kept as reference. It describes removed subsystems too.
 - Test coverage was cut hard during the strip. Ten pure-logic suites (142 tests) were written afterwards for kept behaviour: gestures, wheel scrolling, rules, focus scrolling, geometry, fullscreen, tabs, screen switches and undo. Still uncovered because they need a live controller: native fullscreen, the gesture state machine, parked-edge clicks and app-activation handling.
