@@ -6,7 +6,9 @@ import Foundation
 import QuartzCore
 import ScreenCaptureKit
 
-/// One-off pictures taken the moment Overview opens, so the zoom starts from real pixels.
+/// One-off pictures of single windows: the on-screen windows the display picture cannot serve (overlapped, partly
+/// off screen, fullscreen), parked windows with no picture yet, and on the way back the landing windows that have no
+/// running stream.
 ///
 /// ScreenCaptureKit's screenshot of a single window: it returns an IOSurface-backed buffer that slots straight into
 /// the preview cache and its memory budget, the GPU scales it to the exact size asked for, and it works for windows
@@ -19,23 +21,21 @@ final class OverviewStillCapture {
     private let capture: Capture
     private var generation: UInt64 = 0
     private var tasks: [Task<Void, Never>] = []
-    private(set) var lastBatchMilliseconds: Double?
 
     init(capture: @escaping Capture = OverviewStillCapture.screenshot) {
         self.capture = capture
     }
 
-    /// Takes a still for every request, delivering each as it arrives. `completion` runs once all have arrived or
-    /// failed, so an opening can wait for them without blocking anything.
+    /// Takes a still for every request, delivering each as it arrives. `completion` runs with the batch's duration
+    /// once all have arrived or failed. Batches run side by side; `cancel` stops them all.
     func capture(
         _ requests: [OverviewPreviewRequest],
         deliver: @escaping @MainActor (WindowHandle, OverviewPreviewFrame) -> Void,
-        completion: @escaping @MainActor () -> Void
+        completion: @escaping @MainActor (Double) -> Void
     ) {
-        cancel()
         let generation = generation
         guard !requests.isEmpty else {
-            completion()
+            completion(0)
             return
         }
         let startedAt = CACurrentMediaTime()
@@ -49,9 +49,7 @@ final class OverviewStillCapture {
                 remaining -= 1
                 guard remaining == 0 else { return }
                 OverviewSignposts.end(interval)
-                lastBatchMilliseconds = (CACurrentMediaTime() - startedAt) * 1000
-                tasks.removeAll()
-                completion()
+                completion((CACurrentMediaTime() - startedAt) * 1000)
             })
         }
     }

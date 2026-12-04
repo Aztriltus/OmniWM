@@ -27,9 +27,9 @@ final class PreviewCaptureCoordinator {
     @MainActor
     private final class DiscoveryRace {
         var continuation: CheckedContinuation<Void, Never>?
-        var outcome: Result<[SCWindow], any Error>?
+        var outcome: Result<Content, any Error>?
 
-        func finish(_ outcome: Result<[SCWindow], any Error>?) {
+        func finish(_ outcome: Result<Content, any Error>?) {
             guard let continuation else { return }
             self.outcome = outcome
             self.continuation = nil
@@ -141,15 +141,29 @@ final class PreviewCaptureCoordinator {
 
     typealias WindowDiscovery = @MainActor () async throws -> [SCWindow]
 
+    /// What one shareable-content query returns that captures need: windows to stream, and the displays and this
+    /// app for the display picture.
+    struct Content {
+        var windows: [SCWindow]
+        var displays: [SCDisplay] = []
+        var applications: [SCRunningApplication] = []
+    }
+
+    typealias ContentDiscovery = @MainActor () async throws -> Content
+    private static let contentRefreshDelay: Duration = .milliseconds(500)
+
     private static let discoveryTimeout: Duration = .seconds(3)
 
     private let ownedWindowRegistry: OwnedWindowRegistry
-    private let discoverWindows: WindowDiscovery
+    private let discoverContent: ContentDiscovery
     private let sleep: @MainActor (Duration) async throws -> Void
     private let memoryPressure: any DispatchSourceMemoryPressure
     private var captures: [WeakCapture] = []
     private var windowsByToken: [WindowToken: SCWindow] = [:]
+    private var displaysById: [CGDirectDisplayID: SCDisplay] = [:]
+    private var ownApplication: SCRunningApplication?
     private var discoveryTask: Task<Int?, Never>?
+    private var refreshTask: Task<Void, Never>?
     private var clock: UInt64 = 0
     private var pins: [UInt32: Pin] = [:]
     private var reservedBytes = 0
@@ -161,13 +175,18 @@ final class PreviewCaptureCoordinator {
     init(
         ownedWindowRegistry: OwnedWindowRegistry = .shared,
         sleep: @escaping @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
-        discoverWindows: @escaping WindowDiscovery = {
-            try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false).windows
-        }
+        discoverWindows: WindowDiscovery? = nil
     ) {
         self.ownedWindowRegistry = ownedWindowRegistry
         self.sleep = sleep
-        self.discoverWindows = discoverWindows
+        if let discoverWindows {
+            discoverContent = { try await Content(windows: discoverWindows()) }
+        } else {
+            discoverContent = {
+                let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false)
+                return Content(windows: content.windows, displays: content.displays, applications: content.applications)
+            }
+        }
         memoryPressure = DispatchSource.makeMemoryPressureSource(
             eventMask: [.normal, .warning, .critical],
             queue: .main
@@ -232,19 +251,57 @@ final class PreviewCaptureCoordinator {
             _ = await discoveryTask.value
             return (windowsByToken[token], nil)
         }
+        let discoveredCount = await refreshContent()
+        return (windowsByToken[token], discoveredCount)
+    }
+
+    /// What the display picture needs, from the last shareable-content query: the display, and this app so the
+    /// picture leaves out every Overview, tab-rail and edge-picture panel. Nil until a query has run.
+    func displayPictureTarget(for displayId: CGDirectDisplayID) -> (display: SCDisplay, ownApplication: SCRunningApplication)? {
+        guard let display = displaysById[displayId], let ownApplication else { return nil }
+        return (display, ownApplication)
+    }
+
+    /// Keeps the window and display list warm so opening Overview never waits on a query: called when windows
+    /// appear, coalesced, and run off the main thread by ScreenCaptureKit.
+    func scheduleContentRefresh() {
+        guard ScreenCapturePermissionMonitor.shared.isGranted else { return }
+        refreshTask?.cancel()
+        refreshTask = Task { @MainActor [weak self, sleep] in
+            do {
+                try await sleep(Self.contentRefreshDelay)
+            } catch {
+                return
+            }
+            guard let self, !Task.isCancelled else { return }
+            refreshTask = nil
+            _ = await refreshContent()
+        }
+    }
+
+    @discardableResult
+    func refreshContent() async -> Int? {
+        if let discoveryTask { return await discoveryTask.value }
         let task = Task { @MainActor [weak self] () -> Int? in
             guard let self else { return nil }
             do {
-                guard let windows = try await discoverWindowsWithinTimeout() else {
+                guard let content = try await discoverContentWithinTimeout() else {
                     FallbackFiringRecorder.shared.note(.capture, "overviewContentTimeout")
                     return nil
                 }
-                windowsByToken = Dictionary(uniqueKeysWithValues: windows.compactMap { window in
+                windowsByToken = Dictionary(content.windows.compactMap { window in
                     guard let app = window.owningApplication,
                           ownedWindowRegistry.isCaptureEligible(windowNumber: Int(window.windowID))
                     else { return nil }
                     return (WindowToken(pid: app.processID, windowId: Int(window.windowID)), window)
-                })
+                }, uniquingKeysWith: { first, _ in first })
+                if !content.displays.isEmpty {
+                    displaysById = Dictionary(
+                        content.displays.map { ($0.displayID, $0) }, uniquingKeysWith: { first, _ in first }
+                    )
+                }
+                let pid = getpid()
+                if let own = content.applications.first(where: { $0.processID == pid }) { ownApplication = own }
                 return windowsByToken.count
             } catch {
                 ScreenCapturePermissionMonitor.shared.noteCaptureFailure(error)
@@ -255,10 +312,10 @@ final class PreviewCaptureCoordinator {
         discoveryTask = task
         let discoveredCount = await task.value
         discoveryTask = nil
-        return (windowsByToken[token], discoveredCount)
+        return discoveredCount
     }
 
-    private func discoverWindowsWithinTimeout() async throws -> [SCWindow]? {
+    private func discoverContentWithinTimeout() async throws -> Content? {
         let race = DiscoveryRace()
         await withCheckedContinuation { continuation in
             race.continuation = continuation
@@ -270,10 +327,10 @@ final class PreviewCaptureCoordinator {
                 }
                 race.finish(nil)
             }
-            Task { @MainActor [discoverWindows] in
+            Task { @MainActor [discoverContent] in
                 do {
-                    let windows = try await discoverWindows()
-                    race.finish(.success(windows))
+                    let content = try await discoverContent()
+                    race.finish(.success(content))
                 } catch {
                     race.finish(.failure(error))
                 }

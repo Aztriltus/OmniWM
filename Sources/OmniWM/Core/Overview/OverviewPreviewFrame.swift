@@ -9,8 +9,21 @@ final class OverviewPreviewFrame: @unchecked Sendable {
     private let pixelBuffer: CVPixelBuffer
     let surface: IOSurface
     let contentsRect: CGRect
+    /// A window's rectangle of the shared display picture. It is pixel-identical to the window on screen, so it
+    /// replaces nothing with a fade.
+    let isDisplayCrop: Bool
+
+    /// A window's rectangle of a display picture: the same surface, no copy.
+    init(cropping picture: OverviewPreviewFrame, to contentsRect: CGRect) {
+        pixelBuffer = picture.pixelBuffer
+        surface = picture.surface
+        self.contentsRect = contentsRect
+        isDisplayCrop = true
+        surface.incrementUseCount()
+    }
 
     init?(pixelBuffer: CVPixelBuffer, contentRect: CGRect? = nil, scaleFactor: CGFloat = 1) {
+        isDisplayCrop = false
         guard let surface = CVPixelBufferGetIOSurface(pixelBuffer)?.takeUnretainedValue() else { return nil }
         let width = CGFloat(CVPixelBufferGetWidth(pixelBuffer))
         let height = CGFloat(CVPixelBufferGetHeight(pixelBuffer))
@@ -38,6 +51,11 @@ final class OverviewPreviewFrame: @unchecked Sendable {
 }
 
 extension OverviewPreviewFrame {
+    /// Pixels of picture actually shown: a display crop counts only its window's rectangle, not the whole surface.
+    var contentPixelCount: CGFloat {
+        CGFloat(surface.width) * contentsRect.width * CGFloat(surface.height) * contentsRect.height
+    }
+
     func covers(_ request: OverviewPreviewRequest) -> Bool {
         CGFloat(surface.width) * contentsRect.width + 1 >= CGFloat(request.pixelWidth)
             && CGFloat(surface.height) * contentsRect.height + 1 >= CGFloat(request.pixelHeight)

@@ -91,6 +91,58 @@ struct OverviewSampleBuffer {
     }
 }
 
+/// What one session measured, formatted into its log line.
+struct OverviewSessionStats {
+    var windowCount = 0
+    var displaySize = CGSize.zero
+    var refreshRate = 60
+    var frames = OverviewSampleBuffer(capacity: 4_096)
+    var openFrames = OverviewSampleBuffer(capacity: 2_048)
+    var closeFrames = OverviewSampleBuffer(capacity: 2_048)
+    var solves = OverviewSampleBuffer(capacity: 1_024)
+    /// Frames that took more than twice the budget: the main thread stalled.
+    var stallCount = 0
+    var stallMilliseconds = 0.0
+    /// From the gesture's first event (or the shortcut) to the first full-resolution picture of an on-screen window.
+    var firstSharpMilliseconds: Double?
+    /// Windows whose opening picture was cut from the display picture.
+    var displayCrops = 0
+    var stillsMilliseconds: Double?
+    var streamsDuringTransition = 0
+    var streamsAfterTransition = 0
+
+    mutating func reset(windowCount: Int, displaySize: CGSize, refreshRate: Int) {
+        frames.removeAll()
+        openFrames.removeAll()
+        closeFrames.removeAll()
+        solves.removeAll()
+        stallCount = 0
+        stallMilliseconds = 0
+        firstSharpMilliseconds = nil
+        displayCrops = 0
+        stillsMilliseconds = nil
+        streamsDuringTransition = 0
+        streamsAfterTransition = 0
+        self.windowCount = windowCount
+        self.displaySize = displaySize
+        self.refreshRate = max(1, refreshRate)
+    }
+
+    var budgetMilliseconds: Double {
+        OverviewSessionRecorder.frameBudgetMilliseconds(refreshRate: refreshRate)
+    }
+
+    /// One frame gap of the open or close transition. Allocation-free.
+    mutating func record(gap: Double, closing: Bool) {
+        frames.append(gap)
+        if closing { closeFrames.append(gap) } else { openFrames.append(gap) }
+        if gap > budgetMilliseconds * 2 {
+            stallCount += 1
+            stallMilliseconds += gap
+        }
+    }
+}
+
 /// Measures every Overview session and writes one line to the log when it closes. Always on and cheap: frame times
 /// go into preallocated buffers, and the line is formatted once per session.
 @MainActor
@@ -106,24 +158,19 @@ final class OverviewSessionRecorder {
     }
 
     private let clock = FrameClock()
-    private var frames = OverviewSampleBuffer(capacity: 4_096)
-    private var solves = OverviewSampleBuffer(capacity: 1_024)
+    private var stats = OverviewSessionStats()
     private var lastFrameTime: CFTimeInterval?
-    private var refreshRate = 60
-    private var windowCount = 0
-    private var displaySize = CGSize.zero
-    private var stillsMilliseconds: Double?
+    private var beganAt: CFTimeInterval = 0
     private var openInterval: OverviewSignposts.Interval?
+    /// The transition being timed is the zoom back.
+    var isClosing = false
     private(set) var lastLine: String?
 
-    func begin(windowCount: Int, displaySize: CGSize, refreshRate: Int) {
-        frames.removeAll()
-        solves.removeAll()
+    func begin(windowCount: Int, displaySize: CGSize, refreshRate: Int, at time: CFTimeInterval = CACurrentMediaTime()) {
+        stats.reset(windowCount: windowCount, displaySize: displaySize, refreshRate: refreshRate)
         lastFrameTime = nil
-        stillsMilliseconds = nil
-        self.windowCount = windowCount
-        self.displaySize = displaySize
-        self.refreshRate = max(1, refreshRate)
+        beganAt = time
+        isClosing = false
         openInterval = OverviewSignposts.beginOpen()
     }
 
@@ -149,7 +196,7 @@ final class OverviewSessionRecorder {
         if let lastFrameTime, time > lastFrameTime {
             let gap = (time - lastFrameTime) * 1000
             // A pause longer than half a second is the fingers resting, not a dropped frame.
-            if gap < 500 { frames.append(gap) }
+            if gap < 500 { stats.record(gap: gap, closing: isClosing) }
         }
         lastFrameTime = time
     }
@@ -163,57 +210,80 @@ final class OverviewSessionRecorder {
     }
 
     func solve(milliseconds: Double) {
-        solves.append(milliseconds)
+        stats.solves.append(milliseconds)
     }
 
     func stills(milliseconds: Double) {
-        stillsMilliseconds = milliseconds
+        if stats.stillsMilliseconds == nil { stats.stillsMilliseconds = milliseconds }
+    }
+
+    /// A full-resolution picture of an on-screen window is in place. Only the first one of the session counts.
+    func sharpContentAvailable(at time: CFTimeInterval = CACurrentMediaTime()) {
+        guard stats.firstSharpMilliseconds == nil else { return }
+        stats.firstSharpMilliseconds = max(0, time - beganAt) * 1000
+    }
+
+    func displayCrops(_ count: Int) {
+        stats.displayCrops = count
+    }
+
+    func streamStarted(duringTransition: Bool) {
+        if duringTransition {
+            stats.streamsDuringTransition += 1
+        } else {
+            stats.streamsAfterTransition += 1
+        }
     }
 
     func end() {
         stopFrameClock()
         endTransitionSegment()
-        let line = Self.line(
-            windowCount: windowCount, displaySize: displaySize, refreshRate: refreshRate,
-            frames: &frames, solves: &solves, stillsMilliseconds: stillsMilliseconds
-        )
+        let line = Self.line(&stats)
         lastLine = line
         Log.overview.notice(line)
     }
 
-    static func frameBudgetMilliseconds(refreshRate: Int) -> Double {
+    nonisolated static func frameBudgetMilliseconds(refreshRate: Int) -> Double {
         1000 / Double(max(1, refreshRate))
     }
 
-    /// `overview windows=12 display=3840x2160@120 frames=48 p50=8.3ms p95=9.1ms max=16.9ms over=2 budget=8.3ms
-    /// solves=5 solve_p50=0.4ms solve_max=0.9ms stills=41ms`
-    static func line(
-        windowCount: Int,
-        displaySize: CGSize,
-        refreshRate: Int,
-        frames: inout OverviewSampleBuffer,
-        solves: inout OverviewSampleBuffer,
-        stillsMilliseconds: Double?
-    ) -> String {
-        let budget = frameBudgetMilliseconds(refreshRate: refreshRate)
+    /// `overview windows=10 display=3456x2234@120 frames=82 p50=8.3ms p95=8.4ms max=12.5ms over=1 budget=8.3ms
+    /// open_p95=8.4ms open_max=9.1ms close_p95=8.4ms close_max=12.5ms stalls=0 stall_ms=0ms first_sharp=38ms
+    /// crops=3 stills=61ms streams_during=0 streams_after=10 solves=0 solve_p50=- solve_max=-`
+    static func line(_ stats: inout OverviewSessionStats) -> String {
+        let budget = stats.budgetMilliseconds
         // A frame is over budget when it took longer than one refresh plus a quarter, so timer jitter is not counted.
-        let over = frames.count(over: budget * 1.25)
-        return "overview windows=\(windowCount)"
-            + " display=\(Int(displaySize.width))x\(Int(displaySize.height))@\(refreshRate)"
-            + " frames=\(frames.count)"
-            + " p50=\(milliseconds(frames.percentile(50)))"
-            + " p95=\(milliseconds(frames.percentile(95)))"
-            + " max=\(milliseconds(frames.maximum))"
+        let over = stats.frames.count(over: budget * 1.25)
+        return "overview windows=\(stats.windowCount)"
+            + " display=\(Int(stats.displaySize.width))x\(Int(stats.displaySize.height))@\(stats.refreshRate)"
+            + " frames=\(stats.frames.count)"
+            + " p50=\(milliseconds(stats.frames.percentile(50)))"
+            + " p95=\(milliseconds(stats.frames.percentile(95)))"
+            + " max=\(milliseconds(stats.frames.maximum))"
             + " over=\(over)"
             + " budget=\(milliseconds(budget))"
-            + " solves=\(solves.count)"
-            + " solve_p50=\(milliseconds(solves.percentile(50)))"
-            + " solve_max=\(milliseconds(solves.maximum))"
-            + " stills=\(stillsMilliseconds.map { "\(Int($0.rounded()))ms" } ?? "-")"
+            + " open_p95=\(milliseconds(stats.openFrames.percentile(95)))"
+            + " open_max=\(milliseconds(stats.openFrames.maximum))"
+            + " close_p95=\(milliseconds(stats.closeFrames.percentile(95)))"
+            + " close_max=\(milliseconds(stats.closeFrames.maximum))"
+            + " stalls=\(stats.stallCount)"
+            + " stall_ms=\(Int(stats.stallMilliseconds.rounded()))ms"
+            + " first_sharp=\(wholeMilliseconds(stats.firstSharpMilliseconds))"
+            + " crops=\(stats.displayCrops)"
+            + " stills=\(wholeMilliseconds(stats.stillsMilliseconds))"
+            + " streams_during=\(stats.streamsDuringTransition)"
+            + " streams_after=\(stats.streamsAfterTransition)"
+            + " solves=\(stats.solves.count)"
+            + " solve_p50=\(milliseconds(stats.solves.percentile(50)))"
+            + " solve_max=\(milliseconds(stats.solves.maximum))"
     }
 
     private static func milliseconds(_ value: Double?) -> String {
         guard let value else { return "-" }
         return String(format: "%.1fms", value)
+    }
+
+    private static func wholeMilliseconds(_ value: Double?) -> String {
+        value.map { "\(Int($0.rounded()))ms" } ?? "-"
     }
 }

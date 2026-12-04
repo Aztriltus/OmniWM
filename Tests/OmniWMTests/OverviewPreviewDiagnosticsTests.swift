@@ -32,7 +32,7 @@ final class OverviewPreviewDiagnosticsTests: XCTestCase {
             XCTAssertTrue(line.contains(" pid=123 wid=1 reason=cacheMiss mode=firstFrame pixels=80x60 bytes=0 "), line)
             cacheIds.insert(line.split(separator: " ").first { $0.hasPrefix("cache=") }.map(String.init) ?? "")
         }
-        XCTAssertEqual(cacheIds.count, 4)
+        XCTAssertEqual(cacheIds.count, 3)
     }
 
     func testClearRetainsCachedFrameAndLiveRefreshIsNotReportedAsAMiss() async throws {

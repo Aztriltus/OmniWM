@@ -106,8 +106,9 @@ final class OverviewWindowLayer {
         dimming.frame = root.bounds
         dimming.isHidden = window.matchesSearch
         // A soft shadow at rest. While the zoom or a reflow is moving the card its explicit path would lag the
-        // animated bounds, so the shadow waits until the card has landed.
-        if transition == nil {
+        // animated bounds, so the shadow waits until the card has landed. While the fingers carry the zoom there is
+        // no shadow either: a new path every frame for every card, and a shadow pass the render server must redraw.
+        if transition == nil, state.progress >= 1 {
             root.shadowPath = CGPath(
                 roundedRect: root.bounds,
                 cornerWidth: Metrics.windowCornerRadius,
@@ -168,7 +169,7 @@ final class OverviewWindowLayer {
         }
         updateThumbnailGeometry()
         if let activeTransition { motion?.apply(activeTransition, at: CACurrentMediaTime(), replacing: false) }
-        if previous == nil, frame != nil, animated {
+        if previous == nil, let frame, !frame.isDisplayCrop, animated {
             let animation = CABasicAnimation(keyPath: "opacity")
             animation.fromValue = 0
             animation.toValue = 1

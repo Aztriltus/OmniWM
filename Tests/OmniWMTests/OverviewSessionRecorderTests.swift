@@ -45,34 +45,91 @@ final class OverviewSessionRecorderTests: XCTestCase {
 
     @MainActor
     func testLogLineFormat() {
-        var frames = OverviewSampleBuffer(capacity: 8)
-        for value in [8.0, 8.5, 9.0, 25.0] { frames.append(value) }
-        var solves = OverviewSampleBuffer(capacity: 8)
-        solves.append(0.4)
-        solves.append(1.2)
-        let line = OverviewSessionRecorder.line(
-            windowCount: 12, displaySize: CGSize(width: 3_840, height: 2_160), refreshRate: 120,
-            frames: &frames, solves: &solves, stillsMilliseconds: 41.4
-        )
+        var stats = OverviewSessionStats()
+        stats.reset(windowCount: 12, displaySize: CGSize(width: 3_840, height: 2_160), refreshRate: 120)
+        for gap in [8.0, 8.5, 9.0] { stats.record(gap: gap, closing: false) }
+        stats.record(gap: 25.0, closing: true)
+        stats.solves.append(0.4)
+        stats.solves.append(1.2)
+        stats.firstSharpMilliseconds = 37.6
+        stats.displayCrops = 3
+        stats.stillsMilliseconds = 41.4
+        stats.streamsAfterTransition = 9
+        stats.streamsDuringTransition = 1
         XCTAssertEqual(
-            line,
+            OverviewSessionRecorder.line(&stats),
             "overview windows=12 display=3840x2160@120 frames=4 p50=8.5ms p95=25.0ms max=25.0ms over=1"
-                + " budget=8.3ms solves=2 solve_p50=0.4ms solve_max=1.2ms stills=41ms"
+                + " budget=8.3ms open_p95=9.0ms open_max=9.0ms close_p95=25.0ms close_max=25.0ms"
+                + " stalls=1 stall_ms=25ms first_sharp=38ms crops=3 stills=41ms streams_during=1 streams_after=9"
+                + " solves=2 solve_p50=0.4ms solve_max=1.2ms"
         )
     }
 
     @MainActor
     func testEmptySessionLogsDashes() {
-        var frames = OverviewSampleBuffer(capacity: 1)
-        var solves = OverviewSampleBuffer(capacity: 1)
-        let line = OverviewSessionRecorder.line(
-            windowCount: 0, displaySize: .zero, refreshRate: 60,
-            frames: &frames, solves: &solves, stillsMilliseconds: nil
-        )
+        var stats = OverviewSessionStats()
+        stats.reset(windowCount: 0, displaySize: .zero, refreshRate: 60)
         XCTAssertEqual(
-            line,
-            "overview windows=0 display=0x0@60 frames=0 p50=- p95=- max=- over=0 budget=16.7ms solves=0"
-                + " solve_p50=- solve_max=- stills=-"
+            OverviewSessionRecorder.line(&stats),
+            "overview windows=0 display=0x0@60 frames=0 p50=- p95=- max=- over=0 budget=16.7ms"
+                + " open_p95=- open_max=- close_p95=- close_max=- stalls=0 stall_ms=0ms first_sharp=- crops=0"
+                + " stills=- streams_during=0 streams_after=0 solves=0 solve_p50=- solve_max=-"
         )
+    }
+
+    /// A stall is a frame longer than two refreshes; one just under the line is a slow frame, not a stall.
+    func testStallsCountFramesOverTwiceTheBudgetAndSumTheirLength() {
+        var stats = OverviewSessionStats()
+        stats.reset(windowCount: 1, displaySize: .zero, refreshRate: 120)
+        for gap in [8.3, 16.6, 16.7, 38.9, 75.1] { stats.record(gap: gap, closing: false) }
+        XCTAssertEqual(stats.stallCount, 3)
+        XCTAssertEqual(stats.stallMilliseconds, 16.7 + 38.9 + 75.1, accuracy: 1e-9)
+    }
+
+    func testOpenAndCloseFramesAreKeptApartAndBothCountInTheTotal() {
+        var stats = OverviewSessionStats()
+        stats.reset(windowCount: 1, displaySize: .zero, refreshRate: 60)
+        stats.record(gap: 16.7, closing: false)
+        stats.record(gap: 17.0, closing: false)
+        stats.record(gap: 40.0, closing: true)
+        XCTAssertEqual(stats.frames.count, 3)
+        XCTAssertEqual(stats.openFrames.maximum, 17.0)
+        XCTAssertEqual(stats.closeFrames.maximum, 40.0)
+        XCTAssertEqual(stats.closeFrames.count, 1)
+    }
+
+    func testResetClearsTheLastSession() {
+        var stats = OverviewSessionStats()
+        stats.reset(windowCount: 1, displaySize: .zero, refreshRate: 60)
+        stats.record(gap: 50, closing: true)
+        stats.firstSharpMilliseconds = 10
+        stats.streamsDuringTransition = 2
+        stats.reset(windowCount: 2, displaySize: .zero, refreshRate: 60)
+        XCTAssertEqual(stats.frames.count, 0)
+        XCTAssertEqual(stats.closeFrames.count, 0)
+        XCTAssertEqual(stats.stallCount, 0)
+        XCTAssertNil(stats.firstSharpMilliseconds)
+        XCTAssertEqual(stats.streamsDuringTransition, 0)
+    }
+
+    @MainActor
+    func testRecorderTimesTheFirstSharpPictureFromTheGestureAndKeepsOnlyTheFirst() {
+        let recorder = OverviewSessionRecorder()
+        recorder.begin(windowCount: 2, displaySize: .zero, refreshRate: 120, at: 100)
+        recorder.sharpContentAvailable(at: 100.042)
+        recorder.sharpContentAvailable(at: 100.300)
+        recorder.isClosing = false
+        recorder.frame(at: 100.0)
+        recorder.frame(at: 100.0083)
+        recorder.isClosing = true
+        recorder.frame(at: 100.05)
+        recorder.streamStarted(duringTransition: false)
+        recorder.end()
+        let line = recorder.lastLine ?? ""
+        XCTAssertTrue(line.contains(" first_sharp=42ms "), line)
+        XCTAssertTrue(line.contains(" frames=2 "), line)
+        XCTAssertTrue(line.contains(" close_max=41.7ms "), line)
+        XCTAssertTrue(line.contains(" stalls=1 stall_ms=42ms "), line)
+        XCTAssertTrue(line.contains(" streams_during=0 streams_after=1 "), line)
     }
 }

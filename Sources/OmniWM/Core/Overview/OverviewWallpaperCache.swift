@@ -24,6 +24,8 @@ final class OverviewWallpaperCache {
     private var images: [Key: CGImage] = [:]
     private var urlsByDisplay: [CGDirectDisplayID: URL] = [:]
     private var capturesByDisplay: [CGDirectDisplayID: Capture] = [:]
+    /// The size each display's backdrop last asked for, so `refresh` retakes exactly that.
+    private var lastRequests: [CGDirectDisplayID: Int] = [:]
     var captureWallpaper: (CGRect) -> CGImage?
     var desktopImageURL: (CGDirectDisplayID) -> URL? = { displayId in
         NSScreen.screens.first { $0.displayId == displayId }
@@ -43,6 +45,7 @@ final class OverviewWallpaperCache {
     }
 
     func image(for displayId: CGDirectDisplayID, maxPixelSize: Int, frame: CGRect? = nil) -> CGImage? {
+        lastRequests[displayId] = maxPixelSize
         let frame = frame ?? CGDisplayBounds(displayId)
         if let image = capturedImage(for: displayId, frame: frame, maxPixelSize: maxPixelSize) {
             return image
@@ -121,5 +124,16 @@ final class OverviewWallpaperCache {
         images.removeAll()
         urlsByDisplay.removeAll()
         capturesByDisplay.removeAll()
+        lastRequests.removeAll()
+    }
+
+    /// Drops every kept picture and takes each display's again at the size it last asked for, so a changed
+    /// wallpaper shows at the next open without the open paying for the capture.
+    func refresh() {
+        let requests = lastRequests
+        clear()
+        for (displayId, maxPixelSize) in requests {
+            _ = image(for: displayId, maxPixelSize: maxPixelSize)
+        }
     }
 }

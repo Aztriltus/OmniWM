@@ -66,7 +66,7 @@ extension OverviewController {
             focusSession.pendingDismissReason = dismissal.reason
             focusSession.pendingFocusTargetWindow = dismissal.targetWindow
             // The fingers are zooming back towards full size.
-            takeStills(forClosing: true)
+            prepareZoomBack()
         case .closing:
             let reason = focusSession.pendingDismissReason
             let targetWindow = focusSession.pendingFocusTargetWindow
@@ -100,6 +100,7 @@ extension OverviewController {
             return
         }
         if target == 1 {
+            endZoomBack()
             windowSession.updateWindowDisplays(state: state)
             commitOpen()
         } else {

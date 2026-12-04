@@ -66,6 +66,10 @@ final class OverviewThumbnailCapture {
     private(set) var isPresenting = false
     /// While the zoom runs, a live frame never replaces a sharper still: the card is drawn up to full size.
     var holdsSharperPictures = false
+    /// While the zoom runs no stream starts: starting one costs the main thread, and its first frames would lose to
+    /// the sharper display picture anyway. Queued streams start, most relevant first, once this is cleared.
+    var startsDeferred = false
+    var onStreamStarted: @MainActor () -> Void = {}
     var onPreview: @MainActor (WindowHandle, OverviewPreviewFrame?) -> Void = { _, _ in }
     var onReadinessChange: @MainActor () -> Void = {}
     var onCaptureStarted: @MainActor () -> Void = {}
@@ -208,7 +212,7 @@ final class OverviewThumbnailCapture {
     func offerStill(_ frame: OverviewPreviewFrame, for handle: WindowHandle) {
         guard isPresenting else { return }
         if let cached = previewCache[handle], cached.token == handle.token,
-           cached.frame.surface.width * cached.frame.surface.height >= frame.surface.width * frame.surface.height
+           cached.frame.contentPixelCount >= frame.contentPixelCount
         {
             return
         }
@@ -225,6 +229,18 @@ final class OverviewThumbnailCapture {
             capturedAt: coordinator.nextUse()
         )
         onPreview(handle, frame)
+    }
+
+    /// Forgets a picture left from an earlier session, so the card shows the window itself until a fresh one lands.
+    func dropPreview(for handle: WindowHandle) {
+        guard previewCache[handle] != nil else { return }
+        removeCachedPreview(for: handle, reason: .explicitRelease)
+        onPreview(handle, nil)
+    }
+
+    func hasRunningSource(for handle: WindowHandle) -> Bool {
+        guard let source = sources[ObjectIdentifier(handle)], source.request.token == handle.token else { return false }
+        return source.status == .running
     }
 
     func remove(handle: WindowHandle) {
@@ -266,6 +282,7 @@ final class OverviewThumbnailCapture {
 
 extension OverviewThumbnailCapture {
     private func startQueuedSources() {
+        guard !startsDeferred else { return }
         var occupied = starts.count
         if usesStrictCoverage {
             for source in sources.values
@@ -322,6 +339,7 @@ extension OverviewThumbnailCapture {
             }
         )
         source.output = output
+        onStreamStarted()
         starts[source.id] = Task { @MainActor [weak self] in
             guard let self else { return }
             do {
@@ -399,7 +417,7 @@ extension OverviewThumbnailCapture {
             source.firstFrameReservation = nil
         }
         if holdsSharperPictures, let cached = previewCache[source.request.handle], cached.token == source.request.token,
-           cached.frame.surface.width * cached.frame.surface.height > frame.surface.width * frame.surface.height
+           cached.frame.contentPixelCount > frame.contentPixelCount
         {
             source.published = true
             completeFirstFrame(source)

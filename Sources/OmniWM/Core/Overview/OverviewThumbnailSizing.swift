@@ -78,6 +78,37 @@ enum OverviewThumbnailSizing {
         return requests
     }
 
+    /// What the zoom back needs: only the windows that land on screen, each at the full size it lands at, hot. The
+    /// streams already running at card size grow to this in place, so the close lands sharp without new stills.
+    static func closeRequests(projections: [OverviewPreviewProjection]) -> [OverviewPreviewRequest] {
+        var requests: [OverviewPreviewRequest] = []
+        var seen: Set<WindowHandle> = []
+        for projection in projections {
+            let scale = max(projection.backingScaleFactor, 1)
+            for window in projection.layout.allWindows where window.isDisplayed && !seen.contains(window.handle) {
+                let end = window.restFrame ?? window.originalFrame
+                guard end.size.hasFinitePositiveDimensions(),
+                      OverviewDisplayCrop.isOnDisplay(end, displayFrame: projection.viewportFrame)
+                else { continue }
+                seen.insert(window.handle)
+                let pixels = OverviewCapturePolicy.requestedPixels(
+                    drawnSize: end.size, backingScale: scale, windowSize: end.size
+                )
+                requests.append(OverviewPreviewRequest(
+                    handle: window.handle,
+                    pixelWidth: pixels.width,
+                    pixelHeight: pixels.height,
+                    framesPerSecond: OverviewCapturePolicy.framesPerSecond(
+                        heat: .hot,
+                        displayRefreshRate: projection.refreshRate,
+                        underMemoryPressure: projection.underMemoryPressure
+                    )
+                ))
+            }
+        }
+        return requests
+    }
+
     /// The drawn size the picture must serve: its resting card, or during the zoom the window's own size when the zoom
     /// starts from it on screen.
     static func drawnSize(for window: OverviewWindowItem, viewportFrame: CGRect, transitioning: Bool) -> CGSize {
@@ -94,8 +125,8 @@ enum OverviewThumbnailSizing {
         in projection: OverviewPreviewProjection,
         scale: CGFloat
     ) -> OverviewPreviewRequest {
-        // Streams run at the card's resting size; during the zoom the full-size stills carry the large end, so no
-        // stream is ever started or grown to full size for a quarter of a second.
+        // Streams run at the card's resting size; during the opening zoom the display picture and stills carry the
+        // large end, and no stream starts until the zoom has settled.
         let drawn = window.overviewFrame.size
         let windowSize = window.originalFrame.size.hasFinitePositiveDimensions()
             ? window.originalFrame.size
@@ -134,11 +165,30 @@ enum OverviewThumbnailSizing {
                 sourceOrder.append(key)
             }
         }
-        if let selectedHandle,
-           let index = sourceOrder.firstIndex(of: ObjectIdentifier(selectedHandle)), index != 0
-        {
-            sourceOrder.insert(sourceOrder.remove(at: index), at: 0)
-        }
+        let ordered = startOrder(sourceOrder.compactMap { requests[$0] }, selectedHandle: selectedHandle)
+        sourceOrder.removeAll(keepingCapacity: true)
+        for request in ordered { sourceOrder.append(ObjectIdentifier(request.handle)) }
         return requests
+    }
+
+    /// The order streams start in once the zoom has settled, most relevant first: the selected window, then hot ones
+    /// (under the pointer or dragged), then larger cards before smaller, where a soft picture shows most. Ties keep
+    /// their layout order.
+    static func startOrder(
+        _ requests: [OverviewPreviewRequest],
+        selectedHandle: WindowHandle?
+    ) -> [OverviewPreviewRequest] {
+        requests.enumerated().sorted { lhs, rhs in
+            let lhsSelected = lhs.element.handle == selectedHandle
+            let rhsSelected = rhs.element.handle == selectedHandle
+            if lhsSelected != rhsSelected { return lhsSelected }
+            if lhs.element.framesPerSecond != rhs.element.framesPerSecond {
+                return lhs.element.framesPerSecond > rhs.element.framesPerSecond
+            }
+            let lhsPixels = lhs.element.pixelWidth * lhs.element.pixelHeight
+            let rhsPixels = rhs.element.pixelWidth * rhs.element.pixelHeight
+            if lhsPixels != rhsPixels { return lhsPixels > rhsPixels }
+            return lhs.offset < rhs.offset
+        }.map(\.element)
     }
 }

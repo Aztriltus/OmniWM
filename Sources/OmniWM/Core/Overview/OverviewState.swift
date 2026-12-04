@@ -32,6 +32,11 @@ enum OverviewState {
         }
     }
 
+    var isClosing: Bool {
+        if case .closing = self { return true }
+        return false
+    }
+
     var gestureAction: OverviewGestureAction {
         switch self {
         case .closed:

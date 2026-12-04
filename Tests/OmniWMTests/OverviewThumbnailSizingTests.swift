@@ -84,6 +84,67 @@ final class OverviewThumbnailSizingTests: XCTestCase {
         XCTAssertEqual(request?.pixelWidth, 256)
     }
 
+    func testStreamsStartSelectedThenHotThenLargestFirst() {
+        let handles = (1 ... 5).map { WindowHandle(id: WindowToken(pid: 1, windowId: $0)) }
+        let requests = [
+            OverviewPreviewRequest(handle: handles[0], pixelWidth: 128, pixelHeight: 128, framesPerSecond: 20),
+            OverviewPreviewRequest(handle: handles[1], pixelWidth: 512, pixelHeight: 256, framesPerSecond: 20),
+            OverviewPreviewRequest(handle: handles[2], pixelWidth: 128, pixelHeight: 128, framesPerSecond: 120),
+            OverviewPreviewRequest(handle: handles[3], pixelWidth: 64, pixelHeight: 64, framesPerSecond: 20),
+            OverviewPreviewRequest(handle: handles[4], pixelWidth: 128, pixelHeight: 128, framesPerSecond: 20)
+        ]
+
+        let order = OverviewThumbnailSizing.startOrder(requests, selectedHandle: handles[3]).map(\.handle)
+
+        XCTAssertEqual(order, [handles[3], handles[2], handles[1], handles[0], handles[4]])
+        XCTAssertEqual(
+            OverviewThumbnailSizing.startOrder(requests, selectedHandle: nil).map(\.handle),
+            [handles[2], handles[1], handles[0], handles[4], handles[3]]
+        )
+    }
+
+    func testCollectRequestsQueuesInStartOrder() {
+        let handles = (1 ... 3).map { WindowHandle(id: WindowToken(pid: 1, windowId: $0)) }
+        let visible = [
+            OverviewPreviewRequest(handle: handles[0], pixelWidth: 64, pixelHeight: 64),
+            OverviewPreviewRequest(handle: handles[1], pixelWidth: 256, pixelHeight: 256),
+            OverviewPreviewRequest(handle: handles[2], pixelWidth: 128, pixelHeight: 128)
+        ]
+        var order: [ObjectIdentifier] = []
+        _ = OverviewThumbnailSizing.collectRequests(
+            represented: Set(handles), visible: visible, selectedHandle: handles[2], sourceOrder: &order
+        )
+        XCTAssertEqual(order, [handles[2], handles[1], handles[0]].map(ObjectIdentifier.init))
+    }
+
+    func testTheZoomBackGrowsOnlyLandingWindowsToTheirFullSize() throws {
+        let landing = WindowHandle(id: WindowToken(pid: 1, windowId: 1))
+        let parked = WindowHandle(id: WindowToken(pid: 1, windowId: 2))
+        var closing = projection(handle: landing, frame: CGRect(x: 20, y: 20, width: 100, height: 80), scale: 2)
+        closing.refreshRate = 120
+        var layout = closing.layout
+        var sections = layout.workspaceSections
+        var away = try XCTUnwrap(sections.first?.windows.first)
+        away = OverviewWindowItem(
+            handle: parked, windowId: parked.windowId, workspaceId: away.workspaceId, title: "Parked", appName: "App",
+            appIcon: nil, originalFrame: CGRect(x: 2_000, y: 0, width: 600, height: 600),
+            overviewFrame: CGRect(x: 140, y: 20, width: 50, height: 50), matchesSearch: true
+        )
+        sections[0].windows.append(away)
+        layout.replaceWorkspaceSections(sections)
+        closing = OverviewPreviewProjection(
+            layout: layout, viewportFrame: closing.viewportFrame, backingScaleFactor: 2, refreshRate: 120
+        )
+
+        let requests = OverviewThumbnailSizing.closeRequests(projections: [closing])
+
+        XCTAssertEqual(requests.map(\.handle), [landing])
+        // The window lands at 1200 × 900 points on a 2× display.
+        XCTAssertEqual(requests.first?.pixelWidth, 2_400)
+        XCTAssertEqual(requests.first?.pixelHeight, 1_800)
+        XCTAssertEqual(requests.first?.framesPerSecond, 120)
+    }
+
     private func projection(handle: WindowHandle, frame: CGRect, scale: CGFloat = 1) -> OverviewPreviewProjection {
         let workspaceId = UUID()
         let window = OverviewWindowItem(
