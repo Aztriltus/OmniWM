@@ -13,7 +13,7 @@ It is judged on these outcomes:
 3. Every width the user can reach is a clean fraction of the screen: halves, thirds or quarters, as chosen for that screen.
 4. Reorganising many windows takes one gesture to zoom out and one drag per window, and the result is visible before the drop.
 5. A floating window is never lost behind tiled windows.
-6. Everything fits in about a dozen fixed shortcuts and five settings.
+6. Everything fits in about a dozen fixed shortcuts and six settings.
 
 ## Scrolling columns
 
@@ -48,10 +48,11 @@ Status: **Built** (drag feel not yet confirmed by the owner)
 
 Status: **Built**, defaults only; the controls to change them are planned
 
-The product recognises which kind of screen is in use. For each kind, the user decides two things:
+The product recognises which kind of screen is in use. For each kind, the user decides three things:
 
 - **How the screen divides:** any combination of halves, thirds and quarters. Together they give the widths a column can take on that screen. Halves and thirds give 33 / 50 / 66 / 100; adding quarters gives 25 / 33 / 50 / 66 / 75 / 100. At least one must be chosen.
 - **Opening width:** which of those widths a new window opens at.
+- **Rows:** 1 or 2. With 2, a new window goes under the focused one until that column has two, then a new column opens.
 
 | Profile | Recognised as | Divides into (default) | Widths | Opening width (default) | Rows |
 | --- | --- | --- | --- | --- | --- |
@@ -59,7 +60,7 @@ The product recognises which kind of screen is in use. For each kind, the user d
 | External | An external display of ordinary width | Halves, thirds | 33 / 50 / 66 / 100 | 50 | 1 |
 | Large | An external display with a very wide working area, such as a 4K screen at its smallest scaling | Halves, thirds | 33 / 50 / 66 / 100 | 33 | 2 |
 
-The user does not choose a profile. Rows cannot be changed.
+The user does not choose a profile. Rows default to 2 on Large and 1 elsewhere.
 
 Cycling a column wider or narrower, dragging its edge, and opening a new window all use the same set of widths for the screen in use.
 
@@ -76,13 +77,14 @@ Status: **Built**, not yet tried with a real screen switch
 
 ## Overview
 
-Status: **Built**, not yet tried by the owner
+Status: **Changing**. Built with a panning strip; fitting everything in view and the icon cards are planned, and opening is not yet sharp or smooth
 
 Overview is the main way to reorganise windows, not a side feature.
 
 - A three-finger swipe up zooms out to show every window on the strip at once. The zoom follows the fingers continuously and can be reversed mid-swipe. A three-finger swipe down, or picking a window, zooms back in.
 - Windows stay sharp at every moment: at rest, during the zoom, and while being dragged. Their content is live.
-- Swiping sideways pans along the strip.
+- Every window is visible at once. Nothing scrolls. The strip is fitted to the screen and wraps onto more lines, in order, when there are many columns.
+- Each window is shown as a faded picture with its app icon large in the centre. The window under the pointer shows at full strength with its title.
 - Dragging a window shows the outcome, not a marker. As the window is dragged, the other windows move to exactly where they would end up if it were dropped there, and the dragged window takes the size it would get. Dropping commits what is shown. Dragging back or cancelling returns everything to where it was.
 - A drag can: reorder columns, put a window into a column as a new row, pull a window out into its own column, and move a window into or out of the desktop tile.
 - Motion keeps up with the fingers at the screen's refresh rate, with no visible stutter when many windows are open.
@@ -132,16 +134,18 @@ Status: **Built**, not yet tried by the owner
 | Shortcut modifier | any combination of Control, Option and Command | Control+Command |
 | How the screen divides, for each kind of screen | any of halves, thirds, quarters | halves and thirds |
 | Opening width, for each kind of screen | any of that screen's widths | Laptop 100, External 50, Large 33 |
+| Rows, for each kind of screen | 1 or 2 | Large 2, others 1 |
 | Apps that float | list of apps | empty |
 
-Everything else is decided by the product: gap size, animation, rows per screen, trackpad gestures, and shortcut keys.
+Everything else is decided by the product: gap size, animation, trackpad gestures, and shortcut keys.
 
 
 ## Menu-bar menu
 
-Status: **Built**, not yet tried by the owner
+Status: **Changing**. Width toggles work; the accent selected state, rows control and Re-tile all are planned
 
-- The menu names the kind of screen in use and lets the user change that screen's two options on the spot: how it divides, and the opening width.
+- The menu names the kind of screen in use and lets the user change that screen's options on the spot: how it divides, the opening width, and rows. Selected options are shown in the accent colour.
+- Re-tile all rearranges every tiled window to those options at once: one column per window at the opening width, stacked to the chosen rows, keeping the current order. Floating windows are left alone. It is one undo step.
 - Changing how the screen divides moves any column on a width that was just turned off to the nearest remaining width.
 - The menu also pauses and resumes tiling, opens settings, and quits.
 - It carries no explanations, version number or links.
