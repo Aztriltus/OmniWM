@@ -144,7 +144,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 **Replaced:** tile appears and disappears → always present (2026-12-04) · only user-floated windows join → every standalone floating window joins (2026-12-04)
 
 <details>
-<summary>9 decisions</summary>
+<summary>10 decisions</summary>
 
 | Date | Decision | Why | Turned down |
 | --- | --- | --- | --- |
@@ -157,6 +157,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 | 2026-12-04 | **The desktop tile shows a visible frame on the real desktop:** a thin rounded border with the wallpaper showing through, and floating windows kept inside it. | Owner: "Can we have the desktop tile show a visible container? Maybe like a window of sorts that's just transparent border with the original desktop bg showing from behind it, with the floating windows clipped in it?" Other apps' windows cannot be clipped, so they are held inside the frame and pulled back in when released outside it. | An invisible tile showing only the wallpaper (the first build). |
 | 2026-12-04 | **A floating window in the desktop tile is placed exactly like a tiled window: its position is always the tile's position plus its stored place in the tile, and only a real pointer drag or the app resizing its own window can change that stored place.** | Owner, with a recording: "the floating window doesn't stay in its place when scrolling away; it always wants to follow... rethink its implementation to be as low level as possible. Seems hacky now". The first build re-read window positions after its own moves and took them as the user's, so the place drifted on every scroll. | Adopting observed window positions after scrolling. |
 | 2026-12-04 | **Clicking the desktop tile selects it.** The click must not fall through to the wallpaper, where macOS answers it by hiding every window. A selected tile shows it and takes the width and move shortcuts. | Owner: "It feels weird that I can't select the desktop tile by clicking it. It just hides everything instead of focusing on that window. I think we can remove that show desktop by hiding everything functionality". Cost: desktop icons lying under the tile cannot be clicked through it. | A click-through frame that leaves clicks to the wallpaper (the first frame). |
+| 2026-12-04 | **The app never changes macOS's own "Click wallpaper to reveal desktop" setting.** Clicks on bare wallpaper outside the tile keep the system behaviour. | Owner, offered the change: "Leave macOS alone". | Switching the system setting off on the owner's behalf. |
 
 </details>
 
