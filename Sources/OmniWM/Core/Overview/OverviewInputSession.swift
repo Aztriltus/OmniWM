@@ -9,11 +9,10 @@ final class OverviewInputSession {
     private let environment: OverviewEnvironment
     private weak var wmController: WMController?
     private var localEventMonitor: Any?
-    private var applicationDidResignObserver: NSObjectProtocol?
-    private var panelDidResignKeyObserver: NSObjectProtocol?
+    private var applicationActivationObserver: NSObjectProtocol?
     private var screenParametersObserver: NSObjectProtocol?
     private var inputHandler: OverviewInputHandler?
-    private var onResignActive: (() -> Void)?
+    private var onApplicationActivated: ((pid_t?) -> Void)?
     private var onDisplayChange: (() -> Void)?
 
     init(environment: OverviewEnvironment, wmController: WMController) {
@@ -23,23 +22,23 @@ final class OverviewInputSession {
 
     func start(
         inputHandler: OverviewInputHandler?,
-        onResignActive: @escaping () -> Void,
+        onApplicationActivated: @escaping (pid_t?) -> Void,
         onDisplayChange: @escaping () -> Void
     ) {
         self.inputHandler = inputHandler
-        self.onResignActive = onResignActive
+        self.onApplicationActivated = onApplicationActivated
         self.onDisplayChange = onDisplayChange
         installLocalEventMonitor()
-        installApplicationDidResignObserver()
+        installApplicationActivationObserver()
         installScreenParametersObserver()
     }
 
     func stop() {
         removeLocalEventMonitor()
-        removeApplicationDidResignObserver()
+        removeApplicationActivationObserver()
         removeScreenParametersObserver()
         inputHandler = nil
-        onResignActive = nil
+        onApplicationActivated = nil
         onDisplayChange = nil
     }
 
@@ -65,46 +64,27 @@ final class OverviewInputSession {
         }
     }
 
-    private func installApplicationDidResignObserver() {
-        removeApplicationDidResignObserver()
-        applicationDidResignObserver = environment.notificationCenter.addObserver(
-            forName: NSApplication.didResignActiveNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.onResignActive?()
-            }
-        }
-        // The app is never activated for Overview (its panel is non-activating), so another app taking over shows as
-        // the panel losing key status rather than this app resigning active. Key moving to another Overview panel
-        // (a click on another display) is not a dismissal.
-        panelDidResignKeyObserver = environment.notificationCenter.addObserver(
-            forName: NSWindow.didResignKeyNotification,
+    /// Overview's panel never becomes key in the normal path and the app is never activated for it, so another app
+    /// taking over shows only as that app becoming active (`NSWorkspace.didActivateApplicationNotification`).
+    private func installApplicationActivationObserver() {
+        removeApplicationActivationObserver()
+        applicationActivationObserver = environment.workspaceNotificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
             object: nil,
             queue: .main
         ) { [weak self] notification in
-            let isOverviewPanel = notification.object is OverviewWindow
+            let pid = (notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?
+                .processIdentifier
             MainActor.assumeIsolated {
-                guard isOverviewPanel else { return }
-                DispatchQueue.main.async { [weak self] in
-                    MainActor.assumeIsolated {
-                        guard let self, self.onResignActive != nil, !(NSApp.keyWindow is OverviewWindow) else { return }
-                        self.onResignActive?()
-                    }
-                }
+                self?.onApplicationActivated?(pid)
             }
         }
     }
 
-    private func removeApplicationDidResignObserver() {
-        if let applicationDidResignObserver {
-            environment.notificationCenter.removeObserver(applicationDidResignObserver)
-            self.applicationDidResignObserver = nil
-        }
-        if let panelDidResignKeyObserver {
-            environment.notificationCenter.removeObserver(panelDidResignKeyObserver)
-            self.panelDidResignKeyObserver = nil
+    private func removeApplicationActivationObserver() {
+        if let applicationActivationObserver {
+            environment.workspaceNotificationCenter.removeObserver(applicationActivationObserver)
+            self.applicationActivationObserver = nil
         }
     }
 

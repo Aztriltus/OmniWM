@@ -15,8 +15,9 @@ final class OverviewThumbnailSizingTests: XCTestCase {
 
         XCTAssertEqual(requests.count, 1)
         XCTAssertEqual(requests.first?.handle, handle)
-        // A resting card is captured at one pixel per point even on a 2× display: 101 × 81, rounded up to the step.
-        XCTAssertEqual(requests.first?.pixelWidth, 128)
+        // A resting card is captured at one pixel per point even on a 2× display: 101 × 81, rounded up to the step on
+        // the side that needs more, in the window's own shape (1200 × 900).
+        XCTAssertEqual(requests.first?.pixelWidth, 171)
         XCTAssertEqual(requests.first?.pixelHeight, 128)
         XCTAssertEqual(requests.first?.framesPerSecond, OverviewCapturePolicy.restingFramesPerSecond)
         // Under the pointer (or selected, or dragged) the same card gets full card resolution at the display's rate.
@@ -51,7 +52,7 @@ final class OverviewThumbnailSizingTests: XCTestCase {
 
         let requests = OverviewThumbnailSizing.captureRequests(projections: [projection])
 
-        XCTAssertEqual(requests.first?.pixelWidth, 128)
+        XCTAssertEqual(requests.first?.pixelWidth, 171)
         XCTAssertEqual(requests.first?.pixelHeight, 128)
         XCTAssertEqual(projection.layout.window(for: handle)?.originalFrame.width, 1200)
     }

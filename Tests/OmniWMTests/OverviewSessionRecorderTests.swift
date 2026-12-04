@@ -224,12 +224,12 @@ final class OverviewSessionRecorderTests: XCTestCase {
     func testCropRejectionsAreCountedOnTheLine() {
         let recorder = OverviewSessionRecorder { _ in }
         recorder.begin(windowCount: 9, displaySize: .zero, refreshRate: 60, at: 0)
-        recorder.displayCropRejections("off:2,overlap:5,tab:1,foreign:3")
+        recorder.displayCropRejections("off:2,unlisted:3,tab:1,overlap:5")
         recorder.displayCropsSkipped(.noEligibleWindow)
         recorder.end()
         XCTAssertTrue(
             recorder.lastLine?.contains(
-                " crops=0 crop_skip=no_eligible_window(off:2,overlap:5,tab:1,foreign:3) crop_reject=off:2,overlap:5,tab:1,foreign:3 "
+                " crops=0 crop_skip=no_eligible_window(off:2,unlisted:3,tab:1,overlap:5) crop_reject=off:2,unlisted:3,tab:1,overlap:5 "
             ) == true,
             recorder.lastLine ?? ""
         )

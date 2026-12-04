@@ -7,11 +7,13 @@ import Foundation
 /// Which windows the opening zoom can draw from one picture of the whole display, and where each sits in it. Pure, so
 /// the geometry and the overlap rule are testable.
 ///
-/// One display picture taken when Overview begins holds every window on screen exactly as it looks, minus this app's
-/// own panels. Each card shows its window's rectangle of that picture through `contentsRect`; nothing is copied. A
-/// window is cut from it when nothing else that draws pixels lies over it: no window above it in the window server's
-/// front-to-back order, managed or not. A window that is only partly on screen, that something covers, or that is in
-/// native fullscreen (it lives on its own Space) would show someone else's pixels, so it gets its own still instead.
+/// The display picture holds only the windows shown as cards (`SCContentFilter(display:including:)`), composited in
+/// their real places on an otherwise empty display-sized picture. No other process's window, visible or not, can be
+/// in it, so only those included windows can cover one another. Each card shows its window's rectangle of that
+/// picture through `contentsRect`; nothing is copied. A window is cut from it when it is drawn, lies within the
+/// display, is in the picture, and no other included window lies over it in the window server's front-to-back order
+/// (floating windows over each other, an inactive tab in front of its shown tab). A window that is only partly on
+/// screen, or in native fullscreen (it lives on its own Space), gets its own still instead.
 enum OverviewDisplayCrop {
     struct Window: Equatable {
         /// The window's frame on screen in AppKit global coordinates (origin bottom-left, y up).
@@ -20,31 +22,20 @@ enum OverviewDisplayCrop {
         /// Drawn as a card. An inactive tab is not: it hides behind its column's shown tab with the column's frame,
         /// so it is never cut out itself (it still covers the shown tab if the window server puts it in front).
         var isDrawn = true
-        /// The window-server id, which finds the window in the front-to-back order. Nil: unknown, and only the
-        /// managed windows are checked against each other, as if every one were in front.
+        /// The window-server id, which finds the window in the front-to-back order. Nil: unknown, and the included
+        /// windows are checked against each other both ways, as if every one were in front.
         var windowId: UInt32?
+        /// In the picture's filter. A window ScreenCaptureKit did not list yet is not in the picture: it is never
+        /// cut, and covers nothing in it.
+        var isIncluded = true
         /// The app's name, for the log.
         var appName = ""
     }
 
-    /// One on-screen window as `CGWindowListCopyWindowInfo` lists it, front to back.
-    struct ServerWindow: Equatable {
-        let id: UInt32
-        let pid: pid_t
-        /// The owning process's name (never the window's title).
-        var ownerName = ""
-        let layer: Int
-        var alpha: Double = 1
-        /// `kCGWindowSharingState`; `CGWindowSharingType.none` keeps the window out of every capture.
-        var sharingState = Int(CGWindowSharingType.readOnly.rawValue)
-        /// AppKit global coordinates.
-        let frame: CGRect
-    }
-
     enum Source: Equatable {
-        /// Fully on this display and covered by nothing: cut from the display picture.
+        /// Fully on this display and covered by nothing in the picture: cut from the display picture.
         case displayPicture
-        /// On this display but covered, partly off it, or fullscreen: its own full-size still.
+        /// On this display but covered, partly off it, fullscreen or not in the picture: its own full-size still.
         case ownStill
         /// Not drawn on this display: parked off screen, tucked at an edge, or an inactive tab.
         case offDisplay
@@ -55,19 +46,18 @@ enum OverviewDisplayCrop {
         /// Partly off the display.
         case off
         case fullscreen
-        /// The window server does not list it on screen, so the picture may not hold it.
+        /// Not in the picture: ScreenCaptureKit's list did not have it yet, or the window server does not list it
+        /// on screen.
         case unlisted
         /// An inactive tab (a managed window not drawn as a card) lies over it.
         case tab
-        /// Another managed window lies over it.
+        /// Another window in the picture lies over it.
         case overlap
-        /// A window the tiler does not manage lies over it: another app's window, a banner, a popover.
-        case foreign
     }
 
     struct Rejection: Equatable {
         let reason: Reason
-        /// What lies over it: an app's name, `layer:<n>` when the owner has none, or `display` for `off`.
+        /// What lies over it: an app's name, or `display` for `off`.
         var by: String?
         var byFrame: CGRect?
     }
@@ -95,46 +85,34 @@ enum OverviewDisplayCrop {
     /// one-point strip on screen, and neighbouring tiles may share an edge.
     static let tolerance: CGFloat = 2
 
-    /// Window-server levels that never draw over a window's content on screen: the Dock, the menu bar and its status
-    /// items sit outside the area windows are laid out in. The desktop, wallpaper and desktop widgets are below 0.
-    static let ignoredLevels: Set<Int> = [
-        Int(CGWindowLevelForKey(.dockWindow)),
-        Int(CGWindowLevelForKey(.mainMenuWindow)),
-        Int(CGWindowLevelForKey(.statusWindow))
-    ]
-
     static func sources(
         for windows: [Window],
         displayFrame: CGRect,
-        serverOrder: [ServerWindow] = [],
-        ownProcess: pid_t = 0
+        frontToBack: [UInt32] = []
     ) -> [Source] {
-        verdicts(for: windows, displayFrame: displayFrame, serverOrder: serverOrder, ownProcess: ownProcess)
-            .map(\.source)
+        verdicts(for: windows, displayFrame: displayFrame, frontToBack: frontToBack).map(\.source)
     }
 
     /// The verdict for each window's opening picture, in the order given.
     ///
-    /// `serverOrder` is every on-screen window front to back, as the window server lists it. Only what is in front
-    /// of a window can be in its rectangle of the picture, so a window is cut when no window above it that draws
-    /// pixels (`contributesPixels`) overlaps it by more than `tolerance`. This app's windows (`ownProcess`) are left
-    /// out of the picture and never count. Tiles separated by the strip's gaps never overlap; a window parked at the
-    /// screen edge shows less than `tolerance` and is off the display. Without an order (the list could not be read,
-    /// or a window's id is unknown) the managed windows on the display are checked against each other both ways.
+    /// `frontToBack` is the window server's on-screen window ids, front to back. Only included windows are in the
+    /// picture, so a window is cut when no included window above it overlaps it by more than `tolerance`. Tiles
+    /// separated by the strip's gaps never overlap; a window parked at the screen edge shows less than `tolerance` and
+    /// is off the display. Without an order (the list could not be read, or a window's id is unknown) the included
+    /// windows on the display are checked against each other both ways.
     static func verdicts(
         for windows: [Window],
         displayFrame: CGRect,
-        serverOrder: [ServerWindow] = [],
-        ownProcess: pid_t = 0
+        frontToBack: [UInt32] = []
     ) -> [Verdict] {
         let onDisplay = windows.map { $0.isDrawn && isOnDisplay($0.frame, displayFrame: displayFrame) }
-        var managed: [UInt32: Int] = [:]
-        for (index, window) in windows.enumerated() {
-            if let id = window.windowId, managed[id] == nil { managed[id] = index }
+        var included: [UInt32: Int] = [:]
+        for (index, window) in windows.enumerated() where window.isIncluded {
+            if let id = window.windowId, included[id] == nil { included[id] = index }
         }
         var position: [UInt32: Int] = [:]
-        for (index, window) in serverOrder.enumerated() where position[window.id] == nil {
-            position[window.id] = index
+        for (index, id) in frontToBack.enumerated() where position[id] == nil {
+            position[id] = index
         }
         return windows.indices.map { index in
             guard onDisplay[index] else { return .offDisplay }
@@ -143,83 +121,40 @@ enum OverviewDisplayCrop {
             guard displayFrame.insetBy(dx: -tolerance, dy: -tolerance).contains(window.frame) else {
                 return .ownStill(Rejection(reason: .off, by: "display", byFrame: displayFrame))
             }
-            guard !serverOrder.isEmpty, let id = window.windowId else {
-                for other in windows.indices where other != index && onDisplay[other] {
+            guard window.isIncluded else { return .ownStill(Rejection(reason: .unlisted)) }
+            guard !frontToBack.isEmpty, let id = window.windowId else {
+                for other in windows.indices where other != index && onDisplay[other] && windows[other].isIncluded {
                     if overlaps(window.frame, windows[other].frame) {
                         return .ownStill(Rejection(
-                            reason: .overlap, by: name(windows[other].appName, layer: 0), byFrame: windows[other].frame
+                            reason: .overlap, by: windows[other].appName, byFrame: windows[other].frame
                         ))
                     }
                 }
                 return .displayPicture
             }
             guard let front = position[id] else { return .ownStill(Rejection(reason: .unlisted)) }
-            for above in serverOrder[..<front] {
-                guard above.pid != ownProcess, contributesPixels(above, displayFrame: displayFrame),
-                      overlaps(window.frame, above.frame)
+            for aboveId in frontToBack[..<front] {
+                guard let other = included[aboveId], other != index,
+                      overlaps(window.frame, windows[other].frame)
                 else { continue }
-                if let other = managed[above.id] {
-                    return .ownStill(Rejection(
-                        reason: windows[other].isDrawn ? .overlap : .tab,
-                        by: name(windows[other].appName.isEmpty ? above.ownerName : windows[other].appName, layer: above.layer),
-                        byFrame: above.frame
-                    ))
-                }
                 return .ownStill(Rejection(
-                    reason: .foreign, by: name(above.ownerName, layer: above.layer), byFrame: above.frame
+                    reason: windows[other].isDrawn ? .overlap : .tab,
+                    by: windows[other].appName,
+                    byFrame: windows[other].frame
                 ))
             }
             return .displayPicture
         }
     }
 
-    /// Whether a window the server lists can put pixels into the display picture over another window: at a level
-    /// from the normal one up to below the cursor, other than the Dock, menu bar and status items; not fully
-    /// transparent; not kept out of captures by its app; and not a see-through overlay spread over the whole display
-    /// above the windows (menu-bar and screen-recording helpers keep one: if it drew anything, the windows under it
-    /// could not be seen at all).
-    static func contributesPixels(_ window: ServerWindow, displayFrame: CGRect) -> Bool {
-        let normal = Int(CGWindowLevelForKey(.normalWindow))
-        guard window.layer >= normal, window.layer < Int(CGWindowLevelForKey(.cursorWindow)),
-              !ignoredLevels.contains(window.layer),
-              window.alpha > 0.01,
-              window.sharingState != Int(CGWindowSharingType.none.rawValue)
-        else { return false }
-        if window.layer > normal, window.frame.contains(displayFrame.insetBy(dx: tolerance, dy: tolerance)) {
-            return false
-        }
-        return true
-    }
-
-    /// The on-screen windows in `CGWindowListCopyWindowInfo` order (front to back), frames in AppKit coordinates.
-    /// Entries without an id, owner, level or bounds are dropped. Titles are never read.
-    static func serverWindows(
-        from list: [[String: Any]],
-        toAppKit: (CGRect) -> CGRect = { ScreenCoordinateSpace.toAppKit(rect: $0) }
-    ) -> [ServerWindow] {
-        list.compactMap { entry in
-            guard let id = (entry[kCGWindowNumber as String] as? NSNumber)?.uint32Value,
-                  let pid = (entry[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value,
-                  let layer = (entry[kCGWindowLayer as String] as? NSNumber)?.intValue,
-                  let bounds = entry[kCGWindowBounds as String] as? [String: Any],
-                  let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary)
-            else { return nil }
-            return ServerWindow(
-                id: id,
-                pid: pid,
-                ownerName: entry[kCGWindowOwnerName as String] as? String ?? "",
-                layer: layer,
-                alpha: (entry[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 1,
-                sharingState: (entry[kCGWindowSharingState as String] as? NSNumber)?.intValue
-                    ?? Int(CGWindowSharingType.readOnly.rawValue),
-                frame: toAppKit(frame)
-            )
-        }
+    /// The on-screen window ids in `CGWindowListCopyWindowInfo` order (front to back). Nothing else is read.
+    static func frontToBack(from list: [[String: Any]]) -> [UInt32] {
+        list.compactMap { ($0[kCGWindowNumber as String] as? NSNumber)?.uint32Value }
     }
 
     // MARK: Log
 
-    /// `off:2,overlap:5,tab:1,foreign:3`: how many on-screen windows went to stills for each reason, in `Reason`
+    /// `off:2,tab:1,overlap:5`: how many on-screen windows went to stills for each reason, in `Reason`
     /// order, zero counts left out. Nil when none did.
     static func reasonCounts(_ rejections: [Rejection]) -> String? {
         guard !rejections.isEmpty else { return nil }
@@ -237,21 +172,17 @@ enum OverviewDisplayCrop {
         rejections.first { $0.rejection.reason != .off } ?? rejections.first
     }
 
-    /// `overview_crop_reject window=Claude reason=foreign by=Screen Studio frames=583,6,1148x1076 0,0,1736x1133`,
+    /// `overview_crop_reject window=Claude reason=overlap by=Finder frames=583,6,1148x1076 700,300,400x300`,
     /// in AppKit points. App names only, never window titles.
     static func rejectLine(appName: String, frame: CGRect, rejection: Rejection) -> String {
         "overview_crop_reject window=\(appName.isEmpty ? "-" : appName) reason=\(rejection.reason.rawValue)"
-            + " by=\(rejection.by ?? "-") frames=\(compact(frame)) \(rejection.byFrame.map(compact) ?? "-")"
+            + " by=\(rejection.by.flatMap { $0.isEmpty ? nil : $0 } ?? "-") frames=\(compact(frame)) \(rejection.byFrame.map(compact) ?? "-")"
     }
 
     static func compact(_ rect: CGRect) -> String {
         guard !rect.isNull, !rect.isInfinite else { return "-" }
         func whole(_ value: CGFloat) -> Int { value.isFinite ? Int(value.rounded()) : 0 }
         return "\(whole(rect.minX)),\(whole(rect.minY)),\(whole(rect.width))x\(whole(rect.height))"
-    }
-
-    private static func name(_ appName: String, layer: Int) -> String {
-        appName.isEmpty ? "layer:\(layer)" : appName
     }
 
     static func isOnDisplay(_ frame: CGRect, displayFrame: CGRect) -> Bool {
@@ -315,5 +246,27 @@ private extension CGRect {
     var isFiniteNonEmpty: Bool {
         !isNull && !isInfinite && minX.isFinite && minY.isFinite && width.isFinite && height.isFinite
             && width > 0 && height > 0
+    }
+}
+
+/// Which windows the display picture includes, from the cached ScreenCaptureKit list. Pure, so it is testable.
+///
+/// Every shown window the list has is included. One it does not have yet (a window opened since the last query) is
+/// left out of the picture: it gets its own still, and covers nothing in the picture, so the others are still cut
+/// exactly; the list is refreshed for the next open. This replaces a fallback to the whole display without this app,
+/// which would let other apps' windows back into the crops.
+enum OverviewDisplayFilterPlan {
+    struct Plan: Equatable {
+        var included: [WindowToken]
+        var missing: [WindowToken]
+    }
+
+    static func plan(shown: [WindowToken], isListed: (WindowToken) -> Bool) -> Plan {
+        var plan = Plan(included: [], missing: [])
+        var seen: Set<WindowToken> = []
+        for token in shown where seen.insert(token).inserted {
+            if isListed(token) { plan.included.append(token) } else { plan.missing.append(token) }
+        }
+        return plan
     }
 }

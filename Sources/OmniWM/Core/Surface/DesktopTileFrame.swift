@@ -159,6 +159,7 @@ final class DesktopTileFramePanel: NSPanel {
         guard desired.isVisible, !shown.isNull, shown.width > 0, shown.height > 0 else {
             // A frame that hides (Overview opens, tiling pauses, the tile leaves the display) ends a drag on its edge.
             clickView.endEdgeDrag(cancelled: true)
+            clickView.isShown = false
             if isVisible { orderOut(nil) }
             return
         }
@@ -174,6 +175,7 @@ final class DesktopTileFramePanel: NSPanel {
         // A frame shown again after hiding takes its look at once; a frame on screen switches quickly.
         if (style?.lineColor == .accent) != desired.isSelected { refreshStyle(animated: isVisible) }
         if !isVisible { orderFrontRegardless() }
+        clickView.isShown = true
     }
 
     /// The frame's line lies inside the tile's rectangle, whatever its width; the darker line lies just outside.
@@ -278,7 +280,15 @@ final class DesktopTileFrameClickView: NSView {
     private var edgeTrackingAreas: [NSTrackingArea] = []
     private var isDraggingEdge = false
     private var escapeMonitors: [Any] = []
-    private var showsResizeCursor = false
+    /// This app set the resize cursor and has not put the arrow back yet.
+    private var ownsCursor = false
+    /// The panel is on screen. It hides while Overview is open, while tiling is paused and when the tile leaves the
+    /// display, so the resize cursor is never shown then.
+    var isShown = false {
+        didSet {
+            if !isShown { updateCursor(pointerInEdgeZone: false, frameUnderPointer: false) }
+        }
+    }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = superview.map { convert(point, from: $0) } ?? point
@@ -300,13 +310,15 @@ final class DesktopTileFrameClickView: NSView {
             return
         }
         isDraggingEdge = true
-        setResizeCursor(true)
+        updateCursor(pointerInEdgeZone: true, frameUnderPointer: true)
         watchEscape()
         onEdgeDrag?(.began(edge, screenPoint(event)))
     }
 
     override func mouseDragged(with event: NSEvent) {
         guard isDraggingEdge else { return }
+        // A background app's cursor gives way to the active app's on its next update: set again on every move.
+        updateCursor(pointerInEdgeZone: true, frameUnderPointer: true)
         onEdgeDrag?(.moved(screenPoint(event)))
     }
 
@@ -325,22 +337,53 @@ final class DesktopTileFrameClickView: NSView {
         guard isDraggingEdge else { return }
         isDraggingEdge = false
         stopWatchingEscape()
-        if !isPointerOverEdge() { setResizeCursor(false) }
+        updateCursor(pointerInEdgeZone: isPointerOverEdge(), frameUnderPointer: true)
         onEdgeDrag?(cancelled ? .cancelled : .ended)
     }
 
     // MARK: Cursor
 
-    override func mouseEntered(with _: NSEvent) {
-        setResizeCursor(true)
+    // The panel never becomes key and this app is rarely active, so AppKit's cursor rects and `cursorUpdate` do not
+    // apply, and the active app resets the cursor on its own next update. The resize cursor is set explicitly on every
+    // pointer move over an edge zone (tracking areas with `.activeAlways` and `.mouseMoved`), and the arrow put back
+    // once when the pointer leaves, the drag ends or the frame hides (`DesktopTileResizeCursor`).
+
+    override func mouseEntered(with event: NSEvent) {
+        updateCursor(for: event)
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        updateCursor(for: event)
     }
 
     override func mouseExited(with _: NSEvent) {
-        if !isDraggingEdge { setResizeCursor(false) }
+        updateCursor(pointerInEdgeZone: false, frameUnderPointer: false)
     }
 
-    override func cursorUpdate(with _: NSEvent) {
-        if showsResizeCursor { NSCursor.resizeLeftRight.set() }
+    private func updateCursor(for event: NSEvent) {
+        let local = convert(event.locationInWindow, from: nil)
+        let inZone = DesktopTileFrameGeometry.hitZone(at: local, frame: tileFrame).edge != nil
+        // The window under the pointer, as the window server put it in the event (no query): another app's window
+        // lying over the edge keeps its own cursor.
+        let under = event.cgEvent.map { MouseEventHandler.eventWindowIdUnderPointer($0) } ?? nil
+        let frameUnderPointer = under == nil || under == window?.windowNumber
+        updateCursor(pointerInEdgeZone: inZone, frameUnderPointer: frameUnderPointer)
+    }
+
+    private func updateCursor(pointerInEdgeZone: Bool, frameUnderPointer: Bool) {
+        let shows = DesktopTileResizeCursor.shows(
+            pointerInEdgeZone: pointerInEdgeZone,
+            frameUnderPointer: frameUnderPointer,
+            dragging: isDraggingEdge,
+            frameShown: isShown
+        )
+        if shows {
+            NSCursor.resizeLeftRight.set()
+            ownsCursor = true
+        } else if ownsCursor {
+            NSCursor.arrow.set()
+            ownsCursor = false
+        }
     }
 
     private func updateEdgeTracking() {
@@ -353,7 +396,7 @@ final class DesktopTileFrameClickView: NSView {
             let zone = CGRect(x: x - grab, y: panel.minY, width: 2 * grab, height: panel.height)
             let area = NSTrackingArea(
                 rect: zone,
-                options: [.mouseEnteredAndExited, .cursorUpdate, .activeAlways],
+                options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways],
                 owner: self,
                 userInfo: nil
             )
@@ -366,16 +409,6 @@ final class DesktopTileFrameClickView: NSView {
         guard let window else { return false }
         let local = convert(window.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil)
         return DesktopTileFrameGeometry.hitZone(at: local, frame: tileFrame).edge != nil
-    }
-
-    private func setResizeCursor(_ shown: Bool) {
-        guard shown != showsResizeCursor else { return }
-        showsResizeCursor = shown
-        if shown {
-            NSCursor.resizeLeftRight.push()
-        } else {
-            NSCursor.pop()
-        }
     }
 
     // MARK: Escape
@@ -407,5 +440,22 @@ final class DesktopTileFrameClickView: NSView {
 
     private func screenPoint(_ event: NSEvent) -> CGPoint {
         window?.convertPoint(toScreen: event.locationInWindow) ?? event.locationInWindow
+    }
+}
+
+/// Whether the tile frame shows the horizontal resize cursor. Pure, so the ownership rule is testable: shown while a
+/// drag on an edge lasts, wherever the pointer goes; otherwise only while the pointer is over an edge zone with the
+/// frame itself under it (no other window above that point); never while the frame is hidden (Overview open, tiling
+/// paused, tile off the display). Whenever it is not shown and this app had set it, the arrow is put back once.
+enum DesktopTileResizeCursor {
+    static func shows(
+        pointerInEdgeZone: Bool,
+        frameUnderPointer: Bool,
+        dragging: Bool,
+        frameShown: Bool
+    ) -> Bool {
+        guard frameShown else { return false }
+        if dragging { return true }
+        return pointerInEdgeZone && frameUnderPointer
     }
 }

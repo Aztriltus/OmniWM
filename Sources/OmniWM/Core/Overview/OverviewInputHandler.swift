@@ -74,14 +74,20 @@ final class OverviewInputHandler {
     }
 
     func handleKeyDown(_ event: NSEvent) -> Bool {
+        handleKeyPress(OverviewKeyPress(event))
+    }
+
+    /// One key press, from the keyboard event tap (`OverviewKeyTap`) or, in the fallback, the key panel.
+    @discardableResult
+    func handleKeyPress(_ press: OverviewKeyPress) -> Bool {
         guard let controller else { return false }
         guard controller.state.isOpen else { return false }
 
         let result = Self.keyHandlingResult(
-            keyCode: event.keyCode,
-            modifierFlags: event.modifierFlags,
-            charactersIgnoringModifiers: event.charactersIgnoringModifiers,
-            isRepeat: event.isARepeat
+            keyCode: press.keyCode,
+            modifierFlags: press.modifierFlags,
+            charactersIgnoringModifiers: press.characters,
+            isRepeat: press.isRepeat
         )
         guard result.shouldConsume else { return false }
 
@@ -184,12 +190,9 @@ final class OverviewInputHandler {
         }
 
         if relevantModifiers.isDisjoint(with: [.command, .control, .option]),
-           let charactersIgnoringModifiers = charactersIgnoringModifiers(),
-           let character = charactersIgnoringModifiers.first,
-           charactersIgnoringModifiers.count == 1,
-           character.isLetter || character.isNumber || character == " "
+           let character = OverviewKeyText.filterCharacter(charactersIgnoringModifiers())
         {
-            return .init(action: .appendToSearch(String(character)), shouldConsume: true)
+            return .init(action: .appendToSearch(character), shouldConsume: true)
         }
 
         return .init(action: .consume, shouldConsume: true)

@@ -49,8 +49,8 @@ final class OverviewWindow: NSPanel {
 
         super.init(
             contentRect: monitor.frame,
-            // Non-activating: the panel takes keyboard input as the key window without the app becoming active,
-            // so opening and closing Overview make no app-activation round trip to the window server.
+            // Non-activating: clicks reach the cards without the app becoming active, so opening and closing
+            // Overview make no app-activation round trip to the window server. Keys come from an event tap.
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -64,8 +64,8 @@ final class OverviewWindow: NSPanel {
         title = String(localized: "Overview")
         isFloatingPanel = true
         becomesKeyOnlyIfNeeded = false
-        // The overlay sets the pointer itself (drags); no cursor rects means becoming key looks up no window under the
-        // pointer to set a cursor for.
+        // The overlay sets the pointer itself (drags); no cursor rects, so AppKit's cursor-rect machinery never runs for
+        // this panel. Its tracking area is `.activeAlways`, so hover works without the panel being key.
         disableCursorRects()
         isOpaque = false
         backgroundColor = .clear
@@ -169,8 +169,13 @@ final class OverviewWindow: NSPanel {
         }
     }
 
+    /// Only in the keyboard fallback (`OverviewKeyboardInputPolicy`): otherwise a click on a card would make the
+    /// panel key, and becoming key runs AppKit's cursor update, a synchronous window-server query measured at
+    /// hundreds of milliseconds. Keys come from the keyboard event tap instead.
+    private(set) var allowsKey = false
+
     override var canBecomeKey: Bool {
-        true
+        allowsKey
     }
 
     override var canBecomeMain: Bool {
@@ -182,8 +187,8 @@ final class OverviewWindow: NSPanel {
     private(set) var isStandingBy = false
     private var standbyGeneration: UInt64 = 0
 
-    /// Shows the panel for a session. It never becomes key here: that waits until the zoom no longer needs the main
-    /// thread (`makeKeyWithoutActivating`). When the panel was ordered in at touch-down this is a change of alpha only.
+    /// Shows the panel for a session. It never becomes key here; only the keyboard fallback makes it key, after the
+    /// zoom has settled (`makeKeyWithoutActivating`). When the panel was ordered in at touch-down this is a change of alpha only.
     func show() {
         isStandingBy = false
         alphaValue = 1
@@ -194,10 +199,12 @@ final class OverviewWindow: NSPanel {
         if !isVisible { orderFrontRegardless() }
     }
 
-    /// Takes keyboard input without activating the app (a non-activating panel): Escape, arrows, typing to filter and
-    /// the shortcuts reach Overview while the app the user was in stays active.
+    /// The keyboard fallback (Secure Event Input on, or no keyboard tap): takes keyboard input without activating the
+    /// app (a non-activating panel), so Escape, arrows and typing reach Overview while the app the user was in stays
+    /// active.
     func makeKeyWithoutActivating() {
         guard isVisible, !isKeyWindow else { return }
+        allowsKey = true
         makeKey()
         makeFirstResponder(overlayView)
     }
@@ -230,6 +237,7 @@ final class OverviewWindow: NSPanel {
 
     func hide() {
         isStandingBy = false
+        allowsKey = false
         orderOut(nil)
         overlayView.cancelAnimation()
         overlayView.clearPreviews()

@@ -108,6 +108,11 @@ final class WindowActionHandler {
         overviewController.open()
     }
 
+    /// Secure Event Input changed: an open Overview stops getting keys from its event tap and takes them as a key panel.
+    func overviewSecureInputChanged(_ active: Bool) {
+        overviewControllerStorage?.secureInputChanged(active)
+    }
+
     func dismissOverview() {
         overviewControllerStorage?.input.dismissToSelection(animated: true)
     }

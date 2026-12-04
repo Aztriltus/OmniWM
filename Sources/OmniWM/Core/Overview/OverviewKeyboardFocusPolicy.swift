@@ -5,11 +5,10 @@ import Foundation
 
 /// When Overview takes keyboard input and what it hands back at close. Pure, so the table is testable.
 ///
-/// Overview never activates the app: its panel is non-activating and becomes key on its own, so the app the user was
-/// in stays active throughout and nothing is activated again at close. The panel becomes key only at moments that are
-/// not the first frames of a transition: a keyboard open (while it waits for its pictures, before the zoom starts), a
-/// swipe released towards open (the spring then runs on the render server), or a close reversed back into an open.
-/// Mid-swipe there is no keyboard input to take.
+/// Overview never activates the app and, normally, never makes its panel key: keys come from its keyboard event tap
+/// (`OverviewKeyTap`, `OverviewKeyboardInputPolicy`), so the app the user was in stays active and key throughout and
+/// nothing is activated again at close. Keyboard input starts at a keyboard open, a swipe released towards open, or a
+/// close reversed back into an open, and stops when the close begins. Mid-swipe there is no keyboard input to take.
 enum OverviewKeyboardFocusPolicy {
     enum Moment: Equatable {
         case beginOpening
@@ -20,8 +19,8 @@ enum OverviewKeyboardFocusPolicy {
         case closing
     }
 
-    /// Whether the panel becomes key (on the next turn of the run loop) at `moment`.
-    static func makesPanelKey(at moment: Moment) -> Bool {
+    /// Whether Overview starts taking keyboard input at `moment`.
+    static func takesKeyboardInput(at moment: Moment) -> Bool {
         switch moment {
         case .keyboardOpen,
              .swipeCommittedOpen,

@@ -439,7 +439,7 @@ final class OverviewSessionRecorder {
     /// crops=3 crop_skip=- crop_reject=off:1 stills=61ms streams_during=0 streams_after=10 solves=0 solve_p50=- solve_max=-
     /// stall_top=- main_ms=14ms unattributed_ms=0ms late_p95=0.4ms late_max=1.1ms stall_samples=0 held_events=0
     /// held_subscriptions=0`
-    /// `no_eligible_window(off:2,overlap:1,foreign:3)`: the reason no window was cut, with the counts per reason when
+    /// `no_eligible_window(off:2,overlap:1)`: the reason no window was cut, with the counts per reason when
     /// it was that every on-screen window was turned down.
     static func cropSkipField(_ stats: OverviewSessionStats) -> String {
         guard let skip = stats.cropSkip else { return "-" }

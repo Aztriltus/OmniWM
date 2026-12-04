@@ -91,6 +91,7 @@ Overview is the main way to reorganise windows, not a side feature.
 - Moving over the left or right part of another window puts the slot beside it as a new column. Stacking above or below takes the pointer onto the top or bottom band of that window.
 - Motion keeps up with the fingers at the screen's refresh rate, with no visible stutter when many windows are open.
 - The user can also type to filter windows by name and pick one to focus.
+- Opening Overview never takes keyboard focus away from the app in use. While it is open, key presses go to Overview and not to that app.
 
 
 ## Mouse and trackpad
@@ -183,7 +184,5 @@ Status: **Built**. All removed on 2026-12-03.
 
 - The desktop tile got narrower by itself (owner, 2026-12-04). Four ways it could happen were found and fixed, the likeliest being that hiding or minimising an app with a window in the tile shrank the tile to the remaining windows. Not yet confirmed gone in use.
 - A new window could open narrower than the opening width (owner, 2026-12-04). Cause found and fixed: a window still launching was read as fixed-size and its column kept that narrow width. Not yet confirmed gone in use. A window that really cannot be made wider still gets a column its own width.
-- When Overview opens, each thumbnail jumps up by a small amount. Reported by the owner with a recording on 2026-12-04; the zoom itself is continuous in the recording, and the cause is not yet established.
-- The pointer does not change to a resize cursor over the desktop tile's edge, although dragging there resizes it. Reported by the owner on 2026-12-04.
-- Overview's steady frames are now on budget in real use (two sessions on 2026-12-04, MacBook display at 120 Hz, 8 windows: median and 95th percentile both 8.3 ms). Two problems remain: making Overview's panel take the keyboard can block for hundreds of milliseconds (one open stalled 346 ms), and the sharp opening picture is rarely usable because another app's invisible always-on-top window counts as covering the cards, so the first sharp picture took 39 to 690 ms. Fixes for both are in progress.
+- Overview's steady frames are on budget in real use (two sessions on 2026-12-04, MacBook display at 120 Hz, 8 windows: median and 95th percentile both 8.3 ms). Fixes made since then are not yet measured or tried: Overview no longer takes keyboard focus (that had stalled one open for 346 ms), the opening picture is captured from the tiled windows only, and each picture now keeps its window's exact shape so it fills its card without a gap or a jump.
 - The owner tried the build on 2026-12-04 and reported problems without detail yet; treat features marked "not yet tried" as unverified.

@@ -308,9 +308,10 @@ final class OverviewWindowLayer {
     }
 
     private func updateThumbnailGeometry() {
-        thumbnail.frame = OverviewRenderGeometry.aspectFitRect(
+        thumbnail.frame = OverviewRenderGeometry.pictureRect(
             contentSize: previewContentSize,
-            in: thumbnailClip.bounds
+            in: thumbnailClip.bounds,
+            inset: Metrics.thumbnailInset
         )
     }
 }

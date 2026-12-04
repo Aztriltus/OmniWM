@@ -6,7 +6,8 @@ import CoreGraphics
 /// How large and how often each Overview picture is captured. Pure, so the numbers are testable.
 ///
 /// A picture is captured at the size it is drawn times the backing scale, never larger than the window's own pixels,
-/// rounded up to a 64-pixel step so tiny size changes never restart a capture. A capture is re-requested only when the
+/// rounded up to a 64-pixel step on its larger side so tiny size changes never restart a capture, and always in the
+/// window's own shape. A capture is re-requested only when the
 /// drawn size outgrows it (by more than an eighth) or shrinks well below it (to under half), so a zoom or a drag
 /// enlargement gets fresh pixels and nothing churns while the pointer moves.
 enum OverviewCapturePolicy {
@@ -44,14 +45,22 @@ enum OverviewCapturePolicy {
     /// The pixel size to request for a picture drawn at `drawnSize` points.
     static func requestedPixels(drawnSize: CGSize, backingScale: CGFloat, windowSize: CGSize) -> PixelSize {
         let scale = max(1, backingScale.isFinite ? backingScale : 1)
-        let full = CGSize(width: max(1, windowSize.width) * scale, height: max(1, windowSize.height) * scale)
-        let drawn = CGSize(
-            width: min(full.width, max(1, drawnSize.width) * scale),
-            height: min(full.height, max(1, drawnSize.height) * scale)
+        let full = CGSize(
+            width: max(1, windowSize.width.isFinite ? windowSize.width : 1) * scale,
+            height: max(1, windowSize.height.isFinite ? windowSize.height : 1) * scale
         )
+        let drawnWidth = max(1, drawnSize.width.isFinite ? drawnSize.width : 1) * scale
+        let drawnHeight = max(1, drawnSize.height.isFinite ? drawnSize.height : 1) * scale
+        // One factor for both sides, so the picture has the window's own shape: a picture of another shape is
+        // letterboxed by ScreenCaptureKit (`preservesAspectRatio`), and the card would show an empty strip beside it
+        // and a jump when the display crop, which always has the window's shape, gives way to it.
+        let factor = min(1, max(
+            CGFloat(roundedUp(min(full.width, drawnWidth))) / full.width,
+            CGFloat(roundedUp(min(full.height, drawnHeight))) / full.height
+        ))
         return PixelSize(
-            width: min(Int(ceil(full.width)), roundedUp(drawn.width)),
-            height: min(Int(ceil(full.height)), roundedUp(drawn.height))
+            width: max(1, Int((full.width * factor).rounded())),
+            height: max(1, Int((full.height * factor).rounded()))
         )
     }
 

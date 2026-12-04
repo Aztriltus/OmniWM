@@ -141,8 +141,8 @@ final class PreviewCaptureCoordinator {
 
     typealias WindowDiscovery = @MainActor () async throws -> [SCWindow]
 
-    /// What one shareable-content query returns that captures need: windows to stream, and the displays and this
-    /// app for the display picture.
+    /// What one shareable-content query returns that captures need: windows to stream and include in the display
+    /// picture, and the displays.
     struct Content {
         var windows: [SCWindow]
         var displays: [SCDisplay] = []
@@ -161,8 +161,6 @@ final class PreviewCaptureCoordinator {
     private var captures: [WeakCapture] = []
     private var windowsByToken: [WindowToken: SCWindow] = [:]
     private var displaysById: [CGDirectDisplayID: SCDisplay] = [:]
-    private var ownApplication: SCRunningApplication?
-    private var ownWindows: [SCWindow] = []
     private var discoveryTask: Task<Int?, Never>?
     private var refreshTask: Task<Void, Never>?
     private var clock: UInt64 = 0
@@ -262,22 +260,21 @@ final class PreviewCaptureCoordinator {
         tokens.allSatisfy { windowsByToken[$0] != nil }
     }
 
-    /// What the display picture needs, from the last shareable-content query: the display, and this app so the
-    /// picture leaves out every Overview and tab-rail panel. Nil until a query has run.
-    func displayPictureTarget(for displayId: CGDirectDisplayID) -> (display: SCDisplay, ownApplication: SCRunningApplication)? {
-        guard let display = displaysById[displayId], let ownApplication else { return nil }
-        return (display, ownApplication)
-    }
-
-    /// A filter for the whole display without this app. When ScreenCaptureKit did not list this app among its
-    /// applications (it lists an app only with a window it knows), this app's known windows are left out one by
-    /// one instead. Nil until a query has listed the display.
-    func displayFilter(for displayId: CGDirectDisplayID) -> SCContentFilter? {
+    /// A filter for the display that includes only `shown` (the windows shown as cards), composited in their real
+    /// places on an otherwise empty display-sized picture: no other process's window, visible or not, and none of this
+    /// app's panels can be in it. Uses the last shareable-content query; windows it did not list are left out of the
+    /// picture (they get stills) and the list is refreshed for the next open (`OverviewDisplayFilterPlan`). Nil when
+    /// the display is not listed or none of `shown` is.
+    func displayFilter(
+        for displayId: CGDirectDisplayID,
+        including shown: [WindowToken]
+    ) -> (filter: SCContentFilter, included: Set<WindowToken>)? {
         guard let display = displaysById[displayId] else { return nil }
-        if let ownApplication {
-            return SCContentFilter(display: display, excludingApplications: [ownApplication], exceptingWindows: [])
-        }
-        return SCContentFilter(display: display, excludingWindows: ownWindows)
+        let plan = OverviewDisplayFilterPlan.plan(shown: shown) { windowsByToken[$0] != nil }
+        if !plan.missing.isEmpty { scheduleContentRefresh() }
+        guard !plan.included.isEmpty else { return nil }
+        let windows = plan.included.compactMap { windowsByToken[$0] }
+        return (SCContentFilter(display: display, including: windows), Set(plan.included))
     }
 
     /// Refreshes the window and display list, coalesced, off the main thread by ScreenCaptureKit. Only while
@@ -343,9 +340,6 @@ final class PreviewCaptureCoordinator {
                 content.displays.map { ($0.displayID, $0) }, uniquingKeysWith: { first, _ in first }
             )
         }
-        let pid = getpid()
-        if let own = content.applications.first(where: { $0.processID == pid }) { ownApplication = own }
-        ownWindows = content.windows.filter { $0.owningApplication?.processID == pid }
         return windowsByToken.count
     }
 

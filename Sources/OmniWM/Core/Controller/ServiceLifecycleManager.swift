@@ -194,6 +194,7 @@ final class ServiceLifecycleManager {
 
     private func handleSecureInputChange(_ isSecure: Bool) {
         guard let controller else { return }
+        controller.windowActionHandler.overviewSecureInputChanged(isSecure)
         controller.refreshSecureInputPresentation()
     }
 

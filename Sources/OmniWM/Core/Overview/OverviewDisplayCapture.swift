@@ -10,8 +10,9 @@ import ScreenCaptureKit
 /// One picture of the whole display, taken the moment Overview begins, that every on-screen card is cut from.
 ///
 /// ScreenCaptureKit's display screenshot: public, captured and scaled on the GPU off the main thread, returned as an
-/// IOSurface the cards share through `contentsRect`, and filtered by application so none of this app's panels
-/// (Overview itself, tab rails) can be in it whenever it lands. The request goes out synchronously from
+/// IOSurface the cards share through `contentsRect`, and filtered to include only the windows shown as cards, so no
+/// other app's window (an invisible always-on-top utility window, a banner) and none of this app's panels can be in it
+/// whenever it lands. The request goes out synchronously from
 /// the gesture's first event, before Overview's panel exists. The SkyLight backing-store capture used for the
 /// wallpaper is synchronous on the main thread, per window, and returns CGImages that would need a copy into a
 /// surface, which is the cost this replaces. Shadows are left out so no window's shadow falls into a neighbour's crop.
@@ -19,28 +20,44 @@ import ScreenCaptureKit
 enum OverviewDisplayCapture {
     typealias Completion = @MainActor @Sendable (OverviewPreviewFrame?) -> Void
 
-    /// Requests the picture now; `completion` runs on the main actor with it, or nil when no picture could be taken.
-    /// Returns why, without calling `completion`, when it cannot be asked for (no permission, or the display or this
-    /// app not yet known to ScreenCaptureKit), so the caller falls back to per-window stills; nil when requested.
+    enum Request: Equatable {
+        /// Asked for; the picture will hold these windows (and nothing else).
+        case requested(included: Set<WindowToken>)
+        case skipped(OverviewCropSkip)
+
+        var skip: OverviewCropSkip? {
+            if case let .skipped(skip) = self { return skip }
+            return nil
+        }
+    }
+
+    /// Requests the picture of `shown` now; `completion` runs on the main actor with it, or nil when no picture could
+    /// be taken. Returns why, without calling `completion`, when it cannot be asked for (no permission, or the display
+    /// or none of the windows yet known to ScreenCaptureKit), so the caller falls back to per-window stills.
     static func capture(
         displayId: CGDirectDisplayID,
         pixelWidth: Int,
         pixelHeight: Int,
+        including shown: [WindowToken],
         coordinator: PreviewCaptureCoordinator = .shared,
         completion: @escaping Completion
-    ) -> OverviewCropSkip? {
-        guard ScreenCapturePermissionMonitor.shared.isGranted else { return .noPermission }
-        guard OverviewScreenCaptureGate.allowsCaptureNow else { return .overviewClosed }
-        guard pixelWidth > 0, pixelHeight > 0, let filter = coordinator.displayFilter(for: displayId) else {
+    ) -> Request {
+        guard ScreenCapturePermissionMonitor.shared.isGranted else { return .skipped(.noPermission) }
+        guard OverviewScreenCaptureGate.allowsCaptureNow else { return .skipped(.overviewClosed) }
+        guard pixelWidth > 0, pixelHeight > 0,
+              let target = coordinator.displayFilter(for: displayId, including: shown)
+        else {
             coordinator.scheduleContentRefresh()
-            return .noCaptureTarget
+            return .skipped(.noCaptureTarget)
         }
+        let filter = target.filter
         let config = SCStreamConfiguration()
         config.width = pixelWidth
         config.height = pixelHeight
         config.pixelFormat = kCVPixelFormatType_32BGRA
         config.captureDynamicRange = .SDR
         config.showsCursor = false
+        // The included windows' shadows stay out, so a crop holds exactly its window and no neighbour's shadow.
         config.ignoreShadowsDisplay = true
         let delivery = OverviewCaptureDelivery { frame, failure in
             if frame == nil {
@@ -60,7 +77,7 @@ enum OverviewDisplayCapture {
                 MainActor.assumeIsolated { delivery.deliverIfArrived() }
             }
         }
-        return nil
+        return .requested(included: target.included)
     }
 
     /// Asks ScreenCaptureKit for the display and app list now (off the main thread), when the picture could not be

@@ -13,6 +13,8 @@ final class OverviewController {
     private(set) var state: OverviewState = .closed {
         didSet {
             OverviewScreenCaptureGate.noteOverviewState(state)
+            if state.isClosing || !state.isOpen { stopKeyInput() }
+            if case .open = state { makePanelKeyIfNeeded() }
             if state.isOpen != oldValue.isOpen { visibilityChanged() }
             if case .open = state, visibilityChangePending { visibilityChanged() }
             if state.isAnimating != oldValue.isAnimating {
@@ -63,7 +65,7 @@ final class OverviewController {
     private var pendingDisplayCrops: [(handle: WindowHandle, frame: CGRect)] = []
     private var pendingDisplayFrame = CGRect.zero
     /// Why on-screen windows of the opening went to stills instead of the display picture, as the session line's
-    /// counts (`off:1,foreign:2`); nil when none did.
+    /// counts (`off:1,overlap:2`); nil when none did.
     private var openingCropRejections: String?
     private var displayPicturePending = false
     /// Overview became visible while the zoom runs; others hear of it once the zoom has settled, so the work they do
@@ -73,6 +75,11 @@ final class OverviewController {
     /// Held-event and deferred-subscription totals when the running transition began.
     private var quietBaseline: (events: Int, subscriptions: Int) = (0, 0)
     private let profiler = OverviewMainThreadProfiler.shared
+    /// Overview is taking keyboard input (from `takeKeyboardFocus` until the close begins), and from where.
+    private var keyInputActive = false
+    private var keyboardSource = OverviewKeyboardInputPolicy.Source.eventTap
+    /// The app prewarmed Overview, so it wants the keyboard tap; made then, or after a later close if that failed.
+    private var keyTapWanted = false
     /// The fingers or the close are carrying the zoom back towards the windows.
     private(set) var isZoomingBack = false {
         didSet { recorder.transitionChanged(active: state.isAnimating, closing: isZoomingBack || state.isClosing) }
@@ -256,8 +263,10 @@ extension OverviewController {
         // Ready before the cards exist: the one asked for when the fingers touched down.
         var readyPicture: OverviewPreviewFrame??
         let pictureSkip: OverviewCropSkip?
+        var pictureIncluded: Set<WindowToken> = []
         if let early = pictureMonitor.flatMap(adoptEarlyPicture(on:)) {
             pictureSkip = nil
+            pictureIncluded = early.included
             displayPicturePending = true
             if early.arrived {
                 readyPicture = .some(early.frame)
@@ -266,9 +275,11 @@ extension OverviewController {
                 early.onArrival = { [weak self] picture in self?.displayPictureArrived(picture, generation: generation) }
             }
         } else {
-            pictureSkip = profiler.measure(.captureRequest) {
-                pictureMonitor.map(requestDisplayPicture(on:)) ?? .noCaptureTarget
+            let request = profiler.measure(.captureRequest) {
+                pictureMonitor.map(requestDisplayPicture(on:)) ?? .skipped(.noCaptureTarget)
             }
+            pictureSkip = request.skip
+            if case let .requested(included) = request { pictureIncluded = included }
         }
         let pictureRequested = pictureSkip == nil
 
@@ -277,7 +288,7 @@ extension OverviewController {
 
         prepareOpenState()
         let stillRequests = profiler.measure(.sessionSetup) {
-            planOpeningPictures(on: pictureMonitor, pictureRequested: pictureRequested)
+            planOpeningPictures(on: pictureMonitor, pictureRequested: pictureRequested, included: pictureIncluded)
         }
         profiler.measure(.panelBuild) {
             windowSession.createWindows(
@@ -319,6 +330,8 @@ extension OverviewController {
     private final class EarlyPicture {
         let displayId: CGDirectDisplayID
         let requestedAt: CFTimeInterval
+        /// The windows the picture holds.
+        var included: Set<WindowToken> = []
         var frame: OverviewPreviewFrame?
         var arrived = false
         var onArrival: ((OverviewPreviewFrame?) -> Void)?
@@ -357,10 +370,12 @@ extension OverviewController {
         let early = EarlyPicture(displayId: monitor.displayId, requestedAt: now)
         // The earliest gesture event of an open: capture is allowed for a moment, and for good once it opens.
         OverviewScreenCaptureGate.arm(now: now)
-        let skip = OverviewDisplayCapture.capture(
+        let shown = shownWindowTokens()
+        let request = OverviewDisplayCapture.capture(
             displayId: monitor.displayId,
             pixelWidth: Int((monitor.frame.width * scale).rounded()),
-            pixelHeight: Int((monitor.frame.height * scale).rounded())
+            pixelHeight: Int((monitor.frame.height * scale).rounded()),
+            including: shown
         ) { [weak early] picture in
             guard let early else { return }
             early.frame = picture
@@ -369,16 +384,23 @@ extension OverviewController {
             early.onArrival = nil
             waiting?(picture)
         }
+        let skip = request.skip
+        if case let .requested(included) = request { early.included = included }
         earlyPicture = skip == nil ? early : nil
         // First touch-down since launch (or since the displays changed), or a window has appeared since the last
         // list: ScreenCaptureKit's display, app and window list is fetched now, off the main thread, so the open this
         // touch leads to can ask for its picture, and its stills find their windows without a query of their own
         // (one running when they start is awaited, not repeated).
-        let manager = wmController.workspaceManager
-        let shown = manager.allEntries().lazy.map(\.token).filter { !manager.isWindowSuppressedByMacOS($0) }
         if skip == .noCaptureTarget || !PreviewCaptureCoordinator.shared.listsEveryWindow(shown) {
             OverviewDisplayCapture.prepareCaptureTarget()
         }
+    }
+
+    /// The managed windows the display picture includes: every one macOS has not hidden. Those off this display are
+    /// simply not drawn in it.
+    private func shownWindowTokens() -> [WindowToken] {
+        guard let manager = wmController?.workspaceManager else { return [] }
+        return manager.allEntries().map(\.token).filter { !manager.isWindowSuppressedByMacOS($0) }
     }
 
     /// The touch-down picture, when it is recent, of this display, and no window moved since it was asked for.
@@ -411,24 +433,25 @@ extension OverviewController {
     /// Asks for one picture of the display at its native pixel size, and returns why not when it cannot. It is
     /// skipped while the strip is moving, since the windows would not be where their frames say by the time it is
     /// taken.
-    private func requestDisplayPicture(on monitor: Monitor) -> OverviewCropSkip? {
+    private func requestDisplayPicture(on monitor: Monitor) -> OverviewDisplayCapture.Request {
         displayPicturePending = false
-        guard let wmController else { return .noCaptureTarget }
-        guard motionPolicy.animationsEnabled else { return .animationsOff }
+        guard let wmController else { return .skipped(.noCaptureTarget) }
+        guard motionPolicy.animationsEnabled else { return .skipped(.animationsOff) }
         guard wmController.layoutRefreshController.layoutState.displayLinksByDisplay[monitor.displayId] == nil else {
-            return .stripMoving
+            return .skipped(.stripMoving)
         }
         let scale = NSScreen.screens.first { $0.displayId == monitor.displayId }?.backingScaleFactor ?? 2
         let generation = openGeneration
-        let skip = OverviewDisplayCapture.capture(
+        let request = OverviewDisplayCapture.capture(
             displayId: monitor.displayId,
             pixelWidth: Int((monitor.frame.width * scale).rounded()),
-            pixelHeight: Int((monitor.frame.height * scale).rounded())
+            pixelHeight: Int((monitor.frame.height * scale).rounded()),
+            including: shownWindowTokens()
         ) { [weak self] picture in
             self?.displayPictureArrived(picture, generation: generation)
         }
-        displayPicturePending = skip == nil
-        return skip
+        displayPicturePending = request.skip == nil
+        return request
     }
 
     /// Decides where each displayed window's opening picture comes from. Windows fully on screen with nothing in
@@ -437,24 +460,26 @@ extension OverviewController {
     /// windows keep the picture they have, or get a drawn-size still when they have none. Returns the stills to take.
     /// Why on-screen windows went to stills is kept for the session's line (`openingCropRejections`), and the most
     /// telling one is logged (`overview_crop_reject`).
-    private func planOpeningPictures(on pictureMonitor: Monitor?, pictureRequested: Bool) -> [OverviewPreviewRequest] {
+    private func planOpeningPictures(
+        on pictureMonitor: Monitor?,
+        pictureRequested: Bool,
+        included: Set<WindowToken>
+    ) -> [OverviewPreviewRequest] {
         pendingDisplayCrops = []
         openingCropRejections = nil
         guard let wmController else { return [] }
         var onScreenRequests: [OverviewPreviewRequest] = []
         var parkedRequests: [OverviewPreviewRequest] = []
-        // Every on-screen window front to back, managed or not: what lies in front of a window is in its rectangle
-        // of the picture.
-        let serverOrder = (CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]])
-            .map { OverviewDisplayCrop.serverWindows(from: $0) } ?? []
-        let ownProcess = ProcessInfo.processInfo.processIdentifier
+        // The window server's front-to-back order: which included window lies over which in the picture.
+        let frontToBack = (CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]])
+            .map { OverviewDisplayCrop.frontToBack(from: $0) } ?? []
         var rejected: [(appName: String, frame: CGRect, rejection: OverviewDisplayCrop.Rejection)] = []
         for monitor in wmController.workspaceManager.monitors {
             guard let layout = projection.layoutsByMonitor[monitor.id] else { continue }
             let viewport = OverviewLayoutCalculator.viewportFrame(for: monitor.frame)
             let scale = NSScreen.screens.first { $0.displayId == monitor.displayId }?.backingScaleFactor ?? 2
             // An inactive tab is not drawn as a card: it is never cut itself, and covers its shown tab only if the
-            // window server puts it in front.
+            // window server puts it in front (it is in the picture like every shown window).
             let drawn = Set(layout.allWindows.filter(\.isDisplayed).map(\.handle))
             let known = overviewSnapshot.windows.sorted { $0.value.token.windowId < $1.value.token.windowId }
             let verdicts = OverviewDisplayCrop.verdicts(
@@ -464,12 +489,12 @@ extension OverviewController {
                         isNativeFullscreen: $0.value.isNativeFullscreen,
                         isDrawn: drawn.contains($0.key),
                         windowId: UInt32(truncatingIfNeeded: $0.value.token.windowId),
+                        isIncluded: included.contains($0.value.token),
                         appName: $0.value.appName
                     )
                 },
                 displayFrame: monitor.frame,
-                serverOrder: serverOrder,
-                ownProcess: ownProcess
+                frontToBack: frontToBack
             )
             var verdictByHandle: [WindowHandle: OverviewDisplayCrop.Verdict] = [:]
             for (index, entry) in known.enumerated() { verdictByHandle[entry.key] = verdicts[index] }
@@ -871,6 +896,8 @@ extension OverviewController {
             endOwnedSession()
             updateWindowDisplays()
             logCaptureLeaks()
+            // Accessibility may have been granted since the prewarm: the tap is made outside any transition.
+            if keyTapWanted, !OverviewKeyTap.shared.isInstalled { OverviewKeyTap.shared.install() }
             onSessionEnded?()
         }
         wmController?.layoutRefreshController.collectUnusedWorkspacesIfIdle()
@@ -911,7 +938,7 @@ extension OverviewController {
         focusSession.capturePreviousFrontmostApplication()
         inputSession.start(
             inputHandler: input,
-            onResignActive: { [weak self] in self?.handleApplicationDidResignActive() },
+            onApplicationActivated: { [weak self] pid in self?.handleApplicationActivated(pid) },
             onDisplayChange: { [weak self] in self?.completeCloseTransition(targetWindow: nil) }
         )
         focusSession.pendingDismissReason = .cancel
@@ -919,19 +946,77 @@ extension OverviewController {
         focusSession.pendingPostCloseHandoffValidity = nil
     }
 
-    /// Overview takes keyboard input: its panel becomes key without activating the app, on the next turn of the run
-    /// loop so the moment that asked (a swipe's release, a keyboard open) commits its frame first
-    /// (`OverviewKeyboardFocusPolicy`).
+    /// Overview takes keyboard input, at the moments `OverviewKeyboardFocusPolicy` names. Keys come from the keyboard
+    /// event tap; the panel does not become key, so nothing runs AppKit's key-window work (its cursor update queries
+    /// the window server synchronously). Without the tap, or with Secure Event Input on, the panel becomes key instead,
+    /// once the zoom has settled (`OverviewKeyboardInputPolicy`).
     func takeKeyboardFocus(at moment: OverviewKeyboardFocusPolicy.Moment) {
-        guard OverviewKeyboardFocusPolicy.makesPanelKey(at: moment) else { return }
+        guard OverviewKeyboardFocusPolicy.takesKeyboardInput(at: moment) else { return }
         environment.willTakeKeyboardFocus()
+        guard !keyInputActive else {
+            makePanelKeyIfNeeded()
+            return
+        }
+        keyInputActive = true
+        let routing = OverviewKeyRouting.open(modifier: wmController?.hotkeys.modifier ?? .default)
+        let tapLive = environment.startKeyRouting(
+            routing,
+            { [weak self] press in
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated { self?.receiveTappedKey(press) }
+                }
+            },
+            { [weak self] in
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated { self?.fallBackToKeyPanel() }
+                }
+            }
+        )
+        keyboardSource = OverviewKeyboardInputPolicy.source(
+            tapLive: tapLive,
+            secureInputActive: wmController?.secureInputMonitor.isSecureInputActive ?? false
+        )
+        makePanelKeyIfNeeded()
+    }
+
+    private func receiveTappedKey(_ press: OverviewKeyPress) {
+        guard keyInputActive else { return }
+        profiler.measure(.overviewInput) { _ = input.handleKeyPress(press) }
+    }
+
+    /// The tap stopped seeing keys (Secure Event Input came on, or the system disabled it): the panel takes them.
+    func fallBackToKeyPanel() {
+        guard keyInputActive, keyboardSource != .keyPanel else { return }
+        keyboardSource = .keyPanel
+        makePanelKeyIfNeeded()
+    }
+
+    /// Secure Event Input changed while Overview may be up. Turning on means the tap sees no keys any more.
+    func secureInputChanged(_ active: Bool) {
+        if active { fallBackToKeyPanel() }
+    }
+
+    /// In the fallback, the panel becomes key on the next turn of the run loop once the zoom has settled.
+    private func makePanelKeyIfNeeded() {
+        guard keyInputActive, keyboardSource == .keyPanel else { return }
         let generation = openGeneration
         DispatchQueue.main.async { [weak self] in
             MainActor.assumeIsolated {
-                guard let self, generation == self.openGeneration, !self.state.isClosing, self.state.isOpen else { return }
+                guard let self, generation == self.openGeneration, self.keyInputActive else { return }
+                var settled = self.animator?.isTracking != true && self.animator?.isAnimating != true
+                if case .open = self.state {} else { settled = false }
+                guard OverviewKeyboardInputPolicy.makesPanelKey(source: self.keyboardSource, zoomSettled: settled)
+                else { return }
                 self.profiler.measure(.panelKey) { self.windowSession.primaryOverviewWindow()?.makeKeyWithoutActivating() }
             }
         }
+    }
+
+    private func stopKeyInput() {
+        guard keyInputActive else { return }
+        keyInputActive = false
+        keyboardSource = .eventTap
+        environment.stopKeyRouting()
     }
 
     /// While the open or close transition runs, the event intake and the window-server subscription hold their
@@ -953,8 +1038,14 @@ extension OverviewController {
     }
 
 
-    func handleApplicationDidResignActive() {
-        guard state.isOpen else { return }
+    /// Another app became active (Command-Tab, a click outside Overview, a Dock click): Overview closes.
+    func handleApplicationActivated(_ pid: pid_t?) {
+        guard OverviewKeyboardInputPolicy.dismissesOnActivation(
+            activatedPID: pid,
+            ownPID: environment.currentProcessID(),
+            overviewOpen: state.isOpen,
+            closing: state.isClosing
+        ) else { return }
         dismiss(reason: .externalDeactivation, animated: true)
     }
 
@@ -997,6 +1088,8 @@ extension OverviewController {
         // The measuring display link is made now, paused, so the first open only unpauses it.
         let displayId = (wmController.monitorForInteraction() ?? wmController.workspaceManager.monitors.first)?.displayId
         recorder.prepareFrameClock(on: NSScreen.screens.first { $0.displayId == displayId } ?? NSScreen.main)
+        keyTapWanted = true
+        OverviewKeyTap.shared.install()
     }
 
     private func endOwnedSession() {

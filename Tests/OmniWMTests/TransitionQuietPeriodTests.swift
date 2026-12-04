@@ -153,7 +153,7 @@ final class WindowSubscriptionRefreshGateTests: XCTestCase {
 
 /// Overview takes keyboard input without ever activating the app.
 final class OverviewKeyboardFocusPolicyTests: XCTestCase {
-    func testThePanelBecomesKeyOnlyOutsideTheFirstFrames() {
+    func testKeyboardInputStartsOnlyOutsideTheFirstFrames() {
         let table: [(OverviewKeyboardFocusPolicy.Moment, Bool)] = [
             (.beginOpening, false),
             (.trackedFrame, false),
@@ -163,7 +163,7 @@ final class OverviewKeyboardFocusPolicyTests: XCTestCase {
             (.closing, false),
         ]
         for (moment, expected) in table {
-            XCTAssertEqual(OverviewKeyboardFocusPolicy.makesPanelKey(at: moment), expected, "\(moment)")
+            XCTAssertEqual(OverviewKeyboardFocusPolicy.takesKeyboardInput(at: moment), expected, "\(moment)")
             XCTAssertFalse(OverviewKeyboardFocusPolicy.activatesApplication(at: moment), "\(moment)")
         }
     }

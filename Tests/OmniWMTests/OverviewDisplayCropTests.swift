@@ -124,62 +124,48 @@ final class OverviewDisplayCropTests: XCTestCase {
         XCTAssertEqual(sources, [.ownStill, .ownStill, .displayPicture])
     }
 
-    // MARK: Front-to-back order (the owner's MacBook, 2026-12-04)
+    // MARK: Include-only picture (the owner's MacBook, 2026-12-04)
 
     /// 1736 x 1133 pt at 2x with a notch: the menu bar is 45 pt, tiled windows sit 6 pt below it and above the
     /// bottom, 1076 pt tall. Frames are AppKit (y up).
     private let macBook = CGRect(x: 0, y: 0, width: 1_736, height: 1_133)
-    private let ownPid: pid_t = 99
     private func tile(_ x: CGFloat, _ width: CGFloat) -> CGRect {
         CGRect(x: x, y: 6, width: width, height: 1_076)
     }
 
-    private func server(
-        _ id: UInt32, pid: pid_t, _ owner: String, layer: Int = 0, alpha: Double = 1, sharing: Int = 1, _ frame: CGRect
-    ) -> OverviewDisplayCrop.ServerWindow {
-        .init(id: id, pid: pid, ownerName: owner, layer: layer, alpha: alpha, sharingState: sharing, frame: frame)
+    private func managed(
+        _ id: UInt32, _ app: String, _ frame: CGRect, drawn: Bool = true, included: Bool = true
+    ) -> OverviewDisplayCrop.Window {
+        .init(frame: frame, isDrawn: drawn, windowId: id, isIncluded: included, appName: app)
     }
 
-    private func managed(_ id: UInt32, _ app: String, _ frame: CGRect, drawn: Bool = true) -> OverviewDisplayCrop.Window {
-        .init(frame: frame, isDrawn: drawn, windowId: id, appName: app)
+    /// The reading of 13:56: CleanShot X keeps an invisible always-on-top window (350 x 1088 pt at the left edge) in
+    /// front of Claude. It is not in the picture (only managed windows are included), so nothing of another process
+    /// can be in front of a card: Claude is cut. The front-to-back list still holds CleanShot's id; it is ignored.
+    func testAnotherAppsWindowInFrontOfACardNoLongerCounts() {
+        let claude = CGRect(x: 6, y: 6, width: 1_148, height: 1_076)
+        let verdicts = OverviewDisplayCrop.verdicts(
+            for: [managed(4, "Claude", claude)],
+            displayFrame: macBook,
+            frontToBack: [900, 4]
+        )
+        XCTAssertEqual(verdicts, [.displayPicture])
     }
 
-    /// The system's windows as `CGWindowListCopyWindowInfo` listed them on the owner's Mac, front to back, around
-    /// `middle` (the managed windows in their order): a menu-bar helper spread over the whole display at level 26,
-    /// the menu bar, this app's 1 pt edge panels, then below the windows a zero-alpha helper, desktop widgets, the
-    /// desktop and the wallpaper.
-    private func ownersScreen(_ middle: [OverviewDisplayCrop.ServerWindow]) -> [OverviewDisplayCrop.ServerWindow] {
-        [
-            server(900, pid: 10, "MenuBarAgent", layer: 26, macBook),
-            server(901, pid: 11, "Window Server", layer: 24, CGRect(x: 0, y: 1_088, width: 1_736, height: 45)),
-            server(902, pid: ownPid, "ZmniWM Dev", layer: 19, CGRect(x: 1_735, y: 0, width: 1, height: 1_088)),
-            server(903, pid: ownPid, "ZmniWM Dev", layer: 19, CGRect(x: 0, y: 0, width: 1, height: 1_088))
-        ] + middle + [
-            server(904, pid: 12, "BetterDisplay", alpha: 0, CGRect(x: 0, y: 0, width: 1, height: 1)),
-            server(905, pid: 13, "Notification Center", layer: -2_147_483_601, CGRect(x: 8, y: 720, width: 360, height: 180)),
-            server(906, pid: 14, "Finder", layer: Int(CGWindowLevelForKey(.desktopIconWindow)), macBook),
-            server(907, pid: 15, "WindowManager", layer: Int(CGWindowLevelForKey(.desktopWindow)), macBook)
-        ]
-    }
-
-    /// The state behind `crops=0 crop_skip=no_eligible_window` at 13:01: a 1148 pt column fully on screen, a 50%
-    /// column cut by the left edge, System Settings parked with the tile, the rest parked 1 pt inside the right edge.
-    /// The menu-bar helper over the whole display was counted as a window over every card; it draws nothing there.
+    /// The state behind `crops=0` at 13:01: a 1148 pt column fully on screen is cut; the column cut by the left edge
+    /// is `off`; windows parked off the display are not drawn.
     func testTheOwnersStripCutsTheColumnFullyOnScreen() {
         let claude = tile(583, 1_148)
         let slack = tile(-282, 859)
         let settings = CGRect(x: -739, y: 213, width: 740, height: 625)
         let chrome = tile(1_735, 1_724)
-        let windows = [
-            managed(4, "Claude", claude), managed(5, "Slack", slack), managed(6, "System Settings", settings),
-            managed(8, "Google Chrome", chrome)
-        ]
-        let order = ownersScreen([
-            server(4, pid: 20, "Claude", claude), server(5, pid: 21, "Slack", slack),
-            server(6, pid: 22, "System Settings", settings), server(8, pid: 23, "Google Chrome", chrome)
-        ])
         let verdicts = OverviewDisplayCrop.verdicts(
-            for: windows, displayFrame: macBook, serverOrder: order, ownProcess: ownPid
+            for: [
+                managed(4, "Claude", claude), managed(5, "Slack", slack), managed(6, "System Settings", settings),
+                managed(8, "Google Chrome", chrome)
+            ],
+            displayFrame: macBook,
+            frontToBack: [77, 4, 5, 6, 8]
         )
         XCTAssertEqual(verdicts, [
             .displayPicture,
@@ -189,234 +175,123 @@ final class OverviewDisplayCropTests: XCTestCase {
         ])
     }
 
-    func testTwoHalfColumnsFillingTheScreenAreBothCut() {
-        let left = tile(6, 859)
-        let right = tile(871, 859)
-        let sources = OverviewDisplayCrop.sources(
-            for: [managed(1, "Slack", left), managed(2, "Telegram", right)],
-            displayFrame: macBook,
-            serverOrder: ownersScreen([server(2, pid: 21, "Telegram", right), server(1, pid: 20, "Slack", left)]),
-            ownProcess: ownPid
-        )
-        XCTAssertEqual(sources, [.displayPicture, .displayPicture])
-    }
-
-    /// Only what is in front counts: the same unmanaged window covers the card when above it, and is hidden by it
-    /// when below.
-    func testAnUnmanagedWindowCountsOnlyWhenInFrontOfTheCard() {
-        let claude = tile(583, 1_148)
-        let other = CGRect(x: 900, y: 300, width: 500, height: 400)
-        let windows = [managed(4, "Claude", claude)]
-        let above = OverviewDisplayCrop.verdicts(
-            for: windows, displayFrame: macBook,
-            serverOrder: ownersScreen([server(50, pid: 30, "Raycast", other), server(4, pid: 20, "Claude", claude)]),
-            ownProcess: ownPid
-        )
-        XCTAssertEqual(above, [.ownStill(.init(reason: .foreign, by: "Raycast", byFrame: other))])
-        let below = OverviewDisplayCrop.verdicts(
-            for: windows, displayFrame: macBook,
-            serverOrder: ownersScreen([server(4, pid: 20, "Claude", claude), server(50, pid: 30, "Raycast", other)]),
-            ownProcess: ownPid
-        )
-        XCTAssertEqual(below, [.displayPicture])
-    }
-
-    func testANotificationBannerOverAWindowKeepsItOutOfThePicture() {
-        let left = tile(6, 859)
-        let right = tile(871, 859)
-        let banner = CGRect(x: 1_364, y: 1_000, width: 360, height: 80)
-        let verdicts = OverviewDisplayCrop.verdicts(
-            for: [managed(1, "Slack", left), managed(2, "Telegram", right)],
-            displayFrame: macBook,
-            serverOrder: ownersScreen([
-                server(60, pid: 31, "NotificationCenter", layer: 23, banner),
-                server(1, pid: 20, "Slack", left), server(2, pid: 21, "Telegram", right)
-            ]),
-            ownProcess: ownPid
-        )
-        XCTAssertEqual(verdicts, [
-            .displayPicture, .ownStill(.init(reason: .foreign, by: "NotificationCenter", byFrame: banner))
-        ])
-    }
-
-    /// A floating member of the desktop tile hanging over a tiled window covers it; the member itself, in front, is
-    /// cut.
     func testAFloatingWindowInFrontOfATileCoversOnlyTheTile() {
-        let column = tile(583, 1_148)
-        let settings = CGRect(x: 400, y: 300, width: 740, height: 625)
+        let left = tile(6, 859)
+        let right = tile(871, 859)
+        let float = CGRect(x: 700, y: 300, width: 400, height: 300)
         let verdicts = OverviewDisplayCrop.verdicts(
-            for: [managed(4, "Claude", column), managed(6, "System Settings", settings)],
+            for: [managed(1, "Slack", left), managed(2, "Telegram", right), managed(3, "Finder", float)],
             displayFrame: macBook,
-            serverOrder: ownersScreen([
-                server(6, pid: 22, "System Settings", settings), server(4, pid: 20, "Claude", column)
-            ]),
-            ownProcess: ownPid
+            frontToBack: [3, 2, 1]
         )
         XCTAssertEqual(verdicts, [
-            .ownStill(.init(reason: .overlap, by: "System Settings", byFrame: settings)), .displayPicture
+            .ownStill(.init(reason: .overlap, by: "Finder", byFrame: float)),
+            .ownStill(.init(reason: .overlap, by: "Finder", byFrame: float)),
+            .displayPicture
         ])
+    }
+
+    func testOnlyAWindowInFrontCovers() {
+        let back = CGRect(x: 100, y: 100, width: 600, height: 600)
+        let front = CGRect(x: 1_000, y: 100, width: 600, height: 600)
+        let overlapping = CGRect(x: 500, y: 300, width: 300, height: 200)
+        let verdicts = OverviewDisplayCrop.verdicts(
+            for: [managed(1, "Notes", back), managed(2, "Mail", front), managed(3, "Finder", overlapping)],
+            displayFrame: macBook,
+            frontToBack: [3, 1, 2]
+        )
+        XCTAssertEqual(verdicts[0], .ownStill(.init(reason: .overlap, by: "Finder", byFrame: overlapping)))
+        XCTAssertEqual(verdicts[1], .displayPicture)
+        XCTAssertEqual(verdicts[2], .displayPicture)
     }
 
     func testAnInactiveTabInFrontOfTheShownTabCoversItAndBehindItDoesNot() {
         let column = tile(583, 1_148)
         let windows = [managed(4, "Claude", column), managed(7, "Claude", column, drawn: false)]
-        let hiddenInFront = OverviewDisplayCrop.verdicts(
-            for: windows, displayFrame: macBook,
-            serverOrder: ownersScreen([server(7, pid: 20, "Claude", column), server(4, pid: 20, "Claude", column)]),
-            ownProcess: ownPid
-        )
-        XCTAssertEqual(hiddenInFront, [.ownStill(.init(reason: .tab, by: "Claude", byFrame: column)), .offDisplay])
-        let hiddenBehind = OverviewDisplayCrop.verdicts(
-            for: windows, displayFrame: macBook,
-            serverOrder: ownersScreen([server(4, pid: 20, "Claude", column), server(7, pid: 20, "Claude", column)]),
-            ownProcess: ownPid
-        )
-        XCTAssertEqual(hiddenBehind, [.displayPicture, .offDisplay])
-    }
-
-    /// This app's panels are left out of the picture, whatever their level and size: the Overview panel ordered in
-    /// transparently over the whole display, a tab rail over a column's edge, the tile's frame on the desktop.
-    func testThisAppsOwnPanelsNeverCount() {
-        let column = tile(583, 1_148)
-        let verdicts = OverviewDisplayCrop.verdicts(
-            for: [managed(4, "Claude", column)],
-            displayFrame: macBook,
-            serverOrder: ownersScreen([
-                server(70, pid: ownPid, "ZmniWM Dev", layer: 101, macBook),
-                server(71, pid: ownPid, "ZmniWM Dev", layer: 3, CGRect(x: 583, y: 1_060, width: 1_148, height: 24)),
-                server(4, pid: 20, "Claude", column),
-                server(72, pid: ownPid, "ZmniWM Dev", layer: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1, macBook)
-            ]),
-            ownProcess: ownPid
-        )
-        XCTAssertEqual(verdicts, [.displayPicture])
-    }
-
-    /// Helpers that keep a window over everything but draw nothing there: fully transparent, kept out of captures,
-    /// or a see-through overlay spread over the whole display above the windows (a screen-recording tool's). A
-    /// display-sized window at the normal level is an app's window and does count.
-    func testInvisibleAndCaptureExcludedHelpersNeverCount() {
-        let column = tile(583, 1_148)
-        let windows = [managed(4, "Claude", column)]
-        func verdict(_ helper: OverviewDisplayCrop.ServerWindow) -> OverviewDisplayCrop.Verdict? {
-            OverviewDisplayCrop.verdicts(
-                for: windows, displayFrame: macBook,
-                serverOrder: ownersScreen([helper, server(4, pid: 20, "Claude", column)]),
-                ownProcess: ownPid
-            ).first
-        }
-        XCTAssertEqual(verdict(server(80, pid: 40, "Helper", layer: 1_000, alpha: 0, macBook)), .displayPicture)
-        XCTAssertEqual(verdict(server(81, pid: 41, "Recorder", layer: 0, sharing: 0, macBook)), .displayPicture)
-        XCTAssertEqual(verdict(server(82, pid: 42, "Screen Studio", layer: 102, macBook)), .displayPicture)
         XCTAssertEqual(
-            verdict(server(83, pid: 43, "Notes", layer: 0, macBook)),
-            .ownStill(.init(reason: .foreign, by: "Notes", byFrame: macBook))
+            OverviewDisplayCrop.verdicts(for: windows, displayFrame: macBook, frontToBack: [7, 4]),
+            [.ownStill(.init(reason: .tab, by: "Claude", byFrame: column)), .offDisplay]
         )
         XCTAssertEqual(
-            verdict(server(84, pid: 44, "", layer: 3, CGRect(x: 600, y: 600, width: 300, height: 200))),
-            .ownStill(.init(reason: .foreign, by: "layer:3", byFrame: CGRect(x: 600, y: 600, width: 300, height: 200)))
+            OverviewDisplayCrop.verdicts(for: windows, displayFrame: macBook, frontToBack: [4, 7]),
+            [.displayPicture, .offDisplay]
         )
     }
 
-    /// The Dock, the menu bar and its status items are left out by their level even where they meet a window; the
-    /// same rectangle at a floating level counts.
-    func testTheDockMenuBarAndStatusItemsNeverCount() {
-        let window = CGRect(x: 100, y: 0, width: 1_200, height: 1_133)
-        let dock = CGRect(x: 300, y: 0, width: 1_100, height: 70)
-        let menuBar = CGRect(x: 0, y: 1_088, width: 1_736, height: 45)
-        let statusItem = CGRect(x: 1_000, y: 1_088, width: 40, height: 45)
-        let windows = [managed(4, "Claude", window)]
-        let ignored = OverviewDisplayCrop.verdicts(
-            for: windows, displayFrame: macBook,
-            serverOrder: [
-                server(91, pid: 50, "Dock", layer: Int(CGWindowLevelForKey(.dockWindow)), dock),
-                server(92, pid: 51, "Window Server", layer: Int(CGWindowLevelForKey(.mainMenuWindow)), menuBar),
-                server(93, pid: 52, "Control Centre", layer: Int(CGWindowLevelForKey(.statusWindow)), statusItem),
-                server(4, pid: 20, "Claude", window)
-            ],
-            ownProcess: ownPid
-        )
-        XCTAssertEqual(ignored, [.displayPicture])
-        let floating = OverviewDisplayCrop.verdicts(
-            for: windows, displayFrame: macBook,
-            serverOrder: [server(94, pid: 53, "Palette", layer: 3, dock), server(4, pid: 20, "Claude", window)],
-            ownProcess: ownPid
-        )
-        XCTAssertEqual(floating, [.ownStill(.init(reason: .foreign, by: "Palette", byFrame: dock))])
-    }
-
-    /// A parked neighbour in front of the column shows 1 pt and covers nothing.
-    func testParkedNeighboursInFrontOverlapNothing() {
-        let column = tile(6, 1_724)
-        let right = tile(1_735, 859)
-        let left = tile(-858, 859)
+    /// A window ScreenCaptureKit did not list yet is not in the picture: it gets its own still, and covers nothing
+    /// in the picture, so the window behind it is still cut exactly.
+    func testAWindowNotInThePictureIsNotCutAndCoversNothing() {
+        let back = tile(6, 1_148)
+        let newWindow = CGRect(x: 300, y: 300, width: 400, height: 300)
         let verdicts = OverviewDisplayCrop.verdicts(
-            for: [managed(1, "Figma", column), managed(2, "Telegram", left), managed(3, "Grok Bot", right)],
+            for: [managed(1, "Claude", back), managed(2, "Finder", newWindow, included: false)],
             displayFrame: macBook,
-            serverOrder: ownersScreen([
-                server(3, pid: 22, "Grok Bot", right), server(2, pid: 21, "Telegram", left),
-                server(1, pid: 20, "Figma", column)
-            ]),
-            ownProcess: ownPid
+            frontToBack: [2, 1]
         )
-        XCTAssertEqual(verdicts, [.displayPicture, .offDisplay, .offDisplay])
+        XCTAssertEqual(verdicts, [.displayPicture, .ownStill(.init(reason: .unlisted))])
     }
 
     func testAWindowTheServerDoesNotListOnScreenIsNotCut() {
-        let column = tile(583, 1_148)
         let verdicts = OverviewDisplayCrop.verdicts(
-            for: [managed(4, "Claude", column)], displayFrame: macBook,
-            serverOrder: ownersScreen([]), ownProcess: ownPid
+            for: [managed(4, "Claude", tile(583, 1_148))], displayFrame: macBook, frontToBack: [1, 2]
         )
         XCTAssertEqual(verdicts, [.ownStill(.init(reason: .unlisted))])
     }
 
-    /// Without the window server's list (or a window's id) the managed windows are checked against each other, and
-    /// nothing else counts.
-    func testWithoutTheServerListOnlyManagedWindowsAreCheckedBothWays() {
-        let column = tile(583, 1_148)
-        let settings = CGRect(x: 400, y: 300, width: 740, height: 625)
-        let verdicts = OverviewDisplayCrop.verdicts(
-            for: [managed(4, "Claude", column), managed(6, "System Settings", settings)], displayFrame: macBook
+    func testWithoutTheServerListIncludedWindowsAreCheckedBothWays() {
+        let first = CGRect(x: 100, y: 100, width: 400, height: 300)
+        let second = CGRect(x: 300, y: 200, width: 400, height: 300)
+        let outside = CGRect(x: 300, y: 200, width: 400, height: 300)
+        XCTAssertEqual(
+            OverviewDisplayCrop.sources(
+                for: [managed(1, "A", first), managed(2, "B", second)], displayFrame: macBook
+            ),
+            [.ownStill, .ownStill]
         )
-        XCTAssertEqual(verdicts.map(\.rejection?.reason), [.overlap, .overlap])
+        XCTAssertEqual(
+            OverviewDisplayCrop.sources(
+                for: [managed(1, "A", first), managed(2, "B", outside, included: false)], displayFrame: macBook
+            ),
+            [.displayPicture, .ownStill]
+        )
     }
 
-    func testServerWindowsKeepTheOrderAndConvertToAppKit() {
-        func entry(_ id: Int, layer: Int, alpha: Double? = nil, sharing: Int? = nil) -> [String: Any] {
-            var entry: [String: Any] = [
-                kCGWindowNumber as String: id, kCGWindowOwnerPID as String: 7, kCGWindowLayer as String: layer,
-                kCGWindowOwnerName as String: "App",
-                kCGWindowBounds as String: ["X": 10, "Y": 20, "Width": 300, "Height": 100]
-            ]
-            if let alpha { entry[kCGWindowAlpha as String] = alpha }
-            if let sharing { entry[kCGWindowSharingState as String] = sharing }
-            return entry
-        }
-        var noBounds = entry(4, layer: 0)
-        noBounds.removeValue(forKey: kCGWindowBounds as String)
-        let windows = OverviewDisplayCrop.serverWindows(
-            from: [entry(3, layer: 25, alpha: 0.5, sharing: 0), noBounds, entry(1, layer: 0)],
-            toAppKit: { CGRect(x: $0.minX, y: 1_133 - $0.maxY, width: $0.width, height: $0.height) }
-        )
-        XCTAssertEqual(windows.map(\.id), [3, 1])
-        XCTAssertEqual(windows.first?.layer, 25)
-        XCTAssertEqual(windows.first?.alpha, 0.5)
-        XCTAssertEqual(windows.first?.sharingState, 0)
-        XCTAssertEqual(windows.first?.ownerName, "App")
-        XCTAssertEqual(windows.first?.frame, CGRect(x: 10, y: 1_013, width: 300, height: 100))
-        XCTAssertEqual(windows.last?.alpha, 1)
-        XCTAssertEqual(windows.last?.sharingState, 1)
+    func testFrontToBackKeepsTheServerOrderAndReadsOnlyIds() {
+        let list: [[String: Any]] = [
+            [kCGWindowNumber as String: NSNumber(value: 9), kCGWindowOwnerName as String: "App"],
+            [kCGWindowOwnerName as String: "No id"],
+            [kCGWindowNumber as String: NSNumber(value: 3)]
+        ]
+        XCTAssertEqual(OverviewDisplayCrop.frontToBack(from: list), [9, 3])
+    }
+
+    // MARK: Filter plan
+
+    func testEveryListedShownWindowIsIncluded() {
+        let a = WindowToken(pid: 1, windowId: 10)
+        let b = WindowToken(pid: 2, windowId: 20)
+        let plan = OverviewDisplayFilterPlan.plan(shown: [a, b, a]) { _ in true }
+        XCTAssertEqual(plan, .init(included: [a, b], missing: []))
+    }
+
+    /// A window opened since the last list is left out of the picture (and the list refreshed), never the whole
+    /// display without this app: that would let other apps' windows back into the crops.
+    func testAWindowMissingFromTheListIsLeftOutNotTheFilter() {
+        let a = WindowToken(pid: 1, windowId: 10)
+        let b = WindowToken(pid: 2, windowId: 20)
+        let plan = OverviewDisplayFilterPlan.plan(shown: [a, b]) { $0 == a }
+        XCTAssertEqual(plan, .init(included: [a], missing: [b]))
+        XCTAssertEqual(OverviewDisplayFilterPlan.plan(shown: [b]) { $0 == a }, .init(included: [], missing: [b]))
     }
 
     // MARK: Log
 
     func testReasonCountsInReasonOrderWithoutZeros() {
         let counts = OverviewDisplayCrop.reasonCounts([
-            .init(reason: .foreign), .init(reason: .off), .init(reason: .overlap), .init(reason: .foreign),
+            .init(reason: .unlisted), .init(reason: .off), .init(reason: .overlap), .init(reason: .unlisted),
             .init(reason: .off), .init(reason: .tab)
         ])
-        XCTAssertEqual(counts, "off:2,tab:1,overlap:1,foreign:2")
+        XCTAssertEqual(counts, "off:2,unlisted:2,tab:1,overlap:1")
         XCTAssertNil(OverviewDisplayCrop.reasonCounts([]))
     }
 
@@ -424,7 +299,7 @@ final class OverviewDisplayCropTests: XCTestCase {
         let off = (appName: "Slack", frame: tile(-282, 859), rejection: OverviewDisplayCrop.Rejection(reason: .off))
         let covered = (
             appName: "Claude", frame: tile(583, 1_148),
-            rejection: OverviewDisplayCrop.Rejection(reason: .foreign, by: "MenuBarAgent", byFrame: macBook)
+            rejection: OverviewDisplayCrop.Rejection(reason: .overlap, by: "Finder", byFrame: macBook)
         )
         XCTAssertEqual(OverviewDisplayCrop.explained([off, covered])?.appName, "Claude")
         XCTAssertEqual(OverviewDisplayCrop.explained([off])?.appName, "Slack")
@@ -436,9 +311,9 @@ final class OverviewDisplayCropTests: XCTestCase {
             OverviewDisplayCrop.rejectLine(
                 appName: "Claude",
                 frame: CGRect(x: 583, y: 6, width: 1_148, height: 1_076),
-                rejection: .init(reason: .foreign, by: "MenuBarAgent", byFrame: macBook)
+                rejection: .init(reason: .overlap, by: "Finder", byFrame: CGRect(x: 700, y: 300, width: 400, height: 300))
             ),
-            "overview_crop_reject window=Claude reason=foreign by=MenuBarAgent frames=583,6,1148x1076 0,0,1736x1133"
+            "overview_crop_reject window=Claude reason=overlap by=Finder frames=583,6,1148x1076 700,300,400x300"
         )
         XCTAssertEqual(
             OverviewDisplayCrop.rejectLine(

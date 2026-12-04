@@ -17,9 +17,20 @@ enum OverviewHotkeyDisposition: Equatable {
 struct OverviewEnvironment {
     var frontmostApplicationPID: () -> pid_t? = { NSWorkspace.shared.frontmostApplication?.processIdentifier }
     var currentProcessID: () -> pid_t = { getpid() }
-    /// Overview is about to take keyboard input (its panel becomes key on the next turn of the run loop). The app is
-    /// never activated for it: the panel is non-activating.
+    /// Overview is about to take keyboard input (from the keyboard event tap, or in the fallback by its panel becoming
+    /// key once the zoom has settled). The app is never activated for it.
     var willTakeKeyboardFocus: () -> Void = {}
+    /// Starts the keyboard event tap with a routing; false when there is no tap to take keys (not installed, or no
+    /// permission), and Overview falls back to a key panel.
+    var startKeyRouting: (
+        OverviewKeyRouting,
+        @escaping OverviewKeyTap.Deliver,
+        @escaping @Sendable () -> Void
+    ) -> Bool = { routing, deliver, onLost in
+        OverviewKeyTap.shared.start(routing, deliver: deliver, onLost: onLost)
+    }
+
+    var stopKeyRouting: () -> Void = { OverviewKeyTap.shared.stop() }
     /// Whether this app is the active one; only then does a cancelled Overview hand activation back.
     var omniWMIsActive: () -> Bool = { NSRunningApplication.current.isActive }
     var activateApplication: (pid_t) -> Void = { pid in
@@ -38,6 +49,7 @@ struct OverviewEnvironment {
     }
 
     var notificationCenter: NotificationCenter = .default
+    var workspaceNotificationCenter: NotificationCenter = NSWorkspace.shared.notificationCenter
     var schedulePostCloseHandoff: (@escaping @MainActor () -> Void) -> Void = { handoff in
         Task { @MainActor in
             await Task.yield()
