@@ -117,7 +117,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 **Replaced:** panning strip → everything fitted in view (2026-12-04)
 
 <details>
-<summary>11 decisions</summary>
+<summary>12 decisions</summary>
 
 | Date | Decision | Why | Turned down |
 | --- | --- | --- | --- |
@@ -132,6 +132,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 | 2026-12-04 | **Dragging a window over another in Overview must offer "put it between" as readily as "stack it".** The side parts of a card mean a new column on that side, with the others moving out of the way; the middle means stacking above or below. | Owner: "Currently it only offers to put under or over in a 2 row kind of grid, not move the tiles out of the way to put them in-between". The only between-columns target was the thin gap, which is a few points wide at Overview scale. | Gap-only targets for a new column. |
 | 2026-12-04 | **A drag in Overview reserves a visible empty slot where the window will land, and that slot stays put until the pointer clearly moves onto something else.** Targets are judged against what is on screen now, not the arrangement from before the drag. Putting a window between two others is the main gesture; stacking needs the pointer on the top or bottom band of a card. | Owner, on the first zones: "a little finnicky for dragging a window in between 2... it keeps re-arranging and cycling between correct position, vs top/bottom of another window, vs not putting it in-between. We need to reserve the space somehow?" Cause: zones were fixed to the pre-drag layout while the cards moved, so the pointer kept landing in a different zone from the one shown. | Zones fixed to the pre-drag layout with 30 / 40 / 30 splits and 6 pt hysteresis. |
 | 2026-12-04 | **Overview opens from a kept, low-rate picture of the screen** (one ScreenCaptureKit stream of the display, at most 4 frames a second, only while tiling is on and Low Power Mode is off), with the one-off display picture as fallback, now asked for when three fingers touch down. Cards move by transform only during the zoom, the panel and cards are kept between sessions, and every stall is named in the log. | Owner's brief for the second performance pass: sharp from the first frame (target under 40 ms; real readings 77 to 269 ms, and the shared picture never used), zero stalls, and a warm cache if the single capture could not be made dependable. The one-off capture's own latency (tens of ms) cannot meet 40 ms however early it is asked for. Costs about 95 MB resident and a screen copy up to 4 times a second while the screen changes; the screen-recording indicator stays on. *(default; the agent's pick under the owner's brief)* | Only fixing the one-off capture's timing; capturing the warm picture at point resolution (half the memory and a blurry first frame). |
+| 2026-12-04 | **The screen is captured only while Overview is opening, open or closing. Nothing captures in the background.** The always-ready picture stream and continuous edge pictures are removed. | Owner: "is it expected that zmniwm is always recording the screen endlessly? I see it in my menubar always on". Claude had added an always-on low-rate stream for an instantly sharp Overview and asked about the indicator twice without an answer; the owner's reaction settles it. Cost: the first frames of Overview depend on a capture taken at touch-down. | An always-on low-rate display stream; live edge pictures between sessions. |
 
 </details>
 
@@ -142,7 +143,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 **Replaced:** tile appears and disappears → always present (2026-12-04) · only user-floated windows join → every standalone floating window joins (2026-12-04)
 
 <details>
-<summary>7 decisions</summary>
+<summary>8 decisions</summary>
 
 | Date | Decision | Why | Turned down |
 | --- | --- | --- | --- |
@@ -153,6 +154,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 | 2026-12-04 | **The desktop tile is always on the strip, even when empty.** | Owner: "the desktop tile should be always visible too, I don't see it when I have no floating windows". | A tile that appears and disappears with its windows. |
 | 2026-12-04 | **Every floating window that stands on its own goes in the desktop tile,** however it came to float. Only windows attached to another window stay with it: sheets, and dialogs and panels that belong to a parent window. | Owner: "why are some stuff still floating over?... The main point is so we can find all floating windows in the desktop tile". Attached windows are left because a sheet cannot be moved off its window and a save dialog that jumped elsewhere on the strip would be worse. | Only user-floated windows in the tile (the first build); forcing attached dialogs into the tile too. |
 | 2026-12-04 | **The desktop tile shows a visible frame on the real desktop:** a thin rounded border with the wallpaper showing through, and floating windows kept inside it. | Owner: "Can we have the desktop tile show a visible container? Maybe like a window of sorts that's just transparent border with the original desktop bg showing from behind it, with the floating windows clipped in it?" Other apps' windows cannot be clipped, so they are held inside the frame and pulled back in when released outside it. | An invisible tile showing only the wallpaper (the first build). |
+| 2026-12-04 | **A floating window in the desktop tile is placed exactly like a tiled window: its position is always the tile's position plus its stored place in the tile, and only a real pointer drag or the app resizing its own window can change that stored place.** | Owner, with a recording: "the floating window doesn't stay in its place when scrolling away; it always wants to follow... rethink its implementation to be as low level as possible. Seems hacky now". The first build re-read window positions after its own moves and took them as the user's, so the place drifted on every scroll. | Adopting observed window positions after scrolling. |
 
 </details>
 
