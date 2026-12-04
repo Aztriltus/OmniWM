@@ -44,14 +44,27 @@ import QuartzCore
 
     var windowBoundsProvider: ([UInt32]) -> [UInt32: CGRect] = { SkyLight.shared.getWindowBounds($0) }
 
+    /// While an Overview open or close runs, frames come from the app's own record before the window server
+    /// (`LayoutFrameReadPolicy`).
+    var frameReadPolicy: LayoutFrameReadPolicy {
+        LayoutFrameReadPolicy(duringTransition: controller?.isTransitionQuiet == true)
+    }
+
     func primeFrames(for targets: [HideTarget], skipping isKnown: (WindowState) -> Bool) {
-        activeFrameContext?.prime(targets, skipping: isKnown, using: windowBoundsProvider)
+        let readBounds = windowBoundsProvider
+        activeFrameContext?.prime(targets, skipping: isKnown) { windowIds in
+            OverviewMainThreadProfiler.shared.measure(.layoutFrameRead) { readBounds(windowIds) }
+        }
     }
 
     func fastFrame(for token: WindowToken, axRef: AXWindowRef?) -> CGRect? {
         guard let axRef else { return nil }
-        return activeFrameContext?.fastFrame(for: token, axRef: axRef)
-            ?? fastFrameProvider(token, axRef)
+        let known = frameReadPolicy.duringTransition ? controller?.axManager.knownFrame(for: token.windowId) : nil
+        return frameReadPolicy.frame(known: known) {
+            OverviewMainThreadProfiler.shared.measure(.layoutFrameRead) {
+                activeFrameContext?.fastFrame(for: token, axRef: axRef) ?? fastFrameProvider(token, axRef)
+            }
+        }
     }
 
     private(set) lazy var niriHandler = NiriLayoutHandler(controller: controller)

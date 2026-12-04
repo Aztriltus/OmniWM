@@ -212,6 +212,7 @@ extension LayoutRefreshController {
         trustsKnownFrames: Bool = false
     ) {
         guard !targets.isEmpty, let controller else { return }
+        let trustsKnownFrames = frameReadPolicy.trustsKnownFrames(requested: trustsKnownFrames)
         if !isAnimationTick {
             primeFrames(for: targets) { trustsKnownFrames && controller.axManager.knownFrame(for: $0.windowId) != nil }
         }

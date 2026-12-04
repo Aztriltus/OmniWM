@@ -78,6 +78,9 @@ enum OverviewSection: Int, CaseIterable {
     case panelKey
     /// Ordering the Overview panel in, transparent, at touch-down, before the swipe is recognised.
     case panelOrderIn
+    /// A layout refresh reading window frames from the window server (`SLSWindowQueryWindows`) to park or restore
+    /// windows. During a transition the frame ledger is used instead, so this should not appear there.
+    case layoutFrameRead
 
     var name: String {
         switch self {
@@ -117,6 +120,7 @@ enum OverviewSection: Int, CaseIterable {
         case .windowSubscription: "window_subscription"
         case .panelKey: "panel_key"
         case .panelOrderIn: "panel_order_in"
+        case .layoutFrameRead: "layout_frame_read"
         }
     }
 }
