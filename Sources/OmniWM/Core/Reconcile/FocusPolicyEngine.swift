@@ -9,10 +9,6 @@ enum FocusPolicyLeaseOwner: String, Equatable {
     case foreignTransientUI = "foreign_transient_ui"
     case nativeMenu = "native_menu"
     case statusPanel = "status_panel"
-    case commandPalette = "command_palette"
-    case windowSwitcher = "window_switcher"
-    case workspaceBarRename = "workspace_bar_rename"
-    case shellIsland = "shell_island"
     case windowCloseFocusRecovery = "window_close_focus_recovery"
     case nativeAppSwitch = "native_app_switch"
 }
@@ -48,10 +44,6 @@ final class FocusPolicyEngine {
         .foreignTransientUI,
         .nativeMenu,
         .statusPanel,
-        .commandPalette,
-        .windowSwitcher,
-        .workspaceBarRename,
-        .shellIsland,
         .windowCloseFocusRecovery,
         .nativeAppSwitch
     ]
@@ -73,10 +65,6 @@ final class FocusPolicyEngine {
 
     init(nowProvider: @escaping () -> Date = Date.init) {
         self.nowProvider = nowProvider
-    }
-
-    func hasLease(owner: FocusPolicyLeaseOwner) -> Bool {
-        leasesByOwner[owner] != nil
     }
 
     func beginLease(
@@ -140,14 +128,6 @@ final class FocusPolicyEngine {
             guard let lease = leasesByOwner[.foreignTransientUI] else { return .allow }
             return .deny(reason: lease.reason)
         }
-    }
-
-    func performIfFocusFollowsMouseAllowed(_ action: () -> Void) {
-        guard evaluate(.focusFollowsMouse).allowsFocusChange else { return }
-        let previousSnapshot = scopedScreenshotSelectionActive
-        scopedScreenshotSelectionActive = false
-        defer { scopedScreenshotSelectionActive = previousSnapshot }
-        action()
     }
 
     private func retireLeaseIntent(

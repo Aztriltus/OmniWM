@@ -45,7 +45,6 @@ extension WMController {
             workspaceId: canceledRequest.workspaceId,
             requestId: canceledRequest.requestId
         )
-        scratchpadStacking.abortScratchpadStacking(matching: canceledRequest.requestId)
         if let sourceToken {
             restoreSameAppFocusSource(sourceToken, canceledRequest: canceledRequest)
         }
@@ -72,10 +71,7 @@ extension WMController {
         {
             return
         }
-        guard let axRef = sourceEntry.axRef else {
-            _ = shellAppWindowManager.focus(sourceToken)
-            return
-        }
+        guard let axRef = sourceEntry.axRef else { return }
         axEventHandler.noteMouseFocusIntent(token: sourceToken)
         _ = windowFocusOperations.activateAndFocusSameAppWindow(
             sourceEntry.pid,

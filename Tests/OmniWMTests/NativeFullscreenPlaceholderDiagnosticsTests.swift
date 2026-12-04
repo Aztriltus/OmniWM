@@ -235,54 +235,6 @@ final class NativeFullscreenPlaceholderDiagnosticsTests: XCTestCase {
         XCTAssertEqual(panel?.panelFrame, CGRect(x: 140, y: 100, width: 700, height: 500))
     }
 
-    func testDefaultCoordinatorIncludesNativeFullscreenTrace() async throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("OmniWMNativeFullscreenTrace-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let coordinator = RuntimeTraceCaptureCoordinator(diagnosticsDirectory: directory)
-
-        guard case .started = await coordinator.toggle(
-            desiredState: .active,
-            reportProvider: { "report" }
-        ) else {
-            return XCTFail("expected capture to start")
-        }
-        NativeFullscreenPlaceholderTrace.record(
-            NativeFullscreenPlaceholderTrace.makeRecord(
-                .projectionAccepted,
-                originalToken: WindowToken(pid: 982_002, windowId: 982_102),
-                workspaceId: WorkspaceDescriptor.ID(),
-                displayId: 98_202,
-                slotFrame: CGRect(x: 10, y: 20, width: 300, height: 200),
-                workingFrame: CGRect(x: 0, y: 0, width: 1_440, height: 860),
-                scale: 2,
-                visible: true,
-                reason: .accepted
-            )
-        )
-        NativeFullscreenPlaceholderTrace.record(
-            NativeFullscreenPlaceholderTrace.makeRecord(
-                .panelMoved,
-                originalToken: WindowToken(pid: 982_002, windowId: 982_102),
-                panelFrame: CGRect(x: 20, y: 20, width: 300, height: 200)
-            )
-        )
-        guard case let .stopped(artifact) = await coordinator.toggle(
-            desiredState: .inactive,
-            reportProvider: { "report" }
-        ) else {
-            return XCTFail("expected capture artifact")
-        }
-
-        let body = try String(contentsOf: artifact.url, encoding: .utf8)
-        XCTAssertTrue(body.contains("== Native Fullscreen Placeholder Trace =="))
-        XCTAssertTrue(body.contains("== Native Fullscreen Placeholder Motion Trace =="))
-        XCTAssertTrue(body.contains("op=projection_accepted original=982002:982102"))
-        XCTAssertTrue(body.contains("op=panel_moved original=982002:982102"))
-        XCTAssertTrue(body.contains("working=(0,0 1440x860) scale=2.00"))
-    }
-
     func testReportIncludesHiddenRetainedPanelAndAllJoinStages() throws {
         let fixture = try makeFixture()
         defer {
@@ -602,18 +554,10 @@ final class NativeFullscreenPlaceholderDiagnosticsTests: XCTestCase {
     ) {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("OmniWMNativeFullscreenDiagnostics-\(UUID().uuidString)", isDirectory: true)
-        let settings = SettingsStore(
-            persistence: SettingsFilePersistence(
-                directory: root.appendingPathComponent("config", isDirectory: true),
-                startWatching: false,
-                deferSaves: false
-            ),
-            runtimeState: RuntimeStateStore(
+        let settings = SettingsStore(runtimeState: RuntimeStateStore(
                 directory: root.appendingPathComponent("state", isDirectory: true),
                 deferSaves: false
-            ),
-            autosaveEnabled: false
-        )
+            ))
         let controller = WMController(settings: settings)
         controller.hasStartedServices = true
         let monitor = Monitor(

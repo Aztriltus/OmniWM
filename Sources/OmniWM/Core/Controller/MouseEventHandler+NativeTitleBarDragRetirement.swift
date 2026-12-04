@@ -64,13 +64,9 @@ extension MouseEventHandler {
     }
 
     func discardNativeTitleBarDragState() {
-        cancelLiveCrossDisplayMove()
-        cancelLiveDwindleTabPull()
         correctDeferredNativeResizeFrameIfNeeded()
         state.nativeResizeStart = nil
         clearNativeResizeStartRejections()
-        state.nativeCrossDisplayMove = nil
-        cancelLiveDwindleDrag()
         cancelLiveColumnDrag()
         livePointer.location = nil
         livePointer.samples = []
@@ -78,15 +74,13 @@ extension MouseEventHandler {
         state.nativeTitleBarDragPressTimestamp = nil
         state.nativeTitleBarDragFallbackToken = nil
         state.nativeTitleBarDragFallbackReleased = false
-        if var drag = state.nativeTitleBarDrag {
-            finishNativeDwindleResize(&drag)
+        if let drag = state.nativeTitleBarDrag {
             _ = controller?.axManager.endNativeTitleBarDrag(for: drag.token)
         }
         state.nativeTitleBarDrag = nil
     }
 
     func clearNativeTitleBarDrag() {
-        cancelScriptGeometryPress()
         guard let drag = state.nativeTitleBarDrag else {
             discardNativeTitleBarDragState()
             return
@@ -108,9 +102,6 @@ extension MouseEventHandler {
     }
 
     func discardNativeTitleBarDrag(for token: WindowToken) {
-        if state.moveLayout == .dwindle, controller?.dwindleEngine?.liveMoveToken == token {
-            cancelActiveMouseInteraction()
-        }
         if isCarryingWindowByGesture, liveDragSession?.carriedWindow?.token == token {
             cancelLiveColumnDrag()
         }
@@ -119,7 +110,6 @@ extension MouseEventHandler {
         }
         guard state.nativeTitleBarDrag?.token == token
             || state.nativeTitleBarDragFallbackToken == token
-            || state.nativeCrossDisplayMove?.token == token
         else { return }
         discardNativeTitleBarDragState()
     }
@@ -134,9 +124,6 @@ extension MouseEventHandler {
     }
 
     func markNativeTitleBarDragFallbackReleased(button: MouseButton, at location: CGPoint? = nil) {
-        if button == .left, let location {
-            state.nativeCrossDisplayMove?.releaseLocation = location
-        }
         guard button == .left,
               state.nativeTitleBarDrag == nil,
               state.awaitsNativeTitleBarDragTarget,

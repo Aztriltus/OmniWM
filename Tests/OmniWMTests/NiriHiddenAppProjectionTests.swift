@@ -78,7 +78,6 @@ final class NiriHiddenAppProjectionTests: XCTestCase {
         XCTAssertTrue(diff.frameChanges.isEmpty)
         XCTAssertTrue(diff.visibilityChanges.isEmpty)
         XCTAssertTrue(diff.restoreChanges.isEmpty)
-        XCTAssertTrue(diff.deferredHides.isEmpty)
     }
 
     func testExcludedMiddleColumnPreservesDurableTreeAndRestoresInPlace() throws {
@@ -139,7 +138,6 @@ final class NiriHiddenAppProjectionTests: XCTestCase {
 
     func testMixedColumnSolvesOnlyVisibleWindowConstraints() throws {
         let engine = NiriLayoutEngine()
-        engine.singleWindowFit = SingleWindowFit(mode: .containerPrimarySpan)
         let workspaceId = WorkspaceDescriptor.ID()
         let visible = engine.addWindow(
             token: WindowToken(pid: 710, windowId: 1),
@@ -195,7 +193,6 @@ final class NiriHiddenAppProjectionTests: XCTestCase {
 
     func testTabbedProjectionChoosesVisibleTabWithoutChangingDurableActiveTile() throws {
         let engine = NiriLayoutEngine()
-        engine.singleWindowFit = SingleWindowFit(mode: .containerPrimarySpan)
         let workspaceId = WorkspaceDescriptor.ID()
         let visible = engine.addWindow(
             token: WindowToken(pid: 720, windowId: 1),
@@ -331,8 +328,7 @@ final class NiriHiddenAppProjectionTests: XCTestCase {
                 orientation: .horizontal
             ),
             currentOffset: Double(projectedTarget),
-            projectedOffset: Double(projectedTarget),
-            centerMode: .always
+            release: .init(velocity: 0, duration: 1)
         )
 
         XCTAssertEqual(state.activeColumnIndex, 2)
@@ -395,7 +391,6 @@ final class NiriHiddenAppProjectionTests: XCTestCase {
         b: NiriWindow
     ) {
         let engine = NiriLayoutEngine()
-        engine.singleWindowFit = SingleWindowFit(mode: .containerPrimarySpan)
         let workspaceId = WorkspaceDescriptor.ID()
         let a = engine.addWindow(
             token: WindowToken(pid: 700, windowId: 1),

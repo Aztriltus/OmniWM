@@ -36,8 +36,8 @@ final class NiriStripPolicyTests: XCTestCase {
         policies: NiriStripPolicies = NiriStripPolicies(),
         visibleCount: Int = 3
     ) -> Fixture {
-        let engine = NiriLayoutEngine(visibleContainerCount: visibleCount)
-        engine.defaultContainerPrimarySpan = nil
+        let engine = NiriLayoutEngine()
+        engine.screenProfile = .opening(visibleColumns: visibleCount)
         engine.policies = policies
         let workspaceId = WorkspaceDescriptor.ID()
         let monitor = display(97)
@@ -73,6 +73,7 @@ final class NiriStripPolicyTests: XCTestCase {
             var fixture = makeFixture(widths: [640, 400], policies: NiriStripPolicies(keepsSizeOnUnstack: keeps))
             let moved = fixture.engine.findNode(for: fixture.tokens[1], in: fixture.workspaceId)!
             let first = fixture.column(0)
+            first.width = .proportion(0.5)
             first.appendChild(moved)
             fixture.engine.columns(in: fixture.workspaceId).filter(\.windowNodes.isEmpty).forEach { $0.remove() }
 
@@ -84,167 +85,101 @@ final class NiriStripPolicyTests: XCTestCase {
             ))
 
             let expected: ProportionalSize = keeps
-                ? .fixed(640)
-                : .proportion(1.0 / CGFloat(fixture.engine.visibleContainerCount))
+                ? .proportion(0.5)
+                : .proportion(CGFloat(fixture.engine.screenProfile.openingWidth.value))
             XCTAssertEqual(fixture.column(1).width, expected, "\(keeps)")
         }
     }
 
-    func testANewColumnOnAutoGetsTheFirstPresetOnlyWithVisibleContainersOff() {
-        let firstPreset: CGFloat = 0.4
-        for fits in [true, false] {
-            let fixture = makeFixture(widths: [640], policies: NiriStripPolicies(fitsVisibleContainerCount: fits))
-            fixture.engine.presetContainerPrimarySpans = [.proportion(firstPreset), .proportion(0.6)]
-            let token = WindowToken(pid: 971, windowId: 99)
+    func testANewColumnOpensAtTheScreensOpeningWidth() {
+        let fixture = makeFixture(widths: [640])
+        fixture.engine.screenProfile = .testing([2, 3], opening: ScreenFraction(2, 3))
+        let token = WindowToken(pid: 971, windowId: 99)
 
-            _ = fixture.engine.addWindow(token: token, to: fixture.workspaceId, afterSelection: nil)
+        _ = fixture.engine.addWindow(token: token, to: fixture.workspaceId, afterSelection: nil)
 
-            let column = fixture.engine.findColumn(
-                containing: fixture.engine.findNode(for: token, in: fixture.workspaceId)!,
-                in: fixture.workspaceId
-            )!
-            XCTAssertEqual(
-                column.width,
-                .proportion(fits ? 1.0 / CGFloat(fixture.engine.visibleContainerCount) : firstPreset),
-                "\(fits)"
-            )
-        }
+        let column = fixture.engine.findColumn(
+            containing: fixture.engine.findNode(for: token, in: fixture.workspaceId)!,
+            in: fixture.workspaceId
+        )!
+        XCTAssertEqual(column.width, .proportion(2.0 / 3.0))
+        XCTAssertEqual(column.presetWidthIdx, 2)
     }
 
-    func testAWorkspaceMovedToAnotherDisplayKeepsItsColumnWidthsWithKeepSizesOnDisplayMove() {
-        for keeps in [true, false] {
-            let fixture = makeFixture(
-                widths: [640, 400],
-                policies: NiriStripPolicies(keepsSizesOnDisplayMove: keeps)
-            )
-            let other = display(98, x: 1_500, width: 2_000)
+    func testAWorkspaceMovedToAnotherDisplayKeepsItsSharesAndForgetsPresetPositions() {
+        let fixture = makeFixture(widths: [640, 400])
+        fixture.column(1).width = .proportion(0.5)
+        fixture.column(1).presetWidthIdx = 1
+        let other = display(98, x: 1_500, width: 2_000)
 
-            fixture.engine.syncWorkspaceAssignments(
-                [(workspaceId: fixture.workspaceId, monitor: other)],
-                orientations: [other.id: .horizontal]
-            )
+        fixture.engine.syncWorkspaceAssignments(
+            [(workspaceId: fixture.workspaceId, monitor: other)],
+            orientations: [other.id: .horizontal]
+        )
 
-            XCTAssertEqual(
-                fixture.column(1).width,
-                keeps ? .fixed(400) : .proportion(1.0 / CGFloat(fixture.engine.visibleContainerCount)),
-                "\(keeps)"
-            )
-        }
+        XCTAssertEqual(fixture.column(1).width, .proportion(0.5))
+        XCTAssertNil(fixture.column(1).presetWidthIdx)
     }
 
-    func testFewerColumnsThanVisibleContainersAreWidenedOnlyWhileFittingIsOn() {
-        for fits in [true, false] {
-            let fixture = makeFixture(
-                widths: [400, 400],
-                policies: NiriStripPolicies(fitsVisibleContainerCount: fits)
-            )
-            for column in fixture.engine.columns(in: fixture.workspaceId) {
-                column.width = .proportion(1.0 / 3.0)
-                column.cachedWidth = 0
-            }
-
-            fixture.engine.reconcilePrimarySpanFit(
-                in: fixture.workspaceId,
-                workingFrame: frame,
-                gaps: gap,
-                orientation: .horizontal,
-                motion: nil
-            )
-
-            let fitted = fixture.engine.columns(in: fixture.workspaceId).contains { $0.fittedWidth != nil }
-            XCTAssertEqual(fitted, fits, "\(fits)")
+    func testFewerColumnsThanFitOnScreenAreNeverWidened() {
+        let fixture = makeFixture(widths: [400, 400])
+        for column in fixture.engine.columns(in: fixture.workspaceId) {
+            column.width = .proportion(1.0 / 3.0)
+            column.cachedWidth = 0
         }
+
+        fixture.engine.reconcilePrimarySpanFit(
+            in: fixture.workspaceId,
+            workingFrame: frame,
+            gaps: gap,
+            orientation: .horizontal,
+            motion: nil
+        )
+
+        XCTAssertFalse(fixture.engine.columns(in: fixture.workspaceId).contains { $0.fittedWidth != nil })
+        XCTAssertTrue(fixture.engine.columns(in: fixture.workspaceId).allSatisfy { $0.width == .proportion(1.0 / 3.0) })
     }
 
-    func testAPortraitStripFitsOnlyWhenVisibleContainersIsOnAndClearsAnOldFit() {
-        let fixture = makeFixture(widths: [400, 400], policies: NiriStripPolicies(fitsVisibleContainerCount: true))
+    func testAPortraitStripClearsAnOldFit() {
+        let fixture = makeFixture(widths: [400, 400])
         let portrait = CGRect(x: 0, y: 0, width: frame.height, height: frame.width)
-        let span = ProportionalSize.proportion(1 / CGFloat(fixture.engine.visibleContainerCount))
+        let span = ProportionalSize.proportion(1.0 / 3.0)
         let columns = fixture.engine.columns(in: fixture.workspaceId)
         for column in columns {
             column.height = span
             column.cachedHeight = 0
-        }
-        func reconcile() {
-            fixture.engine.reconcilePrimarySpanFit(
-                in: fixture.workspaceId,
-                workingFrame: portrait,
-                gaps: gap,
-                orientation: .vertical,
-                motion: .disabled
-            )
+            column.fittedHeight = 700
         }
 
-        reconcile()
-        XCTAssertTrue(columns.allSatisfy { $0.fittedHeight != nil })
-
-        fixture.engine.policies.fitsVisibleContainerCount = false
-        reconcile()
+        fixture.engine.reconcilePrimarySpanFit(
+            in: fixture.workspaceId,
+            workingFrame: portrait,
+            gaps: gap,
+            orientation: .vertical,
+            motion: .disabled
+        )
 
         for column in columns {
             XCTAssertNil(column.fittedHeight)
             XCTAssertEqual(column.height, span)
         }
-        reconcile()
-        XCTAssertTrue(columns.allSatisfy { $0.fittedHeight == nil })
     }
 
-    func testBalanceSizesResetsEveryColumnToOneOverVisibleContainersOnAuto() {
+    func testBalanceSizesResetsEveryColumnToTheOpeningWidth() {
         let visibleCount = 4
-        for fits in [false, true] {
-            let fixture = makeFixture(
-                widths: [500, 900, 700, 600],
-                policies: NiriStripPolicies(fitsVisibleContainerCount: fits),
-                visibleCount: visibleCount
-            )
-            XCTAssertNotEqual(
-                fixture.engine.presetContainerPrimarySpans.first?.kind,
-                .proportion(1.0 / CGFloat(visibleCount))
-            )
+        let fixture = makeFixture(widths: [500, 900, 700, 600], visibleCount: visibleCount)
 
-            XCTAssertTrue(fixture.engine.balanceSizes(
-                in: fixture.workspaceId,
-                motion: .disabled,
-                workingFrame: frame,
-                gaps: gap,
-                orientation: .horizontal
-            ))
+        XCTAssertTrue(fixture.engine.balanceSizes(
+            in: fixture.workspaceId,
+            motion: .disabled,
+            workingFrame: frame,
+            gaps: gap,
+            orientation: .horizontal
+        ))
 
-            for index in fixture.tokens.indices {
-                XCTAssertEqual(
-                    fixture.column(index).width,
-                    .proportion(1.0 / CGFloat(visibleCount)),
-                    "fits=\(fits) column=\(index)"
-                )
-                XCTAssertNil(fixture.column(index).presetWidthIdx)
-            }
-        }
-    }
-
-    func testBalanceSizesResetsEveryColumnToACustomDefaultWidth() {
-        let customDefault = 0.5
-        for fits in [false, true] {
-            let fixture = makeFixture(
-                widths: [500, 900, 700, 600],
-                policies: NiriStripPolicies(fitsVisibleContainerCount: fits)
-            )
-            fixture.engine.defaultContainerPrimarySpan = customDefault
-
-            XCTAssertTrue(fixture.engine.balanceSizes(
-                in: fixture.workspaceId,
-                motion: .disabled,
-                workingFrame: frame,
-                gaps: gap,
-                orientation: .horizontal
-            ))
-
-            for index in fixture.tokens.indices {
-                XCTAssertEqual(
-                    fixture.column(index).width,
-                    .proportion(CGFloat(customDefault)),
-                    "fits=\(fits) column=\(index)"
-                )
-            }
+        for index in fixture.tokens.indices {
+            XCTAssertEqual(fixture.column(index).width, .proportion(0.25), "column=\(index)")
+            XCTAssertEqual(fixture.column(index).presetWidthIdx, 0, "1/4 is the first width")
         }
     }
 }

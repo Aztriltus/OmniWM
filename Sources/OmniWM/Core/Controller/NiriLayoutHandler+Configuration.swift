@@ -6,17 +6,14 @@ import Foundation
 import QuartzCore
 
 extension NiriLayoutHandler {
-    func enableNiriLayout(
-        centerFocusedColumn: CenterFocusedColumn = .never,
-        alwaysCenterSingleColumn: Bool = false
-    ) {
+    func enableNiriLayout() {
         guard let controller else { return }
         let engine = NiriLayoutEngine()
-        engine.centerFocusedColumn = centerFocusedColumn
-        engine.alwaysCenterSingleColumn = alwaysCenterSingleColumn
         engine.renderStyle.tabIndicatorWidth = controller.tabRailStyle.reservedWidth
         engine.animationClock = controller.animationClock
-        engine.edgePicturesAvailable = ScreenCapturePermissionMonitor.shared.isGranted
+        let settings = controller.settings
+        engine.desktopTileMemory = settings.desktopTileMemory
+        engine.onDesktopTileMemoryChange = { settings.desktopTileMemory = $0 }
         controller.niriEngine = engine
 
         syncMonitorsToNiriEngine()
@@ -31,7 +28,7 @@ extension NiriLayoutHandler {
         var orientations: [Monitor.ID: Monitor.Orientation] = [:]
         orientations.reserveCapacity(currentMonitors.count)
         for monitor in currentMonitors {
-            orientations[monitor.id] = controller.settings.monitors.effectiveOrientation(for: monitor)
+            orientations[monitor.id] = FixedSettings.orientation
         }
         let workspaceAssignments: [(workspaceId: WorkspaceDescriptor.ID, monitor: Monitor)] =
             controller.workspaceManager.workspaces.compactMap { workspace in
@@ -47,65 +44,36 @@ extension NiriLayoutHandler {
         }
     }
 
-    func refreshResolvedMonitorSettings(rebalanceChangedSpans: Bool = false) {
+    func refreshResolvedMonitorSettings() {
         guard let controller, let engine = controller.niriEngine else { return }
 
-        var changedSpanMonitors: [Monitor.ID] = []
-        let keepsSizes = controller.settings.niri.keepSizesOnSettingsChange
         controller.workspaceManager.withEngineMutationScope {
+            // A strip whose screen is not resolved yet (first launch, a display event in progress) uses the engine's
+            // fallback profile. It was External's defaults whatever the screen, so a window added in that moment
+            // opened at External's opening width and the tile at External's narrowest width. The fallback is now the
+            // tiled screen's own profile: the main display, the one the strip is put on.
+            let monitors = controller.workspaceManager.monitors
+            if let tiled = monitors.first(where: \.isMain) ?? monitors.first {
+                let profile = controller.settings.profile(for: tiled)
+                if engine.screenProfile != profile { engine.screenProfile = profile }
+            }
             for monitor in controller.workspaceManager.monitors {
-                let resolved = controller.settings.niri.resolved(for: monitor)
-                let previous = engine.effectiveSettings(for: monitor.id)
-                if rebalanceChangedSpans, previous.defaultContainerPrimarySpan != resolved.defaultContainerPrimarySpan {
-                    changedSpanMonitors.append(monitor.id)
-                }
-                if keepsSizes,
-                   previous.visibleContainerCount != resolved.visibleContainerCount
-                   || previous.fitsVisibleContainerCount != resolved.fitsVisibleContainerCount
-                {
-                    engine.holdPrimarySpans(on: monitor.id)
-                }
-                _ = engine.ensureMonitor(
-                    for: monitor.id,
-                    monitor: monitor,
-                    orientation: controller.settings.monitors.effectiveOrientation(for: monitor)
-                )
+                let resolved = ResolvedNiriSettings.fixed(profile: controller.settings.profile(for: monitor))
+                _ = engine.ensureMonitor(for: monitor.id, monitor: monitor, orientation: FixedSettings.orientation)
                 engine.updateMonitorSettings(resolved, for: monitor.id)
             }
-        }
-        for monitorId in changedSpanMonitors {
-            balanceSizesAllWorkspaces(on: monitorId)
         }
     }
 
     func updateNiriConfig(
-        visibleContainerCount: Int? = nil,
         infiniteLoop: Bool? = nil,
-        centerFocusedColumn: CenterFocusedColumn? = nil,
-        alwaysCenterSingleColumn: Bool? = nil,
-        singleWindowFit: SingleWindowFit? = nil,
-        edgeOverscroll: NiriEdgeOverscroll? = nil,
-        containerPrimarySpanPresets: [Double]? = nil,
-        defaultContainerPrimarySpan: Double?? = nil,
-        shrinkToFit: Bool? = nil,
-        edgePeekShare: CGFloat?? = nil
+        shrinkToFit: Bool? = nil
     ) {
         guard let controller else { return }
         controller.workspaceManager.withEngineMutationScope {
-            controller.niriEngine?.updateConfiguration(
-                visibleContainerCount: visibleContainerCount,
-                infiniteLoop: infiniteLoop,
-                centerFocusedColumn: centerFocusedColumn,
-                alwaysCenterSingleColumn: alwaysCenterSingleColumn,
-                singleWindowFit: singleWindowFit,
-                edgeOverscroll: edgeOverscroll,
-                presetContainerPrimarySpans: containerPrimarySpanPresets?.map { .proportion($0) },
-                defaultContainerPrimarySpan: defaultContainerPrimarySpan.map { $0.map { CGFloat($0) } },
-                shrinkToFit: shrinkToFit,
-                edgePeekShare: edgePeekShare
-            )
+            controller.niriEngine?.updateConfiguration(infiniteLoop: infiniteLoop, shrinkToFit: shrinkToFit)
         }
-        refreshResolvedMonitorSettings(rebalanceChangedSpans: defaultContainerPrimarySpan != nil)
+        refreshResolvedMonitorSettings()
         controller.layoutRefreshController.requestRelayout(reason: .layoutConfigChanged)
     }
 
@@ -114,7 +82,27 @@ extension NiriLayoutHandler {
         controller.workspaceManager.withEngineMutationScope {
             controller.niriEngine?.policies = policies
         }
-        refreshResolvedMonitorSettings(rebalanceChangedSpans: true)
+        refreshResolvedMonitorSettings()
         controller.layoutRefreshController.requestRelayout(reason: .layoutConfigChanged)
+    }
+}
+
+extension NiriLayoutHandler {
+    /// Settles every column on a width its screen still offers, animating the ones that move.
+    func snapColumnsToScreenWidths() {
+        guard let controller else { return }
+        for workspace in controller.workspaceManager.workspaces {
+            var snapped = false
+            withNiriWorkspaceContext(for: workspace.id) {
+                engine, workspaceId, motion, state, _, workingFrame, gaps, orientation in
+                let context = NiriInteractionContext(
+                    workspaceId: workspaceId, motion: motion, workingFrame: workingFrame,
+                    gaps: gaps, orientation: orientation
+                )
+                snapped = engine.snapColumnsToProfileWidths(context: context, state: &state)
+                if snapped { startScrollAnimationIfNeeded(for: workspaceId, state: state, engine: engine) }
+            }
+            if snapped { requestLayoutCommandRelayout(in: workspace.id) }
+        }
     }
 }

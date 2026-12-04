@@ -29,69 +29,12 @@ extension WorkspaceManager {
         return descriptor(for: prevId)
     }
 
-    func nextWorkspaceInOrder(
-        on monitorId: Monitor.ID,
-        from workspaceId: WorkspaceDescriptor.ID,
-        wrapAround: Bool,
-        skipEmpty: Bool = false
-    ) -> WorkspaceDescriptor? {
-        adjacentWorkspaceInOrder(
-            on: monitorId,
-            from: workspaceId,
-            offset: 1,
-            wrapAround: wrapAround,
-            skipEmpty: skipEmpty
-        )
-    }
-
-    func previousWorkspaceInOrder(
-        on monitorId: Monitor.ID,
-        from workspaceId: WorkspaceDescriptor.ID,
-        wrapAround: Bool,
-        skipEmpty: Bool = false
-    ) -> WorkspaceDescriptor? {
-        adjacentWorkspaceInOrder(
-            on: monitorId,
-            from: workspaceId,
-            offset: -1,
-            wrapAround: wrapAround,
-            skipEmpty: skipEmpty
-        )
-    }
-
-    func isOccupied(_ workspaceId: WorkspaceDescriptor.ID) -> Bool {
-        !barVisibleEntries(in: workspaceId, showFloatingWindows: true).isEmpty
-    }
-
     func activeWorkspaceOrFirst(on monitorId: Monitor.ID) -> WorkspaceDescriptor? {
         if let active = activeWorkspace(on: monitorId) {
             return active
         }
         guard let defaultWorkspaceId = defaultVisibleWorkspaceId(on: monitorId) else { return nil }
         return descriptor(for: defaultWorkspaceId)
-    }
-
-    private func adjacentWorkspaceInOrder(
-        on monitorId: Monitor.ID,
-        from workspaceId: WorkspaceDescriptor.ID,
-        offset: Int,
-        wrapAround: Bool,
-        skipEmpty: Bool
-    ) -> WorkspaceDescriptor? {
-        var ordered = workspaces(on: monitorId)
-        if skipEmpty {
-            ordered = ordered.filter { $0.id == workspaceId || isOccupied($0.id) }
-        }
-        guard ordered.count > 1 else { return nil }
-        guard let currentIdx = ordered.firstIndex(where: { $0.id == workspaceId }) else { return nil }
-
-        let targetIdx = currentIdx + offset
-        if wrapAround {
-            let wrappedIdx = (targetIdx % ordered.count + ordered.count) % ordered.count
-            return ordered[wrappedIdx]
-        }
-        guard ordered.indices.contains(targetIdx) else { return nil }
-        return ordered[targetIdx]
     }
 
     func focusWorkspace(named name: String) -> (workspace: WorkspaceDescriptor, monitor: Monitor)? {

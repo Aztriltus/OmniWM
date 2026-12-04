@@ -7,12 +7,12 @@ import Foundation
 private let mouseWheelAxisEpsilon: CGFloat = 0.001
 
 extension MouseEventHandler {
-    private struct MouseWheelColumnDelta {
+    struct MouseWheelColumnDelta: Equatable {
         var axis: MouseWheelColumnAxis
         var value: CGFloat
     }
 
-    private enum MouseWheelColumnAxis {
+    enum MouseWheelColumnAxis: Equatable {
         case horizontal
         case vertical
     }
@@ -27,7 +27,7 @@ extension MouseEventHandler {
             return
         }
 
-        let requiredModifiers = controller.settings.gestures.scrollModifierKey.cgEventFlag
+        let requiredModifiers = FixedSettings.mouseWheelScrollModifier.cgEventFlag
         guard Self.mouseWheelModifiersMatch(modifiers, required: requiredModifiers) else {
             resetMouseWheelTrackers()
             return
@@ -40,11 +40,7 @@ extension MouseEventHandler {
         ) else { return }
         guard let context = resolveScrollContext(at: payload.location) else { return }
 
-        let delta = Self.scaledWheelAxisDelta(
-            columnDelta.value,
-            isContinuous: payload.isContinuous,
-            sensitivity: controller.settings.gestures.mouseWheelSensitivity
-        )
+        let delta = columnDelta.value
         let ticks: Int
         switch columnDelta.axis {
         case .horizontal:
@@ -68,7 +64,7 @@ extension MouseEventHandler {
             cancelActiveMouseInteraction()
             return false
         }
-        guard controller.settings.gestures.scrollEnabled else { return false }
+        guard FixedSettings.trackpadScrollEnabled else { return false }
         if controller.isOverviewOpen() {
             cancelActiveMouseInteraction()
             return false
@@ -181,18 +177,11 @@ extension MouseEventHandler {
         return delta > 0 ? niriWheelScrollTickAmount : -niriWheelScrollTickAmount
     }
 
-    nonisolated static func scaledWheelAxisDelta(
-        _ delta: CGFloat, isContinuous: Bool, sensitivity: Double
-    ) -> CGFloat {
-        guard isContinuous else { return delta }
-        return delta * CGFloat(GestureSettings.normalizedMouseWheelSensitivity(sensitivity))
-    }
-
     nonisolated static func mouseWheelModifiersMatch(_ modifiers: CGEventFlags, required: CGEventFlags) -> Bool {
         modifierFlagsMatch(modifiers, required: required)
     }
 
-    private nonisolated static func resolvedMouseWheelColumnDelta(
+    nonisolated static func resolvedMouseWheelColumnDelta(
         deltaX: CGFloat,
         deltaY: CGFloat,
         allowVerticalFallback: Bool

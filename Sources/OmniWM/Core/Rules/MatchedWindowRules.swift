@@ -8,7 +8,6 @@ import Foundation
 struct ComposedUserRules {
     private(set) var primary: CompiledWindowRule?
     private(set) var layout: CompiledWindowRule?
-    private(set) var destination: CompiledWindowRule?
     private(set) var minWidth: CompiledWindowRule?
     private(set) var minHeight: CompiledWindowRule?
     private(set) var initialContainerPrimarySpan: CompiledWindowRule?
@@ -22,9 +21,6 @@ struct ComposedUserRules {
         Self.keepHigherRanked(&primary, candidate)
         if rule.effectiveLayoutAction != .auto {
             Self.keepHigherRanked(&layout, candidate)
-        }
-        if rule.assignedWorkspaceName != nil || rule.validScratchpad != nil {
-            Self.keepHigherRanked(&destination, candidate)
         }
         if rule.minWidth != nil {
             Self.keepHigherRanked(&minWidth, candidate)
@@ -131,32 +127,23 @@ struct MatchedWindowRules {
         heuristicReasons: [AXWindowHeuristicReason] = [],
         deferredReason: WindowDecisionDeferredReason? = nil
     ) -> WindowDecision {
-        let destinationRule = userRules.destination?.rule
-        let scratchpad = destinationRule?.validScratchpad
-        let workspaceName = scratchpad == nil ? destinationRule?.assignedWorkspaceName : nil
         return WindowDecision(
             disposition: disposition,
             source: source,
             layoutDecisionKind: layoutDecisionKind,
-            workspaceName: workspaceName,
-            assignToWorkspaceForAllWindows: workspaceName != nil && destinationRule?
-                .assignToWorkspaceForAllWindows == true,
             ruleEffects: ManagedWindowRuleEffects(
                 minWidth: userRules.minWidth?.rule.minWidth,
                 minHeight: userRules.minHeight?.rule.minHeight
             ),
             admissionHints: ManagedWindowAdmissionHints(
                 initialNiriContainerPrimarySpan: userRules.initialContainerPrimarySpan?.rule
-                    .validInitialContainerPrimarySpan,
-                scratchpad: scratchpad
+                    .validInitialContainerPrimarySpan
             ),
             ruleProvenance: WindowRuleProvenance(
                 layout: layoutRuleId,
-                workspace: scratchpad == nil ? destinationRule?.id : nil,
                 minWidth: userRules.minWidth?.rule.id,
                 minHeight: userRules.minHeight?.rule.id,
-                initialContainerPrimarySpan: userRules.initialContainerPrimarySpan?.rule.id,
-                scratchpad: scratchpad == nil ? nil : destinationRule?.id
+                initialContainerPrimarySpan: userRules.initialContainerPrimarySpan?.rule.id
             ),
             heuristicReasons: heuristicReasons,
             deferredReason: deferredReason

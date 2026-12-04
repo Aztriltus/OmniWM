@@ -5,42 +5,6 @@ import CoreGraphics
 import Foundation
 
 extension NiriLayoutEngine {
-    func layoutSingleWindow(
-        _ single: SingleWindowLayoutContext,
-        context: NiriCalculationContext,
-        result: inout LayoutResult,
-        viewportOffset: CGFloat = 0
-    ) {
-        if context.recordsPresentationGeometry { single.container.edgeHiddenFrame = nil }
-        let layoutArea = context.area
-        let orientation = context.orientation
-        let time = context.time
-        let canonicalRect = resolvedSingleWindowRect(
-            for: single,
-            in: layoutArea.singleWindowFrame,
-            borderSafeFillFrame: layoutArea.borderSafeFillFrame,
-            fullscreenLayoutFrame: layoutArea.fullscreenLayoutFrame,
-            scale: layoutArea.scale,
-            gaps: context.geometry.gaps,
-            orientation: orientation
-        )
-        let placement = single.layoutPlacement(
-            for: canonicalRect,
-            workspaceOffset: 0,
-            scale: layoutArea.scale,
-            time: time,
-            orientation: orientation,
-            viewportOffset: viewportOffset
-        )
-        layoutContainer(
-            container: single.container,
-            windows: [single.window],
-            placement: placement,
-            context: NiriContainerLayoutContext(frames: context.frames, secondaryGap: 0, time: time),
-            result: &result.frames
-        )
-    }
-
     func layoutProjectedColumns(
         _ columns: [NiriProjectedColumn],
         selection: NiriViewportSelection,
@@ -126,11 +90,7 @@ extension NiriLayoutEngine {
         let visibility = pass.viewport.columnVisibility(
             for: prepared, at: (index: index, isActive: index == pass.activeIndex), viewPosition: pass.viewPosition,
             hiddenPlacementMonitor: pass.context.hiddenPlacementMonitor,
-            hiddenPlacementMonitors: pass.context.hiddenPlacementMonitors,
-            edgePictures: pass.context.orientation == .vertical ? pass.context.edgePictures.columnState(
-                column, activeTab: column.column.isTabbed ? projectedActiveWindow(in: column) : nil,
-                isActive: index == pass.activeIndex, isSettled: pass.isSettled
-            ) : .none
+            hiddenPlacementMonitors: pass.context.hiddenPlacementMonitors
         )
         if pass.context.recordsPresentationGeometry {
             column.column.edgeHiddenFrame = visibility.isEdgeHidden ? visibility.visibleRect : nil
@@ -139,6 +99,26 @@ extension NiriLayoutEngine {
             } else {
                 column.column.isParked = false
             }
+        }
+        if column.column.isDesktopTile {
+            // The tile is laid out where it really is, never tucked or parked: its windows each decide whether they
+            // are on screen, so they slide off and back with it and park only once wholly off screen.
+            var hiddenSide: HideSide?
+            if case let .hidden(edge) = visibility.state { hiddenSide = edge.encodedHideSide }
+            layoutDesktopTile(
+                column.column,
+                windows: column.windows,
+                placement: NiriContainerPlacement(
+                    canonicalRect: visibility.canonicalRect,
+                    renderedRect: visibility.visibleRect,
+                    secondarySpanOverride: nil
+                ),
+                scale: pass.context.area.scale,
+                screen: pass.context.hiddenPlacementMonitor?.visibleFrame ?? pass.context.area.viewFrame,
+                tileHiddenSide: hiddenSide,
+                result: &result
+            )
+            return
         }
         let renderedRect = renderedColumnFrame(column, at: index, visibility: visibility, pass: pass, result: &result)
         layoutContainer(
@@ -156,36 +136,6 @@ extension NiriLayoutEngine {
             ),
             result: &result.frames
         )
-        if visibility.isEdgeHidden {
-            recordEdgeHiddenFrames(column, visibility: visibility, pass: pass, result: &result.edgeHiddenFrames)
-        }
-    }
-
-    private func recordEdgeHiddenFrames(
-        _ column: NiriProjectedColumn,
-        visibility: NiriColumnVisibility,
-        pass: NiriColumnLayoutPass,
-        result: inout [WindowToken: CGRect]
-    ) {
-        let activeTab = column.column.isTabbed ? projectedActiveWindow(in: column) : nil
-        for window in column.windows {
-            guard window.sizingMode == .normal,
-                  activeTab == nil || window === activeTab,
-                  let canonicalFrame = window.frame
-            else { continue }
-            let baseFrame = canonicalFrame.offsetBy(
-                dx: visibility.visibleRect.minX - visibility.canonicalRect.minX,
-                dy: visibility.visibleRect.minY - visibility.canonicalRect.minY
-            )
-            let frame = window.animatedFrame(
-                from: baseFrame,
-                within: visibility.visibleRect,
-                at: pass.context.time,
-                orientation: pass.context.orientation
-            ).roundedToPhysicalPixels(scale: pass.context.area.scale)
-            guard frame.intersects(pass.context.area.viewFrame) else { continue }
-            result[window.token] = frame
-        }
     }
 
     private func renderedColumnFrame(

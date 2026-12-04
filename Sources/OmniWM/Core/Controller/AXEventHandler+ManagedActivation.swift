@@ -93,12 +93,7 @@ extension AXEventHandler {
             return nil
         }
 
-        let restoredFromNativeFullscreen = restoreManagedWindowFromNativeFullscreen(entry)
-        if restoredFromNativeFullscreen,
-           controller.reconcileScratchpadMemberAfterNativeFullscreenExit(entry.token)
-        {
-            return nil
-        }
+        _ = restoreManagedWindowFromNativeFullscreen(entry)
         return observeManagedActivation(
             entry: controller.workspaceManager.entry(for: entry.token) ?? entry,
             isWorkspaceActive: isWorkspaceActive,
@@ -114,7 +109,7 @@ extension AXEventHandler {
         controller: WMController
     ) -> ManagedActivationObservation {
         let monitorId = controller.workspaceManager.monitorId(for: entry.workspaceId)
-        let shouldActivateWorkspace = !isWorkspaceActive && !controller.isTransferringWindow
+        let shouldActivateWorkspace = !isWorkspaceActive
         let isRetriedAuthoritativeSystemModalFocus = request.source.isAuthoritative
             && request.origin == .retry
             && controller.workspaceManager.systemModalFocusToken == entry.token
@@ -179,6 +174,7 @@ extension AXEventHandler {
             requestId: confirmationRequestId
         )
         confirmedRequest = confirmManagedActivationRequest(observation, controller: controller)
+        controller.niriLayoutHandler.noteDesktopTileSelection(.windowFocused)
         recordNiriCreateFocusTrace(
             .init(kind: .focusConfirmed(
                 token: entry.token,
@@ -227,21 +223,7 @@ extension AXEventHandler {
         _ observation: ManagedActivationObservation,
         controller: WMController
     ) -> CGRect? {
-        let entry = observation.entry
-        switch controller.workspaceManager.activeLayoutKind(for: entry.workspaceId) {
-        case .dwindle:
-            guard let engine = controller.dwindleEngine else { return nil }
-            _ = controller.dwindleLayoutHandler.activateWindow(
-                entry.token,
-                in: entry.workspaceId,
-                layoutRefresh: observation.isWorkspaceActive,
-                focusAfterLayout: false
-            )
-            return engine.contentFrame(for: entry.token, in: entry.workspaceId)
-                ?? engine.findNode(for: entry.token, in: entry.workspaceId)?.cachedFrame
-        case .niri:
-            return activateManagedNiriTarget(observation, controller: controller)
-        }
+        activateManagedNiriTarget(observation, controller: controller)
     }
 
     private func activateManagedNiriTarget(
@@ -255,6 +237,11 @@ extension AXEventHandler {
               controller.workspaceManager.monitor(for: wsId) != nil
         else { return nil }
         let preferredFrame = node.renderedFrame ?? node.frame
+        // While the desktop tile's edge is dragged only the drag moves the strip, and the tile stays the strip's
+        // selection (the press made it so; the release keeps it). A window still focused from before the press can
+        // report its activation again as the drag moves it, which must not pull the strip back to it. Focus itself is
+        // already confirmed above.
+        guard !engine.isDesktopTileResizing(in: wsId) else { return preferredFrame }
         var state = controller.workspaceManager.niriViewportState(for: wsId)
         let preservesPointerViewport = switch observation.focusObservation {
         case let .echoOf(intent),
@@ -266,22 +253,23 @@ extension AXEventHandler {
         let preserveViewport = animationDriver.hasUserMotion(in: wsId)
             || preservesPointerViewport
             || preservesAppTerminationRecoveryViewport(for: entry.token)
-        let clickFocusWithoutScrolling = controller.settings.focus.clickFocusWithoutScrolling
-            && hasRecentMouseFocusIntent(for: entry.token)
-            && engine.effectiveSettings(in: wsId).centerFocusedColumn != .always
         let preserveReplacementViewport = isProtectedManagedReplacementFocus(
             token: entry.token,
             workspaceId: wsId
         )
-        let defersClickScroll = !clickFocusWithoutScrolling
-            && controller.mouseEventHandler.deferClickScrollIfPressed(on: entry.token)
+        let defersClickScroll = controller.mouseEventHandler.deferClickScrollIfPressed(on: entry.token)
+        // Switching to an app (Command-Tab, the Dock, or the app bringing one of its windows forward) centres the
+        // window's column. Our own focus requests, clicks and a window the strip already selected scroll minimally.
+        let switchesToWindow = observation.focusObservation == .external
+            && !hasRecentMouseFocusIntent(for: entry.token)
+            && state.selectedNodeId != node.id
         controller.niriLayoutHandler.activateNode(
             node, in: wsId, state: &state,
             options: managedActivationOptions(
                 isWorkspaceActive: observation.isWorkspaceActive,
                 preserveViewport: preserveViewport,
                 preserveReplacementViewport: preserveReplacementViewport || defersClickScroll,
-                clickFocusWithoutScrolling: clickFocusWithoutScrolling
+                scrollPreference: switchesToWindow ? .centre : .minimal
             )
         )
         _ = controller.workspaceManager.applySessionPatch(
@@ -302,7 +290,7 @@ extension AXEventHandler {
         isWorkspaceActive: Bool,
         preserveViewport: Bool,
         preserveReplacementViewport: Bool,
-        clickFocusWithoutScrolling: Bool
+        scrollPreference: StripRest.Preference
     ) -> NodeActivationOptions {
         if preserveReplacementViewport {
             return .init(
@@ -322,16 +310,7 @@ extension AXEventHandler {
                 startAnimation: false
             )
         }
-        if clickFocusWithoutScrolling {
-            return .init(
-                ensureVisible: false,
-                layoutRefresh: false,
-                axFocus: false,
-                startAnimation: false,
-                clickFocusWithoutScrolling: true
-            )
-        }
-        return .init(layoutRefresh: isWorkspaceActive, axFocus: false)
+        return .init(layoutRefresh: isWorkspaceActive, axFocus: false, scrollPreference: scrollPreference)
     }
 
     private func finishManagedActivation(
@@ -340,23 +319,10 @@ extension AXEventHandler {
         preferredMouseFrame: CGRect?,
         confirmedRequest: ManagedFocusRequest?
     ) {
-        let entry = observation.entry
         controller.surfaceReconciler.noteRestackOccurred()
         if observation.shouldActivateWorkspace, observation.shouldConfirmRequest {
             controller.syncMonitorsToNiriEngine()
             controller.layoutRefreshController.commitWorkspaceTransition(reason: .appActivationTransition)
-        }
-        if observation.shouldConfirmRequest,
-           controller.moveMouseToFocusedWindowEnabled,
-           !suppressesMouseWarp(for: entry.token),
-           controller.intentLedger.allowsMouseToFocusedWarp(for: entry.token),
-           controller.workspaceManager.nativeManagedFocusToken == entry.token
-        {
-            controller.moveMouseToWindow(entry.token, preferredFrame: preferredMouseFrame)
-        }
-        controller.scratchpadStacking.noteScratchpadStackingAppActivation(pid: entry.pid, source: observation.source)
-        if let confirmedRequest {
-            controller.scratchpadStacking.continueScratchpadStacking(after: confirmedRequest)
         }
     }
 }

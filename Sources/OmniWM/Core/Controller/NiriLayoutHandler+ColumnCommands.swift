@@ -181,27 +181,6 @@ extension NiriLayoutHandler {
         return moved
     }
 
-    func placeWindowInOwnColumn(containing handle: WindowHandle, at slot: Int) -> Bool {
-        var placed = false
-        withNiriWindowContext(.window(handle)) { engine, windowNode, context, state in
-            let workspaceId = context.workspaceId
-            guard let column = engine.findColumn(containing: windowNode, in: workspaceId) else { return }
-            guard column.windowNodes.count > 1 else {
-                placed = moveColumnPreservingFocus(
-                    column, target: .index(slot), engine: engine, context: context, state: &state
-                )
-                return
-            }
-            guard engine.expelWindow(windowNode, toProjectedPosition: slot - 1, context: context, state: &state)
-            else { return }
-            recordLayoutOperation(.windowConsumedOrExpelled(token: handle.id), in: workspaceId)
-            requestLayoutCommandRelayout(in: workspaceId)
-            startScrollAnimationIfNeeded(for: workspaceId, state: state, engine: engine)
-            placed = true
-        }
-        return placed
-    }
-
     private func moveColumnPreservingFocus(
         _ column: NiriContainer,
         target: NiriColumnMoveTarget,

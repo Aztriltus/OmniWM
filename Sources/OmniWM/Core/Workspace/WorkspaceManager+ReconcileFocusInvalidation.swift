@@ -41,7 +41,7 @@ extension WorkspaceManager {
             noteFocusInvalidation(
                 previousWorkspaceId: workspaceId,
                 currentWorkspaceId: workspaceId,
-                surfaceScope: .border
+                surfaceScope: .layoutEdge
             )
         case .nativeFullscreenPlaceholderSelected,
              .workspaceFocusCleared:

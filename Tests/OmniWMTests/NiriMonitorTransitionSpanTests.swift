@@ -10,62 +10,73 @@ final class NiriMonitorTransitionSpanTests: XCTestCase {
     private struct Target {
         let monitor: Monitor
         let orientation: Monitor.Orientation
-        let visibleContainerCount: Int
+        let profile: ScreenProfile
     }
 
     private let workspaceId = WorkspaceDescriptor.ID()
     private let wide = Target(
         monitor: monitor(displayId: 1, width: 3_840, height: 1_440),
         orientation: .horizontal,
-        visibleContainerCount: 2
+        profile: .testing([2, 3], opening: ScreenFraction(1, 2))
     )
     private let narrow = Target(
         monitor: monitor(displayId: 2, width: 1_800, height: 1_440),
         orientation: .horizontal,
-        visibleContainerCount: 1
+        profile: .testing([4], opening: .whole)
     )
     private let tall = Target(
         monitor: monitor(displayId: 3, width: 1_440, height: 2_560),
         orientation: .vertical,
-        visibleContainerCount: 1
-    )
-    private let tallTriple = Target(
-        monitor: monitor(displayId: 4, width: 1_440, height: 2_560),
-        orientation: .vertical,
-        visibleContainerCount: 3
+        profile: .testing([3], opening: ScreenFraction(1, 3))
     )
 
-    func testMovingAWorkspaceRederivesAutomaticSpansForTheNewMonitor() {
+    func testMovingAWorkspaceKeepsEveryColumnsShareOfTheScreen() {
         let engine = makeEngine(startingOn: wide)
         let columns = engine.columns(in: workspaceId)
         XCTAssertEqual(columns.map(\.width), [.proportion(0.5), .proportion(0.5), .proportion(0.5)])
-        columns[1].width = .proportion(0.3)
-        columns[1].hasManualSingleWindowWidthOverride = true
+        columns[1].width = .proportion(1.0 / 3.0)
 
         assign(engine, to: narrow)
         XCTAssertEqual(
             engine.columns(in: workspaceId).map(\.width),
-            [.proportion(1), .proportion(0.3), .proportion(1)]
+            [.proportion(0.5), .proportion(1.0 / 3.0), .proportion(0.5)]
         )
 
         engine.moveWorkspace(workspaceId, to: wide.monitor.id, monitor: wide.monitor)
         XCTAssertEqual(
             engine.columns(in: workspaceId).map(\.width),
-            [.proportion(0.5), .proportion(0.3), .proportion(0.5)]
+            [.proportion(0.5), .proportion(1.0 / 3.0), .proportion(0.5)]
         )
     }
 
-    func testMovingToAVerticalMonitorRederivesAutomaticHeightsAndKeepsWidths() {
+    func testMovingAWorkspaceForgetsPresetPositionsFromTheOldScreen() {
+        let engine = makeEngine(startingOn: wide)
+        XCTAssertEqual(engine.columns(in: workspaceId).map(\.presetWidthIdx), [1, 1, 1])
+
+        assign(engine, to: narrow)
+
+        XCTAssertEqual(engine.columns(in: workspaceId).map(\.presetWidthIdx), [nil, nil, nil])
+    }
+
+    func testAWindowOpenedAfterTheMoveUsesTheNewScreensOpeningWidth() {
+        let engine = makeEngine(startingOn: wide)
+        assign(engine, to: narrow)
+
+        let window = engine.addWindow(token: WindowToken(pid: 1, windowId: 9), to: workspaceId, afterSelection: nil)
+
+        XCTAssertEqual(engine.column(of: window)?.width, .proportion(1))
+        XCTAssertEqual(engine.column(of: window)?.presetWidthIdx, 3)
+    }
+
+    func testMovingToAVerticalMonitorKeepsHeightsAndWidths() {
         let engine = makeEngine(startingOn: wide)
         let columns = engine.columns(in: workspaceId)
-        XCTAssertEqual(columns.map(\.height), [.proportion(0.5), .proportion(0.5), .proportion(0.5)])
         columns[1].height = .proportion(0.3)
-        columns[1].hasManualSingleWindowHeightOverride = true
 
         assign(engine, to: tall)
         XCTAssertEqual(
             engine.columns(in: workspaceId).map(\.height),
-            [.proportion(1), .proportion(0.3), .proportion(1)]
+            [.proportion(0.5), .proportion(0.3), .proportion(0.5)]
         )
         XCTAssertEqual(
             engine.columns(in: workspaceId).map(\.width),
@@ -73,66 +84,34 @@ final class NiriMonitorTransitionSpanTests: XCTestCase {
         )
     }
 
-    func testMovingBetweenVerticalMonitorsRederivesAutomaticHeights() {
-        let engine = makeEngine(startingOn: tall)
-        XCTAssertEqual(engine.columns(in: workspaceId).map(\.height), [.proportion(1), .proportion(1), .proportion(1)])
+    func testChangingAScreensWidthsDropsPresetPositionsOnThatScreenOnly() {
+        let engine = makeEngine(startingOn: wide)
+        XCTAssertEqual(engine.columns(in: workspaceId).map(\.presetWidthIdx), [1, 1, 1])
 
-        assign(engine, to: tallTriple)
-        XCTAssertEqual(
-            engine.columns(in: workspaceId).map(\.height),
-            [.proportion(1.0 / 3), .proportion(1.0 / 3), .proportion(1.0 / 3)]
-        )
+        engine.updateMonitorSettings(settings(engine, profile: narrow.profile), for: narrow.monitor.id)
+        XCTAssertEqual(engine.columns(in: workspaceId).map(\.presetWidthIdx), [1, 1, 1])
+
+        engine.updateMonitorSettings(settings(engine, profile: .testing([2, 3, 4])), for: wide.monitor.id)
+        XCTAssertEqual(engine.columns(in: workspaceId).map(\.presetWidthIdx), [nil, nil, nil])
     }
 
-    func testReassigningTheSameMonitorLeavesSpansUntouched() {
+    func testAnUnchangedProfileKeepsPresetPositions() {
         let engine = makeEngine(startingOn: wide)
-        engine.columns(in: workspaceId)[0].width = .proportion(0.7)
 
-        assign(engine, to: wide)
-        XCTAssertEqual(
-            engine.columns(in: workspaceId).map(\.width),
-            [.proportion(0.7), .proportion(0.5), .proportion(0.5)]
+        engine.updateMonitorSettings(
+            settings(engine, profile: .testing([2, 3], opening: ScreenFraction(2, 3))),
+            for: wide.monitor.id
         )
-    }
 
-    func testDestinationAutoOverrideRederivesSpansWithGlobalCustom() {
-        let engine = makeEngine(startingOn: wide)
-        engine.defaultContainerPrimarySpan = 0.95
-
-        assign(engine, to: narrow)
-
-        XCTAssertEqual(engine.columns(in: workspaceId).map(\.width), Array(repeating: .proportion(1), count: 3))
-    }
-
-    func testDestinationCustomOverrideKeepsExistingSpansWithGlobalAuto() {
-        let engine = makeEngine(startingOn: wide)
-        let global = engine.globalResolvedSettings()
-        let custom = ResolvedNiriSettings(
-            visibleContainerCount: 1,
-            defaultContainerPrimarySpan: 0.9,
-            centerFocusedColumn: global.centerFocusedColumn,
-            alwaysCenterSingleColumn: global.alwaysCenterSingleColumn,
-            singleWindowFit: global.singleWindowFit,
-            infiniteLoop: global.infiniteLoop
-        )
-        engine.updateMonitorSettings(custom, for: narrow.monitor.id)
-
-        assign(engine, to: narrow)
-
-        XCTAssertEqual(engine.columns(in: workspaceId).map(\.width), Array(repeating: .proportion(0.5), count: 3))
-        XCTAssertEqual(engine.resolvedContainerResetPrimarySpan(in: workspaceId).proportion, 0.9)
+        XCTAssertEqual(engine.columns(in: workspaceId).map(\.presetWidthIdx), [1, 1, 1])
     }
 
     private func makeEngine(startingOn start: Target) -> NiriLayoutEngine {
         let engine = NiriLayoutEngine()
         engine.isMutationSanctioned = true
-        engine.defaultContainerPrimarySpan = nil
-        for target in [wide, narrow, tall, tallTriple] {
+        for target in [wide, narrow, tall] {
             _ = engine.ensureMonitor(for: target.monitor.id, monitor: target.monitor, orientation: target.orientation)
-            engine.updateMonitorSettings(
-                settings(engine, visibleContainerCount: target.visibleContainerCount),
-                for: target.monitor.id
-            )
+            engine.updateMonitorSettings(settings(engine, profile: target.profile), for: target.monitor.id)
         }
         assign(engine, to: start)
         for windowId in 1 ... 3 {
@@ -148,16 +127,10 @@ final class NiriMonitorTransitionSpanTests: XCTestCase {
         )
     }
 
-    private func settings(_ engine: NiriLayoutEngine, visibleContainerCount: Int) -> ResolvedNiriSettings {
-        let global = engine.globalResolvedSettings()
-        return ResolvedNiriSettings(
-            visibleContainerCount: visibleContainerCount,
-            defaultContainerPrimarySpan: global.defaultContainerPrimarySpan,
-            centerFocusedColumn: global.centerFocusedColumn,
-            alwaysCenterSingleColumn: global.alwaysCenterSingleColumn,
-            singleWindowFit: global.singleWindowFit,
-            infiniteLoop: global.infiniteLoop
-        )
+    private func settings(_ engine: NiriLayoutEngine, profile: ScreenProfile) -> ResolvedNiriSettings {
+        var settings = engine.globalResolvedSettings()
+        settings.screenProfile = profile
+        return settings
     }
 
     private nonisolated static func monitor(displayId: CGDirectDisplayID, width: CGFloat, height: CGFloat) -> Monitor {

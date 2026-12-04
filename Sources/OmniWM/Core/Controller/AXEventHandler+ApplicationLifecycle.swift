@@ -30,7 +30,6 @@ extension AXEventHandler {
         )
         controller.axEventHandler.cleanupFocusStateForTerminatedApp(pid: pid)
         let removedEntries = allEntries.filter { $0.pid == pid }
-        let scratchpadTokens = scratchpadTokens(in: removedEntries, manager: controller.workspaceManager)
         let affectedWorkspaces = controller.workspaceManager.removeWindowsForApp(pid: pid)
         if controller.layoutRefreshController.steamUpdaterWindow?.token.pid == pid {
             controller.layoutRefreshController.retireSteamUpdaterWindow()
@@ -41,7 +40,6 @@ extension AXEventHandler {
         cleanupTerminatedAppWindows(
             pid: pid,
             removedEntries: removedEntries,
-            scratchpadTokens: scratchpadTokens,
             wasHidden: wasHidden,
             controller: controller
         )
@@ -80,20 +78,9 @@ extension AXEventHandler {
         }
     }
 
-    private func scratchpadTokens(in entries: [WindowState], manager: WorkspaceManager) -> Set<WindowToken> {
-        Set(entries.compactMap { entry in
-            let token = entry.token
-            return manager.isScratchpadToken(token)
-                || manager.hiddenState(for: token)?.isScratchpad == true
-                ? token
-                : nil
-        })
-    }
-
     private func cleanupTerminatedAppWindows(
         pid: pid_t,
         removedEntries: [WindowState],
-        scratchpadTokens: Set<WindowToken>,
         wasHidden: Bool,
         controller: WMController
     ) {
@@ -109,9 +96,6 @@ extension AXEventHandler {
             controller.mouseEventHandler.discardNativeTitleBarDrag(for: entry.token)
             if let axRef = entry.axRef {
                 controller.axManager.removeWindowState(pid: entry.pid, expectedWindow: axRef)
-            }
-            if scratchpadTokens.contains(entry.token) {
-                controller.cleanupScratchpadWindowResources(for: entry.token)
             }
         }
     }

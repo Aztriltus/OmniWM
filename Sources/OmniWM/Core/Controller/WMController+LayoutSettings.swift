@@ -3,57 +3,10 @@
 
 import AppKit
 import Foundation
-import OmniWMIPC
 
 extension WMController {
-    func updateMonitorOrientations() {
-        var orientations: [Monitor.ID: Monitor.Orientation] = [:]
-        for monitor in workspaceManager.monitors {
-            orientations[monitor.id] = settings.monitors.effectiveOrientation(for: monitor)
-        }
-        workspaceManager.withEngineMutationScope {
-            niriEngine?.updateMonitorOrientations(orientations)
-        }
-        layoutRefreshController.requestRelayout(reason: .monitorSettingsChanged)
-    }
-
-    func isNiriStrip(_ workspaceId: WorkspaceDescriptor.ID) -> Bool {
-        workspaceManager.activeLayoutKind(for: workspaceId) == .niri
-    }
-
-    func isLandscapeNiriStrip(_ workspaceId: WorkspaceDescriptor.ID) -> Bool {
-        isNiriStrip(workspaceId) && isOnLandscapeDisplay(workspaceId)
-    }
-
     func isOnLandscapeDisplay(_ workspaceId: WorkspaceDescriptor.ID) -> Bool {
-        guard let monitor = workspaceManager.monitor(for: workspaceId) else { return false }
-        return settings.monitors.effectiveOrientation(for: monitor) == .horizontal
-    }
-
-    func updateMonitorNiriSettings() {
-        guard niriEngine != nil else { return }
-        niriLayoutHandler.refreshResolvedMonitorSettings(rebalanceChangedSpans: true)
-        layoutRefreshController.requestRelayout(reason: .monitorSettingsChanged)
-    }
-
-    func updateMonitorDwindleSettings() {
-        guard dwindleEngine != nil else { return }
-        workspaceManager.invalidateAllLayouts()
-        layoutRefreshController.requestRelayout(reason: .monitorSettingsChanged)
-    }
-
-    func updateMonitorGapSettings() {
-        workspaceManager.invalidateNiriCachedPrimarySpans()
-        workspaceManager.invalidateAllLayouts()
-        layoutRefreshController.requestRelayout(reason: .monitorSettingsChanged)
-        publishDisplayChanged()
-    }
-
-    func publishDisplayChanged() {
-        guard let ipcApplicationBridge else { return }
-        Task {
-            await ipcApplicationBridge.publishEvent(.displayChanged)
-        }
+        workspaceManager.monitor(for: workspaceId) != nil
     }
 
     func updateWorkspaceConfig() {
@@ -64,20 +17,12 @@ extension WMController {
     }
 
     func updateAppRules() {
-        configScript?.refreshRuleConflicts()
         windowRuleEngine.rebuild(rules: settings.effectiveAppRules)
-        reloadRuleShortcutYields()
         layoutRefreshController.requestFullRescan(reason: .appRulesChanged)
     }
 
-    func enableNiriLayout(
-        centerFocusedColumn: CenterFocusedColumn = .never,
-        alwaysCenterSingleColumn: Bool = false
-    ) {
-        niriLayoutHandler.enableNiriLayout(
-            centerFocusedColumn: centerFocusedColumn,
-            alwaysCenterSingleColumn: alwaysCenterSingleColumn
-        )
+    func enableNiriLayout() {
+        niriLayoutHandler.enableNiriLayout()
     }
 
     func syncMonitorsToNiriEngine() {
@@ -85,81 +30,14 @@ extension WMController {
     }
 
     func updateNiriConfig(
-        visibleContainerCount: Int? = nil,
         infiniteLoop: Bool? = nil,
-        centerFocusedColumn: CenterFocusedColumn? = nil,
-        alwaysCenterSingleColumn: Bool? = nil,
-        singleWindowFit: SingleWindowFit? = nil,
-        edgeOverscroll: NiriEdgeOverscroll? = nil,
-        containerPrimarySpanPresets: [Double]? = nil,
-        defaultContainerPrimarySpan: Double?? = nil,
-        shrinkToFit: Bool? = nil,
-        edgePeekShare: CGFloat?? = nil
+        shrinkToFit: Bool? = nil
     ) {
-        niriLayoutHandler.updateNiriConfig(
-            visibleContainerCount: visibleContainerCount,
-            infiniteLoop: infiniteLoop,
-            centerFocusedColumn: centerFocusedColumn,
-            alwaysCenterSingleColumn: alwaysCenterSingleColumn,
-            singleWindowFit: singleWindowFit,
-            edgeOverscroll: edgeOverscroll,
-            containerPrimarySpanPresets: containerPrimarySpanPresets,
-            defaultContainerPrimarySpan: defaultContainerPrimarySpan,
-            shrinkToFit: shrinkToFit,
-            edgePeekShare: edgePeekShare
-        )
-    }
-
-    func setVisibleContainerCount(_ count: Int) -> Bool {
-        let niri = settings.niri
-        if count == 0 {
-            guard niri.fitToVisibleContainerCount else { return false }
-            niri.fitToVisibleContainerCount = false
-        } else {
-            guard !niri.fitToVisibleContainerCount || niri.visibleContainerCount != count else { return false }
-            niri.visibleContainerCount = count
-            niri.fitToVisibleContainerCount = true
-        }
-        applyNiriVisibleContainerSettings()
-        return true
-    }
-
-    func rebalanceNiriSizesForVisibleContainerCountChange(on monitorId: Monitor.ID? = nil) {
-        niriLayoutHandler.balanceSizesAllWorkspaces(on: monitorId, onlyAutomaticSpans: true)
-    }
-
-    func enableDwindleLayout() {
-        dwindleLayoutHandler.enableDwindleLayout()
-    }
-
-    func updateDwindleConfig(
-        smartSplit: Bool? = nil,
-        defaultSplitRatio: CGFloat? = nil,
-        splitWidthMultiplier: CGFloat? = nil,
-        singleWindowFit: SingleWindowFit? = nil,
-        innerGap: CGFloat? = nil
-    ) {
-        dwindleLayoutHandler.updateDwindleConfig(
-            smartSplit: smartSplit,
-            defaultSplitRatio: defaultSplitRatio,
-            splitWidthMultiplier: splitWidthMultiplier,
-            singleWindowFit: singleWindowFit,
-            innerGap: innerGap
-        )
+        niriLayoutHandler.updateNiriConfig(infiniteLoop: infiniteLoop, shrinkToFit: shrinkToFit)
     }
 
     var niriEngine: NiriLayoutEngine? {
         get { workspaceManager.niriEngine }
         set { workspaceManager.niriEngine = newValue }
-    }
-
-    var dwindleEngine: DwindleLayoutEngine? {
-        get { workspaceManager.dwindleEngine }
-        set {
-            if let current = workspaceManager.dwindleEngine, current !== newValue {
-                layoutRefreshController.stopAllDwindleAnimations()
-            }
-            workspaceManager.dwindleEngine = newValue
-        }
     }
 }

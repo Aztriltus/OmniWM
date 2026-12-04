@@ -38,8 +38,7 @@ final class LayoutDiffExecutor {
 
     nonisolated static func isFrameOnly(_ diff: WorkspaceLayoutDiff) -> Bool {
         diff.visibilityChanges.isEmpty &&
-            diff.restoreChanges.isEmpty &&
-            diff.deferredHides.isEmpty
+            diff.restoreChanges.isEmpty
     }
 
     func prepareFrameOnlyUpdates(
@@ -59,11 +58,6 @@ final class LayoutDiffExecutor {
                 continue
             }
             guard let axRef else {
-                controller.shellAppWindowManager.setFrame(
-                    change.frame,
-                    for: change.token,
-                    components: change.components
-                )
                 continue
             }
             let forceNativeFullscreenRestoreApply = refreshController

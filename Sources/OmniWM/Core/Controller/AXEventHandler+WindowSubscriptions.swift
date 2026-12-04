@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
+import AppKit
 import Foundation
 
 @MainActor
@@ -76,6 +77,8 @@ extension AXEventHandler {
         return ids.sorted()
     }
 
+    /// Sends the complete set now when it or its identity revision changed since the last success. Callers that react
+    /// to events go through `requestWindowSubscriptionRefresh`, which gathers and defers.
     func refreshWindowSubscriptions() {
         let desiredIds = desiredWindowSubscriptionIds()
         guard !desiredIds.isEmpty else { return }
@@ -86,7 +89,10 @@ extension AXEventHandler {
         }
         guard lastWindowSubscriptionFailureRevision != windowSubscriptionIdentityRevision else { return }
 
-        guard subscribeToWindows(desiredIds) else {
+        let subscribed = OverviewMainThreadProfiler.shared.measure(.windowSubscription) {
+            subscribeToWindows(desiredIds)
+        }
+        guard subscribed else {
             lastWindowSubscriptionFailureRevision = windowSubscriptionIdentityRevision
             FallbackFiringRecorder.shared.note(.skylight, "windowSubscriptionFailed")
             DiagnosticsEventRecorder.shared.recordLifecycle(
@@ -103,8 +109,47 @@ extension AXEventHandler {
         )
     }
 
+    /// A refresh now, at the end of the intake drain delivering the current events, or after the Overview transition
+    /// running now (`WindowSubscriptionRefreshGate`).
+    func requestWindowSubscriptionRefresh() {
+        guard windowSubscriptionGate.request() == .submitNow else { return }
+        refreshWindowSubscriptions()
+    }
+
+    func beginWindowSubscriptionBatch() {
+        windowSubscriptionGate.beginBatch()
+    }
+
+    func endWindowSubscriptionBatch() {
+        if windowSubscriptionGate.endBatch() { refreshWindowSubscriptions() }
+    }
+
+    func beginWindowSubscriptionQuiet() {
+        windowSubscriptionGate.beginQuiet()
+    }
+
+    func endWindowSubscriptionQuiet() {
+        if windowSubscriptionGate.endQuiet() { refreshWindowSubscriptions() }
+    }
+
+    /// Whether a window-server create, destroy or close of `windowId` can change the subscription. This app's own
+    /// windows are found locally (`NSApp.window(withWindowNumber:)`), with no window-server call.
+    func windowEventConcernsSubscription(_ windowId: UInt32) -> Bool {
+        WindowSubscriptionRefreshGate.concernsSubscription(
+            isOwnWindow: isOwnAppKitWindow(windowId),
+            isSubmitted: lastSuccessfulWindowSubscriptionIds.contains(windowId),
+            isTrackedOrPrepared: preparedWindowSubscriptionRetainCounts[windowId] != nil
+                || controller?.workspaceManager.entry(forWindowId: Int(windowId)) != nil
+        )
+    }
+
+    func isOwnAppKitWindow(_ windowId: UInt32) -> Bool {
+        guard let app = NSApp else { return false }
+        return app.window(withWindowNumber: Int(windowId)) != nil
+    }
+
     private func noteWindowSubscriptionIdentityChanged() {
         windowSubscriptionIdentityRevision &+= 1
-        refreshWindowSubscriptions()
+        requestWindowSubscriptionRefresh()
     }
 }

@@ -25,7 +25,6 @@ extension NiriLayoutHandler {
     ) {
         guard let controller,
               let entry = controller.workspaceManager.entry(forPid: pid, windowId: windowId),
-              controller.isNiriStrip(entry.workspaceId),
               let axRef = entry.axRef,
               expectedWindow.map({ sameAXWindowIdentity(axRef, $0) }) ?? true,
               entry.mode == .tiling,
@@ -145,23 +144,22 @@ extension NiriLayoutHandler {
     }
 
     private func stackingExtent(in workspaceId: WorkspaceDescriptor.ID) -> ((CGRect) -> CGFloat)? {
-        guard let controller, let monitor = controller.workspaceManager.monitor(for: workspaceId) else { return nil }
-        return controller.settings.monitors.effectiveOrientation(for: monitor) == .horizontal ? \.height : \.width
+        guard let controller, controller.workspaceManager.monitor(for: workspaceId) != nil else { return nil }
+        return FixedSettings.orientation == .horizontal ? \.height : \.width
     }
 
     private func showOverflowMessage(
         _ message: ColumnModeToastController.Message,
         from workspaceId: WorkspaceDescriptor.ID
     ) {
-        guard let controller, let engine = controller.niriEngine, let followed = message.followed else { return }
-        let shownIn = followed.window.flatMap(engine.workspaceHolding) ?? workspaceId
+        guard let controller, message.followed != nil else { return }
         unshownOverflowMessage = UnshownOverflowMessage(
             message: message,
-            workspaceId: shownIn,
+            workspaceId: workspaceId,
             undoneAt: layoutStepClock(),
             userActionCount: controller.userActionCount
         )
-        followOverflowMessage(in: shownIn)
+        followOverflowMessage(in: workspaceId)
     }
 
     func followOverflowMessage(in workspaceId: WorkspaceDescriptor.ID) {

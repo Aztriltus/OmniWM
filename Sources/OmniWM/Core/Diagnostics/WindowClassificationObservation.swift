@@ -8,7 +8,6 @@ struct WindowClassificationObservation: Codable, Equatable, Sendable {
     var tokenWindowId: Int
     var appName: String?
     var bundleId: String?
-    var workspaceName: String?
     var rulesRevision: UInt64
     var input: WindowClassificationInput
     var observedDecision: WindowClassificationDecisionDTO
@@ -17,7 +16,6 @@ struct WindowClassificationObservation: Codable, Equatable, Sendable {
         var copy = self
         copy.appName = copy.appName.map(RuntimeTraceLimits.boundedString)
         copy.bundleId = copy.bundleId.map(RuntimeTraceLimits.boundedString)
-        copy.workspaceName = copy.workspaceName.map(RuntimeTraceLimits.boundedString)
         copy.input.appName = copy.input.appName.map(RuntimeTraceLimits.boundedString)
         copy.input.ax.role = copy.input.ax.role.map(RuntimeTraceLimits.boundedString)
         copy.input.ax.subrole = copy.input.ax.subrole.map(RuntimeTraceLimits.boundedString)
@@ -39,9 +37,6 @@ struct WindowClassificationObservation: Codable, Equatable, Sendable {
         copy.observedDecision.layoutDecisionKind = RuntimeTraceLimits.boundedString(
             copy.observedDecision.layoutDecisionKind
         )
-        copy.observedDecision.workspaceName = copy.observedDecision.workspaceName.map(
-            RuntimeTraceLimits.boundedString
-        )
         return copy
     }
 }
@@ -59,7 +54,6 @@ extension WindowClassificationObservation {
             tokenWindowId: token.windowId,
             appName: evaluation.facts.appName,
             bundleId: bundleId ?? evaluation.facts.ax.bundleId,
-            workspaceName: evaluation.decision.workspaceName,
             rulesRevision: rulesRevision,
             input: WindowClassificationInput(
                 appName: evaluation.facts.appName,
@@ -177,12 +171,9 @@ struct WindowClassificationRulesSnapshot: Codable, Equatable, Sendable {
             axRole: rule.axRole.map(RuntimeTraceLimits.boundedString),
             axSubrole: rule.axSubrole.map(RuntimeTraceLimits.boundedString),
             layout: rule.layout,
-            assignToWorkspace: rule.assignToWorkspace.map(RuntimeTraceLimits.boundedString),
-            assignToWorkspaceForAllWindows: rule.assignToWorkspaceForAllWindows,
             initialContainerPrimarySpan: rule.initialContainerPrimarySpan,
             minWidth: rule.minWidth,
-            minHeight: rule.minHeight,
-            scratchpad: rule.scratchpad
+            minHeight: rule.minHeight
         )
     }
 
@@ -194,6 +185,5 @@ struct WindowClassificationRulesSnapshot: Codable, Equatable, Sendable {
             + min(rule.titleRegex?.utf8.count ?? 0, RuntimeTraceLimits.diagnosticStringBytes)
             + min(rule.axRole?.utf8.count ?? 0, RuntimeTraceLimits.diagnosticStringBytes)
             + min(rule.axSubrole?.utf8.count ?? 0, RuntimeTraceLimits.diagnosticStringBytes)
-            + min(rule.assignToWorkspace?.utf8.count ?? 0, RuntimeTraceLimits.diagnosticStringBytes)
     }
 }

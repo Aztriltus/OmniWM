@@ -3,8 +3,6 @@
 
 import AppKit
 import Foundation
-import OmniWMAutomation
-import OmniWMIPC
 
 @MainActor
 final class WorkspaceCatalog {

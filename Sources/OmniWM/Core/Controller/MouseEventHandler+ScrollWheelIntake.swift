@@ -62,7 +62,7 @@ extension MouseEventHandler {
         if isTrackpad { return trackpadScrollDecision(momentumPhase: momentumPhase, phase: phase) }
 
         guard let controller, controller.isEnabled,
-              controller.settings.effectiveTrackpadGesturesEnabled
+              FixedSettings.trackpadGesturesEnabled
         else {
             return .wheelDisabled
         }
@@ -70,8 +70,8 @@ extension MouseEventHandler {
         if shouldBlockOwnWindowGestureInput(at: location) { return .ownWindow }
         guard !state.isResizing, !state.isMoving, !isLiveColumnDragActive, liveDragSession?.carriedWindow == nil
         else { return .windowInteraction }
-        guard controller.settings.gestures.scrollEnabled else { return .wheelDisabled }
-        let requiredModifiers = controller.settings.gestures.scrollModifierKey.cgEventFlag
+        guard FixedSettings.trackpadScrollEnabled else { return .wheelDisabled }
+        let requiredModifiers = FixedSettings.mouseWheelScrollModifier.cgEventFlag
         guard Self.mouseWheelModifiersMatch(modifiers, required: requiredModifiers) else { return .modifierMismatch }
         return resolveScrollContext(at: location) != nil ? .wheelBinding : .wheelUnclaimed
     }

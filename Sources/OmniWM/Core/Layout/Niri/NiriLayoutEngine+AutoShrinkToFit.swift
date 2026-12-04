@@ -14,7 +14,7 @@ extension NiriLayoutEngine {
     ) {
         assertSanctionedMutation()
         let paused = interactiveResize?.workspaceId == context.workspaceId
-            || state.preservesGestureOffset || state.offsetTransition.kind == .deceleration
+
         var columnCount = 0
         for index in projection.indices where !projection[index].windows.isEmpty { columnCount += 1 }
         guard let request = pendingAutoFit(context: context, columnCount: columnCount, paused: paused) else { return }
@@ -49,8 +49,7 @@ extension NiriLayoutEngine {
             }
         } else if run.count > 1,
                   fullRun,
-                  abs(excess) <= tolerance,
-                  effectiveSettings(in: context.workspaceId).centerFocusedColumn != .always
+                  abs(excess) <= tolerance
         {
             alignViewport(toFirstOf: run, context: context, state: &state)
         }
@@ -77,7 +76,7 @@ extension NiriLayoutEngine {
             geometry: NiriShrinkToFitGeometry(
                 context.workingFrame, gaps: context.gaps, orientation: context.orientation
             ),
-            defaultVisibleCount: visibleContainerCount,
+            defaultVisibleCount: screenProfile.visibleColumnCount,
             columnCount: columnCount,
             paused: paused
         )
@@ -132,7 +131,7 @@ extension NiriLayoutEngine {
 
     private static func autoFitVisibleCount(on monitor: inout NiriMonitor, input: AutoFitInput) -> Int {
         guard monitor.containsWorkspace(input.workspaceId) else { return input.defaultVisibleCount }
-        return monitor.resolvedSettings?.visibleContainerCount ?? input.defaultVisibleCount
+        return monitor.resolvedSettings?.screenProfile.visibleColumnCount ?? input.defaultVisibleCount
     }
 
     private func autoFitRun(
@@ -204,20 +203,4 @@ struct NiriAutoFitBasis: Equatable {
 }
 
 extension NiriLayoutEngine {
-    func hasSettledAutoFit(context: NiriInteractionContext, admittedColumns: Int) -> Bool {
-        guard shrinkToFit else { return true }
-        guard let state = states[context.workspaceId], !state.autoFitRequested else { return false }
-        let monitor = state.attachedMonitorId.flatMap { monitors[$0] }
-        let count = monitor?.containsWorkspace(context.workspaceId) == true
-            ? monitor?.resolvedSettings?.visibleContainerCount ?? visibleContainerCount
-            : visibleContainerCount
-        let expectedBasis = NiriAutoFitBasis(
-            geometry: NiriShrinkToFitGeometry(
-                context.workingFrame, gaps: context.gaps, orientation: context.orientation
-            ),
-            visibleCount: count,
-            columnCount: admittedColumns
-        )
-        return state.autoFitBasis == expectedBasis
-    }
 }

@@ -39,29 +39,6 @@ final class OverviewCanonicalGeometryTests: XCTestCase {
         }
     }
 
-    func testSingleWindowFitMatchesSolverInBothOrientationsWithoutChangingLiveFrames() throws {
-        for orientation in [Monitor.Orientation.horizontal, .vertical] {
-            for fit in [SingleWindowFit.fullScreen, SingleWindowFit(mode: .custom, width: 530, height: 410)] {
-                let fixture = makeFixture(count: 1, orientation: orientation)
-                fixture.engine.singleWindowFit = fit
-                let window = fixture.windows[0]
-                let column = try XCTUnwrap(fixture.engine.column(of: window))
-                let snapshot = try fixture.snapshot()
-                XCTAssertNil(window.frame)
-                XCTAssertNil(window.renderedFrame)
-                XCTAssertNil(column.frame)
-                XCTAssertNil(column.renderedFrame)
-                let layoutFrame = try XCTUnwrap(fixture.layout().frames[window.token])
-                let tile = try XCTUnwrap(snapshot.columns.first?.tiles.first)
-                XCTAssertEqual(tile.stripFrame, fixture.localized(layoutFrame))
-                XCTAssertTrue(tile.isViewportAnchored)
-                XCTAssertEqual(snapshot.columns.first?.stripFrame, fixture.localized(try XCTUnwrap(column.frame)))
-                XCTAssertEqual(snapshot.strip?.orientation, orientation)
-                XCTAssertEqual(snapshot.strip?.workingFrame, fixture.localized(fixture.area.workingFrame))
-            }
-        }
-    }
-
     func testStackedTileGeometryMatchesCanonicalSolverWithGapsAndViewportInBothOrientations() throws {
         for orientation in [Monitor.Orientation.horizontal, .vertical] {
             var fixture = makeFixture(count: 4, orientation: orientation)
@@ -135,24 +112,6 @@ final class OverviewCanonicalGeometryTests: XCTestCase {
         }
     }
 
-    func testMaximizedAndFullscreenCardsKeepTheirMonitorFramesDespiteViewportOffset() throws {
-        var fixture = makeFixture(count: 3)
-        fixture.windows[0].sizingMode = .maximized
-        fixture.windows[1].sizingMode = .fullscreen
-        fixture.state.activeColumnIndex = 2
-        fixture.state.viewOffset = 117
-        _ = fixture.layout()
-        let snapshot = try fixture.snapshot()
-        let tiles = Dictionary(uniqueKeysWithValues: snapshot.columns.flatMap(\.tiles).map { ($0.token, $0) })
-        let maximized = try XCTUnwrap(tiles[fixture.windows[0].token])
-        let fullscreen = try XCTUnwrap(tiles[fixture.windows[1].token])
-        XCTAssertEqual(maximized.stripFrame, fixture.localized(fixture.area.borderSafeFillFrame))
-        XCTAssertEqual(fullscreen.stripFrame, fixture.localized(fixture.area.fullscreenLayoutFrame))
-        XCTAssertTrue(maximized.isViewportAnchored)
-        XCTAssertTrue(fullscreen.isViewportAnchored)
-        XCTAssertFalse(try XCTUnwrap(tiles[fixture.windows[2].token]).isViewportAnchored)
-    }
-
     func testColumnWidthDoesNotDependOnWorkspaceColumnCount() throws {
         let narrow = try makeFixture(count: 2).snapshot()
         let wide = try makeFixture(count: 12).snapshot()
@@ -213,7 +172,6 @@ final class OverviewCanonicalGeometryTests: XCTestCase {
 
     private func makeFixture(count: Int, orientation: Monitor.Orientation = .horizontal) -> Fixture {
         let engine = NiriLayoutEngine()
-        engine.singleWindowFit = SingleWindowFit(mode: .containerPrimarySpan)
         let workspaceId = WorkspaceDescriptor.ID()
         var windows: [NiriWindow] = []
         for index in 0 ..< count {
@@ -227,7 +185,6 @@ final class OverviewCanonicalGeometryTests: XCTestCase {
             engine: engine, workspaceId: workspaceId, windows: windows,
             area: WorkingAreaContext(
                 workingFrame: monitorFrame.insetBy(dx: 28, dy: 36),
-                borderSafeFillFrame: monitorFrame.insetBy(dx: 4, dy: 6),
                 fullscreenLayoutFrame: monitorFrame, viewFrame: monitorFrame, scale: 2
             ),
             orientation: orientation, state: ViewportState(selectedNodeId: windows.first?.id)

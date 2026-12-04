@@ -3,14 +3,13 @@
 
 import AppKit
 import Foundation
-import OmniWMIPC
 
 extension WMController {
     @discardableResult
     func placeFloatingWindow(_ handle: WindowHandle, frame: CGRect) -> Bool {
         guard workspaceManager.handle(for: handle.id) === handle,
               let entry = workspaceManager.entry(for: handle), entry.mode == .floating,
-              entry.layoutReason == .standard,
+              entry.layoutReason == .standard, !entry.isDesktopTileMember,
               let monitor = workspaceManager.monitorForWorkspace(entry.workspaceId)
         else { return false }
         let targetFrame = FloatingFrameGeometry.clamped(frame, in: monitor.visibleFrame)
@@ -25,10 +24,7 @@ extension WMController {
     }
 
     private func applyFloatingWindowFrame(_ frame: CGRect, to entry: WindowState) {
-        guard let axRef = entry.axRef else {
-            _ = shellAppWindowManager.setFloatingFrame(frame, for: entry.token)
-            return
-        }
+        guard let axRef = entry.axRef else { return }
         axManager.forceApplyNextFrame(for: entry.windowId)
         axManager.applyFramesParallel([
             .init(pid: entry.pid, window: axRef, frame: frame)
@@ -36,7 +32,7 @@ extension WMController {
     }
 
     func liveFrame(for entry: WindowState) -> CGRect? {
-        guard let axRef = entry.axRef else { return shellAppWindowManager.frame(for: entry.token) }
+        guard let axRef = entry.axRef else { return nil }
         return AXWindowService.framePreferFast(axRef)
             ?? axManager.lastAppliedFrame(for: entry.windowId)
             ?? (try? AXWindowService.frame(axRef))
@@ -119,32 +115,6 @@ extension WMController {
     }
 
     @discardableResult
-    func captureVisibleFloatingGeometry(
-        for token: WindowToken,
-        preferredMonitor: Monitor? = nil
-    ) -> CGRect? {
-        guard !workspaceManager.isHiddenInCorner(token),
-              let entry = workspaceManager.entry(for: token),
-              let frame = liveFrame(for: entry)
-        else {
-            return nil
-        }
-
-        let referenceMonitor = floatingPlacementMonitor(
-            for: entry,
-            preferredMonitor: preferredMonitor,
-            frame: frame
-        )
-        workspaceManager.updateFloatingGeometry(
-            frame: frame,
-            for: token,
-            referenceMonitor: referenceMonitor,
-            restoreToFloating: true
-        )
-        return frame
-    }
-
-    @discardableResult
     func transitionWindowMode(
         for token: WindowToken,
         to targetMode: TrackedWindowMode,
@@ -154,7 +124,6 @@ extension WMController {
         allowLiveFrameFallback: Bool = true
     ) -> Bool {
         guard let entry = workspaceManager.entry(for: token) else { return false }
-        guard entry.target.hostedMetadata?.role.parent == nil else { return false }
         let currentMode = entry.mode
         guard currentMode != targetMode else { return false }
 
@@ -205,10 +174,12 @@ extension WMController {
                 referenceMonitor: referenceMonitor,
                 restoreToFloating: true
             )
-            if applyFloatingFrame
-                ?? shouldApplyFloatingFrameImmediately(
-                    for: workspaceManager.workspace(for: token) ?? entry.workspaceId
-                )
+            // A window joining the desktop tile is placed by the strip, not here.
+            if !entry.admissionHints.joinsDesktopTile,
+               applyFloatingFrame
+               ?? shouldApplyFloatingFrameImmediately(
+                   for: workspaceManager.workspace(for: token) ?? entry.workspaceId
+               )
             {
                 applyFloatingWindowFrame(targetFrame, to: entry)
             }
@@ -222,7 +193,8 @@ extension WMController {
         referenceMonitor: Monitor?
     ) -> Bool {
         let token = entry.token
-        if let currentFrame, isNiriStrip(entry.workspaceId) {
+        // A window leaving the desktop tile is already on the strip; it moves there like any column.
+        if let currentFrame, !entry.isDesktopTileMember {
             niriEngine?.noteStripGlide(for: token, from: currentFrame)
         }
         if let currentFrame {
@@ -237,12 +209,6 @@ extension WMController {
             workspaceManager.setFloatingState(floatingState, for: token)
         }
         _ = workspaceManager.setWindowMode(.tiling, for: token)
-        if workspaceManager.isScratchpadToken(token) {
-            cleanupScratchpadWindowResources(for: token)
-            if workspaceManager.hiddenState(for: token)?.isScratchpad == true {
-                workspaceManager.setHiddenState(nil, for: token)
-            }
-        }
         return true
     }
 }

@@ -3,11 +3,9 @@
 
 import AppKit
 import Foundation
-import OmniWMIPC
 
 extension WMController {
     func handleSessionStateChanged(surfaceScope: SessionSurfaceInvalidationScope) {
-        pruneEdgePictures()
         intentLedger.cancelConfirmedWorkerRaise(unlessFocused: workspaceManager.nativeManagedFocusToken)
         axEventHandler.recheckVisibilityAfterFocusLoss()
         if let source = columnModeToast.source,
@@ -18,29 +16,10 @@ extension WMController {
         switch surfaceScope {
         case .full:
             surfaceReconciler.noteWorldChanged()
-            windowSwitcherControllerStorage?.refreshWindows()
-        case .border,
-             .layoutEdge:
-            surfaceReconciler.noteBorderChanged()
+        case .layoutEdge:
+            break
         }
-        let changeSet = focusNotificationDispatcher.notifyFocusChangesIfNeeded()
-        if statusBarRefreshIsEnabled {
-            refreshStatusBar()
-        }
-        if let ipcApplicationBridge {
-            Task {
-                if changeSet.focusChanged {
-                    await ipcApplicationBridge.publishEvent(.focus)
-                }
-                if changeSet.workspaceChanged || changeSet.monitorChanged {
-                    await ipcApplicationBridge.publishEvent(.activeWorkspace)
-                }
-                if changeSet.monitorChanged {
-                    await ipcApplicationBridge.publishEvent(.focusedMonitor)
-                    await ipcApplicationBridge.publishEvent(.displayChanged)
-                }
-            }
-        }
+        focusNotificationDispatcher.notifyFocusChangesIfNeeded()
     }
 
     func cancelPendingFrameJobsForInvalidation(workspaceId: WorkspaceDescriptor.ID?) {

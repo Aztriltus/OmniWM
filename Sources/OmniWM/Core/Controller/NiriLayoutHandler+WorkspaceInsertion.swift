@@ -142,27 +142,6 @@ extension NiriLayoutHandler {
         }
     }
 
-    func preservingFocusedColumnAnchor<Result>(
-        for token: WindowToken,
-        _ body: () -> Result
-    ) -> Result {
-        guard let controller,
-              let engine = controller.niriEngine,
-              let workspaceId = controller.workspaceManager.entry(for: token)?.workspaceId,
-              controller.workspaceManager.activeLayoutKind(for: workspaceId) == .niri,
-              let selectedId = controller.workspaceManager.niriViewportState(for: workspaceId).selectedNodeId,
-              let focusedColumn = engine.findNode(by: selectedId, in: workspaceId).flatMap(engine.column(of:)),
-              !focusedColumn.windowNodes.contains(where: { $0.token == token })
-        else { return body() }
-        let result = body()
-        if let focusedIndex = engine.columnIndex(of: focusedColumn, in: workspaceId),
-           controller.workspaceManager.niriViewportState(for: workspaceId).activeColumnIndex != focusedIndex
-        {
-            controller.workspaceManager.withNiriViewportState(for: workspaceId) { $0.activeColumnIndex = focusedIndex }
-        }
-        return result
-    }
-
     @discardableResult
     func insertWindow(
         handle: WindowHandle,

@@ -10,97 +10,6 @@ final class NiriProjectionCommandTests: XCTestCase {
     private let workingFrame = CGRect(x: 0, y: 0, width: 1200, height: 800)
     private let gap: CGFloat = 12
 
-    func testViewportCommandsMatchEquivalentVisibleTree() throws {
-        let projected = makeColumnFixture(includeHidden: true)
-        let baseline = makeColumnFixture(includeHidden: false)
-        configureColumnSpans(projected.engine, workspaceId: projected.workspaceId, width: 420)
-        configureColumnSpans(baseline.engine, workspaceId: baseline.workspaceId, width: 420)
-        installProjection(projected)
-        installProjection(baseline)
-
-        var projectedState = ViewportState(activeColumnIndex: 2, selectedNodeId: projected.b.id)
-        var baselineState = ViewportState(activeColumnIndex: 1, selectedNodeId: baseline.b.id)
-        projectedState.jumpOffset(to: 137)
-        baselineState.jumpOffset(to: 137)
-
-        XCTAssertEqual(
-            projected.engine.centerColumn(
-                context: .init(
-                    workspaceId: projected.workspaceId,
-                    motion: .disabled,
-                    workingFrame: workingFrame,
-                    gaps: gap,
-                    orientation: .horizontal
-                ),
-                state: &projectedState
-            ),
-            baseline.engine.centerColumn(
-                context: .init(
-                    workspaceId: baseline.workspaceId,
-                    motion: .disabled,
-                    workingFrame: workingFrame,
-                    gaps: gap,
-                    orientation: .horizontal
-                ),
-                state: &baselineState
-            )
-        )
-        XCTAssertEqual(projectedState.viewOffset, baselineState.viewOffset)
-        XCTAssertEqual(projectedState.activeColumnIndex, 2)
-
-        projectedState.jumpOffset(to: -50)
-        baselineState.jumpOffset(to: -50)
-        XCTAssertEqual(
-            projected.engine.centerVisibleColumns(
-                context: .init(
-                    workspaceId: projected.workspaceId,
-                    motion: .disabled,
-                    workingFrame: workingFrame,
-                    gaps: gap,
-                    orientation: .horizontal
-                ),
-                state: &projectedState
-            ),
-            baseline.engine.centerVisibleColumns(
-                context: .init(
-                    workspaceId: baseline.workspaceId,
-                    motion: .disabled,
-                    workingFrame: workingFrame,
-                    gaps: gap,
-                    orientation: .horizontal
-                ),
-                state: &baselineState
-            )
-        )
-        XCTAssertEqual(projectedState.viewOffset, baselineState.viewOffset)
-
-        projectedState.jumpOffset(to: 300)
-        baselineState.jumpOffset(to: 300)
-        XCTAssertEqual(
-            projected.engine.recoverSettledCoverage(
-                context: .init(
-                    workspaceId: projected.workspaceId,
-                    motion: .disabled,
-                    workingFrame: workingFrame,
-                    gaps: gap,
-                    orientation: .horizontal
-                ),
-                state: &projectedState
-            ),
-            baseline.engine.recoverSettledCoverage(
-                context: .init(
-                    workspaceId: baseline.workspaceId,
-                    motion: .disabled,
-                    workingFrame: workingFrame,
-                    gaps: gap,
-                    orientation: .horizontal
-                ),
-                state: &baselineState
-            )
-        )
-        XCTAssertEqual(projectedState.viewOffset, baselineState.viewOffset)
-    }
-
     func testExpandAvailableSpanMatchesEquivalentVisibleTree() throws {
         let projected = makeColumnFixture(includeHidden: true)
         let baseline = makeColumnFixture(includeHidden: false)
@@ -413,7 +322,6 @@ final class NiriProjectionCommandTests: XCTestCase {
 
     func testProjectedTabbedFallbackHasNoSingleTabInsetAndRejectsInactiveHit() throws {
         let engine = NiriLayoutEngine()
-        engine.singleWindowFit = SingleWindowFit(mode: .containerPrimarySpan)
         let workspaceId = WorkspaceDescriptor.ID()
         let a = engine.addWindow(token: WindowToken(pid: 740, windowId: 1), to: workspaceId, afterSelection: nil)
         let hidden = engine.addWindow(token: WindowToken(pid: 741, windowId: 2), to: workspaceId, afterSelection: a.id)
@@ -466,7 +374,7 @@ final class NiriProjectionCommandTests: XCTestCase {
             maxSize: .zero,
             isFixed: false
         )
-        constrained.engine.visibleContainerCount = 3
+        constrained.engine.screenProfile = .opening(visibleColumns: 3)
         let peer = constrained.engine.addWindow(
             token: WindowToken(pid: 743, windowId: 4), to: constrained.workspaceId, afterSelection: nil
         )
@@ -477,7 +385,7 @@ final class NiriProjectionCommandTests: XCTestCase {
             engine: constrained.engine, workspaceId: constrained.workspaceId,
             selectedWindow: constrained.a, orientation: .horizontal
         )
-        let originalWidth = try XCTUnwrap(before[constrained.a.token]).width
+        let originalWidth = constrained.column.cachedWidth
         XCTAssertTrue(
             constrained.engine.interactiveResizeBegin(
                 windowId: constrained.a.id,
@@ -489,18 +397,18 @@ final class NiriProjectionCommandTests: XCTestCase {
         )
         XCTAssertTrue(
             constrained.engine.interactiveResizeUpdate(
-                currentLocation: CGPoint(x: -400, y: 0),
+                currentLocation: CGPoint(x: -100, y: 0),
                 monitorFrame: workingFrame,
                 gaps: LayoutGaps(horizontal: gap, vertical: gap)
             )
         )
-        guard case let .fixed(chosenWidth) = constrained.column.width else {
-            return XCTFail("Expected a chosen pixel width after resizing")
+        guard case let .proportion(chosenShare) = constrained.column.width else {
+            return XCTFail("Expected a chosen share of the screen after resizing")
         }
-        XCTAssertLessThan(chosenWidth, 1100)
-        XCTAssertEqual(constrained.column.cachedWidth, originalWidth - 400)
-        XCTAssertEqual(peerColumn.cachedWidth, try XCTUnwrap(before[peer.token]).width)
-        XCTAssertEqual(peerColumn.width, .fixed(400))
+        XCTAssertLessThan((workingFrame.width - gap) * chosenShare - gap, 1100)
+        XCTAssertEqual(constrained.column.cachedWidth, originalWidth - 100, accuracy: 1e-9)
+        XCTAssertEqual(peerColumn.cachedWidth, try XCTUnwrap(before[peer.token]).width, accuracy: 1e-9)
+        XCTAssertEqual(peerColumn.width, .proportion((400 + gap) / (workingFrame.width - gap)))
         XCTAssertEqual(
             constrained.engine.projectedWidthBounds(
                 for: constrained.column, workspaceId: constrained.workspaceId
@@ -701,7 +609,7 @@ final class NiriProjectionCommandTests: XCTestCase {
     func testBalancePreservesHiddenOnlyColumnsAndExcludedMembers() throws {
         for orientation in [Monitor.Orientation.horizontal, .vertical] {
             let fixture = try makeMixedColumnFixture(orientation: orientation)
-            fixture.engine.visibleContainerCount = 2
+            fixture.engine.screenProfile = .opening(visibleColumns: 2)
             fixture.hidden.constraints = WindowSizeConstraints(
                 minSize: CGSize(width: 1100, height: 700),
                 maxSize: .zero,
@@ -839,7 +747,6 @@ final class NiriProjectionCommandTests: XCTestCase {
         b: NiriWindow
     ) {
         let engine = NiriLayoutEngine()
-        engine.singleWindowFit = SingleWindowFit(mode: .containerPrimarySpan)
         let workspaceId = WorkspaceDescriptor.ID()
         let monitor = Monitor(
             id: .init(displayId: includeHidden ? 80 : 81),

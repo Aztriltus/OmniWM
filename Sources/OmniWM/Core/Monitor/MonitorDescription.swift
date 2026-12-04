@@ -9,20 +9,24 @@ enum MonitorDescription: Equatable {
     case tertiary
     case output(OutputId)
 
-    func resolveMonitor(sortedMonitors: [Monitor], ranking: [OutputId] = []) -> Monitor? {
+    /// `.main` is the primary display (the one macOS reports as main), or the first display when none is.
+    /// The other roles follow in screen order.
+    func resolveMonitor(sortedMonitors: [Monitor]) -> Monitor? {
         switch self {
         case .main:
-            return rankedMonitor(0, sortedMonitors: sortedMonitors, ranking: ranking)
+            return Self.monitor(atRole: 0, sortedMonitors: sortedMonitors)
         case .secondary:
-            return rankedMonitor(1, sortedMonitors: sortedMonitors, ranking: ranking)
+            return Self.monitor(atRole: 1, sortedMonitors: sortedMonitors)
         case .tertiary:
-            return rankedMonitor(2, sortedMonitors: sortedMonitors, ranking: ranking)
+            return Self.monitor(atRole: 2, sortedMonitors: sortedMonitors)
         case let .output(output):
             return output.resolveMonitor(in: sortedMonitors)
         }
     }
 
-    private func rankedMonitor(_ rank: Int, sortedMonitors: [Monitor], ranking: [OutputId]) -> Monitor? {
-        MonitorRanking.monitor(atRole: rank, ranking: ranking, sortedMonitors: sortedMonitors)
+    private static func monitor(atRole index: Int, sortedMonitors: [Monitor]) -> Monitor? {
+        let main = sortedMonitors.first(where: \.isMain)
+        let ordered = (main.map { [$0] } ?? []) + sortedMonitors.filter { $0.id != main?.id }
+        return ordered.indices.contains(index) ? ordered[index] : nil
     }
 }

@@ -149,7 +149,6 @@ struct NiriSettledCoverageEvaluator {
         let monitors: [HiddenPlacementMonitorContext]
         let orientation: Monitor.Orientation
         let scale: CGFloat
-        var edgePicturesAvailable = true
 
         fileprivate func renderedContainerRect(
             position: CGFloat,
@@ -188,7 +187,7 @@ struct NiriSettledCoverageEvaluator {
             within revealFrame: CGRect,
             isActive: Bool
         ) -> CGRect? {
-            if orientation == .vertical, !edgePicturesAvailable, !isActive,
+            if orientation == .vertical, !isActive,
                renderedRect.maxY > sourceMonitor.frame.maxY,
                monitors.contains(where: { $0.id != sourceMonitor.id })
             {
@@ -420,22 +419,15 @@ extension NiriLayoutEngine {
         state: inout ViewportState
     ) -> Bool {
         assertSanctionedMutation()
-        guard interactiveResize == nil, interactiveMove == nil else { return false }
-        let settings = effectiveSettings(in: context.workspaceId)
-        guard settings.centerFocusedColumn != .always else { return false }
-
-        guard singleWindowLayoutContext(
-                  in: context.workspaceId,
-                  excluding: projectionExclusions(in: context.workspaceId)
-              ) == nil,
+        // A resting place the strip holds is kept, not traded for coverage.
+        guard interactiveResize == nil, interactiveMove == nil, state.heldRest == .free,
               let sourceMonitor = monitorForWorkspace(context.workspaceId)
         else {
             return false
         }
 
         return withProjectedViewport(state: &state, context: context) { containers, projectedState in
-            guard !centresWholeStrip(containers, context: context),
-                  containers.count > 1,
+            guard containers.count > 1,
                   containers.allSatisfy({ $0.effectiveSizingMode == .normal }),
                   let selectedNodeId = projectedState.selectedNodeId,
                   let selectedNode = findNode(by: selectedNodeId, in: context.workspaceId) as? NiriWindow,
@@ -449,7 +441,7 @@ extension NiriLayoutEngine {
             }
 
             let activeIndex = projectedState.activeColumnIndex.clamped(to: 0 ... containers.count - 1)
-            let offset = settledCoverageOffset(
+            let offset = NiriSettledCoverageEvaluator.bestOffset(
                 for: .init(
                     containerSpans: spans,
                     selectedIndex: selectedIndex,
@@ -460,8 +452,7 @@ extension NiriLayoutEngine {
                     sourceMonitor: HiddenPlacementMonitorContext(sourceMonitor),
                     monitors: monitors.values.map(HiddenPlacementMonitorContext.init),
                     orientation: context.orientation,
-                    scale: sourceMonitor.scale,
-                    edgePicturesAvailable: edgePicturesAvailable
+                    scale: sourceMonitor.scale
                 )
             )
             guard abs(offset - projectedState.viewOffset) > 0.0001 else { return false }

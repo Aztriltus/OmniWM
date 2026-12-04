@@ -17,7 +17,7 @@ extension Bundle {
 
     var canaryReleaseTag: String? {
         guard let tag = infoDictionary?["OMNIWMCanaryTag"] as? String,
-              GitHubRelease.isCanaryTag(tag)
+              tag.range(of: #"^canary-\d{8}-\d{4}(?:-\d+-\d+)?$"#, options: .regularExpression) != nil
         else { return nil }
         return tag
     }

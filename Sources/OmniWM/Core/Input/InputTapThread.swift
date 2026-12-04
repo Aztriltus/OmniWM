@@ -7,13 +7,11 @@ import os
 
 struct TapFilterSnapshot: Sendable {
     var activeCapture: MouseEventHandler.MouseButton?
-    var claimedOtherButtonMask: UInt32 = 0
     var capturesNativeResizeBaseline = false
     var scrollModifier: CGEventFlags = []
     var minGestureFingers: Int = 3
     var gestureActiveOrLatched: Bool = false
     var isInputSuppressed: Bool = false
-    var scriptGeometryGeneration: UInt64 = 0
     var fusionDoubleClickArmedAt: CGPoint?
 }
 
@@ -139,11 +137,6 @@ final class InputTapThread: @unchecked Sendable {
              .rightMouseUp:
             return evaluateRightMouse(type: type, event: event)
 
-        case .otherMouseDown,
-             .otherMouseDragged,
-             .otherMouseUp:
-            return evaluateOtherMouse(type: type, event: event, snap: snap)
-
         case .scrollWheel:
             return evaluateScrollWheel(event: event, snap: snap)
 
@@ -214,24 +207,6 @@ final class InputTapThread: @unchecked Sendable {
         }
     }
 
-    private nonisolated func evaluateOtherMouse(
-        type: CGEventType,
-        event: CGEvent,
-        snap: TapFilterSnapshot
-    ) -> CGEvent? {
-        let button = event.getIntegerValueField(.mouseEventButtonNumber)
-        guard MouseButtonBinding.supportedButtons.contains(button),
-              snap.claimedOtherButtonMask & (UInt32(1) << button) != 0
-        else {
-            return event
-        }
-        let location = ScreenCoordinateSpace.toAppKit(point: event.location)
-        let suppress = evaluateAuthoritativeTapOnMain(
-            type: type, location: location, modifiers: event.flags, buttonNumber: button, scrollPayload: nil
-        )
-        return suppress ? nil : event
-    }
-
     private nonisolated func evaluateScrollWheel(
         event: CGEvent,
         snap: TapFilterSnapshot
@@ -292,14 +267,16 @@ final class InputTapThread: @unchecked Sendable {
 
         return DispatchQueue.main.sync {
             MainActor.assumeIsolated {
-                MouseEventHandler._instance?.dispatchAuthoritativeTap(
-                    type: type,
-                    location: location,
-                    modifiers: modifiers,
-                    buttonNumber: buttonNumber,
-                    scrollPayload: scrollPayload,
-                    clickCount: clickCount
-                ) ?? false
+                OverviewMainThreadProfiler.shared.measure(.scrollTap) {
+                    MouseEventHandler._instance?.dispatchAuthoritativeTap(
+                        type: type,
+                        location: location,
+                        modifiers: modifiers,
+                        buttonNumber: buttonNumber,
+                        scrollPayload: scrollPayload,
+                        clickCount: clickCount
+                    ) ?? false
+                }
             }
         }
     }
@@ -312,7 +289,6 @@ extension InputTapThread {
         timestamp: CGEventTimestamp,
         clickCount: Int64 = 1,
         snapshot: TapFilterSnapshot,
-        scriptGeometryWindowID: UInt32 = 0,
         captureWindowFrames: () -> [WindowToken: CGRect]
     ) {
         let needsNativeResizeBaseline = snapshot.capturesNativeResizeBaseline
@@ -323,9 +299,7 @@ extension InputTapThread {
             modifiers: modifiers,
             timestamp: timestamp,
             windowServerFrames: windowServerFrames,
-            clickCount: clickCount,
-            scriptGeometryGeneration: snapshot.scriptGeometryGeneration,
-            scriptGeometryWindowID: scriptGeometryWindowID
+            clickCount: clickCount
         )))
     }
 
@@ -365,20 +339,12 @@ extension InputTapThread {
             )
             return suppress ? nil : event
         }
-        let scriptGeometryWindowID: UInt32 = if snap.scriptGeometryGeneration != 0,
-                                                let id = MouseEventHandler.eventWindowIdUnderPointer(event)
-        {
-            UInt32(id)
-        } else {
-            0
-        }
         evaluateLeftMouseDown(
             at: location,
             modifiers: flags,
             timestamp: event.timestamp,
             clickCount: clickCount,
             snapshot: snap,
-            scriptGeometryWindowID: scriptGeometryWindowID,
             captureWindowFrames: Self.captureWindowFrames
         )
         return event

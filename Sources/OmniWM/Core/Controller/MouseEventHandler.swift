@@ -13,7 +13,6 @@ final class MouseEventHandler {
     let inputTapThread = InputTapThread()
     var livePointer = LiveDragPointer()
     var liveDragSession: LiveDragSession?
-    var liveCrossDisplayMove: LiveCrossDisplayMove?
     var state = MouseInputState()
     var tapInputs = TapFilterInputs() {
         didSet {
@@ -87,13 +86,10 @@ final class MouseEventHandler {
     }
 
     func cleanup() {
-        state.latestFocusFollowsMouseSample = nil
         clearNativeTitleBarDrag()
         state.nativeResizeCorrectionsByWindowId.removeAll()
         cancelActiveMouseInteraction()
-        releaseEdgeResizeHold()
         tapInputs.capturedInteractionButton = nil
-        tapInputs.capturedOtherMouseButton = nil
         tearDownEventTaps()
         inputTapThread.touchCountProvider = nil
         inputTapThread.stop()
@@ -113,7 +109,7 @@ final class MouseEventHandler {
 
     func reconcileMultitouchSource() {
         guard let controller, controller.hasStartedServices else { return }
-        let shouldRun = controller.settings.effectiveTrackpadGesturesEnabled
+        let shouldRun = FixedSettings.trackpadGesturesEnabled
         if shouldRun {
             if let multitouchSource {
                 if !multitouchSource.startLifecycle() {
@@ -183,9 +179,7 @@ final class MouseEventHandler {
     }
 
     func resetForMultitouchSourceReplacement() {
-        controller?.layoutRefreshController.workspaceSwipe.cancelAll(reason: "source-replaced")
         resetGestureState()
-        state.workspaceSwipeTracker.reset()
         clearGestureLatches()
         tapInputs.suppressTrackpadMomentumScroll = false
         state.contactSessions = MultitouchContactSessions()
@@ -226,14 +220,6 @@ final class MouseEventHandler {
         state.consumedTrackpadSessions.removeAll(keepingCapacity: true)
     }
 
-    func recordTrackpadTraceSnapshot() {
-        guard TrackpadScrollTrace.shared.isActive else { return }
-        multitouchSource?.recordTraceSnapshot()
-        for contact in state.consumedTrackpadSessions.values {
-            traceTrackpadOwnership(.seed, contact: contact)
-        }
-    }
-
     func consumesTrackpadSession(senderId: UInt64) -> Bool {
         if tapInputs.gesturePhase != .idle,
            let contact = state.lockedGestureContext?.contactSession,
@@ -244,10 +230,6 @@ final class MouseEventHandler {
         }
         guard let contact = state.consumedTrackpadSessions[senderId] else { return false }
         return state.contactSessions.contains(contact)
-    }
-
-    func recordMouseWarpSample() {
-        performanceCounters?.mouseWarpSamples &+= 1
     }
 
     func recordDroppedTrackpadScroll() {
@@ -261,17 +243,14 @@ final class MouseEventHandler {
         case .mouseMoved:
             performanceCounters?.mouseMovedEvents &+= 1
         case .leftMouseDragged,
-             .rightMouseDragged,
-             .otherMouseDragged:
+             .rightMouseDragged:
             performanceCounters?.mouseDraggedEvents &+= 1
         case .scrollWheel:
             performanceCounters?.scrollEvents &+= 1
         case .leftMouseDown,
              .leftMouseUp,
              .rightMouseDown,
-             .rightMouseUp,
-             .otherMouseDown,
-             .otherMouseUp:
+             .rightMouseUp:
             performanceCounters?.buttonEvents &+= 1
         default:
             break
@@ -280,17 +259,10 @@ final class MouseEventHandler {
 
     func syncTapFilterSnapshot() {
         let capturedButton = tapInputs.capturedInteractionButton
-        var resolvedOtherButtonMask = claimedOtherMouseButtonMask()
-        if let capturedOther = tapInputs.capturedOtherMouseButton,
-           MouseButtonBinding.supportedButtons.contains(capturedOther)
-        {
-            resolvedOtherButtonMask |= UInt32(1) << capturedOther
-        }
-        let otherButtonMask = resolvedOtherButtonMask
         let capturesNativeResizeBaseline = controller != nil
-        let scrollFlags = controller?.settings.gestures.scrollModifierKey.cgEventFlag ?? []
+        let scrollFlags = FixedSettings.mouseWheelScrollModifier.cgEventFlag
         let minFingers: Int
-        if let controller, controller.settings.effectiveTrackpadGesturesEnabled {
+        if controller != nil, FixedSettings.trackpadGesturesEnabled {
             let minCount = trackpadGestureConfig?.minimumFingerCount ?? 3
             minFingers = minCount == 0 ? .max : minCount
         } else {
@@ -303,30 +275,11 @@ final class MouseEventHandler {
 
         inputTapThread.updateFilterSnapshot { snapshot in
             snapshot.activeCapture = capturedButton
-            snapshot.claimedOtherButtonMask = otherButtonMask
             snapshot.capturesNativeResizeBaseline = capturesNativeResizeBaseline
             snapshot.scrollModifier = scrollFlags
             snapshot.minGestureFingers = minFingers
             snapshot.gestureActiveOrLatched = latched
             snapshot.isInputSuppressed = inputSuppressed
         }
-    }
-
-    private func claimedOtherMouseButtonMask() -> UInt32 {
-        guard let controller else { return 0 }
-        var buttonMask: UInt32 = 0
-        if controller.settings.overview.enabled,
-           let overviewButton = controller.settings.overview.mouseButton,
-           controller.settings.systemHyperTrigger.mouseButtonNumber != overviewButton,
-           MouseButtonBinding.supportedButtons.contains(overviewButton)
-        {
-            buttonMask |= UInt32(1) << overviewButton
-        }
-        for binding in controller.settings.hotkeyBindings {
-            if let button = binding.binding.mouseButtonBinding?.button {
-                buttonMask |= UInt32(1) << button
-            }
-        }
-        return buttonMask
     }
 }

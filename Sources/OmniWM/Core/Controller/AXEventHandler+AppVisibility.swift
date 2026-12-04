@@ -31,15 +31,10 @@ extension AXEventHandler {
         guard let controller = acceptAppVisibilityChange(hidden: true, pid: pid, source: source) else { return false }
         let entries = controller.workspaceManager.entries(forPid: pid)
         let affectedWorkspaceIds = Set(entries.map(\.workspaceId))
-        controller.dwindleLayoutHandler.groupReveals.cancelPendingGroupReveals(pid: pid)
-        for entry in entries {
-            controller.layoutRefreshController.cancelPendingScratchpadReveal(for: entry.token)
-        }
         controller.mouseEventHandler.handleAppVisibilityChanged()
         for workspaceId in affectedWorkspaceIds {
             controller.layoutRefreshController.cancelActiveAnimations(for: workspaceId)
         }
-        controller.layoutRefreshController.stopAllDwindleAnimations()
         controller.layoutRefreshController.cancelFrameAnimations(forPID: pid)
         controller.axManager.setMacOSAppHidden(
             true,
@@ -59,7 +54,6 @@ extension AXEventHandler {
                 workspaceId: activeRequest.workspaceId,
                 requestId: activeRequest.requestId
             )
-            controller.scratchpadStacking.abortScratchpadStacking(matching: activeRequest.requestId)
             controller.intentLedger.discardPendingFocus(activeRequest.token)
         }
         if controller.workspaceManager.renderableFocusToken?.pid == pid {
@@ -182,7 +176,6 @@ extension AXEventHandler {
             pid: pid,
             entries: entries.map { (pid: $0.pid, windowId: $0.windowId) }
         )
-        controller.reconcileScratchpadMembersAfterAppUnhide(pid: pid)
         controller.windowActionHandler.refreshOverviewProjection(
             affectedWorkspaceIds: affectedWorkspaceIds
         )

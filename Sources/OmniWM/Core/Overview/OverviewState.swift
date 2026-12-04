@@ -32,6 +32,11 @@ enum OverviewState {
         }
     }
 
+    var isClosing: Bool {
+        if case .closing = self { return true }
+        return false
+    }
+
     var gestureAction: OverviewGestureAction {
         switch self {
         case .closed:
@@ -58,8 +63,8 @@ struct OverviewWorkspaceSection {
     var visibleFrame: CGRect = .zero
     var ribbonFrame: CGRect = .zero
     var orientation: Monitor.Orientation = .horizontal
-    var hiddenColumnsBefore = 0
-    var hiddenColumnsAfter = 0
+    /// The band of each line of the fitted strip, top line first.
+    var lineFrames: [CGRect] = []
 
     var isEmpty: Bool {
         windows.isEmpty
@@ -68,38 +73,6 @@ struct OverviewWorkspaceSection {
     var contentScale: CGFloat {
         viewportFrame.width > 0 ? visibleFrame.width / viewportFrame.width : 1
     }
-
-    func clipFrame(for window: OverviewWindowItem) -> CGRect {
-        window.isTiled ? ribbonFrame : visibleFrame
-    }
-
-    func containsInRibbon(_ frame: CGRect) -> Bool {
-        ribbonFrame.isEmpty || frame.intersects(ribbonFrame)
-    }
-}
-
-struct OverviewOverflowPill: Equatable {
-    enum Edge: Equatable {
-        case leading
-        case trailing
-    }
-
-    let workspaceId: WorkspaceDescriptor.ID
-    let edge: Edge
-    let count: Int
-    let frame: CGRect
-    var orientation: Monitor.Orientation = .horizontal
-}
-
-struct OverviewNewWorkspaceTarget {
-    let monitorId: Monitor.ID
-    let frame: CGRect
-}
-
-struct OverviewDwindleGroup: Equatable {
-    let id: DwindleTileId
-    let windowHandles: [WindowHandle]
-    let activeHandle: WindowHandle
 }
 
 struct OverviewWindowItem {
@@ -128,15 +101,6 @@ struct OverviewWindowItem {
             width: size,
             height: size
         )
-    }
-
-    func translated(by delta: CGFloat, orientation: Monitor.Orientation) -> OverviewWindowItem {
-        var translated = self
-        translated.overviewFrame = overviewFrame.offsetBy(
-            dx: orientation == .horizontal ? delta : 0,
-            dy: orientation == .vertical ? delta : 0
-        )
-        return translated
     }
 
     func interpolatedFrame(progress: Double) -> CGRect {
@@ -170,12 +134,9 @@ struct OverviewLayout {
     var totalContentHeight: CGFloat
     var scrollOffset: CGFloat
     var scale: CGFloat
-    var niriColumnDropZonesByWorkspace: [WorkspaceDescriptor.ID: [OverviewColumnDropZone]]
-    var dragTarget: OverviewDragTarget?
-    var newWorkspaceTarget: OverviewNewWorkspaceTarget?
     var niriColumnsByWorkspace: [WorkspaceDescriptor.ID: [OverviewNiriColumn]]
-    var dwindleGroupsByWorkspace: [WorkspaceDescriptor.ID: [OverviewDwindleGroup]]
-    private(set) var stripPanByWorkspace: [WorkspaceDescriptor.ID: CGFloat]
+    /// While a drag is under way: the empty slot where the dragged item will land.
+    var dragSlot: OverviewDragSlot?
     private var windowPositionByHandle: [WindowHandle: WindowPosition]
 
     init() {
@@ -185,12 +146,7 @@ struct OverviewLayout {
         totalContentHeight = 0
         scrollOffset = 0
         scale = 1.0
-        niriColumnDropZonesByWorkspace = [:]
-        dragTarget = nil
-        newWorkspaceTarget = nil
         niriColumnsByWorkspace = [:]
-        dwindleGroupsByWorkspace = [:]
-        stripPanByWorkspace = [:]
         windowPositionByHandle = [:]
     }
 
@@ -239,8 +195,7 @@ struct OverviewLayout {
             for window in section.windows.reversed()
                 where window.matchesSearch && window.isDisplayed
             {
-                let clip = section.clipFrame(for: window)
-                if clip.isEmpty || clip.contains(adjustedPoint), window.overviewFrame.contains(adjustedPoint) {
+                if window.overviewFrame.contains(adjustedPoint) {
                     return WindowHit(
                         window: window,
                         isCloseButton: window.closeButtonFrame.contains(adjustedPoint)
@@ -271,79 +226,6 @@ struct OverviewLayout {
         niriColumnsByWorkspace[workspaceId]?.first { $0.windowHandles.contains(handle) }
     }
 
-    func stripPanRange(for workspaceId: WorkspaceDescriptor.ID) -> ClosedRange<CGFloat> {
-        guard let section = workspaceSections.first(where: { $0.workspaceId == workspaceId }),
-              !section.ribbonFrame.isEmpty
-        else { return 0 ... 0 }
-        let content = section.windows.lazy.filter { $0.isTiled && !$0.isViewportAnchored }
-            .reduce(CGRect.null) { $0.union($1.overviewFrame) }
-        guard !content.isNull else { return 0 ... 0 }
-        let axis = OverviewRibbonAxis(section.orientation)
-        let leading = axis.minimum(section.ribbonFrame) - axis.minimum(content)
-        let trailing = axis.maximum(section.ribbonFrame) - axis.maximum(content)
-        if axis.span(content) <= axis.span(section.ribbonFrame) {
-            return min(0, leading) ... max(0, trailing)
-        }
-        return min(0, trailing) ... max(0, leading)
-    }
-
-    @discardableResult
-    mutating func panStrip(_ workspaceId: WorkspaceDescriptor.ID, by delta: CGFloat) -> Bool {
-        guard let sectionIndex = workspaceSections.firstIndex(where: { $0.workspaceId == workspaceId }) else {
-            return false
-        }
-        return translateStrip(
-            at: sectionIndex,
-            by: delta.clamped(to: stripPanRange(for: workspaceId))
-        )
-    }
-
-    mutating func restoreStripPan(_ workspaceId: WorkspaceDescriptor.ID, to desktopPan: CGFloat) {
-        guard let sectionIndex = workspaceSections.firstIndex(where: { $0.workspaceId == workspaceId }),
-              workspaceSections[sectionIndex].windows.contains(where: { $0.isTiled && !$0.isViewportAnchored })
-        else { return }
-        let delta = (desktopPan - (stripPanByWorkspace[workspaceId] ?? 0)) * workspaceSections[sectionIndex]
-            .contentScale
-        _ = translateStrip(at: sectionIndex, by: delta)
-    }
-
-    private mutating func translateStrip(at sectionIndex: Int, by delta: CGFloat) -> Bool {
-        guard delta.isFinite, abs(delta) > 0.0001 else { return false }
-        let workspaceId = workspaceSections[sectionIndex].workspaceId
-        let orientation = workspaceSections[sectionIndex].orientation
-        let axis = OverviewRibbonAxis(orientation)
-        for windowIndex in workspaceSections[sectionIndex].windows.indices {
-            let window = workspaceSections[sectionIndex].windows[windowIndex]
-            if window.isTiled && !window.isViewportAnchored {
-                workspaceSections[sectionIndex].windows[windowIndex] = window.translated(
-                    by: delta,
-                    orientation: orientation
-                )
-            }
-        }
-        niriColumnsByWorkspace[workspaceId] = niriColumnsByWorkspace[workspaceId]?.map {
-            var column = $0
-            if column.windowHandles.contains(where: { window(for: $0)?.isViewportAnchored == false }) {
-                column.frame = axis.offset(column.frame, by: delta)
-            }
-            return column
-        }
-        niriColumnDropZonesByWorkspace[workspaceId] = niriColumnDropZonesByWorkspace[workspaceId]?.map {
-            OverviewColumnDropZone(
-                workspaceId: $0.workspaceId,
-                insertIndex: $0.insertIndex,
-                frame: axis.offset($0.frame, by: delta)
-            )
-        }
-        stripPanByWorkspace[workspaceId, default: 0] += delta / workspaceSections[sectionIndex].contentScale
-        refreshOverflow(sectionIndex: sectionIndex)
-        return true
-    }
-
-    mutating func clearPendingStripPans() {
-        stripPanByWorkspace.removeAll()
-    }
-
     mutating func revealTab(_ handle: WindowHandle) {
         guard let position = windowPositionByHandle[handle],
               let members = tabGroup(containing: handle, in: workspaceSections[position.sectionIndex].workspaceId)
@@ -354,101 +236,17 @@ struct OverviewLayout {
                 workspaceSections[position.sectionIndex].windows[index].isDisplayed = member == handle
             }
         }
-        refreshOverflow(sectionIndex: position.sectionIndex)
     }
 
     func tabGroup(containing handle: WindowHandle, in workspaceId: WorkspaceDescriptor.ID) -> [WindowHandle]? {
         if let column = niriColumn(containing: handle, in: workspaceId), column.isTabbed {
             return column.windowHandles
         }
-        return dwindleGroupsByWorkspace[workspaceId]?
-            .first(where: { $0.windowHandles.contains(handle) })?.windowHandles
+        return nil
     }
 
     func tabbedWindowGroups(in workspaceId: WorkspaceDescriptor.ID) -> [[WindowHandle]] {
-        let columns = (niriColumnsByWorkspace[workspaceId] ?? []).filter(\.isTabbed).map(\.windowHandles)
-        return columns + (dwindleGroupsByWorkspace[workspaceId] ?? []).map(\.windowHandles)
-    }
-
-    func stripPanRevealing(_ handle: WindowHandle) -> CGFloat {
-        guard let window = window(for: handle), window.isTiled, !window.isViewportAnchored,
-              let section = workspaceSections.first(where: { $0.workspaceId == window.workspaceId }),
-              !section.ribbonFrame.isEmpty
-        else { return 0 }
-        let axis = OverviewRibbonAxis(section.orientation)
-        if axis.minimum(window.overviewFrame) < axis.minimum(section.ribbonFrame) {
-            return axis.minimum(section.ribbonFrame) - axis.minimum(window.overviewFrame)
-        }
-        if axis.maximum(window.overviewFrame) > axis.maximum(section.ribbonFrame) {
-            return axis.maximum(section.ribbonFrame) - axis.maximum(window.overviewFrame)
-        }
-        return 0
-    }
-
-    mutating func refreshOverflow() {
-        for sectionIndex in workspaceSections.indices { refreshOverflow(sectionIndex: sectionIndex) }
-    }
-
-    private mutating func refreshOverflow(sectionIndex: Int) {
-        let section = workspaceSections[sectionIndex]
-        let axis = OverviewRibbonAxis(section.orientation)
-        workspaceSections[sectionIndex].hiddenColumnsBefore = section.windows.count {
-            $0.isTiled && $0.isDisplayed && axis.maximum($0.overviewFrame) <= axis.minimum(section.ribbonFrame)
-        }
-        workspaceSections[sectionIndex].hiddenColumnsAfter = section.windows.count {
-            $0.isTiled && $0.isDisplayed && axis.minimum($0.overviewFrame) >= axis.maximum(section.ribbonFrame)
-        }
-    }
-
-    func columnDropZone(at point: CGPoint) -> OverviewColumnDropZone? {
-        let adjustedPoint = CGPoint(x: point.x, y: point.y + scrollOffset)
-        for (_, zones) in niriColumnDropZonesByWorkspace {
-            for zone in zones where zone.frame.contains(adjustedPoint) {
-                guard workspaceSections.first(where: { $0.workspaceId == zone.workspaceId })?
-                    .ribbonFrame.contains(adjustedPoint) == true else { continue }
-                return zone
-            }
-        }
-        return nil
-    }
-
-    func insertPosition(for window: OverviewWindowItem, at point: CGPoint) -> InsertPosition {
-        let adjustedPoint = CGPoint(x: point.x, y: point.y + scrollOffset)
-        let orientation = workspaceSections.first { $0.workspaceId == window.workspaceId }?.orientation ?? .horizontal
-        return orientation == .horizontal
-            ? (adjustedPoint.y > window.overviewFrame.midY ? .before : .after)
-            : (adjustedPoint.x > window.overviewFrame.midX ? .before : .after)
-    }
-
-    func resolveDragTarget(at point: CGPoint, draggedHandle: WindowHandle?) -> OverviewDragTarget? {
-        let adjustedPoint = CGPoint(x: point.x, y: point.y + scrollOffset)
-        if let newWorkspaceTarget, newWorkspaceTarget.frame.contains(adjustedPoint) {
-            return .newWorkspace(monitorId: newWorkspaceTarget.monitorId)
-        }
-        if let zone = columnDropZone(at: point) {
-            return .niriColumnInsert(
-                workspaceId: zone.workspaceId,
-                insertIndex: zone.insertIndex
-            )
-        }
-
-        if let window = windowAt(point: point) {
-            guard window.handle != draggedHandle else { return nil }
-            if !window.isNativeFullscreen, niriColumn(containing: window.handle, in: window.workspaceId) != nil {
-                return .niriWindowInsert(
-                    workspaceId: window.workspaceId,
-                    targetHandle: window.handle,
-                    position: insertPosition(for: window, at: point)
-                )
-            }
-            return .workspaceMove(workspaceId: window.workspaceId)
-        }
-
-        if let section = workspaceSection(at: point) {
-            return .workspaceMove(workspaceId: section.workspaceId)
-        }
-
-        return nil
+        (niriColumnsByWorkspace[workspaceId] ?? []).filter(\.isTabbed).map(\.windowHandles)
     }
 
     func window(for handle: WindowHandle) -> OverviewWindowItem? {
@@ -462,33 +260,72 @@ struct OverviewLayout {
     }
 }
 
+struct OverviewDragArrangement {
+    let monitorId: Monitor.ID
+    /// The dragged window; nil when the desktop tile itself is dragged.
+    let dragged: WindowHandle?
+    /// Every window's frame in the outcome, the dragged one included at its slot.
+    var frames: [WindowHandle: CGRect]
+    /// Where the dragged window is drawn now: at the pointer, at the size it would get.
+    var draggedFrame: CGRect
+    /// While the desktop tile is dragged: where it is drawn now, and its windows with it.
+    var tileFrame: CGRect?
+    var tileMembers: [WindowHandle: CGRect] = [:]
+    /// The strip being rearranged.
+    var workspaceId: WorkspaceDescriptor.ID?
+    /// Where the desktop tile's region is in the outcome, so it makes room like the windows do.
+    var tileRegion: CGRect?
+    /// The reserved slot: the frame the dragged item will take.
+    var slot: CGRect?
+}
+
+/// The empty slot drawn where a dragged item will land.
+struct OverviewDragSlot: Equatable {
+    let workspaceId: WorkspaceDescriptor.ID
+    let frame: CGRect
+}
+
+extension OverviewLayout {
+    func applying(_ arrangement: OverviewDragArrangement) -> OverviewLayout {
+        var layout = self
+        layout.replaceWorkspaceSections(workspaceSections.map { section in
+            var section = section
+            for index in section.windows.indices {
+                let handle = section.windows[index].handle
+                if handle == arrangement.dragged {
+                    section.windows[index].overviewFrame = arrangement.draggedFrame
+                    section.windows[index].isDisplayed = true
+                } else if let frame = arrangement.tileMembers[handle] ?? arrangement.frames[handle] {
+                    section.windows[index].overviewFrame = frame
+                }
+            }
+            return section
+        })
+        if let tileFrame = arrangement.tileFrame ?? arrangement.tileRegion {
+            for (workspaceId, columns) in layout.niriColumnsByWorkspace
+                where arrangement.workspaceId == nil || arrangement.workspaceId == workspaceId
+            {
+                layout.niriColumnsByWorkspace[workspaceId] = columns.map {
+                    var column = $0
+                    if column.isDesktopTile { column.frame = tileFrame }
+                    return column
+                }
+            }
+        }
+        if let workspaceId = arrangement.workspaceId, let slot = arrangement.slot {
+            layout.dragSlot = OverviewDragSlot(workspaceId: workspaceId, frame: slot)
+        }
+        return layout
+    }
+}
+
 struct OverviewNiriColumn: Equatable {
     let workspaceId: WorkspaceDescriptor.ID
     let columnIndex: Int
     var frame: CGRect
     let windowHandles: [WindowHandle]
     var isTabbed = false
-}
-
-enum OverviewDragTarget: Equatable {
-    case floatingPlacement(destination: OverviewFloatingDestination, frame: CGRect, previewFrame: CGRect)
-    case newWorkspace(monitorId: Monitor.ID)
-    case niriWindowInsert(
-        workspaceId: WorkspaceDescriptor.ID,
-        targetHandle: WindowHandle,
-        position: InsertPosition
-    )
-    case niriColumnInsert(
-        workspaceId: WorkspaceDescriptor.ID,
-        insertIndex: Int
-    )
-    case workspaceMove(
-        workspaceId: WorkspaceDescriptor.ID
-    )
-}
-
-struct OverviewColumnDropZone: Equatable {
-    let workspaceId: WorkspaceDescriptor.ID
-    let insertIndex: Int
-    let frame: CGRect
+    var isDesktopTile = false
+    /// Which line of the fitted strip it is on, top line first.
+    var line = 0
 }

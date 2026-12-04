@@ -32,11 +32,12 @@ final class NiriCornerDisplayOverflowTests: XCTestCase {
         let frame = try XCTUnwrap(layout.frames[fixture.tokens[2]])
         XCTAssertEqual(frame.maxX - laptop.frame.minX, 316, accuracy: 1)
         XCTAssertEqual(
-            fixture.engine.columnSummary(
+            fixture.engine.viewportRelations(
+                of: fixture.engine.projectedColumns(in: fixture.workspaceId),
                 in: fixture.workspaceId,
                 state: state(fixture, active: 3, offset: -331),
                 geometry: geometry
-            ).viewport,
+            ),
             [.before, .before, .intersecting, .intersecting]
         )
     }
@@ -81,7 +82,6 @@ final class NiriCornerDisplayOverflowTests: XCTestCase {
 
     private func makeFixture(neighbour: CGRect) -> Fixture {
         let engine = NiriLayoutEngine()
-        engine.updateConfiguration(centerFocusedColumn: .onOverflow)
         let other = Monitor(
             id: Monitor.ID(displayId: 2), displayId: 2, frame: neighbour, visibleFrame: neighbour,
             hasNotch: false, name: "Neighbour"

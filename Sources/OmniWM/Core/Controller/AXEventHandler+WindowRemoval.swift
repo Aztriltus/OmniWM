@@ -180,10 +180,7 @@ extension AXEventHandler {
             _ = activeWindowCloseFocusRecoveryWorkspaceId()
             closeRecoveryArmed = false
         }
-        let layoutType = manager.descriptor(for: entry.workspaceId)
-            .map { controller.settings.workspaces.layoutType(for: $0.name) } ?? .defaultLayout
-        guard layoutType != .dwindle,
-              let monitor = manager.monitor(for: entry.workspaceId),
+        guard let monitor = manager.monitor(for: entry.workspaceId),
               manager.activeWorkspace(on: monitor.id)?.id == entry.workspaceId
         else {
             return (shouldRecoverFocus, closeRecoveryArmed)

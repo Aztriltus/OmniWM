@@ -26,7 +26,6 @@ extension LayoutRefreshController {
         }
         _ = workspaceManager.restoreNativeFullscreenRecord(for: trackedToken)
         markNativeFullscreenRestoredForFrameApply(trackedToken)
-        _ = controller?.reconcileScratchpadMemberAfterNativeFullscreenExit(trackedToken)
     }
 
     func exactNativeFullscreenRetirementKeys(
@@ -201,24 +200,18 @@ extension LayoutRefreshController {
     ) -> [WorkspaceDescriptor.ID: NiriWindowRemovalSeed] {
         var seeds: [WorkspaceDescriptor.ID: NiriWindowRemovalSeed] = [:]
         for payload in payloads {
-            switch payload.layoutType {
-            case .dwindle:
-                continue
-            case .niri,
-                 .defaultLayout:
-                let existing = seeds[payload.workspaceId]
-                var removedNodeIds = existing?.removedNodeIds ?? []
-                if let removedNodeId = payload.removedNodeId {
-                    removedNodeIds.append(removedNodeId)
-                }
-                let mergedOldFrames = (existing?.oldFrames ?? [:])
-                    .merging(payload.niriOldFrames) { current, _ in current }
-                seeds[payload.workspaceId] = NiriWindowRemovalSeed(
-                    removedNodeIds: removedNodeIds,
-                    oldFrames: mergedOldFrames,
-                    removedColumn: existing?.removedColumn == true || payload.removedNiriColumn
-                )
+            let existing = seeds[payload.workspaceId]
+            var removedNodeIds = existing?.removedNodeIds ?? []
+            if let removedNodeId = payload.removedNodeId {
+                removedNodeIds.append(removedNodeId)
             }
+            let mergedOldFrames = (existing?.oldFrames ?? [:])
+                .merging(payload.niriOldFrames) { current, _ in current }
+            seeds[payload.workspaceId] = NiriWindowRemovalSeed(
+                removedNodeIds: removedNodeIds,
+                oldFrames: mergedOldFrames,
+                removedColumn: existing?.removedColumn == true || payload.removedNiriColumn
+            )
         }
         return seeds
     }
@@ -234,10 +227,6 @@ extension LayoutRefreshController {
             || entry.workspaceId != target.workspaceId
             || entry.mode != target.mode
             || entry.ruleEffects != target.ruleEffects
-    }
-
-    func observedWindowFrame(_ entry: WindowState) -> CGRect? {
-        fastFrame(for: entry.token, axRef: entry.axRef)
     }
 
     func markNativeFullscreenRestoredForFrameApply(_ token: WindowToken) {

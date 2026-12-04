@@ -13,5 +13,4 @@ struct WindowCreatePlacementContext: Equatable {
     let interactionWorkspaceId: WorkspaceDescriptor.ID?
     let interactionMonitorId: Monitor.ID?
     let createdAt: Date
-    var initialPlacementAnchor: WindowToken?
 }

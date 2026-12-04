@@ -43,7 +43,6 @@ extension NiriLayoutEngine {
         }
         var carry = move.carry ?? .init(originalWorkspaceId: move.workspaceId, originalOwnSizing: move.ownSizing)
         let parked = leaveLiveStrip(window, move: move, context: source, state: &sourceState)
-        restoreWidenedLiveColumn(carry.widenedColumn)
         if move.carry == nil {
             carry.parkedHomeColumn = parked
         }
@@ -52,7 +51,6 @@ extension NiriLayoutEngine {
         {
             carry.visitedStrips.append(liveVisitedStrip(in: target.workspaceId, viewport: targetState))
         }
-        carry.widenedColumn = widenLoneLiveColumn(context: target, state: &targetState)
         let carried = liveCarriedColumn(for: window, from: column, wholeColumn: move.isWholeColumn)
         let inset = move.isWholeColumn && target.orientation == .horizontal ? tabContentInset(for: column) : 0
         let sizing = windowPrimarySpan.map { liveCarriedSizing(windowPrimarySpan: $0 + inset, context: target) }
@@ -123,7 +121,6 @@ extension NiriLayoutEngine {
             return []
         }
         _ = leaveLiveStrip(window, move: move, context: current, state: &currentState)
-        restoreWidenedLiveColumn(carry.widenedColumn)
         viewports[current.workspaceId] = currentState
         restoreLiveVisitedStrips(carry.visitedStrips, contexts: contexts, viewports: &viewports)
         let home = rebuildLiveHome(
@@ -200,44 +197,6 @@ extension NiriLayoutEngine {
         return initialContainerSizingState(for: proportion.clamped(to: 0.05 ... 1.0))
     }
 
-    func restoreWidenedLiveColumn(_ widened: LiveColumnMove.WidenedColumn?) {
-        guard let widened, let column = liveColumn(withId: widened.columnId, in: widened.workspaceId) else { return }
-        restoreLiveSizing(widened.sizing, to: column)
-    }
-
-    private func widenLoneLiveColumn(
-        context: NiriInteractionContext,
-        state: inout ViewportState
-    ) -> LiveColumnMove.WidenedColumn? {
-        guard let single = singleWindowLayoutContext(in: context.workspaceId),
-              let shown = single.window.frame
-        else { return nil }
-        let column = single.container
-        let widened = LiveColumnMove.WidenedColumn(
-            workspaceId: context.workspaceId,
-            columnId: column.id,
-            sizing: containerSizingState(for: column)
-        )
-        if context.orientation == .horizontal {
-            column.width = .fixed(shown.width)
-            column.isFullWidth = false
-            column.cachedWidth = 0
-            column.widthAnimation = nil
-            column.targetWidth = nil
-        } else {
-            column.height = .fixed(shown.height)
-            column.isFullHeight = false
-            column.cachedHeight = 0
-            column.heightAnimation = nil
-            column.targetHeight = nil
-        }
-        let shownStart = context.primaryStart(of: shown)
-        if let placed = liveColumnStrip(context: context, state: state).first(where: { $0.column === column }) {
-            state.rebaseOffset(by: placed.minX - shownStart)
-        }
-        return widened
-    }
-
     private func liveStripAnchor(
         _ column: NiriContainer,
         leaving: Bool,
@@ -282,9 +241,11 @@ extension NiriLayoutEngine {
         if move.isWholeColumn {
             column.isLiveHomeSpot = false
         } else if column.windowNodes.isEmpty {
-            column.detach()
-            if move.carry == nil, column.id == move.originalSlot.columnId {
-                parked = column
+            if !column.isDesktopTile {
+                column.detach()
+                if move.carry == nil, column.id == move.originalSlot.columnId {
+                    parked = column
+                }
             }
         } else {
             if column.isTabbed, column.windowNodes.count == 1 {
@@ -371,7 +332,7 @@ extension NiriLayoutEngine {
     ) {
         let root = workspaceState.root
         if under == nil {
-            for empty in root.columns where empty.windowNodes.isEmpty {
+            for empty in root.columns where empty.windowNodes.isEmpty && !empty.isDesktopTile {
                 empty.remove()
             }
         }

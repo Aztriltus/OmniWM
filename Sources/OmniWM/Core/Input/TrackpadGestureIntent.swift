@@ -25,23 +25,6 @@ enum OverviewGestureAction: Equatable {
 enum TrackpadGestureMode: Equatable {
     case overview(OverviewGestureAction)
     case columnScroll
-    case workspaceSwitch(axis: WorkspaceSwipeAxis)
-    case windowMove
-    case windowResize
-
-    var isWindowInteraction: Bool {
-        switch self {
-        case .windowMove,
-             .windowResize: true
-        case .overview,
-             .columnScroll,
-             .workspaceSwitch: false
-        }
-    }
-
-    var fingerCountGrace: TimeInterval {
-        isWindowInteraction ? 0.15 : 0
-    }
 }
 
 enum TrackpadGestureIntent {
@@ -53,6 +36,15 @@ enum TrackpadGestureIntent {
         return displacement >= overviewSwipeTriggerUnits && displacement > abs(translation.x)
     }
 
+    /// How far one frame of a committed strip-scroll swipe moves the strip.
+    static func scrollDeltaUnits(primaryDelta: CGFloat, sensitivity: CGFloat, inverted: Bool) -> CGFloat {
+        var deltaUnits = primaryDelta * sensitivity
+        if inverted {
+            deltaUnits = -deltaUnits
+        }
+        return deltaUnits
+    }
+
     static func overviewProgress(units: Double) -> Double {
         units / overviewTravelUnits
     }
@@ -60,44 +52,18 @@ enum TrackpadGestureIntent {
     struct Config: Equatable {
         var columnScrollEnabled: Bool
         var columnScrollFingerCount: Int
-        var workspaceSwipeEnabled: Bool
-        var workspaceSwipeFingerCount: Int
-        var workspaceSwipeAxis: WorkspaceSwipeAxis
         var overviewAction: OverviewGestureAction?
         var overviewFingerCount: Int = 4
-        var windowMoveEnabled = false
-        var windowMoveFingerCount = 4
-        var windowResizeEnabled = false
-        var windowResizeFingerCount = 3
 
         var minimumFingerCount: Int {
             var minimum = Int.max
             if columnScrollEnabled { minimum = min(minimum, columnScrollFingerCount) }
-            if workspaceSwipeEnabled { minimum = min(minimum, workspaceSwipeFingerCount) }
             if overviewAction != nil { minimum = min(minimum, overviewFingerCount) }
-            if windowMoveEnabled { minimum = min(minimum, windowMoveFingerCount) }
-            if windowResizeEnabled { minimum = min(minimum, windowResizeFingerCount) }
             return minimum == .max ? 0 : minimum
         }
     }
 
-    static let workspaceSwipeTriggerUnits: CGFloat = 140.0
-    static let workspaceSwipeReleaseVelocityFloor: Double = 800.0
-
-    static func effectiveWorkspaceSwipeAxis(
-        _ config: Config,
-        columnScrollAxis: WorkspaceSwipeAxis?
-    ) -> WorkspaceSwipeAxis {
-        if config.columnScrollEnabled,
-           config.columnScrollFingerCount == config.workspaceSwipeFingerCount,
-           let columnScrollAxis
-        {
-            return columnScrollAxis == .horizontal ? .vertical : .horizontal
-        }
-        return config.workspaceSwipeAxis
-    }
-
-    static func overviewConflict(_ config: Config, columnScrollAxis: WorkspaceSwipeAxis?) -> TrackpadGestureMode? {
+    static func overviewConflict(_ config: Config, columnScrollAxis: GestureAxis?) -> TrackpadGestureMode? {
         guard config.overviewAction == .open else { return nil }
         if config.columnScrollEnabled,
            config.columnScrollFingerCount == config.overviewFingerCount,
@@ -105,94 +71,36 @@ enum TrackpadGestureIntent {
         {
             return .columnScroll
         }
-        if config.workspaceSwipeEnabled,
-           config.workspaceSwipeFingerCount == config.overviewFingerCount,
-           effectiveWorkspaceSwipeAxis(config, columnScrollAxis: columnScrollAxis) == .vertical
-        {
-            return .workspaceSwitch(axis: .vertical)
-        }
         return nil
-    }
-
-    static func windowGestureConflict(_ config: Config, mode: TrackpadGestureMode) -> TrackpadGestureMode? {
-        let fingerCount: Int
-        switch mode {
-        case .windowMove:
-            guard config.windowMoveEnabled else { return nil }
-            fingerCount = config.windowMoveFingerCount
-            if config.windowResizeEnabled, config.windowResizeFingerCount == fingerCount { return .windowResize }
-        case .windowResize:
-            guard config.windowResizeEnabled else { return nil }
-            fingerCount = config.windowResizeFingerCount
-            if config.windowMoveEnabled, config.windowMoveFingerCount == fingerCount { return .windowMove }
-        case .overview,
-             .columnScroll,
-             .workspaceSwitch:
-            return nil
-        }
-        if config.columnScrollEnabled, config.columnScrollFingerCount == fingerCount { return .columnScroll }
-        if config.workspaceSwipeEnabled, config.workspaceSwipeFingerCount == fingerCount {
-            return .workspaceSwitch(axis: config.workspaceSwipeAxis)
-        }
-        if let action = config.overviewAction, config.overviewFingerCount == fingerCount { return .overview(action) }
-        return nil
-    }
-
-    private static func requestedWindowGestureMode(_ config: Config, fingerCount: Int) -> TrackpadGestureMode? {
-        if config.windowMoveEnabled, fingerCount == config.windowMoveFingerCount { return .windowMove }
-        if config.windowResizeEnabled, fingerCount == config.windowResizeFingerCount { return .windowResize }
-        return nil
-    }
-
-    static func windowGestureMode(_ config: Config, fingerCount: Int) -> TrackpadGestureMode? {
-        guard let mode = requestedWindowGestureMode(config, fingerCount: fingerCount),
-              windowGestureConflict(config, mode: mode) == nil
-        else { return nil }
-        return mode
     }
 
     static func allowsGestureStart(_ config: Config, fingerCount: Int) -> Bool {
-        if let mode = requestedWindowGestureMode(config, fingerCount: fingerCount) {
-            return windowGestureConflict(config, mode: mode) == nil
-        }
-        return (config.overviewAction != nil && fingerCount == config.overviewFingerCount)
+        (config.overviewAction != nil && fingerCount == config.overviewFingerCount)
             || (config.columnScrollEnabled && fingerCount == config.columnScrollFingerCount)
-            || (config.workspaceSwipeEnabled && fingerCount == config.workspaceSwipeFingerCount)
     }
 
     static func hasCandidateMode(
         _ config: Config,
         fingerCount: Int,
-        columnContextAvailable: Bool,
-        windowContextAvailable: Bool = false
+        columnContextAvailable: Bool
     ) -> Bool {
-        if let mode = requestedWindowGestureMode(config, fingerCount: fingerCount) {
-            return windowContextAvailable && windowGestureConflict(config, mode: mode) == nil
-        }
-        return (config.overviewAction != nil && fingerCount == config.overviewFingerCount)
+        (config.overviewAction != nil && fingerCount == config.overviewFingerCount)
             || (config.columnScrollEnabled && fingerCount == config.columnScrollFingerCount && columnContextAvailable)
-            || (config.workspaceSwipeEnabled && fingerCount == config.workspaceSwipeFingerCount)
     }
 
     static func resolveMode(
         _ config: Config,
         fingerCount: Int,
         cumulativeTranslation: CGVector,
-        columnScrollAxis: WorkspaceSwipeAxis,
-        columnContextAvailable: Bool,
-        windowContextAvailable: Bool = false
+        columnScrollAxis: GestureAxis,
+        columnContextAvailable: Bool
     ) -> TrackpadGestureMode? {
-        if let mode = requestedWindowGestureMode(config, fingerCount: fingerCount) {
-            return windowContextAvailable && windowGestureConflict(config, mode: mode) == nil ? mode : nil
-        }
-        let dominantAxis: WorkspaceSwipeAxis = abs(cumulativeTranslation.dx) > abs(cumulativeTranslation.dy) ?
+        let dominantAxis: GestureAxis = abs(cumulativeTranslation.dx) > abs(cumulativeTranslation.dy) ?
             .horizontal : .vertical
         let columnCandidate = config.columnScrollEnabled
             && fingerCount == config.columnScrollFingerCount
             && columnContextAvailable
-        let workspaceCandidate = config.workspaceSwipeEnabled && fingerCount == config.workspaceSwipeFingerCount
         let contextAxis = columnContextAvailable ? columnScrollAxis : nil
-        let workspaceAxis = effectiveWorkspaceSwipeAxis(config, columnScrollAxis: contextAxis)
         if let action = config.overviewAction, fingerCount == config.overviewFingerCount,
            dominantAxis == .vertical, action.accepts(verticalTranslation: cumulativeTranslation.dy)
         {
@@ -202,8 +110,7 @@ enum TrackpadGestureIntent {
         if columnCandidate, dominantAxis == columnScrollAxis {
             return .columnScroll
         }
-        guard workspaceCandidate, workspaceAxis == dominantAxis else { return nil }
-        return .workspaceSwitch(axis: workspaceAxis)
+        return nil
     }
 
     static let recognitionThreshold: CGFloat = 16
@@ -223,46 +130,6 @@ enum TrackpadGestureIntent {
         guard travelSquared < undecidedDirectionTravelLimit * undecidedDirectionTravelLimit,
               min(horizontal, vertical) * undecidedDirectionAxisRatio >= max(horizontal, vertical)
         else { return false }
-        return (config.workspaceSwipeEnabled && fingerCount == config.workspaceSwipeFingerCount)
-            || (config.overviewAction != nil && fingerCount == config.overviewFingerCount)
-    }
-
-    static func windowGestureLocation(
-        start: CGPoint,
-        startTouch: CGPoint,
-        currentTouch: CGPoint,
-        monitorFrame: CGRect,
-        sensitivity: CGFloat,
-        clampToMonitor: Bool = true
-    ) -> CGPoint {
-        let x = start.x + (currentTouch.x - startTouch.x) * monitorFrame.width * sensitivity
-        let y = start.y + (currentTouch.y - startTouch.y) * monitorFrame.height * sensitivity
-        guard clampToMonitor else { return CGPoint(x: x, y: y) }
-        return CGPoint(
-            x: x.clamped(to: monitorFrame.minX ... (monitorFrame.maxX - 1)),
-            y: y.clamped(to: monitorFrame.minY ... (monitorFrame.maxY - 1))
-        )
-    }
-
-    static func isNextWorkspace(
-        axis: WorkspaceSwipeAxis,
-        displacement: CGFloat,
-        naturalDirection: Bool
-    ) -> Bool? {
-        guard displacement != 0 else { return nil }
-        switch axis {
-        case .horizontal:
-            return naturalDirection ? displacement < 0 : displacement > 0
-        case .vertical:
-            return naturalDirection ? displacement > 0 : displacement < 0
-        }
-    }
-
-    static func releaseFlickDisplacement(cumulativeAxisUnits: CGFloat, velocity: Double) -> CGFloat? {
-        guard abs(velocity) >= workspaceSwipeReleaseVelocityFloor else { return nil }
-        if cumulativeAxisUnits != 0, (velocity > 0) != (cumulativeAxisUnits > 0) {
-            return nil
-        }
-        return CGFloat(velocity)
+        return config.overviewAction != nil && fingerCount == config.overviewFingerCount
     }
 }

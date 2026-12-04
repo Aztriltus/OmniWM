@@ -74,7 +74,7 @@ final class NiriColumnMinWidthTests: XCTestCase {
         XCTAssertEqual(column.cachedWidth, 800)
     }
 
-    func testTabbedFixedPrimarySpanUsesOuterContainerPixels() throws {
+    func testTabbedPixelPrimarySpanIsKeptAsAShareOfOuterContainerPixels() throws {
         let (engine, workspaceId, token, column) = makeSingleWindowEngine()
         let second = engine.addWindow(
             token: WindowToken(pid: 2, windowId: 2),
@@ -97,7 +97,6 @@ final class NiriColumnMinWidthTests: XCTestCase {
                 state: &state
             )
         )
-        engine.singleWindowFit = SingleWindowFit(mode: .containerPrimarySpan)
         engine.renderStyle.tabIndicatorWidth = 30
         column.displayMode = .tabbed
 
@@ -124,19 +123,18 @@ final class NiriColumnMinWidthTests: XCTestCase {
             )[token]
         )
 
-        XCTAssertEqual(column.width, .fixed(500))
-        XCTAssertEqual(column.cachedWidth, 500)
-        XCTAssertEqual(frame.width, 470)
+        XCTAssertEqual(column.width, .proportion((500 + gaps) / (workingFrame.width - gaps)), "kept as a share")
+        XCTAssertEqual(column.cachedWidth, 500, accuracy: 1e-9)
+        XCTAssertEqual(frame.width, 470, accuracy: 1e-9)
     }
 
-    func testTabbedFixedPrimarySpanPresetsCycleByOuterContainerPixels() {
+    func testTabbedColumnsCycleThroughScreenWidthsByOuterContainerPixels() {
         let (engine, workspaceId, _, column) = makeSingleWindowEngine()
-        engine.singleWindowFit = SingleWindowFit(mode: .containerPrimarySpan)
         engine.renderStyle.tabIndicatorWidth = 30
-        engine.presetContainerPrimarySpans = [.fixed(480), .fixed(520)]
+        engine.screenProfile = .testing([2])
         column.displayMode = .tabbed
-        column.width = .fixed(500)
-        column.cachedWidth = 500
+        column.width = .proportion(0.45)
+        column.cachedWidth = (workingFrame.width - gaps) * 0.45 - gaps
         column.presetWidthIdx = nil
         var state = ViewportState()
 
@@ -153,14 +151,13 @@ final class NiriColumnMinWidthTests: XCTestCase {
             state: &state
         )
 
-        XCTAssertEqual(column.width, .fixed(520))
-        XCTAssertEqual(column.cachedWidth, 520)
-        XCTAssertEqual(column.presetWidthIdx, 1)
+        XCTAssertEqual(column.width, .proportion(0.5))
+        XCTAssertEqual(column.cachedWidth, (workingFrame.width - gaps) * 0.5 - gaps)
+        XCTAssertEqual(column.presetWidthIdx, 0)
     }
 
     func testTabbedContentConstraintsIncludeRailInOuterWidth() throws {
         let (engine, workspaceId, token, column) = makeSingleWindowEngine()
-        engine.singleWindowFit = SingleWindowFit(mode: .containerPrimarySpan)
         engine.renderStyle.tabIndicatorWidth = 30
         column.displayMode = .tabbed
         engine.updateWindowConstraints(

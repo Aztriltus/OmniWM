@@ -21,7 +21,6 @@ extension AXEventHandler {
     @discardableResult
     func suspendManagedWindowForNativeFullscreen(_ entry: WindowState) -> Bool {
         guard let controller else { return false }
-        controller.layoutRefreshController.cancelPendingScratchpadReveal(for: entry.token)
         let changed = controller.workspaceManager.markNativeFullscreenSuspended(entry.token)
         if changed {
             requestNativeFullscreenRelayout(for: entry.token, fallback: entry.workspaceId)
@@ -75,9 +74,7 @@ extension AXEventHandler {
         guard let controller else { return false }
         guard entry.mode == .tiling else { return false }
         guard controller.workspaceManager.nativeManagedFocusToken == entry.token else { return false }
-        guard !controller.workspaceManager.isScratchpadToken(entry.token) else { return false }
-        guard let descriptor = controller.workspaceManager.descriptor(for: entry.workspaceId) else { return false }
-        guard controller.settings.workspaces.layoutType(for: descriptor.name) != .dwindle else { return false }
+        guard controller.workspaceManager.descriptor(for: entry.workspaceId) != nil else { return false }
         if entry.observedState.isNativeFullscreen {
             return true
         }

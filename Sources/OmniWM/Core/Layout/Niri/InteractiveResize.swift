@@ -7,8 +7,6 @@ import Foundation
 struct ResizeEdge: OptionSet, Hashable, CustomStringConvertible {
     let rawValue: UInt32
 
-    private static let diagonalAccessibilityDescription = String(localized: "Resize diagonally")
-
     static let top = ResizeEdge(rawValue: 0b0001)
     static let bottom = ResizeEdge(rawValue: 0b0010)
     static let left = ResizeEdge(rawValue: 0b0100)
@@ -57,7 +55,7 @@ struct ResizeEdge: OptionSet, Hashable, CustomStringConvertible {
     private static func makeDiagonalNWSECursor() -> NSCursor {
         if let image = NSImage(
             systemSymbolName: "arrow.up.left.and.arrow.down.right",
-            accessibilityDescription: diagonalAccessibilityDescription
+            accessibilityDescription: nil
         ) {
             return NSCursor(image: image, hotSpot: NSPoint(x: 8, y: 8))
         }
@@ -68,7 +66,7 @@ struct ResizeEdge: OptionSet, Hashable, CustomStringConvertible {
     private static func makeDiagonalNESWCursor() -> NSCursor {
         if let image = NSImage(
             systemSymbolName: "arrow.up.right.and.arrow.down.left",
-            accessibilityDescription: diagonalAccessibilityDescription
+            accessibilityDescription: nil
         ) {
             return NSCursor(image: image, hotSpot: NSPoint(x: 8, y: 8))
         }
@@ -99,6 +97,35 @@ struct InteractiveResize {
     let orientation: Monitor.Orientation
 
     let originalViewOffset: CGFloat?
+
+    /// Set when the edge of the desktop tile's frame is dragged; `windowId` is then the tile's own id.
+    var desktopTileStart: DesktopTileResizeStart?
+}
+
+/// What dragging an edge of the desktop tile's frame needs to put back on Escape and to record as one undo step.
+struct DesktopTileResizeStart {
+    let sizing: NiriContainerSizingState
+    /// The strip's offset once the tile was made the active column at the press.
+    let viewOffset: CGFloat
+    /// The arrangement before the drag, for the undo step.
+    let before: NiriLayoutSnapshot?
+}
+
+/// How far a column reaches while one of its edges is dragged. Pure.
+enum InteractiveResizeSpan {
+    /// The span for a pointer that has moved `pointerDelta` along the strip since the press: dragging the leading
+    /// (left) edge left widens, dragging the trailing (right) edge right widens. Kept within `minimum ... maximum`;
+    /// a maximum below the minimum gives the minimum.
+    static func span(
+        original: CGFloat,
+        pointerDelta: CGFloat,
+        fromLeadingEdge: Bool,
+        minimum: CGFloat,
+        maximum: CGFloat
+    ) -> CGFloat {
+        let requested = original + (fromLeadingEdge ? -pointerDelta : pointerDelta)
+        return min(max(requested, minimum), max(minimum, maximum))
+    }
 }
 
 struct ResizeConfiguration {

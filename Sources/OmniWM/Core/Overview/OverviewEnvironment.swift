@@ -12,16 +12,27 @@ enum OverviewHotkeyDisposition: Equatable {
     case blocked
 }
 
-enum OverviewPhysicalHotkeyAction: Equatable {
-    case dismissSelection
-    case activateSelection
-}
 
 @MainActor
 struct OverviewEnvironment {
     var frontmostApplicationPID: () -> pid_t? = { NSWorkspace.shared.frontmostApplication?.processIdentifier }
     var currentProcessID: () -> pid_t = { getpid() }
-    var activateOmniWM: () -> Void = { NSApp.activate(ignoringOtherApps: true) }
+    /// Overview is about to take keyboard input (from the keyboard event tap, or in the fallback by its panel becoming
+    /// key once the zoom has settled). The app is never activated for it.
+    var willTakeKeyboardFocus: () -> Void = {}
+    /// Starts the keyboard event tap with a routing; false when there is no tap to take keys (not installed, or no
+    /// permission), and Overview falls back to a key panel.
+    var startKeyRouting: (
+        OverviewKeyRouting,
+        @escaping OverviewKeyTap.Deliver,
+        @escaping @Sendable () -> Void
+    ) -> Bool = { routing, deliver, onLost in
+        OverviewKeyTap.shared.start(routing, deliver: deliver, onLost: onLost)
+    }
+
+    var stopKeyRouting: () -> Void = { OverviewKeyTap.shared.stop() }
+    /// Whether this app is the active one; only then does a cancelled Overview hand activation back.
+    var omniWMIsActive: () -> Bool = { NSRunningApplication.current.isActive }
     var activateApplication: (pid_t) -> Void = { pid in
         NSRunningApplication(processIdentifier: pid)?.activate(options: [])
     }
@@ -38,6 +49,7 @@ struct OverviewEnvironment {
     }
 
     var notificationCenter: NotificationCenter = .default
+    var workspaceNotificationCenter: NotificationCenter = NSWorkspace.shared.notificationCenter
     var schedulePostCloseHandoff: (@escaping @MainActor () -> Void) -> Void = { handoff in
         Task { @MainActor in
             await Task.yield()
@@ -46,8 +58,7 @@ struct OverviewEnvironment {
     }
 
     var windowTitle: (WindowState) -> String? = { entry in
-        entry.target.hostedMetadata?.title
-            ?? AXWindowService.titlePreferFast(windowId: UInt32(entry.windowId))
+        AXWindowService.titlePreferFast(windowId: UInt32(entry.windowId))
     }
 
     var windowFrame: (WindowState) -> CGRect? = { entry in
@@ -57,53 +68,6 @@ struct OverviewEnvironment {
 
     var onThumbnailCaptureStarted: () -> Void = {}
     var onCachedProjectionRefreshed: (Set<WorkspaceDescriptor.ID>) -> Void = { _ in }
-}
-
-struct DwindleOverviewWorkspaceProjection {
-    struct Group {
-        let id: DwindleTileId
-        let tokens: [WindowToken]
-        let activeToken: WindowToken
-    }
-
-    let eligibleTokens: Set<WindowToken>
-    let frames: [WindowToken: CGRect]
-    let groups: [Group]
-
-    init(
-        engine: DwindleLayoutEngine,
-        workspaceId: WorkspaceDescriptor.ID,
-        eligibleTokens: Set<WindowToken>
-    ) {
-        self.eligibleTokens = eligibleTokens
-
-        var frames = engine.currentFrames(in: workspaceId).filter { eligibleTokens.contains($0.key) }
-        var groups: [Group] = []
-
-        for snapshot in engine.groupedTileSnapshots(in: workspaceId) {
-            let tokens = snapshot.members.compactMap { eligibleTokens.contains($0.token) ? $0.token : nil }
-            guard let firstToken = tokens.first else { continue }
-            let frame = snapshot.contentFrame ?? snapshot.tileFrame
-            if let frame {
-                for token in tokens {
-                    frames[token] = frame
-                }
-            }
-            if tokens.count > 1 {
-                groups.append(Group(
-                    id: snapshot.id,
-                    tokens: tokens,
-                    activeToken: tokens.contains(snapshot.activeToken) ? snapshot.activeToken : firstToken
-                ))
-            }
-        }
-        self.frames = frames
-        self.groups = groups
-    }
-
-    func includes(_ token: WindowToken) -> Bool {
-        eligibleTokens.contains(token)
-    }
 }
 
 extension OverviewController {

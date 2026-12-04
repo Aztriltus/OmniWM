@@ -13,9 +13,6 @@ extension MouseEventHandler {
             (1 << CGEventType.rightMouseDown.rawValue) |
             (1 << CGEventType.rightMouseDragged.rawValue) |
             (1 << CGEventType.rightMouseUp.rawValue) |
-            (1 << CGEventType.otherMouseDown.rawValue) |
-            (1 << CGEventType.otherMouseDragged.rawValue) |
-            (1 << CGEventType.otherMouseUp.rawValue) |
             (1 << CGEventType.scrollWheel.rawValue)
         if !annotatedMoveTapInstalled {
             mask |= 1 << CGEventType.mouseMoved.rawValue
@@ -28,13 +25,9 @@ extension MouseEventHandler {
         return includesMouseMoved ? dragged | 1 << CGEventType.mouseMoved.rawValue : dragged
     }
 
+    /// Focus does not follow the mouse, so plain mouse moves are not needed.
     var mouseMovesNeeded: Bool {
-        guard let controller else { return true }
-        return controller.focusFollowsMouseEnabled
-            || controller.workspaceBarManager.needsAutoHideMouseMoves
-            || controller.workspaceBarManager.needsShellEdgeMouseMoves
-            || (controller.settings.pointer.enabled && controller.workspaceManager.monitors.count > 1
-                && !controller.pointerEdgeBarrier.ownsCrossings)
+        false
     }
 
     func setup() {
@@ -44,25 +37,8 @@ extension MouseEventHandler {
         let annotatedMoveTapInstalled = installAnnotatedMoveTap()
         installSessionTap(annotatedMoveTapInstalled: annotatedMoveTapInstalled)
 
-        controller?.settings.onTrackpadGestureAvailabilityChanged = { [weak self] _ in
-            self?.reconcileMultitouchSource()
-        }
-        controller?.settings.onPointerSettingsChanged = { [weak self] in
-            self?.reconcileMouseMoveSubscription()
-            self?.syncTapFilterSnapshot()
-        }
         reconcileMultitouchSource()
         syncTapFilterSnapshot()
-    }
-
-    func reconcileMouseMoveSubscription() {
-        guard state.moveTap != nil, state.moveTapDeliversMouseMoved != mouseMovesNeeded else { return }
-        state.latestFocusFollowsMouseSample = nil
-        controller?.resetMouseWarpTransientState()
-        tearDownMoveEventTap()
-        if !installAnnotatedMoveTap() {
-            setup()
-        }
     }
 
     private func installAnnotatedMoveTap() -> Bool {
@@ -262,13 +238,6 @@ extension MouseEventHandler {
             let suppress = isCapturedInteraction(.right)
             receiveTapMouseUp(at: location, button: .right)
             return suppress
-        case .otherMouseDown,
-             .otherMouseDragged,
-             .otherMouseUp:
-            if type == .otherMouseDragged, !isInputSuppressed {
-                controller?.workspaceBarManager.handleAutoHideMouseMoved(at: location)
-            }
-            return receiveTapOtherMouseButton(type: type, button: buttonNumber, modifiers: modifiers)
         case .scrollWheel:
             guard let scrollPayload else { return false }
             return receiveTapScrollWheel(scrollPayload.payload, traceMetadata: scrollPayload.traceMetadata)

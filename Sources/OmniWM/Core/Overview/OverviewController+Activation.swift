@@ -12,7 +12,6 @@ extension OverviewController {
     func activateWorkspace(_ workspaceId: WorkspaceDescriptor.ID) {
         guard case .open = state, let wmController else { return }
         guard !hasActiveDragSession else { return }
-        commitOverviewPans()
         let workspaceManager = wmController.workspaceManager
         let previousWorkspaceId = workspaceManager.monitorForWorkspace(workspaceId)
             .flatMap { workspaceManager.activeWorkspace(on: $0.id)?.id }
@@ -28,11 +27,21 @@ extension OverviewController {
         dismiss(reason: .workspaceActivation, animated: true)
     }
 
-    func createWorkspace(on monitorId: Monitor.ID) {
-        guard case .open = state, !hasActiveDragSession,
-              let workspace = wmController?.workspaceNavigationHandler.createOverviewWorkspace(on: monitorId)
-        else { return }
-        activateWorkspace(workspace.id)
+    /// Closing Overview on a selection picks it on the strip too: a window takes the selection off the desktop tile;
+    /// the tile is selected there, scrolled into view before the zoom back so the cards land where the strip will be.
+    func pickOnStrip(_ selection: OverviewSelection?) {
+        guard let wmController, let event = selection?.stripSelectionEvent else { return }
+        let handler = wmController.niriLayoutHandler
+        guard case let .tileSelected(workspaceId) = event else {
+            handler.noteDesktopTileSelection(event)
+            return
+        }
+        handler.selectDesktopTile(in: workspaceId)
+        refreshCachedOverviewProjection(
+            affectedWorkspaceIds: [workspaceId],
+            settledNiriFrames: true,
+            revealingSelection: false
+        )
     }
 
     func prepareActivation(_ handle: WindowHandle) {

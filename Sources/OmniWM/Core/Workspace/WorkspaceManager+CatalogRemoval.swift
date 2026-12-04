@@ -24,18 +24,7 @@ extension WorkspaceManager {
 
     func removeWorkspaces(_ ids: [WorkspaceDescriptor.ID]) {
         guard !ids.isEmpty else { return }
-        guard let observer = scriptWorkspaceRemovalObserver else {
-            removeCatalogEntries(ids, unique: Set(ids))
-            return
-        }
-        var unique = Set<WorkspaceDescriptor.ID>(minimumCapacity: ids.count)
-        var removed = ConfigScriptWorkspaceRemovals()
-        for id in ids where unique.insert(id).inserted {
-            guard let name = workspaceCatalog.name(for: id) else { continue }
-            removed.append(id: id, name: name, in: self)
-        }
-        removeCatalogEntries(ids, unique: unique)
-        removed.publish(to: observer, in: self)
+        removeCatalogEntries(ids, unique: Set(ids))
     }
 
     private func removeCatalogEntries(_ ids: [WorkspaceDescriptor.ID], unique toRemove: Set<WorkspaceDescriptor.ID>) {
@@ -59,7 +48,6 @@ extension WorkspaceManager {
         withEngineMutationScope(label: "workspace_removed_engine_cleanup", source: .workspaceManager) {
             for id in toRemove {
                 niriEngine?.removeWorkspaceState(id)
-                dwindleEngine?.removeLayout(for: id)
             }
         }
         removeWorkspaceRuntimeState(for: ids)
@@ -82,6 +70,5 @@ extension WorkspaceManager {
             }
         }
         reconcileConfiguredVisibleWorkspaces()
-        settings.reconcileDynamicHotkeys()
     }
 }

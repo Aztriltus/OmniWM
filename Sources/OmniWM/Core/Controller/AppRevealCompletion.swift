@@ -116,20 +116,9 @@ struct AppRevealCompletion {
             return finish(controller.windowActionHandler.navigateToWindowInternal(
                 token: handle.id,
                 workspaceId: payload.workspaceId,
-                focusOrigin: focusOrigin
+                focusOrigin: focusOrigin,
+                scrollPreference: .centre
             ))
-        case let .scratchpad(index, monitorId):
-            return finish(controller.activateScratchpadFromBar(index: index, on: monitorId) == .executed)
-        case let .scratchpadWindow(index, monitorId):
-            return finish(
-                actions.performSelectedScratchpadReveal(
-                    token: handle.id,
-                    workspaceId: payload.workspaceId,
-                    index: index,
-                    monitorId: monitorId,
-                    focusOrigin: focusOrigin
-                )
-            )
         }
     }
 

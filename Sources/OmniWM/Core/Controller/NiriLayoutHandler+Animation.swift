@@ -11,9 +11,7 @@ extension NiriLayoutHandler {
         monitor: Monitor,
         engine: NiriLayoutEngine
     ) -> Monitor.Orientation {
-        controller?.settings.monitors.effectiveOrientation(for: monitor)
-            ?? engine.monitorForWorkspace(workspaceId)?.orientation
-            ?? monitor.autoOrientation
+        FixedSettings.orientation
     }
 
     func startScrollAnimationIfNeeded(
@@ -243,15 +241,6 @@ extension NiriLayoutHandler {
         guard let controller else { return }
 
         controller.surfaceReconciler.noteRestackOccurred()
-
-        if controller.moveMouseToFocusedWindowEnabled,
-           controller.workspaceManager.pendingFocusedToken == nil,
-           let token = controller.workspaceManager.nativeManagedFocusToken,
-           !controller.axEventHandler.suppressesMouseWarp(for: token),
-           controller.intentLedger.allowsMouseToFocusedWarp(for: token)
-        {
-            controller.moveMouseToWindow(token, preferredFrame: controller.preferredKeyboardFocusFrame(for: token))
-        }
     }
 
     func cancelActiveAnimations(for workspaceId: WorkspaceDescriptor.ID) {

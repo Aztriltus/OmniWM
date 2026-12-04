@@ -7,19 +7,6 @@ import XCTest
 
 @MainActor
 final class WindowRuleTitleReevaluationTests: XCTestCase {
-    func testBundleOnlyEffectsDoNotRequireTitleReevaluation() {
-        let engine = WindowRuleEngine(inputMethodBundleIds: [])
-        engine.rebuild(rules: [
-            AppRule(bundleId: "com.test.editor", minWidth: 400, minHeight: 300),
-            AppRule(bundleId: "com.test.viewer", layout: .float),
-            AppRule(bundleId: "com.test.browser", assignToWorkspace: "2")
-        ])
-
-        for bundleId in ["com.test.editor", "com.test.viewer", "com.test.browser", "com.test.other"] {
-            XCTAssertFalse(engine.needsTitleReevaluation(for: bundleId), bundleId)
-        }
-        XCTAssertTrue(engine.needsWindowReevaluation)
-    }
 
     func testBuiltInDynamicRulesRetainTheirAppScopes() {
         let engine = WindowRuleEngine(inputMethodBundleIds: [])

@@ -70,8 +70,7 @@ extension WMController {
         if let axRef = entry.axRef {
             return performWindowFronting(pid: entry.pid, windowId: entry.windowId, axRef: axRef)
         }
-        guard canFocusWindow(pid: entry.pid, windowId: entry.windowId) else { return false }
-        return shellAppWindowManager.focus(entry.token)
+        return false
     }
 
     @discardableResult
@@ -109,32 +108,9 @@ extension WMController {
     func performWindowOrdering(windowId: Int) {
         if let entry = workspaceManager.entry(forWindowId: windowId) {
             guard !workspaceManager.isWindowSuppressedByMacOS(entry.token) else { return }
-            if entry.axRef == nil {
-                _ = shellAppWindowManager.orderFront(entry.token)
-                return
-            }
+            if entry.axRef == nil { return }
         }
         windowFocusOperations.orderWindow(UInt32(windowId))
-    }
-
-    func preferredKeyboardFocusFrame(for token: WindowToken) -> CGRect? {
-        if let workspaceId = workspaceManager.entry(for: token)?.workspaceId {
-            switch workspaceManager.activeLayoutKind(for: workspaceId) {
-            case .niri:
-                if let node = niriEngine?.findNode(for: token, in: workspaceId) {
-                    return node.renderedFrame ?? node.frame
-                }
-            case .dwindle:
-                if let engine = dwindleEngine {
-                    return engine.contentFrame(for: token, in: workspaceId)
-                        ?? engine.findNode(for: token, in: workspaceId)?.cachedFrame
-                }
-            }
-        }
-        if let floatingState = workspaceManager.floatingState(for: token) {
-            return floatingState.lastFrame
-        }
-        return nil
     }
 
     func recordNiriCreateFocusTrace(_ kind: NiriCreateFocusTraceEvent.Kind) {

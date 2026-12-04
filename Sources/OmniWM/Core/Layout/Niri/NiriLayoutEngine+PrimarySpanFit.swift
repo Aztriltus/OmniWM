@@ -18,17 +18,9 @@ extension NiriLayoutEngine {
         let hasPreviousFit = columns.contains {
             orientation == .horizontal ? $0.fittedWidth != nil : $0.fittedHeight != nil
         }
-        let settings = workspace.attachedMonitorId.map(effectiveSettings(for:)) ?? effectiveSettings(in: workspaceId)
-        let keepsSpans = !settings.fitsVisibleContainerCount
-        if keepsSpans, !hasPreviousFit, workspace.shrinkToFitColumnIds.isEmpty { return }
-        let visibleCount = settings.visibleContainerCount
+        // Columns keep their widths; this only releases fits left by shrink-to-fit or an earlier fit.
+        if !hasPreviousFit, workspace.shrinkToFitColumnIds.isEmpty { return }
         let exclusions = projectionExclusions(in: workspaceId)
-        if exclusions.isEmpty, columns.count >= visibleCount, !hasPreviousFit,
-           workspace.manualWidthColumnCount == nil, workspace.manualHeightColumnCount == nil,
-           workspace.shrinkToFitColumnIds.isEmpty
-        {
-            return
-        }
 
         let projected = projectedColumns(in: workspaceId).filter { !$0.windows.isEmpty }
         let count = projected.count
@@ -37,17 +29,12 @@ extension NiriLayoutEngine {
         dropStaleShrinkToFit(columns, in: workspace, .init(workingFrame, gaps: gaps, orientation: orientation))
         let isSingleWindow = count == 1 && projected[0].windows.count == 1
         let manual = workspace[keyPath: manualCountKey] != nil && !isSingleWindow
-        let canFit = !keepsSpans && !manual && count > 0 && count < visibleCount && !isSingleWindow
-        guard canFit || hasPreviousFit else { return }
+        guard hasPreviousFit else { return }
 
         clearExcludedPrimarySpanFits(columns, excluding: exclusions, orientation: orientation)
         let rawSpans = projected.map {
             rawProjectedPrimarySpan(for: $0, workingFrame: workingFrame, gap: gaps, orientation: orientation)
         }
-        let rawTotal = rawSpans.reduce(0, +)
-        let workingSpan = orientation == .horizontal ? workingFrame.width : workingFrame.height
-        let availableSpan = workingSpan - CGFloat(count + 1) * gaps
-        let fits = canFit && rawTotal > 0 && rawTotal < availableSpan
         let context = NiriInteractionContext(
             workspaceId: workspaceId,
             motion: isSingleWindow ? .disabled : motion ?? .disabled,
@@ -55,10 +42,7 @@ extension NiriLayoutEngine {
             gaps: gaps,
             orientation: orientation
         )
-        let targets = fits
-            ? primarySpanFitTargets(projected, rawSpans: rawSpans, availableSpan: availableSpan, context: context)
-            : rawSpans
-        applyPrimarySpanFitTargets(projected, targets: targets, fits: fits, manual: manual, context: context)
+        applyPrimarySpanFitTargets(projected, targets: rawSpans, fits: false, manual: manual, context: context)
     }
 
     private func applyPrimarySpanFitTargets(
@@ -101,31 +85,20 @@ extension NiriLayoutEngine {
         }
     }
 
-    func holdPrimarySpans(on monitorId: Monitor.ID) {
-        assertSanctionedMutation()
-        guard let monitor = monitors[monitorId] else { return }
-        let manualCountKey: ReferenceWritableKeyPath<NiriWorkspaceState, Int?> = monitor.orientation == .horizontal
-            ? \.manualWidthColumnCount : \.manualHeightColumnCount
-        for workspaceId in monitor.workspaceRoots.keys {
-            ensureState(for: workspaceId)[keyPath: manualCountKey] = projectedColumns(in: workspaceId)
-                .count { !$0.windows.isEmpty }
-        }
-    }
-
     func beginManualPrimarySpanResize(
         _ column: NiriContainer,
         in workspaceId: WorkspaceDescriptor.ID,
-        orientation: Monitor.Orientation
+        geometry: NiriSizingGeometry
     ) {
         let workspace = ensureState(for: workspaceId)
         releaseShrinkToFit(column, in: workspace)
-        switch orientation {
+        switch geometry.orientation {
         case .horizontal:
             if workspace.manualWidthColumnCount == nil {
                 workspace.manualWidthColumnCount = projectedColumns(in: workspaceId).count
             }
             if let fittedWidth = column.fittedWidth {
-                column.width = .fixed(column.settledWidth > 0 ? column.settledWidth : fittedWidth)
+                column.width = geometry.proportion(ofPrimarySpan: column.settledWidth > 0 ? column.settledWidth : fittedWidth)
                 column.presetWidthIdx = nil
                 column.fittedWidth = nil
             }
@@ -134,43 +107,9 @@ extension NiriLayoutEngine {
                 workspace.manualHeightColumnCount = projectedColumns(in: workspaceId).count
             }
             if let fittedHeight = column.fittedHeight {
-                column.height = .fixed(column.cachedHeight > 0 ? column.cachedHeight : fittedHeight)
+                column.height = geometry.proportion(ofPrimarySpan: column.cachedHeight > 0 ? column.cachedHeight : fittedHeight)
                 column.fittedHeight = nil
             }
-        }
-    }
-
-    func primarySpanFitTargets(
-        _ projected: [NiriProjectedColumn],
-        rawSpans: [CGFloat],
-        availableSpan: CGFloat,
-        context: NiriInteractionContext
-    ) -> [CGFloat] {
-        let maximums = primarySpanFitMaximums(projected, orientation: context.orientation)
-        var targets = proportionalPrimarySpanFit(
-            rawSpans, maximums: maximums, availableSpan: availableSpan
-        )
-        for index in projected.indices {
-            targets[index] = constrainedProjectedPrimarySpan(
-                targets[index],
-                for: projected[index],
-                workingFrame: context.workingFrame,
-                gap: context.gaps,
-                orientation: context.orientation
-            )
-        }
-        return targets
-    }
-
-    func primarySpanFitMaximums(
-        _ projected: [NiriProjectedColumn], orientation: Monitor.Orientation
-    ) -> [CGFloat?] {
-        projected.map { column -> CGFloat? in
-            let inset = orientation == .horizontal && column.windows.count > 1
-                ? tabContentInset(for: column.column) : 0
-            return projectedPrimaryBounds(
-                of: column.windows, orientation: orientation, contentInset: inset
-            ).max
         }
     }
 
@@ -192,38 +131,6 @@ extension NiriLayoutEngine {
                 }
             }
         }
-    }
-
-    func proportionalPrimarySpanFit(
-        _ spans: [CGFloat],
-        maximums: [CGFloat?],
-        availableSpan: CGFloat
-    ) -> [CGFloat] {
-        var targets = spans
-        var remainingSpan = availableSpan
-        var remainingWeight = spans.reduce(0, +)
-        var capped = Array(repeating: false, count: spans.count)
-        for _ in spans.indices {
-            guard remainingWeight > 0 else { break }
-            let scale = remainingSpan / remainingWeight
-            var foundCap = false
-            for index in spans.indices where !capped[index] {
-                if let maximum = maximums[index], spans[index] * scale > maximum {
-                    targets[index] = maximum
-                    remainingSpan -= maximum
-                    remainingWeight -= spans[index]
-                    capped[index] = true
-                    foundCap = true
-                }
-            }
-            if !foundCap {
-                for index in spans.indices where !capped[index] {
-                    targets[index] = spans[index] * scale
-                }
-                return targets
-            }
-        }
-        return targets
     }
 
     func applyPrimarySpanFitWidth(
@@ -362,6 +269,10 @@ extension NiriLayoutEngine {
         _ span: CGFloat, of column: borrowing NiriContainer,
         windows: borrowing Span<NiriWindow>, geometry: NiriSizingGeometry
     ) -> CGFloat {
+        // The desktop tile's width is one of the screen's widths; its floating windows are kept inside it, never the
+        // other way round (`NiriContainer.widthBounds`). Read from its members, a hidden app's window or a fixed-size
+        // panel left in the tile would narrow the tile to that window's width.
+        guard !column.isDesktopTile else { return span }
         let orientation = geometry.orientation
         let availableSpace = orientation == .horizontal ? geometry.workingFrame.width : geometry.workingFrame.height
         let contentInset = orientation == .horizontal && windows.count > 1 ? tabContentInset(for: column) : 0

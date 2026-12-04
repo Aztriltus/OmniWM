@@ -5,75 +5,16 @@ import CoreGraphics
 import Darwin
 import Foundation
 
-struct RuntimeQuakeTerminalFrame: Codable, Equatable, Sendable {
-    var x: Double
-    var y: Double
-    var width: Double
-    var height: Double
-
-    init(x: Double, y: Double, width: Double, height: Double) {
-        self.x = x
-        self.y = y
-        self.width = width
-        self.height = height
-    }
-
-    init(frame: CGRect) {
-        x = frame.origin.x
-        y = frame.origin.y
-        width = frame.size.width
-        height = frame.size.height
-    }
-
-    var frame: CGRect {
-        CGRect(x: x, y: y, width: width, height: height)
-    }
-}
-
-enum MonitorSetupStatus: String, Codable, Equatable, Sendable {
-    case notPresented
-    case dismissed
-    case completed
-}
-
-struct LauncherLaunch: Codable, Equatable, Sendable {
-    let date: Date
-    let foldedQuery: String
-}
-
-struct LauncherShortcut: Codable, Equatable, Sendable {
-    let targetID: String
-    let displayName: String
-    let lastUsed: Date
-}
-
 struct RuntimeState: Codable, Equatable, Sendable {
     var windowRestoreCatalog: PersistedWindowRestoreCatalog?
-    var updaterLastCheckedAt: Date?
-    var updaterSkippedReleaseTag: String?
-    var commandPaletteLastMode: String?
-    var commandPaletteViewStyles: [String: LauncherViewStyle]?
-    var launcherLaunches: [String: [LauncherLaunch]]?
-    var launcherShortcuts: [String: LauncherShortcut]?
-    var launcherHiddenSuggestions: [String]?
-    var unifiedSearchPickHistory: UnifiedSearchPickHistory?
-    var quakeTerminalUseCustomFrame: Bool?
-    var quakeTerminalCustomFrame: RuntimeQuakeTerminalFrame?
-    var welcomePresented: Bool?
     var screenRecordingPromptDeclined: Bool?
-    var monitorSetupStatus: MonitorSetupStatus?
-    var launchOverlayPlayedVersion: String?
-    var appVolumes: [String: AppVolumeSetting]?
-    var menuBarHideHold: MenuBarHideHold?
+    var desktopTile: DesktopTileMemory?
 }
 
 @MainActor
 final class RuntimeStateStore {
     nonisolated static let defaultDirectoryURL = OmniWMStoragePaths.live.stateDirectory
     nonisolated static let fileName = "runtime-state.json"
-    nonisolated static let defaultCommandPaletteLastMode = CommandPaletteMode.windows
-    nonisolated static let defaultQuakeTerminalUseCustomFrame = false
-    nonisolated static let defaultMonitorSetupStatus = MonitorSetupStatus.notPresented
     let directoryURL: URL
     let fileURL: URL
 
@@ -89,22 +30,30 @@ final class RuntimeStateStore {
     private var pendingSave: PendingSave?
     private var saveRevision: UInt64 = 0
     private var saveTask: Task<Void, Never>?
+    private let desktopTileSaveDelay: Duration
+    private var desktopTileSaveTask: Task<Void, Never>?
 
     init(
         directory: URL = RuntimeStateStore.defaultDirectoryURL,
         deferSaves: Bool = true,
+        desktopTileSaveDelay: Duration = .milliseconds(500),
         writeState: @escaping @Sendable (RuntimeState, URL) throws -> Void = RuntimeStateStore.writeState
     ) {
         directoryURL = directory
         fileURL = directory.appendingPathComponent(Self.fileName, isDirectory: false)
         self.deferSaves = deferSaves
+        self.desktopTileSaveDelay = desktopTileSaveDelay
         self.writeState = writeState
         state = Self.readState(from: directory.appendingPathComponent(Self.fileName, isDirectory: false))
     }
 
-    func scheduleSave() {
+    private func stagePendingSave() {
         saveRevision &+= 1
         pendingSave = PendingSave(revision: saveRevision, state: state)
+    }
+
+    func scheduleSave() {
+        stagePendingSave()
         if !deferSaves {
             flushNow()
             return
@@ -129,15 +78,16 @@ final class RuntimeStateStore {
     }
 
     func flushNow() {
+        if desktopTileSaveTask != nil {
+            desktopTileSaveTask?.cancel()
+            desktopTileSaveTask = nil
+            stagePendingSave()
+        }
         guard let pendingSave else { return }
         let write = writeState
         let url = fileURL
         let result = saveQueue.sync { Result { try write(pendingSave.state, url) } }
         _ = completeSave(pendingSave, result: result)
-    }
-
-    func waitForPendingSave() async {
-        await saveTask?.value
     }
 
     private func completeSave(_ save: PendingSave, result: Result<Void, Error>) -> Bool {
@@ -162,167 +112,21 @@ final class RuntimeStateStore {
         }
     }
 
-    var updaterLastCheckedAt: Date? {
-        get { state.updaterLastCheckedAt }
+    /// The desktop tile's remembered shape. It changes in bursts (a drag, a run of shortcuts), so the file is written
+    /// once, about half a second after the last change, off the main thread, and at quit.
+    var desktopTileMemory: DesktopTileMemory {
+        get { state.desktopTile ?? DesktopTileMemory() }
         set {
-            guard state.updaterLastCheckedAt != newValue else { return }
-            state.updaterLastCheckedAt = newValue
-            scheduleSave()
-        }
-    }
-
-    var updaterSkippedReleaseTag: String? {
-        get { state.updaterSkippedReleaseTag }
-        set {
-            guard state.updaterSkippedReleaseTag != newValue else { return }
-            state.updaterSkippedReleaseTag = newValue
-            scheduleSave()
-        }
-    }
-
-    var commandPaletteLastMode: CommandPaletteMode {
-        get {
-            state.commandPaletteLastMode.flatMap(CommandPaletteMode.init(rawValue:)) ?? Self
-                .defaultCommandPaletteLastMode
-        }
-        set {
-            guard commandPaletteLastMode != newValue else { return }
-            state.commandPaletteLastMode = newValue.rawValue
-            scheduleSave()
-        }
-    }
-
-    func commandPaletteViewStyle(for mode: CommandPaletteMode) -> LauncherViewStyle {
-        state.commandPaletteViewStyles?[mode.rawValue] ?? .grid
-    }
-
-    func setCommandPaletteViewStyle(_ style: LauncherViewStyle, for mode: CommandPaletteMode) {
-        guard commandPaletteViewStyle(for: mode) != style else { return }
-        state.commandPaletteViewStyles = state.commandPaletteViewStyles ?? [:]
-        state.commandPaletteViewStyles?[mode.rawValue] = style
-        scheduleSave()
-    }
-
-    func recordLauncherLaunch(targetID: String, displayName: String, query: String, date: Date = Date()) {
-        let foldedQuery = query.localizedLowercase.trimmingCharacters(in: .whitespacesAndNewlines)
-        var launches = state.launcherLaunches ?? [:]
-        var targetLaunches = launches[targetID] ?? []
-        targetLaunches.append(LauncherLaunch(date: date, foldedQuery: foldedQuery))
-        launches[targetID] = Array(targetLaunches.suffix(32))
-        if launches.values.reduce(0, { $0 + $1.count }) > 1_000 {
-            let newest = launches.flatMap { target, values in values.map { (target, $0) } }
-                .sorted { $0.1.date < $1.1.date }
-                .suffix(1_000)
-            launches = Dictionary(grouping: newest, by: { $0.0 }).mapValues { values in values.map { $0.1 } }
-        }
-        state.launcherLaunches = launches
-
-        if !foldedQuery.isEmpty {
-            var shortcuts = state.launcherShortcuts ?? [:]
-            shortcuts[query.localizedLowercase] = LauncherShortcut(
-                targetID: targetID,
-                displayName: displayName,
-                lastUsed: date
-            )
-            if shortcuts.count > 250 {
-                let retained = shortcuts.sorted { $0.value.lastUsed > $1.value.lastUsed }.prefix(200)
-                shortcuts = Dictionary(uniqueKeysWithValues: retained.map { ($0.key, $0.value) })
+            guard newValue != desktopTileMemory else { return }
+            state.desktopTile = newValue.isEmpty ? nil : newValue
+            desktopTileSaveTask?.cancel()
+            let delay = desktopTileSaveDelay
+            desktopTileSaveTask = Task { [weak self] in
+                try? await Task.sleep(for: delay)
+                guard !Task.isCancelled, let self else { return }
+                desktopTileSaveTask = nil
+                scheduleSave()
             }
-            state.launcherShortcuts = shortcuts
-        }
-        scheduleSave()
-    }
-
-    func launcherShortcutTarget(for query: String) -> String? {
-        state.launcherShortcuts?[query.localizedLowercase]?.targetID
-    }
-
-    func launcherLaunches(for targetID: String) -> [LauncherLaunch] {
-        state.launcherLaunches?[targetID] ?? []
-    }
-
-    var launcherLaunchesSnapshot: [String: [LauncherLaunch]] {
-        state.launcherLaunches ?? [:]
-    }
-
-    var launcherHiddenSuggestions: Set<String> {
-        get { Set(state.launcherHiddenSuggestions ?? []) }
-        set {
-            let values = newValue.sorted()
-            guard state.launcherHiddenSuggestions != values else { return }
-            state.launcherHiddenSuggestions = values
-            scheduleSave()
-        }
-    }
-
-    var quakeTerminalUseCustomFrame: Bool {
-        get { state.quakeTerminalUseCustomFrame ?? Self.defaultQuakeTerminalUseCustomFrame }
-        set {
-            guard quakeTerminalUseCustomFrame != newValue else { return }
-            state.quakeTerminalUseCustomFrame = newValue
-            if !newValue {
-                state.quakeTerminalCustomFrame = nil
-            }
-            scheduleSave()
-        }
-    }
-
-    var quakeTerminalCustomFrame: CGRect? {
-        get { state.quakeTerminalCustomFrame?.frame }
-        set {
-            let frame = newValue.map(RuntimeQuakeTerminalFrame.init(frame:))
-            guard state.quakeTerminalCustomFrame != frame else { return }
-            state.quakeTerminalCustomFrame = frame
-            if frame == nil {
-                state.quakeTerminalUseCustomFrame = false
-            }
-            scheduleSave()
-        }
-    }
-
-    var welcomePresented: Bool {
-        get { state.welcomePresented ?? false }
-        set {
-            guard welcomePresented != newValue else { return }
-            state.welcomePresented = newValue
-            scheduleSave()
-        }
-    }
-
-    var monitorSetupStatus: MonitorSetupStatus {
-        get { state.monitorSetupStatus ?? Self.defaultMonitorSetupStatus }
-        set {
-            guard monitorSetupStatus != newValue else { return }
-            state.monitorSetupStatus = newValue
-            scheduleSave()
-        }
-    }
-
-    var menuBarHideHold: MenuBarHideHold? {
-        get { state.menuBarHideHold }
-        set {
-            guard menuBarHideHold != newValue else { return }
-            state.menuBarHideHold = newValue
-            scheduleSave()
-        }
-    }
-
-    var launchOverlayPlayedVersion: String? {
-        get { state.launchOverlayPlayedVersion }
-        set {
-            guard state.launchOverlayPlayedVersion != newValue else { return }
-            state.launchOverlayPlayedVersion = newValue
-            scheduleSave()
-        }
-    }
-
-    var appVolumes: [String: AppVolumeSetting] {
-        get { state.appVolumes ?? [:] }
-        set {
-            let stored = newValue.isEmpty ? nil : newValue
-            guard state.appVolumes != stored else { return }
-            state.appVolumes = stored
-            scheduleSave()
         }
     }
 
@@ -396,24 +200,5 @@ extension RuntimeStateStore {
             state.screenRecordingPromptDeclined = newValue
             scheduleSave()
         }
-    }
-
-    func recordUnifiedSearchPick(query: String, key: UnifiedSearchPickKey, date: Date = Date()) {
-        var history = state.unifiedSearchPickHistory ?? UnifiedSearchPickHistory()
-        history.record(query: query, key: key, date: date)
-        guard history != state.unifiedSearchPickHistory else { return }
-        state.unifiedSearchPickHistory = history
-        scheduleSave()
-    }
-
-    func unifiedSearchLearnedPicks(for query: String) -> [UnifiedSearchPickKey] {
-        (state.unifiedSearchPickHistory ?? UnifiedSearchPickHistory())
-            .learnedPicksStrongestFirst(for: query, launcherLaunches: state.launcherLaunches ?? [:])
-    }
-
-    func clearUnifiedSearchPickHistory() {
-        guard state.unifiedSearchPickHistory != nil else { return }
-        state.unifiedSearchPickHistory = nil
-        scheduleSave()
     }
 }

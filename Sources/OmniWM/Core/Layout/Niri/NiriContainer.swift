@@ -7,6 +7,17 @@ import QuartzCore
 
 class NiriContainer: NiriNode {
     var displayMode: ColumnDisplay = .normal
+    /// The desktop tile: the one column that holds the user's floating windows, each at its own place inside it.
+    var isDesktopTile = false
+    /// The desktop tile's size when its windows' relative frames were last checked against it. A layout pass that
+    /// finds the tile at another (settled) size checks them again; nil forces a check.
+    var desktopTileValidatedSize: CGSize?
+    /// The width (share) the desktop tile was made with, while it is still that: the screen it belongs to may not
+    /// have been known then (first launch), so its width is set again from the screen's profile once it is.
+    var desktopTileInitialShare: CGFloat?
+    /// The tile was made first on an empty strip but is remembered at the end of it: it moves there once the strip
+    /// holds another column.
+    var desktopTileBelongsLast = false
 
     private(set) var activeTileIdx: Int = 0
 
@@ -30,10 +41,7 @@ class NiriContainer: NiriNode {
     var liveSlotSpan: LiveSlotSpan?
     var isLiveHomeSpot = false
     var growsTowardLeadingEdge = false
-    var centreCycle: ColumnCentreCycle?
     var spanBeforeFull: ColumnSpanBeforeFull?
-    var edgePeekCap: CGFloat?
-    var stripEndPeekRoom: StripEndPeekRoom?
 
     var height: ProportionalSize = .default
 
@@ -103,7 +111,7 @@ class NiriContainer: NiriNode {
             size
         }
         let effectiveMaxConstraint = bounds.max.map { max($0, bounds.min) }
-        let packedWindows = applyingPackingHints ? windowNodes : []
+        let packedWindows = applyingPackingHints && !isDesktopTile ? windowNodes : []
         func packedWithinMaximum(_ span: CGFloat) -> CGFloat {
             let packed = Self.packedPrimarySpan(
                 span,
@@ -116,15 +124,7 @@ class NiriContainer: NiriNode {
             return effectiveMaxConstraint
         }
         if result < bounds.min { result = bounds.min }
-        result = packedWithinMaximum(result)
-        if let edgePeekCap {
-            let stripEndCap = stripEndPeekRoom?.cappedSpan(result) ?? edgePeekCap
-            let capped = max(min(edgePeekCap, stripEndCap), bounds.min)
-            if capped < result {
-                result = min(result, packedWithinMaximum(capped))
-            }
-        }
-        return result
+        return packedWithinMaximum(result)
     }
 
     static func packedPrimarySpan(
@@ -170,7 +170,8 @@ class NiriContainer: NiriNode {
     func widthBounds(contentInset: CGFloat = 0) -> (min: CGFloat, max: CGFloat?) {
         var minWidth: CGFloat = 1
         var maxWidth: CGFloat?
-        guard !isLiveHomeSpot else { return (minWidth + contentInset, nil) }
+        // The tile's width is one of the screen's widths; its windows are kept inside it, not the other way round.
+        guard !isLiveHomeSpot, !isDesktopTile else { return (minWidth + contentInset, nil) }
 
         for window in windowNodes {
             let constraints = window.constraints.normalized()
@@ -192,7 +193,7 @@ class NiriContainer: NiriNode {
     func heightBounds() -> (min: CGFloat, max: CGFloat?) {
         var minHeight: CGFloat = 1
         var maxHeight: CGFloat?
-        guard !isLiveHomeSpot else { return (minHeight, nil) }
+        guard !isLiveHomeSpot, !isDesktopTile else { return (minHeight, nil) }
 
         for window in windowNodes {
             let constraints = window.constraints.normalized()

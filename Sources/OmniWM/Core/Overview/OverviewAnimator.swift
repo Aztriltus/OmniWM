@@ -23,7 +23,7 @@ final class OverviewAnimationCompletion: NSObject, CAAnimationDelegate {
     nonisolated func animationDidStop(_: CAAnimation, finished flag: Bool) {
         guard flag else { return }
         Task { @MainActor [self] in
-            complete()
+            OverviewMainThreadProfiler.shared.measure(.animationComplete) { complete() }
         }
     }
 }
@@ -154,7 +154,11 @@ final class OverviewAnimator {
         }
         gesture.released = true
         self.gesture = gesture
-        let target = OverviewNativeTransition.releaseTarget(progress: gesture.progress, velocity: gesture.velocity)
+        let target = OverviewNativeTransition.releaseTarget(
+            progress: gesture.progress,
+            velocity: gesture.velocity,
+            startedAt: OverviewNativeTransition.rubberBand(gesture.baseline)
+        )
         TrackpadScrollTrace.record(.overviewMotion(
             action: timestamp == nil ? "cancelled" : "released", progress: gesture.progress,
             velocity: gesture.velocity, target: target

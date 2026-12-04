@@ -3,7 +3,6 @@
 
 import AppKit
 import Foundation
-import OmniWMIPC
 
 extension WMController {
     func closeFocusedWindow() -> ExternalCommandResult {
@@ -26,7 +25,6 @@ extension WMController {
     ) -> ExternalCommandResult {
         guard let entry = workspaceManager.entry(for: token) else { return .notFound }
         guard entry.target != .steamUpdater else { return .noChange }
-        guard entry.target.hostedMetadata?.role.parent == nil else { return .attachedWindow }
 
         let nextOverride: ManualWindowOverride?
         if workspaceManager.manualLayoutOverride(for: token) != nil {
@@ -52,13 +50,9 @@ extension WMController {
         preferredMonitor: Monitor? = nil,
         arrivesQuietly: Bool = false
     ) {
-        guard entry.target.hostedMetadata?.role.parent == nil else { return }
         workspaceManager.setManualLayoutOverride(override, for: token)
         let entry = workspaceManager.entry(for: token) ?? entry
-        guard let axRef = entry.axRef else {
-            applyHostedWindowOverride(override, entry: entry, preferredMonitor: preferredMonitor)
-            return
-        }
+        guard let axRef = entry.axRef else { return }
         let evaluation = evaluateWindowDisposition(
             axRef: axRef,
             pid: token.pid
@@ -78,8 +72,7 @@ extension WMController {
             requestedMode: requestedMode,
             existingMode: entry.mode
         )
-        let isNiriWorkspace = workspaceManager.activeLayoutKind(for: entry.workspaceId) == .niri
-        if (admission?.mode ?? requestedMode) == .tiling, arrivesQuietly, entry.mode != .tiling, isNiriWorkspace {
+        if (admission?.mode ?? requestedMode) == .tiling, arrivesQuietly, entry.mode != .tiling {
             workspaceManager.quietArrivalTokens.insert(token)
         } else {
             workspaceManager.quietArrivalTokens.remove(token)
@@ -87,6 +80,9 @@ extension WMController {
         guard let admission else {
             axEventHandler.scheduleTrackedTilingPromotionRetry(token: token, axRef: axRef, reason: .degenerateGeometry)
             return
+        }
+        if evaluation.decision.disposition != .undecided {
+            workspaceManager.updateAdmissionHints(evaluation.decision.admissionHints, for: token)
         }
 
         _ = transitionWindowMode(
@@ -99,8 +95,7 @@ extension WMController {
         finishWindowOverrideTracking(token)
         layoutRefreshController.requestRelayout(
             reason: .windowRuleReevaluation,
-            affectedWorkspaceIds: [entry.workspaceId],
-            suppressWindowActivation: arrivesQuietly && !isNiriWorkspace
+            affectedWorkspaceIds: [entry.workspaceId]
         )
     }
 
@@ -108,23 +103,6 @@ extension WMController {
         if let windowId = UInt32(exactly: token.windowId) {
             axEventHandler.finishAdmissionRetryAfterTracking(windowId: windowId)
         }
-    }
-
-    private func applyHostedWindowOverride(
-        _ override: ManualWindowOverride?,
-        entry: WindowState,
-        preferredMonitor: Monitor?
-    ) {
-        _ = transitionWindowMode(
-            for: entry.token,
-            to: override == .forceFloat ? .floating : .tiling,
-            preferredMonitor: preferredMonitor ?? monitorForInteraction(),
-            applyFloatingFrame: true
-        )
-        layoutRefreshController.requestRelayout(
-            reason: .windowRuleReevaluation,
-            affectedWorkspaceIds: [entry.workspaceId]
-        )
     }
 
     @discardableResult
@@ -143,98 +121,4 @@ extension WMController {
         )
     }
 
-    @discardableResult
-    func rescueOffscreenWindows() -> Int {
-        guard !isLockScreenActive else { return 0 }
-
-        let candidates = floatingRescueCandidates()
-        let rescuePlan = RestorePlanner().planFloatingRescue(candidates)
-        var frameUpdates: [AXFrameApplicationTarget] = []
-        var visibleJobs: [(pid: pid_t, windowId: Int)] = []
-        var rescuedEntries: [WindowState] = []
-
-        for operation in rescuePlan.operations {
-            guard let entry = workspaceManager.entry(for: operation.token) else { continue }
-            let wasWorkspaceInactiveHidden = workspaceManager.hiddenState(for: operation.token)?
-                .workspaceInactive == true
-            if !wasWorkspaceInactiveHidden {
-                workspaceManager.updateFloatingGeometry(
-                    frame: operation.targetFrame,
-                    for: operation.token,
-                    referenceMonitor: operation.targetMonitor,
-                    restoreToFloating: true
-                )
-            }
-            guard let axRef = entry.axRef else {
-                workspaceManager.setHiddenState(nil, for: operation.token)
-                _ = shellAppWindowManager.setFrame(operation.targetFrame, for: operation.token)
-                _ = shellAppWindowManager.orderFront(operation.token)
-                continue
-            }
-            if wasWorkspaceInactiveHidden {
-                workspaceManager.setHiddenState(nil, for: operation.token)
-                visibleJobs.append((operation.pid, operation.windowId))
-                axManager.markWindowActive(operation.windowId)
-            }
-            axManager.forceApplyNextFrame(for: operation.windowId)
-            frameUpdates.append(
-                .init(pid: entry.pid, window: axRef, frame: operation.targetFrame)
-            )
-            rescuedEntries.append(entry)
-        }
-
-        if !frameUpdates.isEmpty {
-            if !visibleJobs.isEmpty {
-                axManager.unsuppressFrameWrites(visibleJobs)
-            }
-            axManager.applyFramesParallel(frameUpdates)
-            for entry in rescuedEntries {
-                if let axRef = entry.axRef {
-                    windowFocusOperations.raiseWindow(axRef.element)
-                }
-            }
-        }
-
-        return rescuePlan.rescuedCount
-    }
-
-    private func floatingRescueCandidates() -> [RestorePlanner.FloatingRescueCandidate] {
-        var candidates: [RestorePlanner.FloatingRescueCandidate] = []
-        let visibleWorkspaceIds = workspaceManager.visibleWorkspaceIds()
-
-        for entry in workspaceManager.allFloatingEntries() {
-            guard entry.layoutReason == .standard else { continue }
-            guard !workspaceManager.isWindowSuppressedByMacOS(entry.token) else { continue }
-            guard visibleWorkspaceIds.contains(entry.workspaceId) else { continue }
-            guard let targetMonitor = workspaceManager.monitor(for: entry.workspaceId)
-                ?? monitorForInteraction()
-                ?? workspaceManager.monitors.first
-            else {
-                continue
-            }
-
-            guard let targetFrame = workspaceManager.resolvedFloatingFrame(
-                for: entry.token,
-                preferredMonitor: targetMonitor
-            ) else {
-                continue
-            }
-
-            candidates.append(
-                .init(
-                    token: entry.token,
-                    pid: entry.pid,
-                    windowId: entry.windowId,
-                    workspaceId: entry.workspaceId,
-                    targetMonitor: targetMonitor,
-                    currentFrame: liveFrame(for: entry),
-                    targetFrame: targetFrame,
-                    isScratchpadHidden: workspaceManager.hiddenState(for: entry.token)?.isScratchpad == true,
-                    isWorkspaceInactiveHidden: workspaceManager.hiddenState(for: entry.token)?.workspaceInactive == true
-                )
-            )
-        }
-
-        return candidates
-    }
 }

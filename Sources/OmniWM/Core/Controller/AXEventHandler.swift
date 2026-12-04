@@ -41,7 +41,6 @@ final class AXEventHandler {
     private var nextManagedReplacementEventSequence: UInt64 = 0
     var visibleWindowInfoProvider: () -> [WindowServerInfo]
     var windowInfoProvider: (UInt32) -> WindowServerInfo?
-    var scriptWindowTitleObserver: ConfigScriptEventObservers?
     var windowTitleProvider: @MainActor (UInt32) -> String? = { AXWindowService.titlePreferFast(windowId: $0) }
     var windowInfoBatchProvider: (Set<UInt32>) async throws -> [UInt32: WindowServerInfo]?
     var createdWindowIdentityProvider: (WindowToken) async throws -> CreatedWindowIdentity = lookupCreatedWindowIdentity
@@ -53,6 +52,7 @@ final class AXEventHandler {
     var lastSuccessfulWindowSubscriptionIds: [UInt32] = []
     var lastSuccessfulWindowSubscriptionRevision: UInt64?
     var lastWindowSubscriptionFailureRevision: UInt64?
+    var windowSubscriptionGate = WindowSubscriptionRefreshGate()
     var managedWindowIdentityRebindAcknowledgementProvider:
         ((AXManagedWindowIdentity, AXManagedWindowIdentity) async -> Bool)?
     var rebindMinimizationProvider: ((AXWindowRef) async -> WindowMinimizationObservation?)?
@@ -109,6 +109,7 @@ final class AXEventHandler {
         ruleReevaluation.reset()
         preparedWindowSubscriptionRetainCounts.removeAll()
         windowSubscriptionIdentityRevision &+= 1
+        windowSubscriptionGate.reset()
         CGSEventObserver.shared.stop()
     }
 }
@@ -223,6 +224,8 @@ extension AXEventHandler {
     }
 
     func noteMouseFocusIntent(token: WindowToken) {
+        // Pressing a window takes the selection off the desktop tile, even when that window already had focus.
+        controller?.niriLayoutHandler.noteDesktopTileSelection(.windowFocused)
         recentMouseFocusIntent = RecentMouseFocusIntent(
             token: token,
             expiresAt: Date().addingTimeInterval(Self.mouseFocusIntentDuration)
@@ -275,7 +278,6 @@ extension AXEventHandler {
                 )
             )
         )
-        controller.scratchpadStacking.noteScratchpadStackingAppActivation(pid: pid, source: source)
         if let causalGeneration {
             return causalGeneration
         }

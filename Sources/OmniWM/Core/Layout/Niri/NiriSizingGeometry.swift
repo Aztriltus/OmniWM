@@ -7,4 +7,12 @@ struct NiriSizingGeometry: Equatable {
     let workingFrame: CGRect
     let gaps: CGFloat
     let orientation: Monitor.Orientation
+
+    var primarySpan: CGFloat {
+        orientation == .horizontal ? workingFrame.width : workingFrame.height
+    }
+
+    func proportion(ofPrimarySpan span: CGFloat) -> ProportionalSize {
+        .proportion(ofSpan: span, availableSpace: primarySpan, gaps: gaps)
+    }
 }

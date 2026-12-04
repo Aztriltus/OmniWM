@@ -9,10 +9,6 @@ struct SkyLightQueryFunctions {
     typealias WindowQueryResultCopyWindowsFunc = @convention(c) (CFTypeRef) -> Unmanaged<CFTypeRef>?
     typealias WindowIteratorGetCountFunc = @convention(c) (CFTypeRef) -> Int32
     typealias WindowIteratorAdvanceFunc = @convention(c) (CFTypeRef) -> Bool
-    typealias WindowIteratorGetCornerRadiiFunc = @convention(c) (
-        CFTypeRef,
-        CFIndex
-    ) -> Unmanaged<CFArray>?
     typealias WindowIteratorGetBoundsFunc = @convention(c) (CFTypeRef) -> CGRect
     typealias WindowIteratorGetWindowIDFunc = @convention(c) (CFTypeRef) -> UInt32
     typealias WindowIteratorGetPIDFunc = @convention(c) (CFTypeRef) -> Int32
@@ -25,8 +21,6 @@ struct SkyLightQueryFunctions {
     let windowQueryResultCopyWindows: WindowQueryResultCopyWindowsFunc
     let windowIteratorGetCount: WindowIteratorGetCountFunc
     let windowIteratorAdvance: WindowIteratorAdvanceFunc
-    let windowIteratorGetCornerRadii: WindowIteratorGetCornerRadiiFunc
-    let windowIteratorGetResolvedCornerRadii: WindowIteratorGetCornerRadiiFunc?
     let windowIteratorGetBounds: WindowIteratorGetBoundsFunc
     let windowIteratorGetWindowID: WindowIteratorGetWindowIDFunc
     let windowIteratorGetPID: WindowIteratorGetPIDFunc
@@ -43,14 +37,6 @@ struct SkyLightQueryFunctions {
         )
         windowIteratorGetCount = resolver.resolve("SLSWindowIteratorGetCount", as: WindowIteratorGetCountFunc.self)
         windowIteratorAdvance = resolver.resolve("SLSWindowIteratorAdvance", as: WindowIteratorAdvanceFunc.self)
-        windowIteratorGetCornerRadii = resolver.resolve(
-            "SLSWindowIteratorGetCornerRadii",
-            as: WindowIteratorGetCornerRadiiFunc.self
-        )
-        windowIteratorGetResolvedCornerRadii = resolver.resolveOptional(
-            "SLSWindowIteratorGetResolvedCornerRadii",
-            as: WindowIteratorGetCornerRadiiFunc.self
-        )
         windowIteratorGetBounds = resolver.resolve("SLSWindowIteratorGetBounds", as: WindowIteratorGetBoundsFunc.self)
         windowIteratorGetWindowID = resolver.resolve(
             "SLSWindowIteratorGetWindowID",

@@ -29,18 +29,6 @@ struct RestorePlanner {
         var notes: [String] = []
     }
 
-    struct FloatingRescueCandidate: Equatable {
-        let token: WindowToken
-        let pid: pid_t
-        let windowId: Int
-        let workspaceId: WorkspaceDescriptor.ID
-        let targetMonitor: Monitor
-        let currentFrame: CGRect?
-        let targetFrame: CGRect
-        let isScratchpadHidden: Bool
-        let isWorkspaceInactiveHidden: Bool
-    }
-
     struct FloatingRescueOperation: Equatable {
         let token: WindowToken
         let pid: pid_t
@@ -48,14 +36,6 @@ struct RestorePlanner {
         let workspaceId: WorkspaceDescriptor.ID
         let targetMonitor: Monitor
         let targetFrame: CGRect
-    }
-
-    struct FloatingRescuePlan: Equatable {
-        var operations: [FloatingRescueOperation] = []
-
-        var rescuedCount: Int {
-            operations.count
-        }
     }
 
     func planEvent(_ input: EventInput) -> EventPlan {
@@ -75,35 +55,6 @@ struct RestorePlanner {
         )
         plan.interactionMonitorId = reconciled.interactionMonitorId
         plan.previousInteractionMonitorId = reconciled.previousInteractionMonitorId
-
-        return plan
-    }
-
-    func planFloatingRescue(_ candidates: [FloatingRescueCandidate]) -> FloatingRescuePlan {
-        var plan = FloatingRescuePlan()
-
-        for candidate in candidates {
-            guard !candidate.isScratchpadHidden else { continue }
-
-            let needsRescue = candidate.currentFrame.map {
-                candidate.isWorkspaceInactiveHidden || !$0.approximatelyEqual(
-                    to: candidate.targetFrame,
-                    tolerance: FrameTolerance.frameWrite
-                )
-            } ?? true
-            guard needsRescue else { continue }
-
-            plan.operations.append(
-                FloatingRescueOperation(
-                    token: candidate.token,
-                    pid: candidate.pid,
-                    windowId: candidate.windowId,
-                    workspaceId: candidate.workspaceId,
-                    targetMonitor: candidate.targetMonitor,
-                    targetFrame: candidate.targetFrame
-                )
-            )
-        }
 
         return plan
     }
@@ -146,7 +97,6 @@ struct RestorePlanner {
         case .systemWake: .systemWake
         case .systemSleep: .systemSleep
         case .floatingGeometryUpdated,
-             .hostedWindowGeometryObserved,
              .appVisibilityInvalidated,
              .floatingStateChanged,
              .focusFallbackRemembered,
@@ -168,9 +118,6 @@ struct RestorePlanner {
              .nativeFullscreenPlaceholderSelected,
              .nativeFullscreenTransition,
              .niriPlacementsResolved,
-             .dwindlePlacementsResolved,
-             .scratchpadMembershipChanged,
-             .scratchpadRevealChanged,
              .selectionChanged,
              .spaceTopologyChanged,
              .suppressedFocusChanged,

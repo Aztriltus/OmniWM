@@ -32,8 +32,7 @@ final class NiriVisibleContainerCountTests: XCTestCase {
             XCTAssertEqual(try XCTUnwrap(proportion(of: column)), 0.5)
         }
 
-        engine.visibleContainerCount = 3
-        engine.defaultContainerPrimarySpan = nil
+        engine.screenProfile = .opening(visibleColumns: 3)
 
         let didChange = engine.balanceSizes(
             in: workspaceId,
@@ -64,11 +63,10 @@ final class NiriVisibleContainerCountTests: XCTestCase {
         XCTAssertFalse(didChange)
     }
 
-    func testResolvedContainerResetPrimarySpanDerivesFromVisibleContainerCountWhenAuto() {
+    func testResolvedContainerResetPrimarySpanIsTheProfilesOpeningWidth() {
         let engine = NiriLayoutEngine()
         let workspaceId = WorkspaceDescriptor.ID()
-        engine.visibleContainerCount = 3
-        engine.defaultContainerPrimarySpan = nil
+        engine.screenProfile = .opening(visibleColumns: 3)
 
         XCTAssertEqual(
             engine.resolvedContainerResetPrimarySpan(in: workspaceId).proportion,
@@ -76,15 +74,13 @@ final class NiriVisibleContainerCountTests: XCTestCase {
         )
     }
 
-    func testResolvedContainerResetPrimarySpanHonorsExplicitDefault() {
+    func testResolvedContainerResetPrimarySpanFallsBackToTheNearestWidth() {
         let engine = NiriLayoutEngine()
         let workspaceId = WorkspaceDescriptor.ID()
-        engine.visibleContainerCount = 3
-        engine.defaultContainerPrimarySpan = 0.5
+        engine.screenProfile = .testing([4], opening: ScreenFraction(1, 3))
 
-        XCTAssertEqual(
-            engine.resolvedContainerResetPrimarySpan(in: workspaceId).proportion,
-            0.5
-        )
+        let reset = engine.resolvedContainerResetPrimarySpan(in: workspaceId)
+        XCTAssertEqual(reset.proportion, 0.25)
+        XCTAssertEqual(reset.presetWidthIdx, 0)
     }
 }

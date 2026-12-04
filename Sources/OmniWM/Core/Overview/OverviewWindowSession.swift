@@ -14,49 +14,17 @@ final class OverviewWindowSession {
     var onLayoutsUpdated: (() -> Void)?
     var previewForHandle: ((WindowHandle) -> OverviewPreviewFrame?)?
     var wallpaperForDisplay: ((CGDirectDisplayID, Int) -> CGImage?)?
-    private var dragPreview: (handle: WindowHandle, ghost: OverviewDragGhost)?
+    /// The window under the pointer; its picture refreshes at the display's rate.
+    private(set) var hoveredHandle: WindowHandle?
 
-    var dragPreviewRequest: OverviewPreviewRequest? {
-        guard let dragPreview else { return nil }
-        let scale = dragPreview.ghost.backingScaleFactor
-        return OverviewPreviewRequest(
-            handle: dragPreview.handle,
-            pixelWidth: Int(ceil(dragPreview.ghost.frame.width * scale)),
-            pixelHeight: Int(ceil(dragPreview.ghost.frame.height * scale))
-        )
-    }
-
-    func beginDragPreview(for handle: WindowHandle, originalFrame: CGRect, cursorLocation: CGPoint) {
-        endDragPreview()
-        let ghost = OverviewDragGhost(originalFrame: originalFrame, ownedWindowRegistry: ownedWindowRegistry)
-        dragPreview = (handle, ghost)
-        ghost.updatePreview(previewForHandle?(handle))
-        ghost.showAt(cursorLocation: cursorLocation)
-        onLayoutsUpdated?()
-    }
-
-    func updateDragPreviewPosition(cursorLocation: CGPoint) {
-        dragPreview?.ghost.moveTo(cursorLocation: cursorLocation)
-    }
-
-    func updateDragPreviewFeedback(_ text: String, isValid: Bool) {
-        dragPreview?.ghost.updateFeedback(text, isValid: isValid)
-    }
-
-    func endDragPreview() {
-        guard let dragPreview else { return }
-        self.dragPreview = nil
-        dragPreview.ghost.destroy()
-        onLayoutsUpdated?()
+    /// Moves the dragged window to the pointer without touching any other window.
+    func moveDraggedWindow(_ handle: WindowHandle, to frame: CGRect, on monitorId: Monitor.ID) {
+        windows.first { $0.monitorId == monitorId }?.moveDraggedWindow(handle, to: frame)
     }
 
     private var windows: [OverviewWindow] = []
     private var windowsByDisplayId: [CGDirectDisplayID: OverviewWindow] = [:]
     private var magnificationWindow: OverviewWindow?
-    var isTabPickerOpen: Bool {
-        windows.contains(where: \.isTabPickerOpen)
-    }
-
     init(
         projection: OverviewViewportProjection,
         ownedWindowRegistry: OwnedWindowRegistry,
@@ -75,10 +43,17 @@ final class OverviewWindowSession {
         for window in windows { window.updatePalette(palette) }
     }
 
+    /// Makes sure there is one panel per monitor. Panels are kept between sessions (hidden, pictures released), so
+    /// opening Overview reuses the panel, its layer tree and its pooled cards instead of building them; only a
+    /// panel whose monitor is gone or changed is replaced.
     func createWindows(controller: OverviewController, monitors: [Monitor], palette: OverviewRenderPalette) {
-        closeWindows()
+        let kept = windows.filter { window in monitors.contains { window.matches($0) } }
+        for window in windows where !kept.contains(where: { $0 === window }) { discard(window) }
+        windows = kept
+        windowsByDisplayId = Dictionary(windows.map { ($0.displayId, $0) }, uniquingKeysWith: { first, _ in first })
+        for window in windows { window.updatePalette(palette) }
 
-        for monitor in monitors {
+        for monitor in monitors where !windows.contains(where: { $0.matches(monitor) }) {
             let window = OverviewWindow(monitor: monitor, palette: palette)
             window.previewForHandle = previewForHandle
             window.wallpaperForDisplay = wallpaperForDisplay
@@ -96,18 +71,13 @@ final class OverviewWindowSession {
                 self?.projection.activeInteractionMonitorId = monitorId
                 controller?.activateWorkspace(workspaceId)
             }
-            window.onOverflowPillPressed = { [weak controller] monitorId, pill in
-                controller?.input.pageStrip(pill, on: monitorId)
+            window.onDesktopTilePicked = { [weak controller, weak self] monitorId, workspaceId in
+                self?.projection.activeInteractionMonitorId = monitorId
+                controller?.input.pickDesktopTile(workspaceId)
             }
             window.onDismiss = { [weak controller, weak self] monitorId in
                 self?.projection.activeInteractionMonitorId = monitorId
                 controller?.input.dismissToSelection(animated: true)
-            }
-            window.onScroll = { [weak controller] monitorId, delta in
-                controller?.input.adjustScrollOffset(by: delta, on: monitorId)
-            }
-            window.onScrollEvent = { [weak controller] monitorId, event in
-                controller?.input.handleScroll(event, on: monitorId)
             }
             window.onDragBegin = { [weak controller] monitorId, handle, start in
                 controller?.drag.beginDrag(on: monitorId, handle: handle, startPoint: start)
@@ -118,6 +88,20 @@ final class OverviewWindowSession {
             window.onDragEnd = { [weak controller] monitorId, point in
                 controller?.drag.endDrag(on: monitorId, at: point)
             }
+            window.onTileDragBegin = { [weak controller] monitorId, point in
+                controller?.drag.beginTileDrag(on: monitorId, at: point)
+            }
+            window.onTileDragUpdate = { [weak controller] _, point in
+                controller?.drag.updateTileDrag(at: point)
+            }
+            window.onTileDragEnd = { [weak controller] _, point in
+                controller?.drag.endTileDrag(at: point)
+            }
+            window.onHoverChanged = { [weak self] handle in
+                guard let self, hoveredHandle != handle else { return }
+                hoveredHandle = handle
+                onLayoutsUpdated?()
+            }
 
             windows.append(window)
             windowsByDisplayId[monitor.displayId] = window
@@ -125,18 +109,8 @@ final class OverviewWindowSession {
     }
 
     private func bindRibbonEvents(_ window: OverviewWindow, controller: OverviewController) {
-        window.onClearSearch = { [weak controller, weak self] monitorId in
-            self?.projection.activeInteractionMonitorId = monitorId
-            controller?.input.updateSearchQuery("")
-        }
-        window.onNewWorkspace = { [weak controller] monitorId in
-            controller?.createWorkspace(on: monitorId)
-        }
         window.onTabSelected = { [weak controller] monitorId, handle in
             controller?.input.selectTab(handle, on: monitorId)
-        }
-        window.onStripPan = { [weak controller] monitorId, point, delta in
-            controller?.input.panStrip(at: point, by: delta, on: monitorId)
         }
     }
 
@@ -144,7 +118,7 @@ final class OverviewWindowSession {
         let primaryWindow = primaryOverviewWindow()
 
         if let primaryWindow {
-            primaryWindow.show(asKeyWindow: true)
+            primaryWindow.show()
             ownedWindowRegistry.register(
                 primaryWindow,
                 surfaceId: "overview-\(String(describing: primaryWindow.monitorId))",
@@ -158,7 +132,7 @@ final class OverviewWindowSession {
         }
 
         for window in windows where primaryWindow == nil || window !== primaryWindow {
-            window.show(asKeyWindow: false)
+            window.show()
             ownedWindowRegistry.register(
                 window,
                 surfaceId: "overview-\(String(describing: window.monitorId))",
@@ -170,6 +144,13 @@ final class OverviewWindowSession {
                 )
             )
         }
+    }
+
+    /// Orders the kept panel of `displayId` in, transparent and click-through, ahead of a likely open. Only a panel
+    /// that already exists and still matches its monitor: nothing is built at touch-down.
+    func orderInTransparent(on monitor: Monitor, lifetime: Duration) {
+        guard let window = windows.first(where: { $0.matches(monitor) }) else { return }
+        window.orderInTransparent(lifetime: lifetime)
     }
 
     func primaryOverviewWindow() -> OverviewWindow? {
@@ -195,16 +176,35 @@ final class OverviewWindowSession {
         return true
     }
 
-    func closeWindows() {
-        endDragPreview()
+    /// Hides the panels at the end of a session and keeps them for the next one.
+    func hideWindows() {
+        hoveredHandle = nil
         magnificationWindow = nil
         for window in windows {
             ownedWindowRegistry.unregister(surfaceId: "overview-\(String(describing: window.monitorId))")
             window.hide()
-            window.close()
         }
+    }
+
+    /// Closes and forgets every panel.
+    func closeWindows() {
+        hideWindows()
+        for window in windows { window.close() }
         windows.removeAll()
         windowsByDisplayId.removeAll(keepingCapacity: true)
+    }
+
+    private func discard(_ window: OverviewWindow) {
+        ownedWindowRegistry.unregister(surfaceId: "overview-\(String(describing: window.monitorId))")
+        window.hide()
+        window.close()
+    }
+
+    /// Builds the panels and a pool of cards once, off the critical path, and draws them once unseen, so the first
+    /// open after launch pays no window, layer or first-use drawing cost.
+    func prewarm(controller: OverviewController, monitors: [Monitor], palette: OverviewRenderPalette) {
+        createWindows(controller: controller, monitors: monitors, palette: palette)
+        for window in windows { window.prewarm() }
     }
 
     func updateWindowDisplays(
@@ -214,7 +214,7 @@ final class OverviewWindowSession {
         on monitorId: Monitor.ID? = nil
     ) {
         for window in windows {
-            let layout = projection.layoutsByMonitor[window.monitorId] ?? .init()
+            let layout = projection.displayedLayout(for: window.monitorId) ?? .init()
             window.updateLayout(
                 layout,
                 state: state,
@@ -230,7 +230,6 @@ final class OverviewWindowSession {
     }
 
     func updatePreview(_ frame: OverviewPreviewFrame?, for handle: WindowHandle) {
-        if dragPreview?.handle === handle { dragPreview?.ghost.updatePreview(frame) }
         for window in windows where projection.layoutsByMonitor[window.monitorId]?.window(for: handle) != nil {
             window.updatePreview(frame, for: handle, animated: motionPolicy.animationsEnabled)
         }

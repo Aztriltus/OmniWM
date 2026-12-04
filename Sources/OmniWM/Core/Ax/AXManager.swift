@@ -50,6 +50,8 @@ final class AXManager {
     private var pendingFrameRetryRequestsByWindowId: [Int: AXFrameRetryRequest] = [:]
     private var nextFrameRetryGeneration: UInt64 = 1
     private var nativeTitleBarDrag: (token: WindowToken, excludedFrameWrite: Bool)?
+    /// Desktop-tile windows the pointer is dragging: the user owns their frames until the button is released.
+    private(set) var pointerHeldWindowIds: Set<Int> = []
     private(set) var inactiveWorkspaceWindowIds: Set<Int> = []
     private(set) var macOSHiddenAppPIDs: Set<pid_t> = []
 
@@ -75,7 +77,7 @@ final class AXManager {
 
     var needsFrameWriteFiltering: Bool {
         !macOSHiddenAppPIDs.isEmpty || !AppAXContextRegistry.nativeSuppressedWindowTokens
-            .isEmpty || nativeTitleBarDrag != nil
+            .isEmpty || nativeTitleBarDrag != nil || !pointerHeldWindowIds.isEmpty
     }
 
     func markAppHidden(_ pid: pid_t) {
@@ -117,9 +119,7 @@ final class AXManager {
                 .terminated(
                     pid: pid,
                     frontmostPID: NSWorkspace.shared.frontmostApplication?.processIdentifier
-                ),
-                bundleId: app.bundleIdentifier,
-                name: app.localizedName
+                )
             )
             Task { @MainActor in
                 AppAXContextRegistry.clearNativeSuppressedWindows(for: pid)
@@ -149,9 +149,7 @@ final class AXManager {
                     )
                 )
             }
-            let intake = EventIntake.observeApplication(
-                .launched(pid: app.processIdentifier), bundleId: app.bundleIdentifier, name: app.localizedName
-            )
+            let intake = EventIntake.observeApplication(.launched(pid: app.processIdentifier))
             Task { @MainActor in
                 self?.onAppLaunched?(app, intake)
             }
@@ -192,6 +190,17 @@ final class AXManager {
         return excludedFrameWrite
     }
 
+    /// Stops every frame write to `tokens` until `releasePointerHold`, as for a tiled window being dragged natively.
+    func holdFramesForPointer(_ tokens: [WindowToken]) {
+        let fresh = tokens.filter { pointerHeldWindowIds.insert($0.windowId).inserted }
+        guard !fresh.isEmpty else { return }
+        cancelPendingFrameJobs(fresh.map { (pid: $0.pid, windowId: $0.windowId) }, reason: "pointer-hold")
+    }
+
+    func releasePointerHold() {
+        pointerHeldWindowIds.removeAll()
+    }
+
     func isNativeTitleBarDragActive(for token: WindowToken) -> Bool {
         nativeTitleBarDrag?.token == token
     }
@@ -206,24 +215,6 @@ final class AXManager {
 
     func clearSkyLightLivePosition(for windowId: Int) {
         skyLightLivePositionByWindowId.removeValue(forKey: windowId)
-    }
-
-    func frameStateDump() -> String {
-        var sections = ["Ledger:\n\(frameLedger.stateDump())"]
-        let inactive = inactiveWorkspaceWindowIds.sorted()
-        let inactiveText = inactive.isEmpty ? "none" : inactive.map(String.init).joined(separator: ",")
-        sections.append("inactiveWorkspaceWindows=\(inactiveText)")
-        let retryTasks = pendingFrameRetryTasksByWindowId.keys.sorted()
-        if !retryTasks.isEmpty {
-            sections.append("pendingRetryTasks=" + retryTasks.map(String.init).joined(separator: ","))
-        }
-        if !pendingFrameRetryGenerationByWindowId.isEmpty {
-            let generations = pendingFrameRetryGenerationByWindowId.sorted { $0.key < $1.key }
-                .map { "\($0.key):\($0.value)" }
-                .joined(separator: ",")
-            sections.append("retryGenerations=" + generations)
-        }
-        return sections.joined(separator: "\n")
     }
 
     func clearInactiveWorkspaceWindows() {

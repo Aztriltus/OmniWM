@@ -3,15 +3,12 @@
 
 import AppKit
 import Foundation
-import OmniWMIPC
 
 @MainActor
 struct WindowRuleReevaluation {
     let controller: WMController
     private(set) var context: WindowRuleReevaluationContext
     private let stillWantsExplicitApply: (() -> Bool)?
-    private let script: ConfigScriptRuleApplyAuthorization?
-    private let scriptRetryOwner: ConfigScriptRuleApplyOwner?
     private let epochSeq: UInt64
     private let epochDomains: InvalidationDomain = [.workspace, .layout, .focus, .fullscreen]
     private var liveWindowsByToken: [WindowToken: AXWindowRef] = [:]
@@ -26,15 +23,11 @@ struct WindowRuleReevaluation {
     init(
         controller: WMController,
         context: WindowRuleReevaluationContext,
-        stillWantsExplicitApply: (() -> Bool)?,
-        script: ConfigScriptRuleApplyAuthorization?,
-        scriptRetryOwner: ConfigScriptRuleApplyOwner?
+        stillWantsExplicitApply: (() -> Bool)?
     ) {
         self.controller = controller
         self.context = context
         self.stillWantsExplicitApply = stillWantsExplicitApply
-        self.script = script
-        self.scriptRetryOwner = scriptRetryOwner
         epochSeq = controller.workspaceManager.worldSeq
     }
 
@@ -43,7 +36,7 @@ struct WindowRuleReevaluation {
     }
 
     private var isCurrent: Bool {
-        nativeEpochIsCurrent && script?.owner.refusal(in: controller) == nil
+        nativeEpochIsCurrent
     }
 
     private func outcome(stale: Bool) -> WindowRuleReevaluationOutcome {
@@ -56,7 +49,6 @@ struct WindowRuleReevaluation {
     }
 
     mutating func run(for targets: Set<WindowRuleReevaluationTarget>) async -> WindowRuleReevaluationOutcome {
-        guard script == nil || isCurrent else { return outcome(stale: true) }
         let pidTargets = collectDirectTargets(targets)
         guard await collectPIDTargets(pidTargets), nativeEpochIsCurrent else { return outcome(stale: true) }
         guard !tokensToReevaluate.isEmpty else { return outcome(stale: false) }
@@ -75,7 +67,6 @@ struct WindowRuleReevaluation {
         windowServerLookupAttempted: Bool
     ) -> RuleReevaluationWindow? {
         let existingEntry = controller.workspaceManager.entry(for: token)
-        guard existingEntry?.target.hostedMetadata == nil else { return nil }
         let axRef = liveWindowsByToken[token] ?? existingEntry?.axRef
         guard let axRef else { return nil }
         let isTracked = existingEntry?.token != nil
@@ -86,8 +77,8 @@ struct WindowRuleReevaluation {
             : .liveCreate
 
         evaluatedAnyWindow = true
-        let (evaluation, scratchpadRelease) = evaluate(
-            token, axRef: axRef, isTracked: isTracked,
+        let evaluation = evaluate(
+            token, axRef: axRef,
             windowInfo: windowInfo, windowServerLookupAttempted: windowServerLookupAttempted
         )
         let ruleEffects = evaluation.decision.disposition == .undecided
@@ -105,15 +96,12 @@ struct WindowRuleReevaluation {
             reject(token, existingEntry: existingEntry, evaluation: evaluation)
             return nil
         }
-        let scratchpadAdmission = isTracked
-            ? nil : controller.scratchpadAdmission(for: evaluation, requestedMode: decidedMode)
         guard let admission = controller.resolveWindowAdmission(
             evaluation: evaluation,
             axRef: axRef,
-            requestedMode: scratchpadAdmission == nil ? decidedMode : .floating,
+            requestedMode: decidedMode,
             existingMode: existingEntry?.mode
         ) else {
-            _ = scratchpadRelease.map(controller.cancelScratchpadMemberRelease)
             controller.axEventHandler.scheduleGeometryAdmissionRetry(
                 token: token, axRef: axRef, existingEntry: existingEntry,
                 placementOrigin: placementOrigin, ruleAuthority: retryAuthority
@@ -123,8 +111,8 @@ struct WindowRuleReevaluation {
         return RuleReevaluationWindow(
             token: token, axRef: axRef, existingEntry: existingEntry,
             evaluation: evaluation, ruleEffects: ruleEffects, admissionHints: admissionHints,
-            admission: admission, placementOrigin: placementOrigin, scratchpadRelease: scratchpadRelease,
-            createPlacementContext: createPlacementContext, scratchpadAdmission: scratchpadAdmission
+            admission: admission, placementOrigin: placementOrigin,
+            createPlacementContext: createPlacementContext
         )
     }
 
@@ -143,10 +131,24 @@ struct WindowRuleReevaluation {
         }
     }
 
+    private func evaluate(
+        _ token: WindowToken,
+        axRef: AXWindowRef,
+        windowInfo: WindowServerInfo?,
+        windowServerLookupAttempted: Bool
+    ) -> WMController.WindowDecisionEvaluation {
+        controller.evaluateWindowDisposition(
+            axRef: axRef,
+            pid: token.pid,
+            windowInfo: windowInfo,
+            windowServerLookupAttempted: windowServerLookupAttempted
+        )
+    }
+
     private mutating func apply(_ window: RuleReevaluationWindow) {
         let candidate = ManagedReplacementCandidateFacts(
             bundleId: window.evaluation.facts.ax.bundleId,
-            mode: window.replacementMode,
+            mode: window.mode,
             facts: window.evaluation.facts
         )
         let structuralMatch = window.existingEntry == nil
@@ -178,15 +180,10 @@ struct WindowRuleReevaluation {
             return
         }
 
-        if let scratchpadRelease = window.scratchpadRelease {
-            controller.completeScratchpadMemberRelease(scratchpadRelease)
-        }
-        let arrival = scratchpadArrival(for: window)
         admitIfNeeded(window, workspaceId: workspaceId)
         updateTracking(window)
         updateGeometry(window, workspaceId: workspaceId)
         updateReplacementMetadata(window)
-        applyScratchpadDestination(window, arrival: arrival)
         finishApplication(window, workspaceId: workspaceId)
     }
 
@@ -248,10 +245,8 @@ struct WindowRuleReevaluation {
                 allowsNativeFocusAdoption: !window.evaluation.appFullscreen,
                 managedReplacementMetadata: window.admissionMetadata(workspaceId: workspaceId)
             )
-            if let displacedFocusRequest,
-               controller.intentLedger.cancelManagedRequest(requestId: displacedFocusRequest) != nil
-            {
-                controller.scratchpadStacking.abortScratchpadStacking(matching: displacedFocusRequest)
+            if let displacedFocusRequest {
+                _ = controller.intentLedger.cancelManagedRequest(requestId: displacedFocusRequest)
             }
         }
     }
@@ -319,9 +314,6 @@ struct WindowRuleReevaluation {
 
 extension WindowRuleReevaluation {
     private mutating func applyPreparedTargets(_ batchedWindowInfoByToken: [WindowToken: WindowServerInfo]?) {
-        let queue = script?.cause == nil ? nil : script?.owner.currentQueue(in: controller)
-        if let queue, let cause = script?.cause { queue.feedback.begin(cause, controller: controller) }
-        defer { queue?.feedback.end(controller: controller) }
         for token in tokensToReevaluate.sorted(by: {
             if $0.pid == $1.pid { return $0.windowId < $1.windowId }
             return $0.pid < $1.pid
@@ -355,7 +347,6 @@ extension WindowRuleReevaluation {
 
     private var retryAuthority: WindowRuleRetryAuthority {
         guard context == .explicitRuleApply else { return .automatic }
-        if let owner = script?.owner ?? scriptRetryOwner { return .script(owner) }
         return .explicitRuleApply
     }
 

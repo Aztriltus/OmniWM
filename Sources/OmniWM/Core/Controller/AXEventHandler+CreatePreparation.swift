@@ -3,9 +3,6 @@
 
 import AppKit
 import Foundation
-#if OMNIWM_SCRIPT_ARC_AUDIT
-    import ScriptARCCounters
-#endif
 
 extension AXEventHandler {
     private struct LiveCreatePlacement {
@@ -72,13 +69,7 @@ extension AXEventHandler {
         let token = identity.token
         let axRef = identity.axRef
         let windowId = UInt32(token.windowId)
-        #if OMNIWM_SCRIPT_ARC_AUDIT
-            script_arc_placement_external_begin(0)
-        #endif
         let axPid = AXWindowService.processIdentifier(axRef)
-        #if OMNIWM_SCRIPT_ARC_AUDIT
-            script_arc_placement_external_end()
-        #endif
         recordCreatePIDMismatch(axPid, token: token, windowId: windowId)
         if isAdmissionQuarantined(windowId: Int(windowId), axRef: axRef) {
             return .ignored(token: token, reason: .quarantined)
@@ -108,16 +99,15 @@ extension AXEventHandler {
             }
             return .ignored(token: token, reason: evaluation.decision.admissionRejectionReason)
         }
-        let scratchpadAdmission = controller.scratchpadAdmission(for: evaluation, requestedMode: decidedMode)
         guard let admission = controller.resolveWindowAdmission(
             evaluation: evaluation,
             axRef: axRef,
-            requestedMode: scratchpadAdmission == nil ? decidedMode : .floating
+            requestedMode: decidedMode
         ) else {
             return .pending(token: token, axRef: axRef, reason: .degenerateGeometry)
         }
         return prepareClassifiedCreate(
-            facts, admission: admission, scratchpadAdmission: scratchpadAdmission,
+            facts, admission: admission,
             placement: placement, controller: controller
         )
     }
@@ -239,7 +229,7 @@ extension AXEventHandler {
     }
 
     private func prepareClassifiedCreate(
-        _ facts: ClassifiedCreateFacts, admission: WindowAdmission, scratchpadAdmission: ScratchpadAdmission?,
+        _ facts: ClassifiedCreateFacts, admission: WindowAdmission,
         placement: LiveCreatePlacement, controller: WMController
     ) -> CreatePreparationOutcome {
         let token = facts.identity.token
@@ -248,7 +238,7 @@ extension AXEventHandler {
         let axPid = facts.axPid
         let bundleId = facts.bundleId
         let evaluation = facts.evaluation
-        let trackedMode = scratchpadAdmission?.replacementMode(for: admission) ?? admission.mode
+        let trackedMode = admission.mode
         let resolvedBundleId = bundleId ?? evaluation.facts.ax.bundleId
         let replacementMatch = structuralReplacementMatch(
             token: token,
@@ -259,12 +249,6 @@ extension AXEventHandler {
             controller: controller
         )
         let isMinimized = createMinimizedState(axRef)
-        let initialPlacementContext = initialPlacementContext(
-            placement, resolution: resolvedPlacement,
-            ordinaryTiled: replacementMatch == nil && scratchpadAdmission == nil
-                && !evaluation.appFullscreen && isMinimized != true && evaluation.facts.windowServer?
-                .isOrderedIn != false
-        )
 
         let prepared = PreparedCreate(
             windowId: windowId, token: token, axRef: axRef,
@@ -277,9 +261,7 @@ extension AXEventHandler {
                 mode: trackedMode, facts: evaluation.facts, readOnlyAdmissionFrame: admission.readOnlyFrame
             ),
             structuralReplacementMatch: replacementMatch,
-            observedFrame: admission.geometry?.frame,
-            scratchpadAdmission: scratchpadAdmission,
-            initialPlacementContext: initialPlacementContext
+            observedFrame: admission.geometry?.frame
         )
         WindowAdmissionTrace.record(
             .init(
@@ -293,34 +275,14 @@ extension AXEventHandler {
         return .prepared(prepared)
     }
 
-    private func initialPlacementContext(
-        _ placement: borrowing LiveCreatePlacement, resolution: borrowing WorkspacePlacementResolution,
-        ordinaryTiled: Bool
-    ) -> InitialPlacementContext? {
-        guard ordinaryTiled, placement.origin == .liveCreate, placement.capturedContext != nil else { return nil }
-        return InitialPlacementContext(resolution.rung, captured: placement.capturedContext!)
-    }
-
     private func createBundleId(for pid: pid_t) -> String? {
-        #if OMNIWM_SCRIPT_ARC_AUDIT
-            script_arc_placement_external_begin(1)
-        #endif
         let app = NSRunningApplication(processIdentifier: pid)
         let bundleId = resolveBundleId(pid) ?? app?.bundleIdentifier
-        #if OMNIWM_SCRIPT_ARC_AUDIT
-            script_arc_placement_external_end()
-        #endif
         return bundleId
     }
 
     private func createMinimizedState(_ axRef: AXWindowRef) -> Bool? {
-        #if OMNIWM_SCRIPT_ARC_AUDIT
-            script_arc_placement_external_begin(2)
-        #endif
         let isMinimized = AXWindowService.isMinimized(axRef)
-        #if OMNIWM_SCRIPT_ARC_AUDIT
-            script_arc_placement_external_end()
-        #endif
         return isMinimized
     }
 
@@ -337,8 +299,6 @@ extension AXEventHandler {
             fromWindowServer: evaluation.facts.windowServer?.frame ?? facts.windowInfo?.frame
         )
         let resolvedPlacement = controller.resolveWorkspaceForNewWindow(
-            workspaceName: evaluation.decision.workspaceName,
-            assignToWorkspaceForAllWindows: evaluation.decision.assignToWorkspaceForAllWindows,
             axRef: axRef,
             pid: token.pid,
             parentWindowId: evaluation.facts.windowServer?.parentId,

@@ -45,15 +45,11 @@ extension NiriLayoutEngine {
             gaps: context.gaps,
             orientation: context.orientation
         )
-        let settings = effectiveSettings(in: context.workspaceId)
         state.transitionToColumn(
             colIdx,
             columns: cols,
             context: context,
             animate: false,
-            centerMode: settings.centerFocusedColumn,
-            alwaysCenterSingleColumn: settings.alwaysCenterSingleColumn,
-            edges: viewportEdgeRules(in: context.workspaceId),
             scale: displayScale(in: context.workspaceId),
             viewFrame: monitorForWorkspace(context.workspaceId)?.frame
         )
@@ -133,10 +129,6 @@ extension NiriLayoutEngine {
         interactiveMove = nil
     }
 
-    func interactiveMoveClearTarget() {
-        interactiveMove?.currentHoverTarget = nil
-    }
-
     func hitTestMoveTarget(
         point: CGPoint,
         excludingWindowId: NodeId,
@@ -145,7 +137,7 @@ extension NiriLayoutEngine {
     ) -> MoveHoverTarget? {
         guard let root = root(for: workspaceId) else { return nil }
 
-        for column in root.columns {
+        for column in root.columns where !column.isDesktopTile {
             for child in column.children {
                 guard let window = child as? NiriWindow,
                       window.id != excludingWindowId,
@@ -429,7 +421,7 @@ extension NiriLayoutEngine {
         target targetColumn: NiriContainer,
         removeSource: Bool
     ) {
-        if removeSource {
+        if removeSource, !sourceColumn.isDesktopTile {
             sourceColumn.remove()
         }
 

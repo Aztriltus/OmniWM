@@ -129,7 +129,6 @@ final class ParkingEdgeMaskTests: XCTestCase {
     @MainActor
     func testFullSceneRemovesAndRestoresMasksAfterActiveSpaceChanges() throws {
         let controller = WindowAdmissionTestSupport.controller(prefix: "ParkingEdgeMaskTests")
-        controller.settings.workspaceBar.enabled = false
         let first = makeMonitor(
             displayId: 95_002,
             frame: CGRect(x: 91_000, y: 92_000, width: 1440, height: 900),
@@ -167,7 +166,6 @@ final class ParkingEdgeMaskTests: XCTestCase {
             makeTopology(first: first, second: second, firstIsFullscreen: true)
         )
         controller.workspaceManager.recordReconcileEvent(.activeSpaceChanged(source: .service))
-        XCTAssertEqual(reconciler.pendingReconcileScope, .fullScene)
         reconciler.reconcileNow()
 
         XCTAssertEqual(reconciler.appliedScene.parkingEdgeMasks, desktopMasks.filter { $0.key.monitorId == second.id })

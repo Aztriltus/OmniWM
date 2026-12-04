@@ -25,16 +25,16 @@ final class WindowActionHandler {
         }
         guard let controller else { fatal("WindowActionHandler requires controller") }
         let oc = OverviewController(wmController: controller, motionPolicy: controller.motionPolicy)
-        oc.onVisibilityChanged = { [weak self] in self?.controller?.niriEdgePictures.reconcileLiveStreams() }
+        oc.onVisibilityChanged = { [weak self] in
+            self?.controller?.surfaceReconciler.noteWorldChanged()
+        }
         oc.onPrepareActivation = { [weak self] handle, workspaceId in
             self?.prepareOverviewSelection(handle: handle, workspaceId: workspaceId)
         }
         oc.onActivateWindow = { [weak self] handle, workspaceId in
             self?.activateWindowFromOverview(handle: handle, workspaceId: workspaceId)
         }
-        oc.onActivateWorkspace = { [weak self] workspaceId in
-            self?.controller?.workspaceNavigationHandler.activateOverviewWorkspace(workspaceId) ?? false
-        }
+        oc.onActivateWorkspace = { _ in true }
         oc.onCloseWindow = { [weak self] handle in
             self?.closeWindow(handle: handle) ?? false
         }
@@ -85,22 +85,32 @@ final class WindowActionHandler {
         appReveal.completeAppRevealFocus(intentId: intentId)
     }
 
-    func openMenuAnywhere() {
-        guard controller != nil else { return }
-        MenuAnywhereController.shared.showNativeMenu()
-    }
-
     func toggleOverview() {
-        guard controller?.settings.overview.enabled == true else { return }
-        controller?.layoutRefreshController.workspaceSwipe.cancelAll(reason: "overview")
+        guard FixedSettings.overviewEnabled == true else { return }
         overviewController.toggle()
     }
 
+    /// Delay after services start before Overview's panels and cards are built, off the critical path.
+    static let overviewPrewarmDelay: Duration = .seconds(3)
+
+    /// Builds Overview's panels and spare cards once, shortly after launch, so the first open builds nothing.
+    func scheduleOverviewPrewarm() {
+        guard FixedSettings.overviewEnabled else { return }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: Self.overviewPrewarmDelay)
+            guard let self, controller?.isEnabled == true else { return }
+            overviewController.prewarm()
+        }
+    }
+
     func openOverview() {
-        guard controller?.settings.overview.enabled == true else { return }
-        controller?.layoutRefreshController.workspaceSwipe.cancelAll(reason: "overview")
-        overviewController.input.beginGestureScrollSuppression()
+        guard FixedSettings.overviewEnabled == true else { return }
         overviewController.open()
+    }
+
+    /// Secure Event Input changed: an open Overview stops getting keys from its event tap and takes them as a key panel.
+    func overviewSecureInputChanged(_ active: Bool) {
+        overviewControllerStorage?.secureInputChanged(active)
     }
 
     func dismissOverview() {
@@ -119,9 +129,13 @@ final class WindowActionHandler {
         overviewControllerStorage?.transitionProgress ?? 0
     }
 
+    func prepareOverviewGesture() {
+        guard FixedSettings.overviewEnabled else { return }
+        overviewController.prepareOpeningPicture()
+    }
+
     func beginOverviewGesture() -> Bool {
-        guard controller?.settings.overview.enabled == true else { return false }
-        controller?.layoutRefreshController.workspaceSwipe.cancelAll(reason: "overview")
+        guard FixedSettings.overviewEnabled == true else { return false }
         return overviewController.beginInteractiveTransition()
     }
 
@@ -145,18 +159,9 @@ final class WindowActionHandler {
         overviewControllerStorage?.updateSettings()
     }
 
-    func refreshOverviewShortcutsIfActive() {
-        overviewControllerStorage?.refreshOverviewShortcutsIfActive()
-    }
 
     func invalidateOverviewDeferredActionsForServiceStop() {
         overviewControllerStorage?.invalidateDeferredActionsForServiceStop()
-    }
-
-    func releaseOverviewController() {
-        overviewControllerStorage?.invalidateDeferredActionsForServiceStop()
-        overviewControllerStorage = nil
-        controller?.niriEdgePictures.reconcileLiveStreams()
     }
 
     func handleOverviewWindowRemoved(_ entry: WindowState) {
@@ -187,7 +192,7 @@ final class WindowActionHandler {
             return
         }
         navigateToWindowInternal(
-            token: handle.id, workspaceId: workspaceId, affectedWorkspaces: [workspaceId]
+            token: handle.id, workspaceId: workspaceId, affectedWorkspaces: [workspaceId], scrollPreference: .centre
         )
     }
 
@@ -195,9 +200,7 @@ final class WindowActionHandler {
         guard let controller else { return false }
         guard let entry = controller.workspaceManager.entry(for: handle) else { return false }
 
-        guard let axRef = entry.axRef else {
-            return controller.shellAppWindowManager.close(entry.token)
-        }
+        guard let axRef = entry.axRef else { return false }
         let element = axRef.element
         return MainThreadAXSpanTrace.measure(.closeButtonPress, pid: entry.pid, windowId: entry.windowId) {
             var closeButton: CFTypeRef?
@@ -215,101 +218,22 @@ final class WindowActionHandler {
     }
 
     @discardableResult
-    func navigateToWindow(handle: WindowHandle) -> Bool {
-        guard let controller else { return false }
-        guard let entry = controller.workspaceManager.entry(for: handle) else { return false }
-        return navigateToWindowInternal(token: handle.id, workspaceId: entry.workspaceId)
-    }
-
-    @discardableResult
     func navigateToExplicitlySelectedWindow(
         handle: WindowHandle,
         focusOrigin: ManagedFocusOrigin = .keyboardOrProgrammatic
     ) -> Bool {
-        guard let controller else { return false }
-        let destination: AppRevealFocusDestination = controller.workspaceManager
-            .scratchpadIndex(for: handle.id)
-            .map { .scratchpadWindow(index: $0, monitorId: nil) } ?? .window
-        return appReveal.requestIfNeeded(handle: handle, destination: destination, focusOrigin: focusOrigin)
+        appReveal.requestIfNeeded(handle: handle, destination: .window, focusOrigin: focusOrigin)
     }
 
     @discardableResult
-    func revealScratchpadWindowFromBar(
-        handle: WindowHandle,
-        index: ScratchpadIndex,
-        monitorId: Monitor.ID
-    ) -> Bool {
-        appReveal.requestIfNeeded(
-            handle: handle,
-            destination: .scratchpadWindow(index: index, monitorId: monitorId),
-            focusOrigin: .pointerSelection
-        )
-    }
-
-    @discardableResult
-    func revealScratchpadFromBar(
-        handle: WindowHandle,
-        index: ScratchpadIndex,
-        monitorId: Monitor.ID?
-    ) -> Bool {
-        appReveal.requestIfNeeded(
-            handle: handle,
-            destination: .scratchpad(index: index, monitorId: monitorId)
-        )
-    }
-
-    @discardableResult
-    func focusWorkspaceFromBar(named name: String) -> Bool {
-        guard let controller else { return false }
-        if let currentWorkspace = controller.activeWorkspace() {
-            controller.workspaceNavigationHandler.saveNiriViewportState(for: currentWorkspace.id)
-        }
-
-        guard let result = controller.workspaceManager.focusWorkspace(named: name) else { return false }
-        return completeWorkspaceFocusFromBar(result, focusOrigin: .keyboardOrProgrammatic)
-    }
-
-    @discardableResult
-    func focusWorkspaceFromBar(
-        id workspaceId: WorkspaceDescriptor.ID,
-        focusOrigin: ManagedFocusOrigin = .keyboardOrProgrammatic
-    ) -> Bool {
-        guard let controller else { return false }
-        if let currentWorkspace = controller.activeWorkspace() {
-            controller.workspaceNavigationHandler.saveNiriViewportState(for: currentWorkspace.id)
-        }
-
-        guard let result = controller.workspaceManager.focusWorkspace(id: workspaceId) else { return false }
-        return completeWorkspaceFocusFromBar(result, focusOrigin: focusOrigin)
-    }
-
-    private func completeWorkspaceFocusFromBar(
-        _ result: (workspace: WorkspaceDescriptor, monitor: Monitor),
-        focusOrigin: ManagedFocusOrigin
-    ) -> Bool {
-        guard let controller else { return false }
-        let focusedToken = controller.resolveAndSetWorkspaceFocusToken(for: result.workspace.id)
-        if let focusedToken {
-            _ = prepareDwindleNavigationTarget(focusedToken, workspaceId: result.workspace.id)
-        }
-        controller.layoutRefreshController
-            .commitWorkspaceTransition(reason: .workspaceTransition) { [weak controller] in
-                if let focusedToken {
-                    controller?.focusWindow(focusedToken, origin: focusOrigin)
-                }
-            }
-        return true
-    }
-
-    @discardableResult
-    func focusWindowFromBar(token: WindowToken) -> Bool {
+    func focusManagedWindow(token: WindowToken) -> Bool {
         guard let controller else { return false }
         guard let handle = controller.workspaceManager.handle(for: token) else { return false }
-        return focusWindowFromBar(handle: handle)
+        return focusManagedWindow(handle: handle)
     }
 
     @discardableResult
-    func focusWindowFromBar(
+    func focusManagedWindow(
         handle: WindowHandle,
         focusOrigin: ManagedFocusOrigin = .keyboardOrProgrammatic
     ) -> Bool {
@@ -340,7 +264,7 @@ extension WindowActionHandler {
         return groups.order.map { index in
             let app = groups.apps[index]
             let frame = windows.entry(for: app.token)?.axRef.flatMap(AXWindowService.framePreferFast)
-                ?? controller.shellAppWindowManager.frame(for: app.token) ?? .zero
+                ?? .zero
             return RunningAppInfo(
                 id: TrackedAppGroups.key(bundleId: app.bundleId, pid: app.token.pid),
                 pid: app.token.pid,
@@ -356,9 +280,6 @@ extension WindowActionHandler {
         guard let controller,
               let entry = controller.workspaceManager.entry(for: handle)
         else { return true }
-        if entry.target.hostedMetadata != nil {
-            return controller.shellAppWindowManager.restoreFamilyIfMinimized(for: entry.token)
-        }
         guard entry.observedState.isMinimized, let axRef = entry.axRef else { return true }
         guard unminimizeWindow(axRef) else { return false }
         controller.axEventHandler.updateWindowMinimizedState(false, token: entry.token)

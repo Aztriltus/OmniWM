@@ -20,8 +20,8 @@ extension NiriLayoutEngine {
             ? projectedWidthBounds(for: column, workspaceId: context.workspaceId).min
             : projectedHeightBounds(for: column, workspaceId: context.workspaceId).min
         guard wanted > startWidth + 0.5 else { return }
-        beginManualPrimarySpanResize(column, in: context.workspaceId, orientation: context.orientation)
-        applyPrimarySpanResize(wanted, to: column, orientation: context.orientation)
+        beginManualPrimarySpanResize(column, in: context.workspaceId, geometry: context.sizingGeometry)
+        applyPrimarySpanResize(wanted, to: column, geometry: context.sizingGeometry)
         let finalWidth = column.cachedPrimarySpan(orientation: context.orientation)
         let after = columnScreenSpan(column, context: context, state: state)
         column.setCachedPrimarySpan(startWidth, orientation: context.orientation)

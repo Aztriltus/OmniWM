@@ -164,7 +164,7 @@ extension WorkspaceManager {
             )
         )
         if changed {
-            notifySessionStateChanged(surfaceScope: .border)
+            notifySessionStateChanged(surfaceScope: .layoutEdge)
         }
         return changed
     }

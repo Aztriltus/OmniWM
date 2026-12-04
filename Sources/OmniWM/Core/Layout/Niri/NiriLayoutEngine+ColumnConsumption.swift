@@ -80,6 +80,8 @@ extension NiriLayoutEngine {
         let workingFrame = geometry.workingFrame
         let gaps = geometry.gaps
         let orientation = geometry.orientation
+        // No window moves into or out of the desktop tile by a transfer; only its mode does that.
+        guard !column.isDesktopTile, !isInDesktopTile(window) else { return false }
         guard !column.isTabbed else { return true }
         let axisSpace = orientation == .horizontal ? workingFrame.height : workingFrame.width
         func axisMinimum(_ constraints: WindowSizeConstraints) -> CGFloat {
@@ -99,6 +101,7 @@ extension NiriLayoutEngine {
         _ window: NiriWindow,
         into targetColumn: NiriContainer,
         enteringFrom direction: Direction,
+        insertion: TargetColumnInsertionPolicy? = nil,
         context: NiriInteractionContext,
         state: inout ViewportState
     ) -> Bool {
@@ -106,7 +109,7 @@ extension NiriLayoutEngine {
         guard let source = consumptionSource(window, target: targetColumn, context: context) else { return false }
         let (currentColumn, currentIdx) = source
 
-        let targetInsertionPolicy: TargetColumnInsertionPolicy = direction == .down ? .append : .visualBottom
+        let targetInsertionPolicy = insertion ?? (direction == .down ? .append : .visualBottom)
 
         let snapshot = prepareColumnMutation(context: context)
         let cols = columns(in: context.workspaceId)
@@ -147,7 +150,6 @@ extension NiriLayoutEngine {
             node: window,
             context: context,
             state: &state,
-            fromContainerIndex: selectionAnchor.index,
             previousActiveContainerPosition: selectionAnchor.position,
             previousProjectedAnchor: selectionAnchor.projected
         )
@@ -215,6 +217,7 @@ extension NiriLayoutEngine {
 
         let sourceProjectedColumn = projectedColumns[targetProjectedIndex + 1]
         let sourceColumn = sourceProjectedColumn.column
+        guard !targetColumn.isDesktopTile, !sourceColumn.isDesktopTile else { return false }
         let sourceColumnIdx = sourceProjectedColumn.durableIndex
         let targetColumnIdx = projectedColumns[targetProjectedIndex].durableIndex
         let cols = columns(in: context.workspaceId)

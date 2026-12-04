@@ -131,7 +131,7 @@ final class NiriHiddenVisibilityIntegrationTests: XCTestCase {
         expectedState.selectedNodeId = targetNode.id
         let workingFrame = controller.insetWorkingFrame(for: monitor)
         let gap = controller.innerGap(for: monitor)
-        let orientation = controller.settings.monitors.effectiveOrientation(for: monitor)
+        let orientation = FixedSettings.orientation
         controller.workspaceManager.withEngineMutationScope {
             engine.resolvePrimaryContainerSpans(
                 in: workspaceId,
@@ -149,8 +149,7 @@ final class NiriHiddenVisibilityIntegrationTests: XCTestCase {
                     orientation: orientation
                 ),
                 state: &expectedState,
-                animationConfig: nil,
-                fromContainerIndex: nil
+                animationConfig: nil
             )
         }
 
@@ -167,189 +166,13 @@ final class NiriHiddenVisibilityIntegrationTests: XCTestCase {
         XCTAssertEqual(actualState.viewOffset, expectedState.viewOffset)
     }
 
-    func testNativeFullscreenCommandRejectsPreservedHiddenFocus() throws {
-        let controller = makeController()
-        let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
-        _ = controller.workspaceManager.focusWorkspace(named: "1")
-        let token = addWindow(pid: 880_071, windowId: 880_171, to: workspaceId, controller: controller)
-        XCTAssertTrue(
-            controller.workspaceManager.confirmManagedFocus(
-                token,
-                in: workspaceId,
-                activateWorkspaceOnMonitor: false
-            )
-        )
-        var fullscreenWrites = 0
-        controller.commandHandler.nativeFullscreenStateProvider = { _ in false }
-        controller.commandHandler.nativeFullscreenSetter = { _, _ in
-            fullscreenWrites += 1
-            return true
-        }
-        controller.workspaceManager.setAppHidden(true, pid: token.pid, source: .ax)
-
-        XCTAssertEqual(controller.commandHandler.performCommand(.fullscreen(.native)), .executed)
-        XCTAssertEqual(fullscreenWrites, 0)
-        XCTAssertNil(controller.workspaceManager.nativeFullscreenRecord(for: token))
-    }
-
-    func testNativeFullscreenCommandRejectsReusedStableOriginalTokenWithoutAXWrite() throws {
-        let cases: [(label: String, isFullscreen: Bool, pid: pid_t, originalWindowId: Int)] = [
-            ("enter", false, 880_072, 880_172),
-            ("exit", true, 880_074, 880_175)
-        ]
-        for (label, isFullscreen, pid, originalWindowId) in cases {
-            let controller = makeController()
-            let firstWorkspaceId = try XCTUnwrap(
-                controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
-            )
-            let secondWorkspaceId = try XCTUnwrap(
-                controller.workspaceManager.workspaceId(for: "2", createIfMissing: true)
-            )
-            let originalToken = addWindow(
-                pid: pid,
-                windowId: originalWindowId,
-                to: firstWorkspaceId,
-                controller: controller
-            )
-            XCTAssertTrue(
-                controller.workspaceManager.markNativeFullscreenSuspended(
-                    originalToken,
-                    ownsNativeFocus: false
-                ),
-                label
-            )
-            let replacementToken = WindowToken(pid: originalToken.pid, windowId: originalWindowId + 1)
-            XCTAssertNotNil(
-                controller.workspaceManager.rekeyWindow(
-                    from: originalToken,
-                    to: replacementToken,
-                    newAXRef: AXWindowRef(
-                        element: AXUIElementCreateApplication(replacementToken.pid),
-                        windowId: replacementToken.windowId
-                    )
-                ),
-                label
-            )
-            let reusedToken = addWindow(
-                pid: originalToken.pid,
-                windowId: originalToken.windowId,
-                to: secondWorkspaceId,
-                controller: controller
-            )
-            XCTAssertTrue(
-                controller.workspaceManager.confirmManagedFocus(
-                    reusedToken,
-                    in: secondWorkspaceId,
-                    activateWorkspaceOnMonitor: false
-                ),
-                label
-            )
-            var fullscreenWrites = 0
-            controller.commandHandler.nativeFullscreenStateProvider = { _ in isFullscreen }
-            controller.commandHandler.nativeFullscreenSetter = { _, _ in
-                fullscreenWrites += 1
-                return true
-            }
-
-            XCTAssertEqual(controller.commandHandler.performCommand(.fullscreen(.native)), .executed, label)
-
-            XCTAssertEqual(fullscreenWrites, 0, label)
-            XCTAssertNil(controller.workspaceManager.nativeFullscreenRecord(for: reusedToken), label)
-            XCTAssertEqual(
-                controller.workspaceManager.nativeFullscreenRecord(for: replacementToken)?.currentToken,
-                replacementToken,
-                label
-            )
-        }
-    }
-
-    func testNativeFullscreenCommandRetriesAcceptedUnchangedEnterRequest() throws {
-        let controller = makeController()
-        let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
-        _ = controller.workspaceManager.focusWorkspace(named: "1")
-        let token = addWindow(pid: 880_073, windowId: 880_174, to: workspaceId, controller: controller)
-        XCTAssertTrue(
-            controller.workspaceManager.confirmManagedFocus(
-                token,
-                in: workspaceId,
-                activateWorkspaceOnMonitor: false
-            )
-        )
-        XCTAssertTrue(controller.workspaceManager.requestNativeFullscreenEnter(token, in: workspaceId))
-        let generation = controller.workspaceManager.nativeFullscreenRecord(for: token)?.transitionGeneration
-        XCTAssertTrue(controller.workspaceManager.requestNativeFullscreenEnter(token, in: workspaceId))
-        XCTAssertEqual(
-            controller.workspaceManager.nativeFullscreenRecord(for: token)?.transitionGeneration,
-            generation
-        )
-        var fullscreenWrites = 0
-        controller.commandHandler.nativeFullscreenStateProvider = { _ in false }
-        controller.commandHandler.nativeFullscreenSetter = { _, fullscreen in
-            XCTAssertTrue(fullscreen)
-            fullscreenWrites += 1
-            return true
-        }
-
-        XCTAssertEqual(controller.commandHandler.performCommand(.fullscreen(.native)), .executed)
-
-        XCTAssertEqual(fullscreenWrites, 1)
-        XCTAssertEqual(controller.workspaceManager.nativeFullscreenRecord(for: token)?.transition, .enterRequested)
-    }
-
-    func testNativeFullscreenCommandRetriesAcceptedUnchangedExitRequest() throws {
-        let controller = makeController()
-        let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
-        _ = controller.workspaceManager.focusWorkspace(named: "1")
-        let token = addWindow(pid: 880_075, windowId: 880_177, to: workspaceId, controller: controller)
-        XCTAssertTrue(
-            controller.workspaceManager.confirmManagedFocus(
-                token,
-                in: workspaceId,
-                activateWorkspaceOnMonitor: false
-            )
-        )
-        XCTAssertTrue(
-            controller.workspaceManager.markNativeFullscreenSuspended(
-                token,
-                ownsNativeFocus: false
-            )
-        )
-        XCTAssertTrue(controller.workspaceManager.requestNativeFullscreenExit(token))
-        let generation = controller.workspaceManager.nativeFullscreenRecord(for: token)?.transitionGeneration
-        XCTAssertTrue(controller.workspaceManager.requestNativeFullscreenExit(token))
-        XCTAssertEqual(
-            controller.workspaceManager.nativeFullscreenRecord(for: token)?.transitionGeneration,
-            generation
-        )
-        var fullscreenWrites = 0
-        controller.commandHandler.nativeFullscreenStateProvider = { _ in true }
-        controller.commandHandler.nativeFullscreenSetter = { _, fullscreen in
-            XCTAssertFalse(fullscreen)
-            fullscreenWrites += 1
-            return true
-        }
-
-        XCTAssertEqual(controller.commandHandler.performCommand(.fullscreen(.native)), .executed)
-
-        XCTAssertEqual(fullscreenWrites, 1)
-        XCTAssertEqual(controller.workspaceManager.nativeFullscreenRecord(for: token)?.transition, .exitRequested)
-    }
-
     private func makeController() -> WMController {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("NiriHiddenVisibilityIntegrationTests-\(UUID().uuidString)", isDirectory: true)
-        let settings = SettingsStore(
-            persistence: SettingsFilePersistence(
-                directory: root.appendingPathComponent("config", isDirectory: true),
-                startWatching: false,
-                deferSaves: false
-            ),
-            runtimeState: RuntimeStateStore(
+        let settings = SettingsStore(runtimeState: RuntimeStateStore(
                 directory: root.appendingPathComponent("state", isDirectory: true),
                 deferSaves: false
-            ),
-            autosaveEnabled: false
-        )
+            ))
         return WMController(
             settings: settings,
             windowFocusOperations: WindowFocusOperations(

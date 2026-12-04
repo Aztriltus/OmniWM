@@ -75,7 +75,6 @@ extension WorkspaceManager {
             ? nil
             : OutputId(from: targetMonitor)
 
-        let previous = scriptWorkspaceMoveObserver == nil ? nil : monitor(byId: sourceMonitorId)
         commitWorkspaceMonitorMove(
             workspace,
             to: targetMonitor,
@@ -93,9 +92,6 @@ extension WorkspaceManager {
             domains: [.workspace, .layout, .focus]
         )
         schedulePersistedWindowRestoreCatalogSave()
-        publishCatalogMoves(
-            (workspaceId, previous), to: targetMonitor, displacing: visibility.destinationWorkspaceId, context: context
-        )
         notifySessionStateChanged()
 
         return WorkspaceMonitorMoveOutcome(
@@ -191,7 +187,10 @@ extension WorkspaceManager {
         from floatingStates: [WindowToken: FloatingState]
     ) -> [WorkspaceFloatingRelocation] {
         return floatingStates.compactMap { token, state -> WorkspaceFloatingRelocation? in
-            guard windowQueries.entry(for: token)?.hiddenState == nil else { return nil }
+            // The desktop tile's windows move with the strip, not as free floating windows.
+            guard let entry = windowQueries.entry(for: token), entry.hiddenState == nil,
+                  !entry.isDesktopTileMember
+            else { return nil }
             return WorkspaceFloatingRelocation(
                 workspaceId: workspaceId,
                 token: token,

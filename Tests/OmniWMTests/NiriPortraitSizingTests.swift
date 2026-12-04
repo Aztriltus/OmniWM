@@ -178,7 +178,7 @@ final class NiriPortraitSizingTests: NiriInteractionTestCase {
         let frameAfter = try XCTUnwrap(
             portraitLayout(engine, in: workspaceId, state: state)[first.token]
         )
-        XCTAssertEqual(column.height, .fixed(frameBefore.height - 200))
+        XCTAssertEqual(column.height, .proportion((frameBefore.height - 200) / portraitFrame.height))
         XCTAssertEqual(column.cachedHeight, frameBefore.height - 200)
         XCTAssertEqual(frameAfter.height, frameBefore.height - 200)
         XCTAssertEqual(state.viewOffset, -120)
@@ -189,190 +189,15 @@ final class NiriPortraitSizingTests: NiriInteractionTestCase {
             gaps: 0
         )
         XCTAssertNil(engine.interactiveResize)
-    }
-
-    func testPortraitSingleWindowPrimarySizingChangesRenderedHeight() throws {
-        let engine = NiriLayoutEngine()
-        let workspaceId = WorkspaceDescriptor.ID()
-        let window = addWindow(engine, pid: 2_004, to: workspaceId)
-        let column = try XCTUnwrap(engine.findColumn(containing: window, in: workspaceId))
-        var state = ViewportState()
-        _ = portraitLayout(engine, in: workspaceId, state: state)
-
-        engine.setContainerPrimarySpan(
-            column,
-            change: .setProportion(50),
-            context: .init(
-                workspaceId: workspaceId,
-                motion: .disabled,
-                workingFrame: portraitFrame,
-                gaps: 0,
-                orientation: .vertical
-            ),
-            state: &state
-        )
-        var frame = try XCTUnwrap(
-            portraitLayout(engine, in: workspaceId, state: state)[window.token]
-        )
-        XCTAssertEqual(frame.height, 800)
-        XCTAssertEqual(frame.midY, portraitFrame.midY)
-
-        engine.toggleContainerFullPrimarySpan(
-            column,
-            context: .init(
-                workspaceId: workspaceId,
-                motion: .disabled,
-                workingFrame: portraitFrame,
-                gaps: 0,
-                orientation: .vertical
-            ),
-            state: &state
-        )
-        XCTAssertEqual(
-            try XCTUnwrap(portraitLayout(engine, in: workspaceId, state: state)[window.token]).height,
-            1600
-        )
-        engine.toggleContainerFullPrimarySpan(
-            column,
-            context: .init(
-                workspaceId: workspaceId,
-                motion: .disabled,
-                workingFrame: portraitFrame,
-                gaps: 0,
-                orientation: .vertical
-            ),
-            state: &state
-        )
-        frame = try XCTUnwrap(
-            portraitLayout(engine, in: workspaceId, state: state)[window.token]
-        )
-
-        XCTAssertTrue(
-            engine.interactiveResizeBegin(
-                windowId: window.id,
-                edges: .bottom,
-                startLocation: CGPoint(x: frame.midX, y: frame.minY),
-                in: workspaceId,
-                orientation: .vertical,
-                viewOffset: state.viewOffset
-            )
-        )
-        XCTAssertTrue(
-            engine.interactiveResizeUpdate(
-                currentLocation: CGPoint(x: frame.midX, y: frame.minY + 100),
-                monitorFrame: portraitFrame,
-                gaps: LayoutGaps(horizontal: 0, vertical: 0),
-                viewportState: { mutate in mutate(&state) }
-            )
-        )
-        let resizedFrame = try XCTUnwrap(
-            portraitLayout(engine, in: workspaceId, state: state)[window.token]
-        )
-        XCTAssertEqual(resizedFrame.height, 700)
-        XCTAssertEqual(resizedFrame.midY, portraitFrame.midY)
-    }
-
-    func testPortraitSingleWindowExplicitFullProportionOverridesFitAndBalanceRestoresFit() throws {
-        let engine = NiriLayoutEngine()
-        engine.singleWindowFit = SingleWindowFit(mode: .custom, width: 600, height: 1000)
-        let workspaceId = WorkspaceDescriptor.ID()
-        let window = addWindow(engine, pid: 2_005, to: workspaceId)
-        let column = try XCTUnwrap(engine.findColumn(containing: window, in: workspaceId))
-        var state = ViewportState()
-
-        engine.setContainerPrimarySpan(
-            column,
-            change: .setProportion(100),
-            context: .init(
-                workspaceId: workspaceId,
-                motion: .disabled,
-                workingFrame: portraitFrame,
-                gaps: 0,
-                orientation: .vertical
-            ),
-            state: &state
-        )
-
-        XCTAssertTrue(column.hasManualSingleWindowHeightOverride)
-        XCTAssertEqual(
-            try XCTUnwrap(portraitLayout(engine, in: workspaceId, state: state)[window.token]).height,
-            portraitFrame.height
-        )
-
-        XCTAssertTrue(
-            engine.balanceSizes(
-                in: workspaceId,
-                motion: .disabled,
-                workingFrame: portraitFrame,
-                gaps: 0,
-                orientation: .vertical
-            )
-        )
-        let balancedFrame = try XCTUnwrap(
-            portraitLayout(engine, in: workspaceId, state: state)[window.token]
-        )
-
-        XCTAssertFalse(column.hasManualSingleWindowHeightOverride)
-        XCTAssertEqual(balancedFrame.width, 600)
-        XCTAssertEqual(balancedFrame.height, 1000)
-    }
-
-    func testPortraitSingleWindowPresetWidthResolvesOnceAndUsesAxisSpecificGaps() throws {
-        let engine = NiriLayoutEngine()
-        engine.presetWindowSecondarySpans = [.proportion(0.5)]
-        let workspaceId = WorkspaceDescriptor.ID()
-        let window = addWindow(engine, pid: 2_006, to: workspaceId)
-        window.windowWidth = .preset(0)
-
-        let frame = try XCTUnwrap(
-            engine.calculateLayout(
-                state: ViewportState(),
-                workspaceId: workspaceId,
-                monitorFrame: portraitFrame,
-                gaps: (horizontal: 20, vertical: 40),
-                orientation: .vertical
-            )[window.token]
-        )
-
-        XCTAssertEqual(frame.width, 420)
-        XCTAssertEqual(frame.height, 740)
-        XCTAssertEqual(frame.midX, portraitFrame.midX)
-        XCTAssertEqual(frame.midY, portraitFrame.midY)
-    }
-
-    func testPortraitSingleWindowResizeKeepsFixedPixelBaselineAfterTopologyChange() throws {
-        let engine = NiriLayoutEngine()
-        let workspaceId = WorkspaceDescriptor.ID()
-        let window = addWindow(engine, pid: 2_007, to: workspaceId)
-        let frame = try XCTUnwrap(
-            portraitLayout(engine, in: workspaceId, state: ViewportState())[window.token]
-        )
-
-        XCTAssertTrue(
-            engine.interactiveResizeBegin(
-                windowId: window.id,
-                edges: .left,
-                startLocation: CGPoint(x: frame.minX, y: frame.midY),
-                in: workspaceId,
-                orientation: .vertical
-            )
-        )
-        _ = addWindow(engine, pid: 2_007, windowId: 2, to: workspaceId, after: window)
-        XCTAssertEqual(engine.columns(in: workspaceId).count, 2)
-
-        XCTAssertTrue(
-            engine.interactiveResizeUpdate(
-                currentLocation: CGPoint(x: frame.minX + 100, y: frame.midY),
-                monitorFrame: portraitFrame,
-                gaps: LayoutGaps(horizontal: 0, vertical: 0)
-            )
-        )
-        XCTAssertEqual(window.windowWidth, .fixed(frame.width - 100))
+        let settled = portraitFrame.height / 3
+        XCTAssertEqual(column.height, .proportion(1.0 / 3.0), "the drag settles on the nearest screen width")
+        XCTAssertEqual(column.cachedHeight, settled, accuracy: 1e-9)
+        XCTAssertEqual(state.viewOffset, -120 + settled - (frameBefore.height - 200), accuracy: 1e-9)
     }
 
     func testPortraitPrimarySizingCommandsChangeRenderedRowHeight() throws {
         let engine = NiriLayoutEngine()
-        engine.presetContainerPrimarySpans = [.proportion(0.25), .proportion(0.5), .proportion(0.75)]
+        engine.screenProfile = .testing([4])
         let workspaceId = WorkspaceDescriptor.ID()
         let first = addWindow(engine, pid: 2_003, to: workspaceId)
         _ = addWindow(engine, pid: 2_003, windowId: 2, to: workspaceId, after: first)
@@ -573,7 +398,6 @@ final class NiriPortraitSizingTests: NiriInteractionTestCase {
 
     func testPortraitBalanceResetsRenderedPrimaryAndSecondarySpans() throws {
         let fixture = try makeTwoWindowRow()
-        fixture.engine.visibleContainerCount = 2
         fixture.column.width = .fixed(700)
         fixture.column.height = .fixed(300)
         fixture.column.cachedHeight = 300
@@ -607,7 +431,7 @@ final class NiriPortraitSizingTests: NiriInteractionTestCase {
     func testPortraitPresetHeightSpringsFromTheRenderedHeightToThePreset() throws {
         let preset: CGFloat = 0.25
         let fixture = try makeTwoWindowRow()
-        fixture.engine.presetContainerPrimarySpans = [.proportion(preset)]
+        fixture.engine.screenProfile = .testing([4])
         fixture.engine.animationClock = AnimationClock()
         var state = fixture.state
         let renderedHeight = try XCTUnwrap(
@@ -616,7 +440,7 @@ final class NiriPortraitSizingTests: NiriInteractionTestCase {
 
         fixture.engine.toggleContainerPrimarySpan(
             fixture.column,
-            forwards: true,
+            forwards: false,
             context: .init(
                 workspaceId: fixture.workspaceId,
                 motion: .enabled,
@@ -651,9 +475,9 @@ final class NiriPortraitSizingTests: NiriInteractionTestCase {
     }
 
     func testPortraitPresetHeightRetargetKeepsTheRunningSpring() throws {
-        let presets: [CGFloat] = [0.25, 0.75]
+        let presets: [CGFloat] = [0.75, 1]
         let fixture = try makeTwoWindowRow()
-        fixture.engine.presetContainerPrimarySpans = presets.map { .proportion($0) }
+        fixture.engine.screenProfile = .testing([4])
         fixture.engine.animationClock = AnimationClock()
         var state = fixture.state
         _ = portraitLayout(fixture.engine, in: fixture.workspaceId, state: state)

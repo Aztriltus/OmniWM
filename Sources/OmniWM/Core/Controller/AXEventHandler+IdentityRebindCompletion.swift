@@ -49,7 +49,7 @@ extension AXEventHandler {
         AXWindowService.invalidateCachedTitles(windowIds: [UInt32(oldWindow.token.windowId), windowId])
         scheduleWindowRuleReevaluationIfNeeded(targets: [.window(entry.token)])
         traceManagedWindowIdentityRebind(rebind, entry: entry)
-        controller.requestWorkspaceBarRefresh()
+        controller.surfaceReconciler.noteWorldChanged()
         controller.surfaceReconciler.noteRestackOccurred()
         if completesPendingManagedReplacement,
            let closeProbe
@@ -116,8 +116,6 @@ extension AXEventHandler {
         {
             controller.cancelManagedFocusRequestAndRestoreSource(request)
         }
-        let focusTransactionIds = controller.dwindleLayoutHandler
-            .groupReveals.currentPendingGroupRevealFocusTransactionIds(for: oldToken)
         let rekeyedEntry: WindowState? = controller.withRuntimeFrameJobCancellationSuppressed {
             guard let entry = controller.workspaceManager.rekeyWindow(
                 from: oldToken,
@@ -129,26 +127,10 @@ extension AXEventHandler {
                 return nil
             }
 
-            let markRekeyResult = controller.windowMarkRegistry.rekey(from: oldToken, to: newToken)
-            if markRekeyResult == .conflict {
-                Log.reconcile.error("Runtime window mark rekey conflict from \(oldToken) to \(newToken)")
-            }
             controller.intentLedger.rekeyManagedRequest(from: oldToken, to: newToken)
-            controller.rekeyScratchpadWindowResources(from: oldToken, to: newToken, axRef: axRef)
-            controller.layoutRefreshController.rekeyPendingRevealTransaction(
-                from: oldToken,
-                to: newToken,
-                entry: entry
-            )
             controller.layoutRefreshController.rekeyNativeFullscreenRestoredFrameApply(
                 from: oldToken,
                 to: newToken
-            )
-            controller.dwindleLayoutHandler.groupReveals.rekeyPendingGroupRevealTransaction(
-                from: oldToken,
-                to: newToken,
-                entry: entry,
-                rebasingFocusTransactionIds: focusTransactionIds
             )
             return entry
         }

@@ -17,12 +17,10 @@ final class WindowRuleEngine {
     }
 
     private(set) var compiledUserRules: [CompiledWindowRule] = []
-    private(set) var shortcutMatchers: [CompiledWindowRule] = []
     private(set) var rebuildCount: UInt64 = 0
     private let builtInRules: [CompiledWindowRule]
     private var titleRules: [CompiledWindowRule] = []
     private(set) var invalidRegexMessagesByRuleId: [UUID: String] = [:]
-    var shortcutYields = WindowRuleShortcutYields()
 
     private(set) var hasDynamicReevaluationRules = false
     private let eligibilityPolicy: WindowEligibilityPolicy
@@ -71,13 +69,7 @@ final class WindowRuleEngine {
     }
 
     func requiresTitle(for bundleId: String?, appName: String? = nil) -> Bool {
-        if requiresDecisionTitle(for: bundleId, appName: appName) { return true }
-        for rule in shortcutMatchers where rule.requiresTitle
-            && rule.matchesApp(bundleId: bundleId, appName: appName)
-        {
-            return true
-        }
-        return false
+        requiresDecisionTitle(for: bundleId, appName: appName)
     }
 
     private func requiresDecisionTitle(for bundleId: String?, appName: String?) -> Bool {
@@ -91,23 +83,15 @@ final class WindowRuleEngine {
     func rebuild(rules: [AppRule]) {
         rebuildCount &+= 1
         var invalidRegexMessagesByRuleId: [UUID: String] = [:]
-        var shortcutMatchers: [CompiledWindowRule] = []
         compiledUserRules = rules.enumerated().compactMap { index, rule in
             guard rule.hasIdentifyingMatcher, rule.hasEffect else { return nil }
-            guard let compiled = CompiledWindowRule.compile(
+            return CompiledWindowRule.compile(
                 rule: rule,
                 source: .user,
                 order: index,
                 invalidRegexMessagesByRuleId: &invalidRegexMessagesByRuleId
-            ) else { return nil }
-            guard !rule.passThrough.isEmpty else { return compiled }
-            shortcutMatchers.append(compiled)
-            guard rule.hasWindowManagementEffect else { return nil }
-            var management = rule
-            management.passThrough = .unspecified
-            return CompiledWindowRule(rule: management, source: .user, titleRegex: compiled.titleRegex, order: index)
+            )
         }
-        self.shortcutMatchers = shortcutMatchers
         self.invalidRegexMessagesByRuleId = invalidRegexMessagesByRuleId
 
         titleRules = (builtInRules + compiledUserRules).filter(\.requiresTitle)
@@ -128,8 +112,6 @@ final class WindowRuleEngine {
             disposition: manualOverride == .forceTile ? .managed : .floating,
             source: .manualOverride,
             layoutDecisionKind: .explicitLayout,
-            workspaceName: decision.workspaceName,
-            assignToWorkspaceForAllWindows: decision.assignToWorkspaceForAllWindows,
             ruleEffects: decision.ruleEffects,
             admissionHints: decision.admissionHints,
             ruleProvenance: provenance,
@@ -218,7 +200,6 @@ final class WindowRuleEngine {
             disposition: .unmanaged,
             source: .builtInRule(Self.externalSurfaceRuleName),
             layoutDecisionKind: .explicitLayout,
-            workspaceName: nil,
             ruleEffects: .none,
             admissionHints: .none,
             ruleProvenance: .none,
@@ -232,7 +213,6 @@ final class WindowRuleEngine {
             disposition: .unmanaged,
             source: .builtInRule(Self.unprovenIndependentRootRuleName),
             layoutDecisionKind: .explicitLayout,
-            workspaceName: nil,
             ruleEffects: .none,
             admissionHints: .none,
             ruleProvenance: .none,
@@ -248,7 +228,6 @@ final class WindowRuleEngine {
             disposition: .undecided,
             source: .heuristic,
             layoutDecisionKind: .fallbackLayout,
-            workspaceName: nil,
             ruleEffects: .none,
             admissionHints: .none,
             ruleProvenance: .none,

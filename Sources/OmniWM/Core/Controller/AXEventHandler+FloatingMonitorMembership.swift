@@ -35,21 +35,5 @@ extension AXEventHandler {
             for: token,
             referenceMonitor: targetMonitor
         )
-        guard !controller.workspaceManager.isScratchpadToken(token),
-              controller.workspaceManager.monitorId(for: entry.workspaceId) != targetMonitor.id,
-              let targetWorkspace = controller.workspaceManager.activeWorkspaceOrFirst(
-                  on: targetMonitor.id
-              ),
-              let handle = controller.workspaceManager.handle(for: token),
-              targetWorkspace.id != entry.workspaceId
-        else {
-            return
-        }
-
-        controller.workspaceNavigationHandler.rebindFloatingWindow(
-            handle: handle,
-            toWorkspaceId: targetWorkspace.id,
-            onMonitor: targetMonitor
-        )
     }
 }

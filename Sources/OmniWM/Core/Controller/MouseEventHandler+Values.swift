@@ -50,7 +50,6 @@ extension MouseEventHandler {
         let scrollEvents: UInt64
         let buttonEvents: UInt64
         let droppedTrackpadScrollEvents: UInt64
-        let mouseWarpSamples: UInt64
         let multitouch: MultitouchFrameMailbox.PerformanceSnapshot?
     }
 

@@ -5,9 +5,6 @@ import AppKit
 import ApplicationServices
 import CoreGraphics
 import Foundation
-#if OMNIWM_SCRIPT_ARC_AUDIT
-    import ScriptARCCounters
-#endif
 
 extension AXManager {
     func isWindowNativeSuppressed(_ token: WindowToken) -> Bool {
@@ -153,9 +150,6 @@ extension AXManager {
         tracingPark: Bool = false
     ) -> SkyLight.TransactionSubmissionResult {
         let filtered = positionsAllowedToWrite(positions, allowInactive: allowInactive)
-        #if OMNIWM_SCRIPT_ARC_AUDIT
-            if !filtered.isEmpty, script_arc_placement_skylight(UInt32(filtered.count)) { return .submitted }
-        #endif
         let result: SkyLight.TransactionSubmissionResult = filtered.isEmpty
             ? .submitted : SkyLight.shared.batchMoveWindows(Self.windowServerPositions(filtered))
         if tracingPark, FrameApplyTrace.shared.isActive {
@@ -178,6 +172,7 @@ extension AXManager {
         positions.filter {
             (allowInactive || !inactiveWorkspaceWindowIds.contains($0.token.windowId))
                 && !macOSHiddenAppPIDs.contains($0.token.pid)
+                && !pointerHeldWindowIds.contains($0.token.windowId)
                 && !isWindowNativeSuppressed($0.token)
                 && !excludeFrameWriteForNativeTitleBarDrag(pid: $0.token.pid, windowId: $0.token.windowId)
         }

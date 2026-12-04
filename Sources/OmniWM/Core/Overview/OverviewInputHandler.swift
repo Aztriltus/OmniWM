@@ -13,7 +13,6 @@ final class OverviewInputHandler {
         case closeSelection
         case navigate(Direction)
         case cycleSelection(forward: Bool)
-        case cycleMonitor(forward: Bool)
         case deleteBackward
         case appendToSearch(String)
         case consume
@@ -33,14 +32,14 @@ final class OverviewInputHandler {
         static let downArrow = UInt16(kVK_DownArrow)
         static let upArrow = UInt16(kVK_UpArrow)
         static let delete = UInt16(kVK_Delete)
+        static let tab = UInt16(kVK_Tab)
+        static let closeWindow = UInt16(kVK_ANSI_W)
     }
 
-    private var gestureScrollGate = OverviewScrollInput.GestureScrollGate()
     private weak var controller: OverviewController?
     private let projection: OverviewViewportProjection
     private let windowSession: OverviewWindowSession
     private let overviewSnapshot: OverviewSnapshot
-    var shortcuts = PresentationShortcuts.defaults
     private var state: OverviewState {
         controller?.state ?? .closed
     }
@@ -75,16 +74,20 @@ final class OverviewInputHandler {
     }
 
     func handleKeyDown(_ event: NSEvent) -> Bool {
+        handleKeyPress(OverviewKeyPress(event))
+    }
+
+    /// One key press, from the keyboard event tap (`OverviewKeyTap`) or, in the fallback, the key panel.
+    @discardableResult
+    func handleKeyPress(_ press: OverviewKeyPress) -> Bool {
         guard let controller else { return false }
         guard controller.state.isOpen else { return false }
-        guard !windowSession.isTabPickerOpen else { return false }
 
         let result = Self.keyHandlingResult(
-            keyCode: event.keyCode,
-            modifierFlags: event.modifierFlags,
-            charactersIgnoringModifiers: event.charactersIgnoringModifiers,
-            isRepeat: event.isARepeat,
-            shortcuts: shortcuts
+            keyCode: press.keyCode,
+            modifierFlags: press.modifierFlags,
+            charactersIgnoringModifiers: press.characters,
+            isRepeat: press.isRepeat
         )
         guard result.shouldConsume else { return false }
 
@@ -102,7 +105,6 @@ final class OverviewInputHandler {
             case .closeSelection,
                  .navigate,
                  .cycleSelection,
-                 .cycleMonitor,
                  .deleteBackward,
                  .appendToSearch,
                  .consume:
@@ -120,6 +122,11 @@ final class OverviewInputHandler {
     private func performAction(_ action: KeyAction, controller: OverviewController) {
         switch action {
         case .dismissSelection:
+            // Escape during a drag puts everything back and keeps Overview open.
+            if controller.hasActiveDragSession {
+                controller.drag.cancelDrag()
+                return
+            }
             dismissToSelection(animated: true)
         case .activateSelection:
             activateSelectedWindow()
@@ -129,8 +136,6 @@ final class OverviewInputHandler {
             navigateSelection(direction)
         case let .cycleSelection(forward):
             cycleSelection(forward: forward)
-        case let .cycleMonitor(forward):
-            cycleMonitor(forward: forward, controller: controller)
         case .deleteBackward:
             if !searchQuery.isEmpty {
                 searchQuery = String(searchQuery.dropLast())
@@ -148,21 +153,20 @@ final class OverviewInputHandler {
         keyCode: UInt16,
         modifierFlags: NSEvent.ModifierFlags,
         charactersIgnoringModifiers: @autoclosure () -> String?,
-        isRepeat: Bool = false,
-        shortcuts: borrowing PresentationShortcuts = .defaults
+        isRepeat: Bool = false
     ) -> KeyHandlingResult {
-        if let shortcut = shortcuts.overviewAction(keyCode: keyCode, modifiers: modifierFlags) {
-            let action: KeyAction = switch shortcut {
-            case .nextDisplay: isRepeat ? .consume : .cycleMonitor(forward: true)
-            case .previousDisplay: isRepeat ? .consume : .cycleMonitor(forward: false)
-            case .nextSelection: .cycleSelection(forward: true)
-            case .previousSelection: .cycleSelection(forward: false)
-            case .closeSelection: isRepeat ? .consume : .closeSelection
-            }
-            return .init(action: action, shouldConsume: true)
+        let relevantModifiers = modifierFlags.intersection([.shift, .command, .control, .option])
+        switch (keyCode, relevantModifiers) {
+        case (KeyCode.tab, []):
+            return .init(action: .cycleSelection(forward: true), shouldConsume: true)
+        case (KeyCode.tab, [.shift]):
+            return .init(action: .cycleSelection(forward: false), shouldConsume: true)
+        case (KeyCode.closeWindow, [.command]):
+            return .init(action: isRepeat ? .consume : .closeSelection, shouldConsume: true)
+        default:
+            break
         }
 
-        let relevantModifiers = modifierFlags.intersection([.shift, .command, .control, .option])
         switch keyCode {
         case KeyCode.escape:
             guard !isRepeat else { return .init(action: .consume, shouldConsume: true) }
@@ -186,12 +190,9 @@ final class OverviewInputHandler {
         }
 
         if relevantModifiers.isDisjoint(with: [.command, .control, .option]),
-           let charactersIgnoringModifiers = charactersIgnoringModifiers(),
-           let character = charactersIgnoringModifiers.first,
-           charactersIgnoringModifiers.count == 1,
-           character.isLetter || character.isNumber || character == " "
+           let character = OverviewKeyText.filterCharacter(charactersIgnoringModifiers())
         {
-            return .init(action: .appendToSearch(String(character)), shouldConsume: true)
+            return .init(action: .appendToSearch(character), shouldConsume: true)
         }
 
         return .init(action: .consume, shouldConsume: true)
@@ -207,12 +208,7 @@ final class OverviewInputHandler {
         }
     }
 
-    func beginGestureScrollSuppression() {
-        gestureScrollGate.awaitingNewGesture = true
-    }
-
     func reset() {
-        gestureScrollGate = OverviewScrollInput.GestureScrollGate()
         searchQuery = ""
     }
 }
@@ -220,61 +216,36 @@ final class OverviewInputHandler {
 extension OverviewInputHandler {
     func handleHotkeyInvocation(_ invocation: HotkeyInvocation) -> OverviewHotkeyDisposition {
         guard state.isOpen else { return .inactive }
-        guard !windowSession.isTabPickerOpen else { return .blocked }
-        if let trigger = invocation.trigger, let action = Self.physicalHotkeyAction(for: trigger) {
-            guard !trigger.isRepeat else { return .handled }
-            switch action {
-            case .dismissSelection:
-                dismissToSelection(animated: true)
-            case .activateSelection:
-                if case .opening = state {
-                    dismissToSelection(animated: true)
-                } else {
-                    activateSelectedWindow()
-                }
-            }
-            return .handled
-        }
-        return handleHotkeyCommand(invocation.command)
-    }
 
-    static func physicalHotkeyAction(for trigger: PhysicalHotkeyTrigger) -> OverviewPhysicalHotkeyAction? {
-        let relevantModifiers = trigger.modifiers
-            & UInt32(controlKey | optionKey | shiftKey | cmdKey)
-        switch trigger.keyCode {
-        case UInt32(kVK_Escape):
-            return .dismissSelection
-        case UInt32(kVK_Return),
-             UInt32(kVK_ANSI_KeypadEnter):
-            return relevantModifiers == 0 ? .activateSelection : nil
-        default:
-            return nil
-        }
-    }
-
-    func handleHotkeyCommand(_ command: HotkeyCommand) -> OverviewHotkeyDisposition {
-        guard state.isOpen else { return .inactive }
-        guard !windowSession.isTabPickerOpen else { return .blocked }
-
-        switch command {
-        case .presentation(.overview):
+        switch invocation.action {
+        case .overview:
             controller?.toggle()
             return .handled
-        case let .focus(direction):
-            guard case .open = state, controller?.hasActiveDragSession == false else { return .handled }
-            navigateSelection(direction)
-            return .handled
-        default:
-            guard OverviewStructuralActions.isStructuralHotkey(command) else { return .blocked }
+        case .moveLeft,
+             .moveRight,
+             .moveUp,
+             .moveDown:
             guard case .open = state,
                   controller?.hasActiveDragSession == false,
-                  controller?.canPerformStructuralHotkey == true
+                  let selectedWindowHandle = projection.selectedWindowHandle
             else {
                 return .handled
             }
-            guard let selectedWindowHandle = projection.selectedWindowHandle else { return .handled }
-            controller?.executeStructuralHotkey(command, selectedHandle: selectedWindowHandle)
+            controller?.executeStructuralHotkey(invocation.action, selectedHandle: selectedWindowHandle)
             return .handled
+        case .wider,
+             .narrower:
+            // Only the desktop tile is resized here: with no window in it, Overview is where it can be picked.
+            guard case .open = state,
+                  controller?.hasActiveDragSession == false,
+                  case let .desktopTile(workspaceId) = projection.selection
+            else {
+                return .blocked
+            }
+            controller?.stepDesktopTileWidth(wider: invocation.action == .wider, in: workspaceId)
+            return .handled
+        default:
+            return .blocked
         }
     }
 
@@ -286,14 +257,6 @@ extension OverviewInputHandler {
         projection.setSelectedWindowHandle(handle)
         projection.revealSelectedWindow(on: monitorId)
         updateWindowDisplays()
-    }
-
-    func panStrip(at point: CGPoint, by delta: CGFloat, on monitorId: Monitor.ID) {
-        guard case .open = state, controller?.hasActiveDragSession == false,
-              let section = projection.layoutsByMonitor[monitorId]?.ribbonSection(at: point)
-        else { return }
-        projection.panStrip(section.workspaceId, by: delta, on: monitorId)
-        updateWindowDisplays(update: .immediate, on: monitorId)
     }
 
     func selectAndActivateWindow(_ handle: WindowHandle) {
@@ -344,28 +307,26 @@ extension OverviewInputHandler {
         }
     }
 
-    private func cycleMonitor(forward: Bool, controller: OverviewController) {
-        guard let manager = controller.wmController?.workspaceManager,
-              let current = projection.activeInteractionMonitorId ?? manager.monitors.first?.id,
-              let monitor = forward ? manager.nextMonitor(from: current) : manager.previousMonitor(from: current),
-              let layout = projection.layoutsByMonitor[monitor.id]
-        else { return }
-        projection.activeInteractionMonitorId = monitor.id
-        projection.selection = OverviewNavigation.firstSelection(in: layout, searching: !searchQuery.isEmpty)
-        let revealed = projection.revealSelectedWindow(on: monitor.id)
-        updateWindowDisplays(update: revealed ? .viewport : .preserve, on: monitor.id)
-    }
-
     func activateSelectedWindow() {
         guard case .open = state, let selection = projection.selection else { return }
         switch selection {
         case let .window(handle): selectAndActivateWindow(handle)
         case let .workspace(id): controller?.activateWorkspace(id)
-        case let .newWorkspace(id): controller?.createWorkspace(on: id)
+        case .desktopTile: dismissToSelection(animated: true)
         }
     }
 
+    /// A click on the desktop tile's empty region: Overview closes with the tile selected on the strip.
+    func pickDesktopTile(_ workspaceId: WorkspaceDescriptor.ID) {
+        guard case .open = state, controller?.hasActiveDragSession == false else { return }
+        projection.selection = .desktopTile(workspaceId)
+        dismissToSelection(animated: true)
+    }
+
+    /// Closing picks what is selected: a window is focused, the desktop tile is selected on the strip (`dismiss` reads
+    /// it from the projection, as it has no window).
     func selectionDismissal() -> (reason: OverviewController.OverviewDismissReason, targetWindow: WindowHandle?) {
+        if case .desktopTile = projection.selection { return (.selection, nil) }
         guard let selectedWindowHandle = projection.selectedWindowHandle,
               overviewSnapshot.windows[selectedWindowHandle] != nil
         else { return (.cancel, nil) }
@@ -380,39 +341,5 @@ extension OverviewInputHandler {
     func closeSelectedWindow() {
         guard case .open = state, let selectedWindowHandle = projection.selectedWindowHandle else { return }
         controller?.closeWindow(selectedWindowHandle)
-    }
-
-    func adjustScrollOffset(by delta: CGFloat, on monitorId: Monitor.ID) {
-        projection.adjustScrollOffset(by: delta, on: monitorId)
-        updateWindowDisplays(update: .immediate, on: monitorId)
-    }
-
-    func handleScroll(_ event: OverviewScrollInput.Event, on monitorId: Monitor.ID) {
-        let suppressed = gestureScrollGate.consumes(event, state: state)
-        let tracing = TrackpadScrollTrace.shared.isActive
-        let before = tracing ? projection.layoutsByMonitor[monitorId]?.scrollOffset : nil
-        defer {
-            if tracing {
-                TrackpadScrollTrace.record(.overviewScroll(
-                    phase: event.phase.rawValue, momentum: event.momentumPhase.rawValue, precise: event.isPrecise,
-                    state: String(describing: state), suppressed: suppressed,
-                    before: before.map { Double($0) },
-                    after: projection.layoutsByMonitor[monitorId].map { Double($0.scrollOffset) }
-                ))
-            }
-        }
-        guard !suppressed else { return }
-        let zoom = event.modifiers.contains([.option, .shift])
-        let immediate = event.isPrecise || zoom
-        if projection.handleScroll(event, on: monitorId) || immediate {
-            updateWindowDisplays(update: immediate ? .immediate : .viewport, on: zoom ? nil : monitorId)
-        }
-    }
-
-    func pageStrip(_ pill: OverviewOverflowPill, on monitorId: Monitor.ID) {
-        guard case .open = state else { return }
-        if projection.pageStrip(pill, on: monitorId) {
-            updateWindowDisplays(update: .viewport, on: monitorId)
-        }
     }
 }

@@ -14,11 +14,8 @@ struct SkyLightSurfaceFunctions {
         UnsafeMutablePointer<UInt32>
     ) -> CGError
     typealias ReleaseWindowFunc = @convention(c) (Int32, UInt32) -> CGError
-    typealias SetWindowShapeFunc = @convention(c) (Int32, UInt32, Float, Float, CFTypeRef) -> CGError
     typealias SetWindowResolutionFunc = @convention(c) (Int32, UInt32, Float) -> CGError
     typealias SetWindowOpacityFunc = @convention(c) (Int32, UInt32, Int32) -> CGError
-    typealias SetWindowBackgroundBlurRadiusFunc = @convention(c) (Int32, UInt32, Int32) -> CGError
-    typealias SetWindowTagsFunc = @convention(c) (Int32, UInt32, UnsafePointer<UInt64>, Int32) -> CGError
     typealias SetWindowPropertyFunc = @convention(c) (Int32, UInt32, CFString, CFTypeRef) -> CGError
     typealias CopyWindowPropertyFunc = @convention(c) (
         Int32,
@@ -26,61 +23,34 @@ struct SkyLightSurfaceFunctions {
         CFString,
         UnsafeMutablePointer<CFTypeRef?>
     ) -> CGError
-    typealias FlushWindowContentRegionFunc = @convention(c) (Int32, UInt32, CFTypeRef?) -> CGError
     typealias NewRegionWithRectFunc = @convention(c) (UnsafePointer<CGRect>, UnsafeMutablePointer<CFTypeRef?>)
         -> CGError
     typealias TransactionSetWindowLevelFunc = @convention(c) (CFTypeRef, UInt32, Int32) -> Void
-    typealias TransactionSetWindowShapeFunc = @convention(c) (CFTypeRef, UInt32, Float, Float, CFTypeRef) -> Void
-    typealias SetWindowLayerContextFunc = @convention(c) (Int32, UInt32, AnyObject) -> CGError
     typealias CaptureWindowListFunc = @convention(c) (
         Int32, UnsafeMutablePointer<UInt32>, UInt32, UInt32
     ) -> Unmanaged<CFArray>?
 
     let newWindow: NewWindowFunc
     let releaseWindow: ReleaseWindowFunc
-    let setWindowShape: SetWindowShapeFunc
     let setWindowResolution: SetWindowResolutionFunc
     let setWindowOpacity: SetWindowOpacityFunc
-    let setWindowBackgroundBlurRadius: SetWindowBackgroundBlurRadiusFunc?
-    let setWindowTags: SetWindowTagsFunc
     let setWindowProperty: SetWindowPropertyFunc?
     let copyWindowProperty: CopyWindowPropertyFunc?
-    let flushWindowContentRegion: FlushWindowContentRegionFunc
     let newRegionWithRect: NewRegionWithRectFunc
     let transactionSetWindowLevel: TransactionSetWindowLevelFunc
-    let transactionSetWindowShape: TransactionSetWindowShapeFunc?
-    let setWindowLayerContext: SetWindowLayerContextFunc?
     let captureWindowList: CaptureWindowListFunc?
 
     init(resolver: inout SkyLightSymbolResolver) {
         newWindow = resolver.resolve("SLSNewWindow", as: NewWindowFunc.self)
         releaseWindow = resolver.resolve("SLSReleaseWindow", as: ReleaseWindowFunc.self)
-        setWindowShape = resolver.resolve("SLSSetWindowShape", as: SetWindowShapeFunc.self)
         setWindowResolution = resolver.resolve("SLSSetWindowResolution", as: SetWindowResolutionFunc.self)
         setWindowOpacity = resolver.resolve("SLSSetWindowOpacity", as: SetWindowOpacityFunc.self)
-        setWindowBackgroundBlurRadius = resolver.resolveOptional(
-            "SLSSetWindowBackgroundBlurRadius",
-            as: SetWindowBackgroundBlurRadiusFunc.self
-        )
-        setWindowTags = resolver.resolve("SLSSetWindowTags", as: SetWindowTagsFunc.self)
         setWindowProperty = resolver.resolveOptional("SLSSetWindowProperty", as: SetWindowPropertyFunc.self)
         copyWindowProperty = resolver.resolveOptional("SLSCopyWindowProperty", as: CopyWindowPropertyFunc.self)
-        flushWindowContentRegion = resolver.resolve(
-            "SLSFlushWindowContentRegion",
-            as: FlushWindowContentRegionFunc.self
-        )
         newRegionWithRect = resolver.resolve("CGSNewRegionWithRect", as: NewRegionWithRectFunc.self)
         transactionSetWindowLevel = resolver.resolve(
             "SLSTransactionSetWindowLevel",
             as: TransactionSetWindowLevelFunc.self
-        )
-        transactionSetWindowShape = resolver.resolveOptional(
-            "SLSTransactionSetWindowShape",
-            as: TransactionSetWindowShapeFunc.self
-        )
-        setWindowLayerContext = resolver.resolveOptional(
-            "SLSSetWindowLayerContext",
-            as: SetWindowLayerContextFunc.self
         )
         captureWindowList = resolver.resolveOptional("SLSHWCaptureWindowList", as: CaptureWindowListFunc.self)
     }

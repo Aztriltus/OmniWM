@@ -155,8 +155,7 @@ extension AXEventHandler {
                 context: wantsExplicitApply ? .explicitRuleApply : .automatic,
                 stillWantsExplicitApply: {
                     self.retryStillWantsExplicitRuleApply(execution, authority: authority)
-                },
-                scriptRetryOwner: authority.scriptOwner
+                }
             )
             self.finishRuleReevaluationRetry(
                 execution: execution,

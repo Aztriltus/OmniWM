@@ -13,13 +13,6 @@ private func secureInputNotifyCallback(
     EventIntake.post(.secureInputStateMayHaveChanged(session: UInt32(bitPattern: context)))
 }
 
-struct SecureInputHealthFacts: Sendable, Equatable {
-    let observed: Bool
-    let live: Bool
-    let subscribed: Bool
-    let notifications: UInt64
-}
-
 @MainActor @Observable
 final class SecureInputMonitor {
     private static let notificationEvents: [CGSEventType] = [.secureEventInputStarted, .secureEventInputStopped]
@@ -80,15 +73,6 @@ final class SecureInputMonitor {
         isSecureInputActive = state
         DiagnosticsEventRecorder.shared.recordLifecycle(name: "secureInput.changed active=\(state)")
         onStateChange(state)
-    }
-
-    func healthFacts() -> SecureInputHealthFacts {
-        SecureInputHealthFacts(
-            observed: isSecureInputActive,
-            live: secureInputState(),
-            subscribed: isSubscribed,
-            notifications: notificationCount
-        )
     }
 
     private func subscribe(session: UInt32) {

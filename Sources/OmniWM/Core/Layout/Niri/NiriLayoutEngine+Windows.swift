@@ -4,6 +4,12 @@
 import AppKit
 import Foundation
 
+struct NiriInsertionTarget {
+    let workspaceId: WorkspaceDescriptor.ID
+    let selectedNodeId: NodeId?
+    let focusedToken: WindowToken?
+}
+
 extension NiriLayoutEngine {
     func updateWindowConstraints(
         for token: WindowToken,
@@ -61,7 +67,15 @@ extension NiriLayoutEngine {
         let clamped = column.clampedToWidthBounds(current, contentInset: contentInset)
         let springs = column.targetWidth != nil || clamped > current + 0.5
         guard springs else {
-            column.cachedWidth = clamped
+            // The drawn width is worked out again from the column's share under the new bounds. Clamping the drawn
+            // width instead kept a limit that no longer applies: a window that read as fixed-size while it was
+            // opening (the app had not yet given it its resize controls) capped its new column at its own width,
+            // and when the limit went the column stayed that narrow, under the opening width it was given.
+            if column.fittedWidth == nil, column.liveSlotSpan == nil, !isInteractivelyResized(column, in: workspaceId) {
+                column.cachedWidth = 0
+            } else {
+                column.cachedWidth = clamped
+            }
             return
         }
         guard clamped != current else { return }
@@ -93,6 +107,15 @@ extension NiriLayoutEngine {
             let windowNode = NiriWindow(token: token)
             existingColumn.appendChild(windowNode)
             state.index(windowNode)
+            return windowNode
+        }
+
+        let opening = openingWindows.remove(token) != nil
+        if opening, placement == nil, containerSizingState == nil,
+           let focusedNode = focusedToken.flatMap({ state.nodesByToken[$0] })
+           ?? selectedNodeId.flatMap({ root.findNode(by: $0) as? NiriWindow }),
+           let windowNode = addWindowUnderFocusedRow(token, below: focusedNode, in: workspaceId)
+        {
             return windowNode
         }
 
@@ -128,6 +151,30 @@ extension NiriLayoutEngine {
         return windowNode
     }
 
+    /// On a screen with 2 rows, a new window goes under the focused one while its column has room. Index 0 is the visual
+    /// bottom of a column, so under means just before the focused window in the children.
+    private func addWindowUnderFocusedRow(
+        _ token: WindowToken,
+        below focusedNode: NiriWindow,
+        in workspaceId: WorkspaceDescriptor.ID
+    ) -> NiriWindow? {
+        let rows = screenProfile(in: workspaceId).rows
+        guard let column = column(of: focusedNode),
+              !column.isTabbed,
+              !column.isDesktopTile,
+              column.windowNodes.count < rows,
+              let state = states[workspaceId]
+        else { return nil }
+        let windowNode = NiriWindow(token: token)
+        column.insertBefore(windowNode, reference: focusedNode)
+        state.index(windowNode)
+        return windowNode
+    }
+
+    func noteOpeningWindow(_ token: WindowToken) {
+        openingWindows.insert(token)
+    }
+
     func workspaceIds(containing token: WindowToken) -> [WorkspaceDescriptor.ID] {
         states.compactMap { $0.value.nodesByToken[token] != nil ? $0.key : nil }
     }
@@ -145,9 +192,12 @@ extension NiriLayoutEngine {
         guard let state = states[workspaceId],
               let node = state.nodesByToken[token],
               let column = node.parent as? NiriContainer else { return }
-        let wasSingleWindow = singleWindowLayoutContext(in: workspaceId) != nil
 
         cancelInteractions(for: Set([node.id]), in: workspaceId)
+        openingWindows.remove(token)
+        if column.isDesktopTile, let placed = node.tileFrame {
+            state.rememberDetachedTileFrame(placed, for: token)
+        }
         column.adjustActiveTileIdxForRemoval(of: node)
         node.remove()
         state.unindex(node)
@@ -162,7 +212,7 @@ extension NiriLayoutEngine {
             updateTabbedColumnVisibility(column: column)
         }
 
-        if column.children.isEmpty {
+        if column.children.isEmpty, !column.isDesktopTile {
             let root = column.parent as? NiriRoot
             column.remove()
 
@@ -172,18 +222,6 @@ extension NiriLayoutEngine {
                 }
             }
         }
-
-        clearManualSpanOverridesOnSingleWindowEntry(in: workspaceId, wasSingleWindow: wasSingleWindow)
-    }
-
-    func clearManualSpanOverridesOnSingleWindowEntry(
-        in workspaceId: WorkspaceDescriptor.ID,
-        wasSingleWindow: Bool
-    ) {
-        guard !wasSingleWindow,
-              let survivor = singleWindowLayoutContext(in: workspaceId)?.container else { return }
-        survivor.hasManualSingleWindowWidthOverride = false
-        survivor.hasManualSingleWindowHeightOverride = false
     }
 
     @discardableResult
@@ -194,7 +232,6 @@ extension NiriLayoutEngine {
     ) -> Bool {
         assertSanctionedMutation()
         guard oldToken != newToken else { return false }
-        discardInitialPlacement(for: oldToken)
         guard let state = states[workspaceId],
               state.nodesByToken[newToken] == nil,
               let node = state.nodesByToken.removeValue(forKey: oldToken)
@@ -224,22 +261,36 @@ extension NiriLayoutEngine {
         selectedNodeId: NodeId?,
         focusedToken: WindowToken? = nil,
         containerSizingStates: [WindowToken: NiriContainerSizingState]? = nil,
-        unpositionedPlacements: [WindowToken: PersistedNiriPlacement]? = nil
+        unpositionedPlacements: [WindowToken: PersistedNiriPlacement]? = nil,
+        desktopTileMembers: [WindowToken: CGRect]? = nil
     ) -> Set<WindowToken> {
         assertSanctionedMutation()
         let state = ensureState(for: workspaceId)
 
         let removedHandles = removeAbsentWindows(tokens, from: state, in: workspaceId)
+        if let desktopTileMembers {
+            reconcileDesktopTile(members: desktopTileMembers, tokens: tokens, in: workspaceId)
+        }
         let target = NiriInsertionTarget(
             workspaceId: workspaceId,
             selectedNodeId: selectedNodeId,
             focusedToken: focusedToken
         )
         for token in tokens where state.nodesByToken[token] == nil {
+            if let arrival = desktopTileMembers?[token] {
+                addDesktopTileWindow(
+                    token: token,
+                    arrivalSize: arrival.size,
+                    arrivalOrigin: arrival.size.width >= 1 && arrival.size.height >= 1 ? arrival.origin : nil,
+                    to: workspaceId
+                )
+                continue
+            }
             _ = addSyncedWindow(
                 token, target: target, sizing: containerSizingStates?[token], restore: unpositionedPlacements?[token]
             )
         }
+        if desktopTileMembers != nil { moveDesktopTileToRememberedEnd(in: workspaceId) }
         return removedHandles
     }
 
@@ -261,6 +312,9 @@ extension NiriLayoutEngine {
         sizing: NiriContainerSizingState?,
         restore: PersistedNiriPlacement?
     ) -> NiriWindow {
+        if restore != nil {
+            openingWindows.remove(token)
+        }
         let window = addWindow(
             token: token,
             to: target.workspaceId,
@@ -282,14 +336,16 @@ extension NiriLayoutEngine {
         _ selectedNodeId: NodeId?,
         in workspaceId: WorkspaceDescriptor.ID
     ) -> NodeId? {
+        // The first window on the strip; the desktop tile, first by default, may hold none.
+        let firstWindow = columns(in: workspaceId).lazy.compactMap { $0.firstChild() }.first?.id
         guard let selectedId = selectedNodeId else {
-            return columns(in: workspaceId).first?.firstChild()?.id
+            return firstWindow
         }
 
         guard let root = root(for: workspaceId),
               let existingNode = root.findNode(by: selectedId)
         else {
-            return columns(in: workspaceId).first?.firstChild()?.id
+            return firstWindow
         }
 
         return existingNode.id
@@ -345,24 +401,4 @@ extension NiriLayoutEngine {
         node.lastFocusedTime = Date()
     }
 
-    func findMostRecentlyFocusedWindow(
-        excluding excludingNodeId: NodeId?,
-        in workspaceId: WorkspaceDescriptor.ID? = nil
-    ) -> NiriWindow? {
-        let allWindows: [NiriWindow] = if let wsId = workspaceId, let root = root(for: wsId) {
-            root.allWindows
-        } else {
-            Array(states.values.flatMap(\.root.allWindows))
-        }
-
-        let candidates = allWindows.filter { window in
-            guard window.id != excludingNodeId, window.lastFocusedTime != nil else { return false }
-            if let workspaceId {
-                return !isExcludedFromProjection(window.token, in: workspaceId)
-            }
-            return !excludedTokensByWorkspace.values.contains { $0.contains(window.token) }
-        }
-
-        return candidates.max { ($0.lastFocusedTime ?? .distantPast) < ($1.lastFocusedTime ?? .distantPast) }
-    }
 }

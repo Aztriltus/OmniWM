@@ -96,22 +96,16 @@ extension AXEventHandler {
         guard let controller, let entry = controller.workspaceManager.entry(for: token) else { return }
         let suppressed = entry.observedState.isNativeSuppressed
         if suppressed {
-            controller.layoutRefreshController.cancelPendingScratchpadReveal(for: token)
-            controller.dwindleLayoutHandler.groupReveals.cancelPendingGroupReveal(for: token)
             if let request = controller.intentLedger.activeManagedRequest, request.token == token {
                 _ = controller.cancelManagedFocusRequest(request)
             }
             controller.intentLedger.discardPendingFocus(token)
-            let slideAlreadyPlanned = controller.isNiriStrip(entry.workspaceId)
-                && controller.niriLayoutHandler.laidOutExclusions[entry.workspaceId]?.contains(token) == true
+            let slideAlreadyPlanned = controller.niriLayoutHandler.laidOutExclusions[entry.workspaceId]?.contains(token) == true
             if !slideAlreadyPlanned {
                 controller.layoutRefreshController.cancelActiveAnimations(for: entry.workspaceId)
             }
         }
         if entry.axRef != nil { controller.axManager.setWindowNativeSuppressed(suppressed, token: token) }
-        if requestRefresh, !suppressed {
-            controller.reconcileDisplayableScratchpadMember(token)
-        }
         controller.mouseEventHandler.handleAppVisibilityChanged()
         controller.windowActionHandler.refreshOverviewProjection(affectedWorkspaceIds: [entry.workspaceId])
         if requestRefresh {
@@ -121,6 +115,5 @@ extension AXEventHandler {
             )
         }
         controller.surfaceReconciler.noteWorldChanged()
-        controller.windowSwitcherControllerStorage?.refreshWindows()
     }
 }

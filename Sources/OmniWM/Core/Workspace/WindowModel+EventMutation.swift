@@ -37,17 +37,6 @@ extension WindowModel {
                 setLifetimeAuthority(.axTopLevelInventory, for: token)
             }
 
-        case let .hostedWindowGeometryObserved(token, _, monitorId, frame, _):
-            guard let entry = entry(for: token), entry.target.hostedMetadata != nil,
-                  entry.mode == .floating else { return }
-            let visibleFrame = monitors.first { $0.id == monitorId }?.visibleFrame ?? frame
-            setFloatingState(.init(
-                lastFrame: frame,
-                normalizedOrigin: FloatingFrameGeometry.normalizedOrigin(for: frame, in: visibleFrame),
-                referenceMonitorId: monitorId,
-                restoreToFloating: entry.floatingState?.restoreToFloating ?? true
-            ), for: token)
-
         case let .floatingGeometryUpdated(token, _, referenceMonitorId, frame, normalizedOrigin, restoreToFloating, _):
             setFloatingState(
                 .init(
@@ -67,9 +56,6 @@ extension WindowModel {
 
         case let .niriPlacementsResolved(placements, _):
             applyNiriPlacements(placements, monitors: monitors)
-
-        case let .dwindlePlacementsResolved(placements, _):
-            applyDwindlePlacements(placements, monitors: monitors)
 
         case let .hiddenStateChanged(token, _, _, hiddenState, _):
             setHiddenState(hiddenState, for: token)
@@ -130,16 +116,6 @@ extension WindowModel {
             var restoreIntent = StateReducer.restoreIntent(for: entry, monitors: monitors)
             restoreIntent.niriPlacement = placement
             restoreIntent.detachedNiriContainerSizingState = nil
-            guard entry.restoreIntent != restoreIntent else { continue }
-            self.setRestoreIntent(restoreIntent, for: token)
-        }
-    }
-
-    func applyDwindlePlacements(_ placements: [WindowToken: PersistedDwindlePlacement], monitors: [Monitor]) {
-        for (token, placement) in placements {
-            guard let entry = self.entry(for: token), entry.mode == .tiling else { continue }
-            var restoreIntent = StateReducer.restoreIntent(for: entry, monitors: monitors)
-            restoreIntent.dwindlePlacement = placement
             guard entry.restoreIntent != restoreIntent else { continue }
             self.setRestoreIntent(restoreIntent, for: token)
         }

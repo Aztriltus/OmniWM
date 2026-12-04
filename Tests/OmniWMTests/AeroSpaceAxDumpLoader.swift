@@ -104,7 +104,6 @@ enum AeroSpaceAxDumpLoader {
             tokenWindowId: windowId,
             appName: nil,
             bundleId: bundleId,
-            workspaceName: nil,
             rulesRevision: 0,
             input: WindowClassificationInput(
                 appName: nil,
@@ -122,7 +121,6 @@ enum AeroSpaceAxDumpLoader {
         disposition: .undecided,
         source: .heuristic,
         layoutDecisionKind: .fallbackLayout,
-        workspaceName: nil,
         ruleEffects: .none,
         admissionHints: .none,
         ruleProvenance: .none,

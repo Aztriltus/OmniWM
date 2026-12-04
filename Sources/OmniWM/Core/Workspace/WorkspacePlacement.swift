@@ -8,7 +8,6 @@ enum WorkspacePlacementRung: String, Sendable {
     case existingEntry = "existing_entry"
     case structuralReplacement = "structural_replacement"
     case trackedParent = "tracked_parent"
-    case workspaceRule = "workspace_rule"
     case pendingFocusContext = "pending_focus_context"
     case interactionWorkspace = "interaction_workspace"
     case focusedContext = "focused_context"
@@ -27,15 +26,9 @@ enum WorkspacePlacementOrigin: Equatable, Sendable {
     case discovery
 }
 
-enum WorkspaceRuleSkipReason: String, Sendable {
-    case workspaceNotMaterialized = "workspace_not_materialized"
-    case appAlreadyHasEntries = "app_already_has_entries"
-}
-
 struct WorkspacePlacementResolution: Equatable {
     let workspaceId: WorkspaceDescriptor.ID
     let rung: WorkspacePlacementRung
-    var ruleSkipReason: WorkspaceRuleSkipReason?
 }
 
 struct WorkspacePlacementWindow {
@@ -48,8 +41,6 @@ struct WorkspacePlacementWindow {
 }
 
 struct WorkspacePlacementRules {
-    let workspaceName: String?
-    let assignToWorkspaceForAllWindows: Bool
     let inheritTrackedParentWorkspace: Bool
     let structuralReplacementWorkspaceId: WorkspaceDescriptor.ID?
     let allowsFloatingSpawnPlacement: Bool

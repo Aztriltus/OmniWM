@@ -52,23 +52,24 @@ extension NiriLayoutEngine {
 
     func updateMonitorSettings(_ settings: ResolvedNiriSettings, for monitorId: Monitor.ID) {
         assertSanctionedMutation()
-        monitors[monitorId]?.resolvedSettings = settings
-        refreshEdgePeeksPossible()
+        guard let monitor = monitors[monitorId] else { return }
+        let previousWidths = effectiveSettings(for: monitorId).screenProfile.widths
+        monitor.resolvedSettings = settings
+        if previousWidths != settings.screenProfile.widths {
+            // A remembered preset index points into the old list of widths.
+            for workspaceId in monitor.workspaceRoots.keys {
+                for column in columns(in: workspaceId) {
+                    column.presetWidthIdx = nil
+                }
+            }
+        }
+        for workspaceId in monitor.workspaceRoots.keys {
+            alignInitialDesktopTileWidth(in: workspaceId)
+        }
     }
 
     func globalResolvedSettings() -> ResolvedNiriSettings {
-        ResolvedNiriSettings(
-            visibleContainerCount: visibleContainerCount,
-            defaultContainerPrimarySpan: defaultContainerPrimarySpan.map(Double.init),
-            centerFocusedColumn: centerFocusedColumn,
-            alwaysCenterSingleColumn: alwaysCenterSingleColumn,
-            singleWindowFit: singleWindowFit,
-            infiniteLoop: infiniteLoop,
-            edgeOverscroll: edgeOverscroll,
-            edgePeekShare: edgePeekShare,
-            fitsVisibleContainerCount: policies.fitsVisibleContainerCount,
-            opensNewWindowsAtAppWidth: policies.opensNewWindowsAtAppWidth
-        )
+        ResolvedNiriSettings(infiniteLoop: infiniteLoop, screenProfile: screenProfile)
     }
 
     func effectiveSettings(for monitorId: Monitor.ID) -> ResolvedNiriSettings {
@@ -91,11 +92,7 @@ extension NiriLayoutEngine {
     }
 
     func effectiveVisibleContainerCount(in workspaceId: WorkspaceDescriptor.ID) -> Int {
-        effectiveSettings(in: workspaceId).visibleContainerCount
-    }
-
-    func effectiveSingleWindowFit(in workspaceId: WorkspaceDescriptor.ID) -> SingleWindowFit {
-        effectiveSettings(in: workspaceId).singleWindowFit
+        screenProfile(in: workspaceId).visibleColumnCount
     }
 
     func effectiveInfiniteLoop(in workspaceId: WorkspaceDescriptor.ID) -> Bool {
@@ -111,6 +108,7 @@ extension NiriLayoutEngine {
         let targetMonitor = ensureMonitor(for: monitorId, monitor: monitor)
         removeWorkspaceRootCopies(workspaceId, keepingMonitorId: targetMonitor.id)
         attachWorkspaceRootIfNeeded(workspaceId, to: targetMonitor)
+        alignInitialDesktopTileWidth(in: workspaceId)
     }
 
     func syncWorkspaceAssignments(
@@ -139,6 +137,7 @@ extension NiriLayoutEngine {
                 orientation: orientations[assignment.monitor.id]
             )
             attachWorkspaceRootIfNeeded(assignment.workspaceId, to: targetMonitor)
+            alignInitialDesktopTileWidth(in: assignment.workspaceId)
         }
     }
 
@@ -175,7 +174,10 @@ extension NiriLayoutEngine {
             return
         }
         if let previousMonitorId = state.attachedMonitorId, previousMonitorId != targetMonitor.id {
-            rederiveAutomaticContainerSpans(in: root, for: targetMonitor)
+            // Widths are shares of the screen, so they carry over; preset indices point into the old screen's widths.
+            for column in root.columns {
+                column.presetWidthIdx = nil
+            }
         }
         state.attachedMonitorId = targetMonitor.id
         for column in root.columns {
@@ -183,34 +185,6 @@ extension NiriLayoutEngine {
             column.invalidateCachedPrimarySpan(orientation: .vertical)
         }
         targetMonitor.workspaceRoots[workspaceId] = root
-    }
-
-    private func rederiveAutomaticContainerSpans(in root: NiriRoot, for monitor: NiriMonitor) {
-        guard !policies.keepsSizesOnDisplayMove,
-              effectiveSettings(for: monitor.id).defaultContainerPrimarySpan == nil
-        else { return }
-        let reset = resolvedContainerResetPrimarySpan(for: monitor.id)
-        switch monitor.orientation {
-        case .horizontal:
-            for column in root.columns
-                where !column.isFullWidth && !column.hasManualSingleWindowWidthOverride
-            {
-                column.width = .proportion(reset.proportion)
-                column.presetWidthIdx = reset.presetWidthIdx
-                column.savedWidth = nil
-                column.widthAnimation = nil
-                column.targetWidth = nil
-            }
-        case .vertical:
-            for column in root.columns
-                where !column.isFullHeight && !column.hasManualSingleWindowHeightOverride
-            {
-                column.height = .proportion(reset.proportion)
-                column.savedHeight = nil
-                column.heightAnimation = nil
-                column.targetHeight = nil
-            }
-        }
     }
 
     private func pruneStaleWorkspaceRootCopies(

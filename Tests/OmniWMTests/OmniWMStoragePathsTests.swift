@@ -9,10 +9,10 @@ final class OmniWMStoragePathsTests: XCTestCase {
     func testOnlySupportedDevBundleUsesDevDirectories() {
         let home = URL(fileURLWithPath: "/Users/contributor", isDirectory: true)
         let cases: [(String?, String)] = [
-            (nil, "omniwm"),
-            ("com.barut.OmniWM", "omniwm"),
-            ("com.example.Other.dev", "omniwm"),
-            ("com.barut.OmniWM.dev", "omniwm-dev")
+            (nil, "zmniwm"),
+            ("com.zacheryng.ZmniWM", "zmniwm"),
+            ("com.example.Other.dev", "zmniwm"),
+            ("com.zacheryng.ZmniWM.dev", "zmniwm-dev")
         ]
 
         for (bundleIdentifier, directory) in cases {
@@ -28,7 +28,7 @@ final class OmniWMStoragePathsTests: XCTestCase {
     }
 
     func testAbsoluteXDGOverridesKeepReleaseAndDevSeparate() {
-        for (bundleIdentifier, directory) in [("com.barut.OmniWM", "omniwm"), ("com.barut.OmniWM.dev", "omniwm-dev")] {
+        for (bundleIdentifier, directory) in [("com.zacheryng.ZmniWM", "zmniwm"), ("com.zacheryng.ZmniWM.dev", "zmniwm-dev")] {
             let paths = OmniWMStoragePaths.resolve(
                 environment: ["XDG_CONFIG_HOME": "/custom/config/", "XDG_STATE_HOME": "/custom/state/"],
                 homeDirectory: URL(fileURLWithPath: "/Users/contributor", isDirectory: true),
@@ -41,7 +41,7 @@ final class OmniWMStoragePathsTests: XCTestCase {
     }
 
     func testInvalidXDGOverridesUseDefaultBaseDirectories() {
-        for bundleIdentifier in ["com.barut.OmniWM", "com.barut.OmniWM.dev"] {
+        for bundleIdentifier in ["com.zacheryng.ZmniWM", "com.zacheryng.ZmniWM.dev"] {
             for invalidPath in ["", "relative/path", "~/custom"] {
                 let home = URL(fileURLWithPath: "/Users/contributor", isDirectory: true)
                 let paths = OmniWMStoragePaths.resolve(
@@ -60,46 +60,4 @@ final class OmniWMStoragePathsTests: XCTestCase {
         }
     }
 
-    @MainActor
-    func testReleaseAndDevPersistSettingsAndStateIndependently() throws {
-        let home = FileManager.default.temporaryDirectory
-            .appendingPathComponent("OmniWMStoragePathsTests-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: home) }
-        let releasePaths = OmniWMStoragePaths.resolve(environment: [:], homeDirectory: home)
-        let devPaths = OmniWMStoragePaths.resolve(
-            environment: [:],
-            homeDirectory: home,
-            bundleIdentifier: "com.barut.OmniWM.dev"
-        )
-        let releaseSettings = SettingsFilePersistence(
-            directory: releasePaths.configDirectory, startWatching: false, deferSaves: false
-        )
-        let devSettings = SettingsFilePersistence(
-            directory: devPaths.configDirectory, startWatching: false, deferSaves: false
-        )
-        var releaseExport = releaseSettings.load()
-        releaseExport.gaps.size = 12
-        try releaseSettings.saveImmediately(releaseExport)
-        var devExport = devSettings.load()
-        devExport.gaps.size = 24
-        try devSettings.saveImmediately(devExport)
-
-        XCTAssertEqual(releaseSettings.load().gaps.size, 12)
-        XCTAssertEqual(devSettings.load().gaps.size, 24)
-
-        let releaseState = RuntimeStateStore(directory: releasePaths.stateDirectory, deferSaves: false)
-        releaseState.updaterSkippedReleaseTag = "release"
-        let devState = RuntimeStateStore(directory: devPaths.stateDirectory, deferSaves: false)
-        XCTAssertNil(devState.updaterSkippedReleaseTag)
-        devState.updaterSkippedReleaseTag = "dev"
-
-        XCTAssertEqual(
-            RuntimeStateStore(directory: releasePaths.stateDirectory, deferSaves: false).updaterSkippedReleaseTag,
-            "release"
-        )
-        XCTAssertEqual(
-            RuntimeStateStore(directory: devPaths.stateDirectory, deferSaves: false).updaterSkippedReleaseTag,
-            "dev"
-        )
-    }
 }

@@ -22,6 +22,7 @@ final class OverviewWallpaperCacheTests: XCTestCase {
         let frame = CGRect(x: 0, y: 0, width: 400, height: 200)
         var captures = 0
         let cache = OverviewWallpaperCache()
+        cache.mayCapture = { true }
         cache.desktopImageURL = { _ in nil }
         cache.captureWallpaper = { _ in
             captures += 1
@@ -44,6 +45,7 @@ final class OverviewWallpaperCacheTests: XCTestCase {
         let frame = CGRect(x: 0, y: 0, width: 400, height: 200)
         var wallpaper: CGImage? = image
         let cache = OverviewWallpaperCache()
+        cache.mayCapture = { true }
         cache.desktopImageURL = { _ in nil }
         cache.captureWallpaper = { _ in wallpaper }
 
@@ -70,6 +72,7 @@ final class OverviewWallpaperCacheTests: XCTestCase {
         let secondFrame = firstFrame.offsetBy(dx: 400, dy: -100)
         var captures = 0
         let cache = OverviewWallpaperCache()
+        cache.mayCapture = { true }
         cache.desktopImageURL = { _ in url }
         cache.captureWallpaper = { frame in
             captures += 1
@@ -96,6 +99,7 @@ final class OverviewWallpaperCacheTests: XCTestCase {
         var desktop = black
         let frame = CGRect(x: 0, y: 0, width: 400, height: 200)
         let cache = OverviewWallpaperCache()
+        cache.mayCapture = { true }
         cache.desktopImageURL = { _ in nil }
         cache.captureWallpaper = { _ in desktop }
         try assertGray(cache.image(for: 999, maxPixelSize: 64, frame: frame), equals: 0)
@@ -119,6 +123,7 @@ final class OverviewWallpaperCacheTests: XCTestCase {
         var desktop: CGImage?
         var captures = 0
         let cache = OverviewWallpaperCache()
+        cache.mayCapture = { true }
         cache.desktopImageURL = { _ in url }
         cache.captureWallpaper = { _ in
             captures += 1
@@ -143,6 +148,7 @@ final class OverviewWallpaperCacheTests: XCTestCase {
         }
         var url: URL? = first
         let cache = OverviewWallpaperCache()
+        cache.mayCapture = { true }
         cache.captureWallpaper = { _ in nil }
         cache.desktopImageURL = { _ in url }
 
@@ -171,6 +177,7 @@ final class OverviewWallpaperCacheTests: XCTestCase {
         }
         var urls: [CGDirectDisplayID: URL] = [1: first, 2: second]
         let cache = OverviewWallpaperCache()
+        cache.mayCapture = { true }
         cache.captureWallpaper = { _ in nil }
         cache.desktopImageURL = { urls[$0] }
         let firstSmall = try XCTUnwrap(cache.image(for: 1, maxPixelSize: 64))
@@ -197,6 +204,7 @@ final class OverviewWallpaperCacheTests: XCTestCase {
         }
         var urls: [CGDirectDisplayID: URL] = [1: shared, 2: shared]
         let cache = OverviewWallpaperCache()
+        cache.mayCapture = { true }
         cache.captureWallpaper = { _ in nil }
         cache.desktopImageURL = { urls[$0] }
         let original = try XCTUnwrap(cache.image(for: 1, maxPixelSize: 512))
@@ -206,6 +214,28 @@ final class OverviewWallpaperCacheTests: XCTestCase {
         XCTAssertTrue(cache.image(for: 2, maxPixelSize: 512) === original)
         cache.clear()
         XCTAssertFalse(cache.image(for: 2, maxPixelSize: 512) === original)
+    }
+
+    func testNothingIsCapturedWhileOverviewIsClosedAndTheFileIsUsedInstead() throws {
+        let url = try makeImageFile(width: 400, height: 200)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let frame = CGRect(x: 0, y: 0, width: 400, height: 200)
+        var captures = 0
+        let overview = OverviewOpenFlag()
+        let cache = OverviewWallpaperCache()
+        cache.mayCapture = { overview.isOpen }
+        cache.desktopImageURL = { _ in url }
+        cache.captureWallpaper = { _ in
+            captures += 1
+            return nil
+        }
+
+        XCTAssertNotNil(cache.image(for: 999, maxPixelSize: 64, frame: frame))
+        XCTAssertEqual(captures, 0)
+        // Refused, not failed: the capture is tried once Overview opens.
+        overview.isOpen = true
+        _ = cache.image(for: 999, maxPixelSize: 64, frame: frame)
+        XCTAssertEqual(captures, 1)
     }
 
     private func assertGray(
@@ -255,4 +285,9 @@ final class OverviewWallpaperCacheTests: XCTestCase {
         XCTAssertTrue(CGImageDestinationFinalize(destination))
         return url
     }
+}
+
+@MainActor
+private final class OverviewOpenFlag {
+    var isOpen = false
 }

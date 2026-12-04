@@ -65,7 +65,9 @@ extension LayoutRefreshController {
         layoutState.activeRefreshTask = Task { @MainActor [weak self] in
             guard let self else { return }
             let didComplete = await self.execute(refresh, generation: refreshGeneration)
-            self.finishRefresh(refresh, didComplete: didComplete, generation: refreshGeneration)
+            OverviewMainThreadProfiler.shared.measure(.layoutRefresh) {
+                self.finishRefresh(refresh, didComplete: didComplete, generation: refreshGeneration)
+            }
         }
     }
 
@@ -137,9 +139,7 @@ extension LayoutRefreshController {
     func collectUnusedWorkspacesIfIdle() {
         guard let controller,
               layoutState.activeRefresh == nil,
-              !controller.isOverviewOpen(),
-              workspaceSwipe.preparation == nil,
-              !workspaceSwipe.hasPresentation
+              !controller.isOverviewOpen()
         else { return }
         controller.workspaceManager.garbageCollectUnusedWorkspaces(
             focusedWorkspaceId: controller.activeWorkspace()?.id
@@ -155,7 +155,7 @@ extension LayoutRefreshController {
                 postLayoutAction.runIfCurrent(using: controller.workspaceManager)
             }
             if shouldRequestWorkspaceBarRefresh {
-                controller.requestWorkspaceBarRefresh()
+                controller.surfaceReconciler.noteWorldChanged()
             }
         }
         if let followUpRefresh = completedRefresh.followUpRefresh {

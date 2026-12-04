@@ -71,6 +71,8 @@ struct Monitor: Identifiable, Hashable {
     let visibleFrame: CGRect
     let hasNotch: Bool
     let isMain: Bool
+    /// The Mac's own display, as `CGDisplayIsBuiltin` reports it.
+    let isBuiltIn: Bool
     var notchRange: ClosedRange<CGFloat>?
     let notchHeight: CGFloat
     let backingScale: CGFloat
@@ -89,7 +91,8 @@ struct Monitor: Identifiable, Hashable {
         backingScale: CGFloat = 1,
         name: String,
         displayUUID: String? = nil,
-        isMain: Bool? = nil
+        isMain: Bool? = nil,
+        isBuiltIn: Bool = false
     ) {
         self.id = id
         self.displayId = displayId
@@ -101,6 +104,7 @@ struct Monitor: Identifiable, Hashable {
         self.backingScale = backingScale
         self.name = name
         self.displayUUID = DisplayUUID.canonical(displayUUID)
+        self.isBuiltIn = isBuiltIn
         self.isMain = isMain ?? Self.isMain(displayId: displayId, frame: frame, mainDisplayId: Self.mainDisplayId())
     }
 
@@ -124,7 +128,8 @@ struct Monitor: Identifiable, Hashable {
                 backingScale: screen.backingScaleFactor,
                 name: screen.localizedName,
                 displayUUID: SkyLight.displayUUID(for: displayId),
-                isMain: isMain(displayId: displayId, frame: screen.frame, mainDisplayId: mainDisplayId)
+                isMain: isMain(displayId: displayId, frame: screen.frame, mainDisplayId: mainDisplayId),
+                isBuiltIn: CGDisplayIsBuiltin(displayId) != 0
             )
         }
         return discardingAmbiguousDisplayUUIDs(in: monitors)
@@ -172,7 +177,8 @@ struct Monitor: Identifiable, Hashable {
                 notchHeight: monitor.notchHeight,
                 backingScale: monitor.backingScale,
                 name: monitor.name,
-                isMain: monitor.isMain
+                isMain: monitor.isMain,
+                isBuiltIn: monitor.isBuiltIn
             )
         }
     }
@@ -211,7 +217,8 @@ struct Monitor: Identifiable, Hashable {
             notchRange: NSScreen.main.flatMap { notchRange(of: $0) },
             notchHeight: NSScreen.main?.safeAreaInsets.top ?? 0,
             backingScale: NSScreen.main?.backingScaleFactor ?? 1,
-            name: "Fallback"
+            name: "Fallback",
+            isBuiltIn: CGDisplayIsBuiltin(displayId) != 0
         )
     }
 }

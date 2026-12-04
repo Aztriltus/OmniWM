@@ -225,12 +225,7 @@ extension AXEventHandler {
             suspendManagedWindowForNativeFullscreen(entry)
             return nil
         }
-        let restoredFromNativeFullscreen = restoreManagedWindowFromNativeFullscreen(entry)
-        if restoredFromNativeFullscreen,
-           controller.reconcileScratchpadMemberAfterNativeFullscreenExit(entry.token)
-        {
-            return nil
-        }
+        _ = restoreManagedWindowFromNativeFullscreen(entry)
         return controller.workspaceManager.entry(for: token) ?? entry
     }
 

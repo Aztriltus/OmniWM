@@ -10,8 +10,6 @@ extension StateReducer {
         switch event {
         case let .niriPlacementsResolved(placements, _):
             plan.notes = ["niri_placements=\(placements.count)"]
-        case let .dwindlePlacementsResolved(placements, _):
-            plan.notes = ["dwindle_placements=\(placements.count)"]
         case let .layoutOperationPerformed(_, operation, _):
             plan.notes = ["layout_op=\(operation.summary)"]
         case let .managedReplacementMetadataChanged(_, workspaceId, monitorId, _, _):
@@ -34,10 +32,6 @@ extension StateReducer {
 
     static func reduceSessionNotes(_ event: WMEvent, context: ReductionContext, plan: inout ActionPlan) {
         switch event {
-        case let .scratchpadMembershipChanged(_, index, _):
-            plan.notes = ["scratchpad_membership=\(index.map(String.init(describing:)) ?? "none")"]
-        case let .scratchpadRevealChanged(index, _):
-            plan.notes = ["scratchpad_reveal=\(index.map(String.init(describing:)) ?? "none")"]
         case let .visibleWorkspacesChanged(sessions, _):
             plan.notes = ["visible_workspaces=\(sessions.count)"]
         case let .spaceTopologyChanged(topology, _):

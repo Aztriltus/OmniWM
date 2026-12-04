@@ -4,7 +4,6 @@
 import ApplicationServices
 import Foundation
 @testable import OmniWM
-import OmniWMIPC
 import XCTest
 
 @MainActor
@@ -12,56 +11,6 @@ final class MacOSHiddenAppTests: XCTestCase {
     func testOnlyHideVisibilityRefreshRecoversFocus() {
         XCTAssertTrue(RefreshReason.appHidden.recoversFocusAfterVisibilityChange)
         XCTAssertFalse(RefreshReason.appUnhidden.recoversFocusAfterVisibilityChange)
-    }
-
-    func testIPCWindowVisibilityExposesOrthogonalAppHiddenState() throws {
-        let controller = makeController()
-        let workspaceId = try XCTUnwrap(
-            controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
-        )
-        _ = controller.workspaceManager.focusWorkspace(named: "1")
-        let hiddenToken = addWindow(
-            pid: 880_031,
-            windowId: 880_131,
-            to: workspaceId,
-            controller: controller
-        )
-        let visibleToken = addWindow(
-            pid: 880_032,
-            windowId: 880_132,
-            to: workspaceId,
-            controller: controller
-        )
-        controller.workspaceManager.setAppHidden(true, pid: hiddenToken.pid, source: .ax)
-        let router = IPCQueryRouter(controller: controller, appVersion: nil, sessionToken: "hidden-app-tests")
-        router.windowOrderedInProvider = { _ in true }
-
-        let windows = router.windowsResult(IPCQueryRequest(name: .windows)).windows
-        let hiddenWindow = try XCTUnwrap(windows.first { $0.pid == hiddenToken.pid })
-        let visibleWindow = try XCTUnwrap(windows.first { $0.pid == visibleToken.pid })
-
-        XCTAssertEqual(hiddenWindow.layoutReason, .standard)
-        XCTAssertEqual(hiddenWindow.isVisible, false)
-        XCTAssertEqual(hiddenWindow.isAppHidden, true)
-        XCTAssertNil(hiddenWindow.hiddenReason)
-        XCTAssertEqual(visibleWindow.isVisible, true)
-        XCTAssertEqual(visibleWindow.isAppHidden, false)
-        let hiddenWindowJSON = try XCTUnwrap(
-            JSONSerialization.jsonObject(with: JSONEncoder().encode(hiddenWindow)) as? [String: Any]
-        )
-        XCTAssertEqual(hiddenWindowJSON["isAppHidden"] as? Bool, true)
-
-        let visibleWindows = router.windowsResult(
-            IPCQueryRequest(
-                name: .windows,
-                selectors: IPCQuerySelectors(visible: true),
-                fields: ["pid", "is-visible", "is-app-hidden"]
-            )
-        ).windows
-        XCTAssertEqual(visibleWindows.compactMap(\.pid), [visibleToken.pid])
-        XCTAssertEqual(visibleWindows.first?.isVisible, true)
-        XCTAssertEqual(visibleWindows.first?.isAppHidden, false)
-        XCTAssertTrue(IPCAutomationManifest.windowFieldCatalog.contains("is-app-hidden"))
     }
 
     func testLayoutRefreshInputRetainsAndMarksMacOSHiddenAppWindows() throws {
@@ -166,42 +115,6 @@ final class MacOSHiddenAppTests: XCTestCase {
             0
         )
         XCTAssertEqual(controller.workspaceManager.hiddenState(for: token), hiddenState)
-    }
-
-    func testUnhideReparksWindowThatBelongsToInactiveWorkspace() async throws {
-        let controller = makeController()
-        let sourceWorkspaceId = try XCTUnwrap(
-            controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
-        )
-        _ = try XCTUnwrap(
-            controller.workspaceManager.workspaceId(for: "2", createIfMissing: true)
-        )
-        _ = controller.workspaceManager.focusWorkspace(named: "1")
-        let token = addWindow(pid: 880_015, windowId: 880_115, to: sourceWorkspaceId, controller: controller)
-        XCTAssertTrue(controller.workspaceManager.setWindowMode(.floating, for: token))
-        var frameReadCount = 0
-        controller.layoutRefreshController.fastFrameProvider = { _, _ in
-            frameReadCount += 1
-            return CGRect(x: 100, y: 100, width: 500, height: 350)
-        }
-        controller.workspaceManager.setAppHidden(true, pid: token.pid, source: .service)
-        controller.axManager.setMacOSAppHidden(
-            true,
-            pid: token.pid,
-            entries: [(pid: token.pid, windowId: token.windowId)]
-        )
-        _ = controller.workspaceManager.focusWorkspace(named: "2")
-        controller.layoutRefreshController.hideInactiveWorkspacesSync()
-
-        XCTAssertTrue(controller.workspaceManager.hiddenState(for: token)?.workspaceInactive == true)
-        XCTAssertNil(controller.axManager.pendingParkFrameRequest(for: token.windowId))
-        let frameReadsBeforeUnhide = frameReadCount
-
-        controller.axEventHandler.handleAppUnhidden(pid: token.pid, source: .service)
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(controller)
-
-        XCTAssertTrue(controller.workspaceManager.hiddenState(for: token)?.workspaceInactive == true)
-        XCTAssertGreaterThan(frameReadCount, frameReadsBeforeUnhide)
     }
 
     func testUnhidingAnAppWithAFloatingWindowRescansItSoItsKindIsReadAgain() throws {
@@ -523,57 +436,6 @@ final class MacOSHiddenAppTests: XCTestCase {
         XCTAssertNil(controller.layoutRefreshController.layoutState.closingAnimationsByDisplay[monitor.displayId])
     }
 
-    func testHideCancelsDelayedScratchpadRevealWithoutClearingHiddenState() throws {
-        let controller = makeController()
-        let workspaceId = try XCTUnwrap(
-            controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
-        )
-        let token = addWindow(pid: 880_025, windowId: 880_125, to: workspaceId, controller: controller)
-        XCTAssertTrue(controller.workspaceManager.setWindowMode(.floating, for: token))
-        let hiddenState = HiddenState(
-            proportionalPosition: .zero,
-            referenceMonitorId: nil,
-            reason: .scratchpad
-        )
-        controller.workspaceManager.setScratchpadMembership(token, to: 1)
-        controller.workspaceManager.setHiddenState(hiddenState, for: token)
-        let entry = try XCTUnwrap(controller.workspaceManager.entry(for: token))
-        let targetFrame = CGRect(x: 40, y: 40, width: 400, height: 300)
-        let transactionId = try XCTUnwrap(
-            controller.layoutRefreshController.beginPendingRevealTransaction(
-                for: entry,
-                hiddenState: hiddenState,
-                targetFrame: targetFrame,
-                monitor: controller.workspaceManager.monitor(for: workspaceId) ?? Monitor.fallback()
-            )
-        )
-        let reference = try XCTUnwrap(entry.axRef)
-        controller.layoutRefreshController.completePendingRevealTransaction(
-            with: AXFrameApplyResult(
-                requestId: 1,
-                pid: token.pid,
-                windowId: token.windowId,
-                expectedWindow: reference,
-                targetFrame: targetFrame,
-                currentFrameHint: nil,
-                writeResult: AXFrameWriteResult(
-                    observedFrame: nil,
-                    writeOrder: .sizeThenPosition,
-                    sizeError: .success,
-                    positionError: .success,
-                    failureReason: .verificationMismatch
-                )
-            ),
-            transactionId: transactionId
-        )
-        XCTAssertTrue(controller.layoutRefreshController.hasPendingRevealTransaction(for: token.windowId))
-
-        controller.axEventHandler.handleAppHidden(pid: token.pid)
-
-        XCTAssertFalse(controller.layoutRefreshController.hasPendingRevealTransaction(for: token.windowId))
-        XCTAssertEqual(controller.workspaceManager.hiddenState(for: token), hiddenState)
-    }
-
     func testRealLayoutPlanIsRejectedAfterVisibilityTransition() throws {
         let controller = makeController()
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
@@ -691,52 +553,6 @@ final class MacOSHiddenAppTests: XCTestCase {
         )
     }
 
-    func testIPCWindowVisibilityReportsOrderedOutWindowAsNotVisible() throws {
-        let controller = makeController()
-        let workspaceId = try XCTUnwrap(
-            controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
-        )
-        _ = controller.workspaceManager.focusWorkspace(named: "1")
-        let orderedOutToken = addWindow(
-            pid: 880_041,
-            windowId: 880_141,
-            to: workspaceId,
-            controller: controller
-        )
-        let orderedInToken = addWindow(
-            pid: 880_042,
-            windowId: 880_142,
-            to: workspaceId,
-            controller: controller
-        )
-        let router = IPCQueryRouter(controller: controller, appVersion: nil, sessionToken: "ordered-in-tests")
-        router.windowOrderedInProvider = { $0 != UInt32(orderedOutToken.windowId) }
-
-        let windows = router.windowsResult(IPCQueryRequest(name: .windows)).windows
-
-        XCTAssertEqual(windows.first { $0.pid == orderedOutToken.pid }?.isVisible, false)
-        XCTAssertEqual(windows.first { $0.pid == orderedInToken.pid }?.isVisible, true)
-        let visibleWindows = router.windowsResult(
-            IPCQueryRequest(name: .windows, selectors: IPCQuerySelectors(visible: true))
-        ).windows
-        XCTAssertEqual(visibleWindows.compactMap(\.pid), [orderedInToken.pid])
-    }
-
-    func testIPCWindowVisibilityTreatsUnknownOrderedInStateAsVisible() throws {
-        let controller = makeController()
-        let workspaceId = try XCTUnwrap(
-            controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
-        )
-        _ = controller.workspaceManager.focusWorkspace(named: "1")
-        let token = addWindow(pid: 880_043, windowId: 880_143, to: workspaceId, controller: controller)
-        let router = IPCQueryRouter(controller: controller, appVersion: nil, sessionToken: "ordered-in-tests")
-        router.windowOrderedInProvider = { _ in nil }
-
-        let windows = router.windowsResult(IPCQueryRequest(name: .windows)).windows
-
-        XCTAssertEqual(windows.first { $0.pid == token.pid }?.isVisible, true)
-    }
-
     private func makeController(
         windowFocusOperations: WindowFocusOperations = WindowFocusOperations(
             activateApp: { _ in },
@@ -746,18 +562,10 @@ final class MacOSHiddenAppTests: XCTestCase {
     ) -> WMController {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("OmniWMMacOSHiddenAppTests-\(UUID().uuidString)", isDirectory: true)
-        let settings = SettingsStore(
-            persistence: SettingsFilePersistence(
-                directory: root.appendingPathComponent("config", isDirectory: true),
-                startWatching: false,
-                deferSaves: false
-            ),
-            runtimeState: RuntimeStateStore(
+        let settings = SettingsStore(runtimeState: RuntimeStateStore(
                 directory: root.appendingPathComponent("state", isDirectory: true),
                 deferSaves: false
-            ),
-            autosaveEnabled: false
-        )
+            ))
         return WMController(settings: settings, windowFocusOperations: windowFocusOperations)
     }
 

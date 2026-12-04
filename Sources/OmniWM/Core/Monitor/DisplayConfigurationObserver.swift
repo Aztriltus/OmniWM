@@ -38,7 +38,7 @@ final class DisplayConfigurationObserver: NSObject {
         DistributedNotificationCenter.default().addObserver(
             self,
             selector: #selector(screensDidChange),
-            name: .menuBarHidingDidChange,
+            name: Notification.Name("AppleInterfaceMenuBarHidingChangedNotification"),
             object: nil
         )
     }

@@ -106,21 +106,6 @@ final class MultitouchBinding {
         "MTUnregisterContactFrameCallback"
     ]
 
-    static func resolvedSymbols() -> [(name: String, resolved: Bool)] {
-        guard let lib = dlopen(
-            "/System/Library/PrivateFrameworks/MultitouchSupport.framework/MultitouchSupport",
-            RTLD_LAZY
-        ) else {
-            return symbolNames.map { ($0, false) }
-        }
-        return symbolNames.map { ($0, dlsym(lib, $0) != nil) }
-    }
-
-    func deviceCount() -> Int {
-        guard let array = createListFunc()?.takeRetainedValue() else { return -1 }
-        return CFArrayGetCount(array)
-    }
-
     func enumerateDevices() -> Enumeration {
         guard let array = createListFunc()?.takeRetainedValue() else {
             return Enumeration(list: nil, devices: [], outcome: .unavailable)

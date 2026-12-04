@@ -127,14 +127,24 @@ extension NiriLayoutEngine {
         let delta = horizontal ? context.delta.x : context.delta.y
         let gap = horizontal ? context.gaps.horizontal : context.gaps.vertical
         let workingSpan = horizontal ? context.monitorFrame.width : context.monitorFrame.height
-        let bounds = horizontal
+        var bounds = horizontal
             ? projectedWidthBounds(for: column, workspaceId: resize.workspaceId)
             : projectedHeightBounds(for: column, workspaceId: resize.workspaceId)
-        let viewportMaxSpan = min(workingSpan - 2 * gap, column.edgePeekCap ?? .infinity)
+        if column.isDesktopTile, let narrowest = screenProfile(in: resize.workspaceId).widths.first {
+            // The tile follows the pointer down to the screen's narrowest width; its windows are not read while it
+            // moves (they keep their places and are checked once it settles).
+            bounds.min = max(bounds.min, (workingSpan - gap) * CGFloat(narrowest.value) - gap)
+        }
+        let viewportMaxSpan = workingSpan - 2 * gap
         let maximumSpan = max(bounds.min, min(viewportMaxSpan, bounds.max ?? viewportMaxSpan))
-        let requestedSpan = originalSpan + (leadingEdge ? -delta : delta)
         let span = constrainedProjectedPrimarySpan(
-            requestedSpan.clamped(to: bounds.min ... maximumSpan),
+            InteractiveResizeSpan.span(
+                original: originalSpan,
+                pointerDelta: delta,
+                fromLeadingEdge: leadingEdge,
+                minimum: bounds.min,
+                maximum: maximumSpan
+            ),
             for: NiriProjectedColumn(
                 column: column,
                 windows: projectedWindows(in: column, workspaceId: resize.workspaceId),
@@ -146,25 +156,33 @@ extension NiriLayoutEngine {
         )
         let currentSpan = horizontal ? column.cachedWidth : column.cachedHeight
         guard span != currentSpan else { return false }
-        beginManualPrimarySpanResize(column, in: resize.workspaceId, orientation: resize.orientation)
-        applyPrimarySpanResize(span, to: column, orientation: resize.orientation)
+        let geometry = NiriSizingGeometry(workingFrame: context.monitorFrame, gaps: gap, orientation: resize.orientation)
+        beginManualPrimarySpanResize(column, in: resize.workspaceId, geometry: geometry)
+        applyPrimarySpanResize(span, to: column, geometry: geometry)
         if leadingEdge, let originalOffset = resize.originalViewOffset {
+            // The trailing edge stays where it is on screen. The desktop tile's left edge never leaves the screen
+            // while it is dragged: past the screen's left edge it grows to the right instead
+            // (`DesktopTileResizeViewport`).
+            let offset = column.isDesktopTile
+                ? DesktopTileResizeViewport.leadingEdgeOffset(original: originalOffset, growth: span - originalSpan)
+                : originalOffset + span - originalSpan
             viewportState { state in
-                state.jumpOffset(to: originalOffset + span - originalSpan)
+                state.jumpOffset(to: offset)
             }
         }
         return true
     }
 
+    /// Shows `span` points now and stores it as the matching share of the screen.
     func applyPrimarySpanResize(
-        _ span: CGFloat, to column: NiriContainer, orientation: Monitor.Orientation
+        _ span: CGFloat, to column: NiriContainer, geometry: NiriSizingGeometry
     ) {
-        switch orientation {
+        switch geometry.orientation {
         case .horizontal:
             column.widthAnimation = nil
             column.targetWidth = nil
             column.cachedWidth = span
-            column.width = .fixed(span)
+            column.width = geometry.proportion(ofPrimarySpan: span)
             column.presetWidthIdx = nil
             column.isFullWidth = false
             column.savedWidth = nil
@@ -173,7 +191,7 @@ extension NiriLayoutEngine {
             column.heightAnimation = nil
             column.targetHeight = nil
             column.cachedHeight = span
-            column.height = .fixed(span)
+            column.height = geometry.proportion(ofPrimarySpan: span)
             column.isFullHeight = false
             column.savedHeight = nil
             column.hasManualSingleWindowHeightOverride = true

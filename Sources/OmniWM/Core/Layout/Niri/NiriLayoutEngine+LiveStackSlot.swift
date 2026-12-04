@@ -71,7 +71,7 @@ extension NiriLayoutEngine {
         }
         column.setActiveTileIdx(original.activeTileIdx)
         updateTabbedColumnVisibility(column: column)
-        if let current, current !== column, current.windowNodes.isEmpty {
+        if let current, current !== column, current.windowNodes.isEmpty, !current.isDesktopTile {
             current.remove()
         }
         move.setHome(

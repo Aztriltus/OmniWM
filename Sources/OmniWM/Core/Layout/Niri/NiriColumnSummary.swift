@@ -9,25 +9,6 @@ enum NiriColumnViewportRelation: Equatable {
     case after
 }
 
-struct NiriProjectionMembership {
-    let excludedTokens: Set<WindowToken>
-    let heldTabs: [NiriWindow]
-
-    var admitsEveryWindow: Bool {
-        excludedTokens.isEmpty && heldTabs.isEmpty
-    }
-
-    func admits(_ token: WindowToken) -> Bool {
-        guard !excludedTokens.contains(token) else { return false }
-        return heldTabs.withUnsafeBufferPointer { tabs in
-            for index in tabs.indices where tabs[index].token == token {
-                return false
-            }
-            return true
-        }
-    }
-}
-
 struct NiriViewportScratch {
     fileprivate(set) var relations: [NiriColumnViewportRelation] = []
     fileprivate var spans: [CGFloat] = []
@@ -35,9 +16,6 @@ struct NiriViewportScratch {
     fileprivate var placementMonitors: [HiddenPlacementMonitorContext] = []
     fileprivate var placementMonitorsCollected = false
 
-    mutating func recollectPlacementMonitors() {
-        placementMonitorsCollected = false
-    }
 }
 
 private struct NiriViewportWindow {
@@ -73,67 +51,7 @@ private struct NiriViewportWindow {
     }
 }
 
-struct NiriColumnSummary: Equatable {
-    let columnIndexByToken: [WindowToken: Int]
-    let viewport: [NiriColumnViewportRelation]?
-    let displayModes: [ColumnDisplay]?
-
-    init(
-        columnIndexByToken: [WindowToken: Int],
-        viewport: [NiriColumnViewportRelation]?,
-        displayModes: [ColumnDisplay]? = nil
-    ) {
-        self.columnIndexByToken = columnIndexByToken
-        self.viewport = viewport
-        self.displayModes = displayModes
-    }
-}
-
 extension NiriLayoutEngine {
-    func columnSummary(
-        in workspaceId: WorkspaceDescriptor.ID,
-        state: ViewportState,
-        geometry: NiriSizingGeometry?
-    ) -> NiriColumnSummary {
-        let columns = projectedColumns(in: workspaceId)
-        var columnIndexByToken: [WindowToken: Int] = [:]
-        for (offset, column) in columns.enumerated() {
-            for window in column.windows {
-                columnIndexByToken[window.token] = offset + 1
-            }
-        }
-        return NiriColumnSummary(
-            columnIndexByToken: columnIndexByToken,
-            viewport: geometry.map { viewportRelations(of: columns, in: workspaceId, state: state, geometry: $0) },
-            displayModes: columns.map { $0.column.displayMode }
-        )
-    }
-
-    func projectionMembership(in workspaceId: WorkspaceDescriptor.ID) -> NiriProjectionMembership {
-        NiriProjectionMembership(
-            excludedTokens: projectionExclusions(in: workspaceId),
-            heldTabs: liveColumnMove?.workspaceId == workspaceId ? liveColumnMove?.heldTabs ?? [] : []
-        )
-    }
-
-    func projectedSlot(
-        of column: NiriContainer,
-        in workspaceId: WorkspaceDescriptor.ID,
-        membership: NiriProjectionMembership
-    ) -> (index: Int, count: Int)? {
-        guard let root = root(for: workspaceId) else { return nil }
-        let liveHomeColumnId = liveHomeColumnId
-        var index: Int?
-        var count = 0
-        for case let candidate as NiriContainer in root.children where membership.admitsEveryWindow
-            || holdsLiveSpace(candidate, home: liveHomeColumnId)
-            || candidate.children.contains(where: { ($0 as? NiriWindow).map { membership.admits($0.token) } == true })
-        {
-            if candidate === column { index = count }
-            count += 1
-        }
-        return index.map { (index: $0, count: count) }
-    }
 
     func viewportRelations(
         of columns: [NiriProjectedColumn],
@@ -181,9 +99,10 @@ extension NiriLayoutEngine {
         )
         scratch.relations.reserveCapacity(projected.count)
         for index in projected.indices {
+            let windowsCopy = projected[index].windows
             let relation = index == activeIndex ? .intersecting : viewport.relation(
                 start: scratch.positions[index], span: scratch.spans[index],
-                parks: Self.parksOutsideContent(projected[index].windows.span, selected: state.selectedNodeId),
+                parks: Self.parksOutsideContent(windowsCopy.span, selected: state.selectedNodeId),
                 monitors: scratch.placementMonitors
             )
             scratch.relations.append(relation)
@@ -234,62 +153,5 @@ extension NiriLayoutEngine {
         case .horizontal: column.targetWidth ?? span
         case .vertical: column.targetHeight ?? span
         }
-    }
-}
-
-struct NiriResolvedScrollStrip {
-    struct Column {
-        let position: CGFloat
-        let span: CGFloat
-    }
-
-    let columns: [Column]
-    let activeIndex: Int
-    let activeMode: SizingMode
-}
-
-extension NiriLayoutEngine {
-    func resolvedScrollStrip(
-        context: NiriInteractionContext,
-        state: ViewportState,
-        projection: borrowing [NiriProjectedColumn],
-        exclusions: borrowing Set<WindowToken>
-    ) -> NiriResolvedScrollStrip? {
-        let geometry = context.sizingGeometry
-        var columns: [NiriResolvedScrollStrip.Column] = []
-        columns.reserveCapacity(projection.count)
-        var active: (index: Int, mode: SizingMode)?
-        var position: CGFloat = 0
-        var admittedColumns = 0
-        for index in projection.indices {
-            let projected = projection[index]
-            let column = projected.column
-            guard !column.hasMoveAnimationRunning, !column.hasWidthAnimationRunning,
-                  !column.hasHeightAnimationRunning,
-                  !projected.windows.contains(where: \.hasMoveAnimationsRunning)
-            else { return nil }
-
-            let windows = exclusions.isEmpty ? projected.windows
-                : projected.windows.filter { !exclusions.contains($0.token) }
-            if windows.isEmpty, !exclusions.isEmpty { continue }
-            if !windows.isEmpty { admittedColumns += 1 }
-            let resolvedSpan = column.cachedPrimarySpan(orientation: geometry.orientation)
-            guard resolvedSpan > 0 else { return nil }
-            let span = settledPrimarySpan(
-                of: column, windows: windows.span, geometry: geometry,
-                fullMembership: windows.count == projected.windows.count
-            )
-            guard span.isFinite, span > 0, !exclusions.isEmpty || span == resolvedSpan else { return nil }
-
-            if projected.durableIndex == state.activeColumnIndex,
-               windows.contains(where: { $0.id == state.selectedNodeId })
-            {
-                active = (columns.count, NiriContainer.effectiveSizingMode(of: projected.windows))
-            }
-            columns.append(.init(position: position, span: span))
-            position += span + geometry.gaps
-        }
-        guard let active, hasSettledAutoFit(context: context, admittedColumns: admittedColumns) else { return nil }
-        return NiriResolvedScrollStrip(columns: columns, activeIndex: active.index, activeMode: active.mode)
     }
 }

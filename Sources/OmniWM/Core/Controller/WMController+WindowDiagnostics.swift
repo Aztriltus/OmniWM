@@ -3,7 +3,6 @@
 
 import AppKit
 import Foundation
-import OmniWMIPC
 
 extension WMController {
     static func exactWindowServerInfo(
@@ -39,54 +38,6 @@ extension WMController {
             axEventHandler.resolveWindowInfo(windowId),
             for: token
         )
-    }
-
-    func makeWindowDecisionDebugSnapshot(
-        from evaluation: WindowDecisionEvaluation
-    ) -> WindowDecisionDebugSnapshot {
-        WindowDecisionDebugSnapshot(
-            token: evaluation.token,
-            appName: evaluation.facts.appName,
-            bundleId: evaluation.facts.ax.bundleId,
-            title: evaluation.facts.ax.title,
-            axRole: evaluation.facts.ax.role,
-            axSubrole: evaluation.facts.ax.subrole,
-            appFullscreen: evaluation.appFullscreen,
-            manualOverride: evaluation.manualOverride,
-            disposition: evaluation.decision.disposition,
-            source: evaluation.decision.source,
-            layoutDecisionKind: evaluation.decision.layoutDecisionKind,
-            deferredReason: evaluation.decision.deferredReason,
-            admissionOutcome: evaluation.decision.admissionOutcome,
-            workspaceName: evaluation.decision.workspaceName,
-            scratchpad: evaluation.decision.admissionHints.scratchpad,
-            minWidth: evaluation.decision.ruleEffects.minWidth,
-            minHeight: evaluation.decision.ruleEffects.minHeight,
-            initialNiriContainerPrimarySpan: evaluation.decision.admissionHints.initialNiriContainerPrimarySpan,
-            ruleProvenance: evaluation.decision.ruleProvenance,
-            heuristicReasons: evaluation.decision.heuristicReasons,
-            attributeFetchSucceeded: evaluation.facts.ax.attributeFetchSucceeded
-        )
-    }
-
-    func windowDecisionDebugSnapshot(for token: WindowToken) -> WindowDecisionDebugSnapshot? {
-        let axRef = workspaceManager.entry(for: token)?.axRef
-            ?? AXWindowService.axWindowRef(for: UInt32(token.windowId), pid: token.pid)
-        guard let axRef else { return nil }
-        let evaluation = evaluateWindowDisposition(axRef: axRef, pid: token.pid)
-        return makeWindowDecisionDebugSnapshot(from: evaluation)
-    }
-
-    func focusedWindowDecisionDebugSnapshot() -> WindowDecisionDebugSnapshot? {
-        let token = focusedOrFrontmostWindowTokenForAutomation()
-        guard let token else { return nil }
-        return windowDecisionDebugSnapshot(for: token)
-    }
-
-    func copyDebugDump(_ snapshot: WindowDecisionDebugSnapshot) {
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.setString(snapshot.formattedDump(), forType: .string)
     }
 
     func clearManualWindowOverride(for token: WindowToken) {

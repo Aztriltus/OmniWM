@@ -9,13 +9,9 @@ import XCTest
 enum InputControllerTestSupport {
     static func controller(for testCase: XCTestCase) -> WMController {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        let settings = SettingsStore(
-            persistence: SettingsFilePersistence(directory: directory, startWatching: false, deferSaves: false),
-            runtimeState: RuntimeStateStore(directory: directory.appendingPathComponent("state"), deferSaves: false),
-            autosaveEnabled: false
-        )
-        settings.animationsEnabled = false
+        let settings = SettingsStore(runtimeState: RuntimeStateStore(directory: directory.appendingPathComponent("state"), deferSaves: false))
         let controller = WMController(settings: settings)
+        controller.motionPolicy.userAnimationsEnabled = false
         testCase.addTeardownBlock { @MainActor in
             controller.hotkeys.stop()
             controller.mouseEventHandler.cleanup()

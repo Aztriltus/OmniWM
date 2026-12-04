@@ -6,7 +6,6 @@ import AppKit
 @MainActor
 enum OmniWMBrandMark {
     private static let statusTemplateSource = resourceImage(named: "OmniWMStatusTemplate", isTemplate: true)
-    private static let launchLockup = resourceImage(named: "OmniWMLaunchLockup", isTemplate: false)
     private static var statusTemplates: [CGFloat: NSImage] = [:]
 
     static func statusItemImage(pointSize: CGFloat) -> NSImage {
@@ -27,16 +26,6 @@ enum OmniWMBrandMark {
         }
         image.isTemplate = true
         return image
-    }
-
-    static func tintedStatusImage(pointSize: CGFloat, tint: NSColor) -> NSImage {
-        let template = statusItemImage(pointSize: pointSize)
-        return NSImage(size: template.size, flipped: false) { rect in
-            template.draw(in: rect)
-            tint.set()
-            rect.fill(using: .sourceAtop)
-            return true
-        }
     }
 
     static func secureInputStatusImage(pointSize: CGFloat, tint: NSColor) -> NSImage {
@@ -80,17 +69,6 @@ enum OmniWMBrandMark {
         }
         image.isTemplate = false
         return image
-    }
-
-    static var launchLockupImage: NSImage {
-        guard let image = launchLockup.copy() as? NSImage else {
-            fatalError("Unable to copy bundled brand resource OmniWMLaunchLockup.pdf")
-        }
-        return image
-    }
-
-    static var launchLockupAspect: CGFloat {
-        launchLockup.size.width / launchLockup.size.height
     }
 
     private static func resourceImage(named name: String, isTemplate: Bool) -> NSImage {

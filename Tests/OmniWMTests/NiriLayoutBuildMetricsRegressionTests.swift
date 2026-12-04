@@ -267,18 +267,10 @@ final class NiriLayoutBuildMetricsRegressionTests: XCTestCase {
         addTeardownBlock {
             try? FileManager.default.removeItem(at: root)
         }
-        let settings = SettingsStore(
-            persistence: SettingsFilePersistence(
-                directory: root.appendingPathComponent("config", isDirectory: true),
-                startWatching: false,
-                deferSaves: false
-            ),
-            runtimeState: RuntimeStateStore(
+        let settings = SettingsStore(runtimeState: RuntimeStateStore(
                 directory: root.appendingPathComponent("state", isDirectory: true),
                 deferSaves: false
-            ),
-            autosaveEnabled: false
-        )
+            ))
         return WMController(
             settings: settings,
             windowFocusOperations: WindowFocusOperations(

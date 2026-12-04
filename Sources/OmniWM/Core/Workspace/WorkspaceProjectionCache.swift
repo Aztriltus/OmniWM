@@ -3,7 +3,6 @@
 
 import AppKit
 import Foundation
-import OmniWMIPC
 
 @MainActor
 final class WorkspaceProjectionCache {
@@ -88,10 +87,6 @@ final class WorkspaceProjectionCache {
         }
         _cachedMonitorDescriptionByWorkspaceName = descriptions
         return descriptions
-    }
-
-    func cachedAssignedMonitor(for workspace: WorkspaceDescriptor.ID) -> Monitor.ID? {
-        _cachedWorkspaceIdsByMonitor?.first(where: { $0.value.contains(workspace) })?.key
     }
 
     func workspaceIdsByMonitor(

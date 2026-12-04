@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>OmniWM</string>
+	<string>ZmniWM</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleExecutable</key>
@@ -11,9 +11,9 @@
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.barut.OmniWM</string>
+	<string>com.zacheryng.ZmniWM</string>
 	<key>CFBundleName</key>
-	<string>OmniWM</string>
+	<string>ZmniWM</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -24,27 +24,11 @@
 	<string>26.0</string>
 	<key>LSUIElement</key>
 	<true/>
-	<key>NSAppleEventsUsageDescription</key>
-	<string>OmniWM opens command sessions in your chosen terminal and shows the macOS log out, restart and shut down confirmations from shell widgets.</string>
-	<key>NSAudioCaptureUsageDescription</key>
-	<string>OmniWM uses system audio recording to set the volume of individual apps and to show audio visualizers in shell widgets.</string>
-	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>OmniWM shows your Bluetooth devices and their battery levels in shell widgets.</string>
-	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>OmniWM shows your upcoming events in shell widgets.</string>
-	<key>NSRemindersFullAccessUsageDescription</key>
-	<string>OmniWM shows your reminders in shell widgets and completes reminders you choose.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
-	<key>NSLocationUsageDescription</key>
-	<string>OmniWM shows the name of your Wi-Fi network in shell widgets.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>OmniWM shows the name of your Wi-Fi network in shell widgets.</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>A program running within OmniWM's Quake Terminal would like to use your microphone.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSScreenCaptureUsageDescription</key>
-	<string>OmniWM uses screen capture for Overview thumbnails, window drag previews, and Hidden Bar icons.</string>
+	<string>ZmniWM needs this to show your windows in Overview.</string>
 </dict>
 </plist>

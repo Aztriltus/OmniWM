@@ -406,10 +406,7 @@ final class EventIntakeReplayTests: XCTestCase {
         intake.open(sink: sink)
         defer { intake.close() }
 
-        let invocation = HotkeyInvocation(
-            command: .focusNavigation(.previous),
-            trigger: PhysicalHotkeyTrigger(keyCode: 46, modifiers: 0, isRepeat: false)
-        )
+        let invocation = HotkeyInvocation(action: .tabs)
         intake.enqueue(.mouseDragged(button: .left, location: CGPoint(x: 10, y: 10)))
         intake.enqueue(.hotkeyInvocation(invocation))
         intake.enqueue(.mouseDragged(button: .left, location: CGPoint(x: 20, y: 20)))
@@ -954,89 +951,6 @@ final class EventIntakeReplayTests: XCTestCase {
     }
 
     @MainActor
-    func testSystemModalFocusSuppressesBorderAndClearsOnNormalFocus() throws {
-        let pid: pid_t = 100
-        let scenario = try makeScenario(pid: pid)
-        defer { scenario.tearDown() }
-        let controller = scenario.controller
-        let system = scenario.system
-
-        var reportSystemModal = true
-        controller.factResolver.factProvider = { pid in
-            guard let windowId = system.focusedWindowIdByPid[pid] else { return nil }
-            return FocusedWindowFact(
-                axRef: AXWindowRef(element: AXUIElementCreateApplication(pid), windowId: windowId),
-                isFullscreen: false,
-                isSystemModalSurface: reportSystemModal
-            )
-        }
-
-        system.focusedWindowIdByPid[pid] = scenario.tokenB.windowId
-        controller.eventIntake.enqueue(.axWindow(.focusedWindowChanged(pid: pid, callbackGeneration: nil)))
-        scenario.drainToQuiescence()
-
-        XCTAssertEqual(controller.workspaceManager.systemModalFocusToken, scenario.tokenB)
-        XCTAssertEqual(WorldView(controller: controller).systemModalFocusToken, scenario.tokenB)
-        XCTAssertTrue(controller.shouldSuppressManagedFocusRecovery)
-        XCTAssertNil(SurfaceDerivation.deriveBorder(world: WorldView(controller: controller)))
-
-        reportSystemModal = false
-        system.focusedWindowIdByPid[pid] = scenario.tokenA.windowId
-        controller.eventIntake.enqueue(.axWindow(.focusedWindowChanged(pid: pid, callbackGeneration: nil)))
-        scenario.drainToQuiescence()
-
-        XCTAssertNil(controller.workspaceManager.systemModalFocusToken)
-    }
-
-    @MainActor
-    func testStaleSystemModalFocusTokenDoesNotSuppressDifferentRenderableToken() throws {
-        let pid: pid_t = 100
-        let scenario = try makeScenario(pid: pid)
-        defer { scenario.tearDown() }
-        let controller = scenario.controller
-        let system = scenario.system
-
-        system.focusedWindowIdByPid[pid] = scenario.tokenB.windowId
-        controller.eventIntake.enqueue(.axWindow(.focusedWindowChanged(pid: pid, callbackGeneration: nil)))
-        scenario.drainToQuiescence()
-
-        controller.workspaceManager.setSystemModalFocus(scenario.tokenA)
-        let world = WorldView(controller: controller, liveBoundsProvider: { windowId in
-            windowId == scenario.tokenB.windowId ? CGRect(x: 0, y: 0, width: 200, height: 150) : nil
-        })
-
-        XCTAssertEqual(controller.workspaceManager.renderableFocusToken, scenario.tokenB)
-        XCTAssertEqual(world.systemModalFocusToken, scenario.tokenA)
-        XCTAssertFalse(controller.shouldSuppressManagedFocusRecovery)
-        XCTAssertNotNil(SurfaceDerivation.deriveBorder(world: world))
-    }
-
-    @MainActor
-    func testDisabledBorderConfigYieldsNoBorder() throws {
-        let pid: pid_t = 100
-        let scenario = try makeScenario(pid: pid)
-        defer { scenario.tearDown() }
-        let controller = scenario.controller
-
-        scenario.system.focusedWindowIdByPid[pid] = scenario.tokenB.windowId
-        controller.eventIntake.enqueue(.axWindow(.focusedWindowChanged(pid: pid, callbackGeneration: nil)))
-        scenario.drainToQuiescence()
-
-        let frame = CGRect(x: 0, y: 0, width: 200, height: 150)
-        let enabledWorld = WorldView(controller: controller, liveBoundsProvider: { _ in frame })
-        let border = try XCTUnwrap(SurfaceDerivation.deriveBorder(world: enabledWorld))
-        XCTAssertEqual(border.windowId, scenario.tokenB.windowId)
-        XCTAssertEqual(border.frame, frame)
-
-        let zeroWorld = WorldView(controller: controller, liveBoundsProvider: { _ in .zero })
-        XCTAssertNil(SurfaceDerivation.deriveBorder(world: zeroWorld))
-
-        controller.settings.borders.enabled = false
-        let disabledWorld = WorldView(controller: controller, liveBoundsProvider: { _ in frame })
-        XCTAssertNil(SurfaceDerivation.deriveBorder(world: disabledWorld))
-    }
-
-    @MainActor
     private func makeScenario(pid: pid_t) throws -> ReplayScenario {
         let system = FakeWindowSystem()
         let controller = WMController(
@@ -1133,17 +1047,9 @@ final class EventIntakeReplayTests: XCTestCase {
     private static func settingsStore() -> SettingsStore {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("OmniWMReplayTests-\(UUID().uuidString)", isDirectory: true)
-        return SettingsStore(
-            persistence: SettingsFilePersistence(
-                directory: root.appendingPathComponent("config", isDirectory: true),
-                startWatching: false,
-                deferSaves: false
-            ),
-            runtimeState: RuntimeStateStore(
+        return SettingsStore(runtimeState: RuntimeStateStore(
                 directory: root.appendingPathComponent("state", isDirectory: true),
                 deferSaves: false
-            ),
-            autosaveEnabled: false
-        )
+            ))
     }
 }

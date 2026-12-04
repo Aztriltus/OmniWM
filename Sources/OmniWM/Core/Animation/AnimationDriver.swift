@@ -54,8 +54,6 @@ final class AnimationDriver {
             (semanticOffset + CGFloat(gesture.relativeOffset), nil)
         case let .spring(animation):
             (CGFloat(animation.value(at: time)), semanticOffset)
-        case let .deceleration(animation):
-            (CGFloat(animation.value(at: time)), semanticOffset)
         case let .edgeScroll(animation):
             (CGFloat(animation.value(at: time)), semanticOffset)
         case nil:
@@ -69,7 +67,6 @@ final class AnimationDriver {
     ) -> CGFloat? {
         switch motions[workspaceId] {
         case .spring,
-             .deceleration,
              .edgeScroll:
             semanticOffset
         case .gesture,
@@ -87,7 +84,6 @@ final class AnimationDriver {
         let transition = localState.offsetTransition
         switch transition.kind {
         case .spring,
-             .deceleration,
              .edgeScroll:
             let base = liveViewOffset(in: workspaceId, semanticOffset: storeOffset, at: time) ?? storeOffset
             return base + transition.rebaseDelta
@@ -99,8 +95,6 @@ final class AnimationDriver {
                 return liveViewOffset(in: workspaceId, semanticOffset: localState.viewOffset, at: time)
                     ?? localState.viewOffset
             case let .spring(animation):
-                return CGFloat(animation.value(at: time)) + transition.rebaseDelta
-            case let .deceleration(animation):
                 return CGFloat(animation.value(at: time)) + transition.rebaseDelta
             case let .edgeScroll(animation):
                 return CGFloat(animation.value(at: time)) + transition.rebaseDelta
@@ -114,7 +108,8 @@ final class AnimationDriver {
     func beginGesture(
         in workspaceId: WorkspaceDescriptor.ID,
         isTrackpad: Bool,
-        timestamp: TimeInterval = CACurrentMediaTime()
+        timestamp: TimeInterval = CACurrentMediaTime(),
+        band: ViewportGesture.Band? = nil
     ) -> GestureSessionID? {
         let livenessTimestamp = gestureLivenessNow()
         guard timestamp.isFinite, livenessTimestamp.isFinite else {
@@ -126,7 +121,9 @@ final class AnimationDriver {
         let gesture = ViewportGesture(
             isTrackpad: isTrackpad,
             sessionID: sessionID,
-            livenessTimestamp: livenessTimestamp
+            livenessTimestamp: livenessTimestamp,
+            startTimestamp: timestamp,
+            band: band
         )
         motions[workspaceId] = .gesture(gesture)
         return sessionID
@@ -161,15 +158,19 @@ final class AnimationDriver {
     ) -> GestureEndSample? {
         guard case let .gesture(gesture) = motions[workspaceId] else { return nil }
         if let isTrackpad, gesture.isTrackpad != isTrackpad { return nil }
+        let endTimestamp = timestamp ?? CACurrentMediaTime()
         gesture.update(
             delta: 0,
-            timestamp: timestamp ?? CACurrentMediaTime(),
+            timestamp: endTimestamp,
             viewportWidth: viewportWidth,
             livenessTimestamp: gestureLivenessNow()
         )
         return GestureEndSample(
             relativeOffset: gesture.relativeOffset,
-            relativeProjectedOffset: gesture.relativeProjectedOffset
+            release: StripRest.Release(
+                velocity: gesture.releaseVelocity,
+                duration: max(0, endTimestamp - gesture.startTimestamp)
+            )
         )
     }
 
@@ -189,12 +190,6 @@ final class AnimationDriver {
             }
             return .running
         case let .spring(animation):
-            if animation.isComplete(at: time) {
-                motions.removeValue(forKey: workspaceId)
-                return .inactive
-            }
-            return .running
-        case let .deceleration(animation):
             if animation.isComplete(at: time) {
                 motions.removeValue(forKey: workspaceId)
                 return .inactive
@@ -228,38 +223,54 @@ extension AnimationDriver {
     }
 
     final class ViewportGesture {
+        /// Where the strip may rest, as offsets from where the gesture began; beyond them the drag is resisted.
+        struct Band: Equatable {
+            var range: ClosedRange<Double>
+            var dimension: Double
+        }
+
         private static let minimumFlingVelocity: Double = 100.0
 
         let tracker = SwipeTracker()
         let isTrackpad: Bool
         let sessionID: GestureSessionID
+        let startTimestamp: TimeInterval
+        let band: Band?
         private(set) var normFactor: Double = 1.0
         private(set) var lastUpdateTime: TimeInterval
 
         init(
             isTrackpad: Bool,
             sessionID: GestureSessionID,
-            livenessTimestamp: TimeInterval
+            livenessTimestamp: TimeInterval,
+            startTimestamp: TimeInterval,
+            band: Band? = nil
         ) {
             self.isTrackpad = isTrackpad
             self.sessionID = sessionID
             lastUpdateTime = livenessTimestamp
+            self.startTimestamp = startTimestamp
+            self.band = band
         }
 
+        /// How far the fingers have moved the strip, resisted beyond the band.
         var relativeOffset: Double {
             let offset = tracker.position * normFactor
-            return offset.isFinite ? offset : 0
+            guard offset.isFinite else { return 0 }
+            guard let band else { return offset }
+            return RubberBand.band(offset, within: band.range, dimension: band.dimension)
         }
 
+        /// The strip's speed, zero below a fling's; it carries into the spring that settles the release.
         var velocity: Double {
-            let scaledVelocity = tracker.velocity() * normFactor
-            guard scaledVelocity.isFinite else { return 0 }
+            let scaledVelocity = releaseVelocity
             return abs(scaledVelocity) < Self.minimumFlingVelocity ? 0 : scaledVelocity
         }
 
-        var relativeProjectedOffset: Double {
-            let projectedOffset = relativeOffset - velocity / DecelerationAnimation.decayRate
-            return projectedOffset.isFinite ? projectedOffset : relativeOffset
+        /// The fingers' speed in points of strip motion per second, over the last 80 ms.
+        var releaseVelocity: Double {
+            let scaledVelocity = tracker.velocity() * normFactor
+            return scaledVelocity.isFinite ? scaledVelocity : 0
         }
 
         func update(
@@ -285,7 +296,6 @@ extension AnimationDriver {
     enum ViewportMotion {
         case gesture(ViewportGesture)
         case spring(SpringAnimation)
-        case deceleration(DecelerationAnimation)
         case edgeScroll(EdgeScrollAnimation)
     }
 
@@ -301,7 +311,7 @@ extension AnimationDriver {
 
     struct GestureEndSample {
         let relativeOffset: Double
-        let relativeProjectedOffset: Double
+        let release: StripRest.Release
     }
 }
 
@@ -309,7 +319,6 @@ extension AnimationDriver {
     func hasUserMotion(in workspaceId: WorkspaceDescriptor.ID) -> Bool {
         switch motions[workspaceId] {
         case .gesture,
-             .deceleration,
              .edgeScroll: true
         case .spring,
              nil: false
@@ -352,8 +361,6 @@ extension AnimationDriver {
         switch motions[workspaceId] {
         case let .spring(animation):
             animation.offsetBy(rebaseDelta)
-        case let .deceleration(animation):
-            animation.offsetBy(rebaseDelta)
         case let .edgeScroll(animation):
             animation.offsetBy(rebaseDelta)
         default:
@@ -387,15 +394,6 @@ extension AnimationDriver {
                 )
             )
 
-        case .deceleration:
-            motions[workspaceId] = .deceleration(
-                DecelerationAnimation(
-                    from: origin.from,
-                    velocity: origin.velocity,
-                    startTime: time
-                )
-            )
-
         case let .edgeScroll(speed):
             motions[workspaceId] = .edgeScroll(
                 EdgeScrollAnimation(
@@ -418,7 +416,6 @@ extension AnimationDriver {
         let kind = switch transition.kind {
         case .jump: "jump"
         case .spring: "spring"
-        case .deceleration: "decelerate"
         case .edgeScroll: "edge-scroll"
         case nil: "rebase"
         }
@@ -440,8 +437,6 @@ extension AnimationDriver {
         case let .gesture(gesture):
             (Double(previous?.viewOffset ?? next.viewOffset) + rebaseDelta + gesture.relativeOffset, gesture.velocity)
         case let .spring(animation):
-            (animation.value(at: time), animation.velocity(at: time))
-        case let .deceleration(animation):
             (animation.value(at: time), animation.velocity(at: time))
         case let .edgeScroll(animation):
             (animation.value(at: time), animation.velocity(at: time))

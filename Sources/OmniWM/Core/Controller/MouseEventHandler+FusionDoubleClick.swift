@@ -53,21 +53,12 @@ extension MouseEventHandler {
         at location: CGPoint,
         modifiers: CGEventFlags,
         clickCount: Int64,
-        in strip: inout PressedStrip?
+        in strip: PressedStrip?
     ) {
         var armed = false
         if clickCount == 1, Self.takesFusionDoubleClick(modifiers), let pressed = strip {
-            if pressed.layoutKind == .dwindle {
-                let hit = dwindlePressHit(at: location, in: pressed.workspaceId)
-                strip?.doubleClick = .dwindle(hit)
-                armed = hit?.zone != nil
-            } else {
-                let candidate = lookUpFusionDoubleClickCandidate(at: location, in: pressed)
-                armed = candidate != nil
-                if pressed.hasEdgePeeks {
-                    strip?.doubleClick = .done(candidate)
-                }
-            }
+            let candidate = lookUpFusionDoubleClickCandidate(at: location, in: pressed)
+            armed = candidate != nil
         }
         let armedAt: CGPoint? = armed ? location : nil
         guard armedAt != inputTapThread.filterSnapshot.fusionDoubleClickArmedAt else { return }
@@ -83,9 +74,6 @@ extension MouseEventHandler {
               liveDragSession?.carriedWindow == nil,
               let strip = pressedStrip(at: location)
         else { return false }
-        if strip.layoutKind == .dwindle {
-            return handleDwindleDoubleClick(at: location, in: strip.workspaceId)
-        }
         guard let target = fusionDoubleClickTarget(at: location, in: strip) else { return false }
         clearNativeTitleBarDrag()
         controller?.noteUserAction()
@@ -110,17 +98,11 @@ extension MouseEventHandler {
         let zone: FusionDoubleClickZone
     }
 
-    func fusionDoubleClickCandidate(at location: CGPoint, in strip: PressedStrip) -> FusionDoubleClickCandidate? {
-        if case let .done(candidate) = strip.doubleClick { return candidate }
-        return lookUpFusionDoubleClickCandidate(at: location, in: strip)
-    }
-
     private func lookUpFusionDoubleClickCandidate(
         at location: CGPoint,
         in strip: PressedStrip
     ) -> FusionDoubleClickCandidate? {
-        guard strip.layoutKind == .niri,
-              let controller,
+        guard let controller,
               canHandleManagedMouseInteraction(controller: controller),
               let engine = controller.niriEngine,
               let monitor = controller.workspaceManager.monitor(for: strip.workspaceId)

@@ -17,8 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TESTS = Path("Tests/OmniWMTests")
 SHARDS = 4
 SHELL_SUITES = {
-    "CLICompletionSelectorTests", "CLICompletionTemplateTests", "LauncherExecutionTests", "LauncherTerminalLiveTests",
-    "NuCompletionTests", "WorkspaceMoveIPCContractTests",
+    "CLICompletionSelectorTests", "CLICompletionTemplateTests", "NuCompletionTests", "WorkspaceMoveIPCContractTests",
 }
 SECONDS = json.loads((ROOT / "Scripts/ci-suite-seconds.json").read_text())
 DEFAULT_SECONDS = 0.1
@@ -33,7 +32,7 @@ EXECUTED = re.compile(r"Executed \d+ tests?, .* in ([\d.]+) \(")
 
 
 def needs_tests(path):
-    if path.startswith(("docs/", "website/", "Tests/DevToolingTests/")):
+    if path.startswith(("docs/", "Tests/DevToolingTests/")):
         return False
     if path.startswith("Scripts/") and path.count("/") == 1 and path.endswith(".py"):
         return False

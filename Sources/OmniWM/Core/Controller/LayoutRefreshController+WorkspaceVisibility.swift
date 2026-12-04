@@ -71,11 +71,7 @@ extension LayoutRefreshController {
                 guard let frame = workspaceInactiveFloatingRestoreFrame(for: entry, monitor: monitor) else { continue }
                 controller.workspaceManager.setHiddenState(nil, for: entry.token)
                 restoredCount += 1
-                guard let axRef = entry.axRef else {
-                    controller.shellAppWindowManager.setFrame(frame, for: entry.token)
-                    controller.shellAppWindowManager.setHidden(false, for: entry.token)
-                    continue
-                }
+                guard let axRef = entry.axRef else { continue }
                 visibleJobs.append((entry.pid, entry.windowId))
                 controller.axManager.markWindowActive(entry.windowId)
                 controller.axManager.forceApplyNextFrame(for: entry.windowId)
@@ -98,6 +94,7 @@ extension LayoutRefreshController {
         guard !isWindowOnKnownInactiveNativeSpace(entry.windowId) else { return nil }
         guard entry.mode == .floating,
               entry.layoutReason == .standard,
+              !entry.isDesktopTileMember,
               !controller.workspaceManager.isWindowSuppressedByMacOS(entry.token),
               controller.workspaceManager.hiddenState(for: entry.token)?.workspaceInactive == true
         else {
@@ -109,7 +106,6 @@ extension LayoutRefreshController {
     func hideInactiveWorkspaces(activeWorkspaceIds: Set<WorkspaceDescriptor.ID>) {
         guard let controller else { return }
         reconcileSteamUpdaterVisibility(activeWorkspaceIds: activeWorkspaceIds)
-        controller.niriEdgePictures.retainWorkspaces(activeWorkspaceIds)
         let workspaceEntries = workspaceEntriesSnapshot(on: controller)
 
         var allEntries: [(workspaceId: WorkspaceDescriptor.ID, windowId: Int)] = []

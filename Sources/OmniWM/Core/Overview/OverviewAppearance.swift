@@ -8,34 +8,13 @@ import QuartzCore
 
 struct OverviewAppearance: Equatable {
     let backdrop: SettingsColor
-    let normalBorder: SettingsColor
-    let hoveredBorder: SettingsColor
-    let selectedBorder: SettingsColor
-    let focusBorder: BorderConfig?
 
-    @MainActor
-    init(settings: SettingsStore, isDark: Bool) {
-        backdrop = settings.overview.backdropColor
-        normalBorder = settings.overview.normalBorderColor
-        hoveredBorder = settings.overview.hoveredBorderColor
-        if settings.overview.matchFocusBorder {
-            let config = BorderConfig.from(settings: settings, isDark: isDark)
-            selectedBorder = config.color
-            focusBorder = config
-        } else {
-            selectedBorder = settings.overview.selectedBorderColor
-            focusBorder = nil
-        }
+    init() {
+        backdrop = FixedSettings.overviewBackdrop
     }
 
     var renderPalette: OverviewRenderPalette {
-        OverviewRenderPalette(
-            backdropColor: backdrop,
-            normalBorderColor: normalBorder,
-            hoveredBorderColor: hoveredBorder,
-            selectedBorderColor: selectedBorder,
-            focusBorder: focusBorder
-        )
+        OverviewRenderPalette(backdropColor: backdrop)
     }
 }
 
@@ -45,15 +24,16 @@ struct OverviewPresentation {
     private var appearance: OverviewAppearance
     private(set) var renderPalette: OverviewRenderPalette
 
-    init(settings: SettingsStore, isDark: Bool) {
-        appearance = OverviewAppearance(settings: settings, isDark: isDark)
-        configuredScale = OverviewLayoutCalculator.clampedScale(CGFloat(settings.overview.zoom))
+    /// `zoom` is the zoom Overview was last closed at, kept while ZmniWM runs.
+    init(zoom: Double) {
+        appearance = OverviewAppearance()
+        configuredScale = OverviewLayoutCalculator.clampedScale(CGFloat(zoom))
         renderPalette = appearance.renderPalette
     }
 
-    mutating func update(settings: SettingsStore, isDark: Bool) -> (scaleChanged: Bool, appearanceChanged: Bool) {
-        let nextConfiguredScale = OverviewLayoutCalculator.clampedScale(CGFloat(settings.overview.zoom))
-        let nextAppearance = OverviewAppearance(settings: settings, isDark: isDark)
+    mutating func update(zoom: Double) -> (scaleChanged: Bool, appearanceChanged: Bool) {
+        let nextConfiguredScale = OverviewLayoutCalculator.clampedScale(CGFloat(zoom))
+        let nextAppearance = OverviewAppearance()
         let scaleChanged = abs(nextConfiguredScale - configuredScale) > OverviewViewportProjection.zoomEpsilon
         let appearanceChanged = nextAppearance != appearance
         configuredScale = nextConfiguredScale

@@ -22,6 +22,11 @@ extension AXManager {
         frameLedger.forceApplyNextFrame(for: windowId)
     }
 
+    /// The app refused the last frame written to this window and the write was given up on.
+    func hasTerminalRefusal(for windowId: Int) -> Bool {
+        frameLedger.hasTerminalRefusal(for: windowId)
+    }
+
     func invalidateAppliedFrame(for windowId: Int) {
         frameLedger.invalidateAppliedFrame(for: windowId)
         clearSkyLightLivePosition(for: windowId)

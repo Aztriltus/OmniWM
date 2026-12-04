@@ -13,8 +13,7 @@ extension WorkspaceManager {
             sortedMonitors: projections.sortedMonitors(),
             topologyProfile: projections.currentTopologyProfile(),
             configuredWorkspaceNames: projections.configuredWorkspaceNameSet(),
-            monitorDescriptionByWorkspaceName: projections.monitorDescriptionByWorkspaceName(),
-            monitorRanking: settings.monitors.ranking
+            monitorDescriptionByWorkspaceName: projections.monitorDescriptionByWorkspaceName()
         )
     }
 
@@ -28,8 +27,7 @@ extension WorkspaceManager {
             sortedMonitors: sortedMonitors,
             topologyProfile: TopologyProfile(sortedMonitors: sortedMonitors),
             configuredWorkspaceNames: configuredWorkspaceNameSet(),
-            monitorDescriptionByWorkspaceName: monitorDescriptionByWorkspaceName(),
-            monitorRanking: settings.monitors.ranking
+            monitorDescriptionByWorkspaceName: monitorDescriptionByWorkspaceName()
         )
     }
 }

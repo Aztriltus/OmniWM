@@ -42,10 +42,7 @@ struct WorkspaceEventObservation {
                 return
             }
             EventIntake.postApplication(
-                .activated(pid: app.processIdentifier),
-                bundleId: app.bundleIdentifier,
-                name: app.localizedName
-            )
+.activated(pid: app.processIdentifier))
         }
     }
 
@@ -59,8 +56,7 @@ struct WorkspaceEventObservation {
                 return
             }
             EventIntake.postApplication(
-                .deactivated(pid: app.processIdentifier), bundleId: app.bundleIdentifier, name: app.localizedName
-            )
+.deactivated(pid: app.processIdentifier))
         }
     }
 
@@ -113,9 +109,7 @@ struct WorkspaceEventObservation {
             source: .service
         )
         let didEnqueue = EventIntake.postApplication(
-            hidden ? .hidden(pid: app.processIdentifier) : .unhidden(pid: app.processIdentifier),
-            bundleId: app.bundleIdentifier,
-            name: app.localizedName
+            hidden ? .hidden(pid: app.processIdentifier) : .unhidden(pid: app.processIdentifier)
         )
         AppVisibilityTrace.record(
             .intake,

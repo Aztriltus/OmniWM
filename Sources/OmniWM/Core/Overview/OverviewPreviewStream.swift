@@ -85,28 +85,36 @@ protocol OverviewPreviewStreamControl: AnyObject {
     func stop()
 }
 
+/// A running stream whose size and rate can change without restarting it.
 @MainActor
-final class OverviewNativePreviewStream: OverviewPreviewStreamControl {
+protocol OverviewPreviewStreamReconfigurable: AnyObject {
+    func reconfigure(to request: OverviewPreviewRequest)
+}
+
+@MainActor
+final class OverviewNativePreviewStream: OverviewPreviewStreamControl, OverviewPreviewStreamReconfigurable {
     private let stream: SCStream
+    /// Counted in `OverviewScreenCaptureGate.liveStreamCount` from a successful start until `stop`.
+    private var isCounted = false
 
     convenience init(window: SCWindow, request: OverviewPreviewRequest, output: OverviewPreviewStream) throws {
-        try self.init(window: window, pixelWidth: request.pixelWidth, pixelHeight: request.pixelHeight, output: output)
+        try self.init(
+            window: window,
+            pixelWidth: request.pixelWidth,
+            pixelHeight: request.pixelHeight,
+            framesPerSecond: request.framesPerSecond,
+            output: output
+        )
     }
 
-    init(window: SCWindow, pixelWidth: Int, pixelHeight: Int, output: OverviewPreviewStream) throws {
-        let config = SCStreamConfiguration()
-        config.width = pixelWidth
-        config.height = pixelHeight
-        config.pixelFormat = kCVPixelFormatType_32BGRA
-        config.captureDynamicRange = .SDR
-        config.minimumFrameInterval = CMTime(value: 1, timescale: 5)
-        config.queueDepth = 3
-        config.showsCursor = false
-        config.capturesAudio = false
-        config.captureMicrophone = false
-        config.scalesToFit = true
-        config.preservesAspectRatio = true
-        config.ignoreShadowsSingleWindow = true
+    init(
+        window: SCWindow,
+        pixelWidth: Int,
+        pixelHeight: Int,
+        framesPerSecond: Int = OverviewCapturePolicy.restingFramesPerSecond,
+        output: OverviewPreviewStream
+    ) throws {
+        let config = Self.configuration(pixelWidth: pixelWidth, pixelHeight: pixelHeight, fps: framesPerSecond)
         stream = SCStream(
             filter: SCContentFilter(desktopIndependentWindow: window),
             configuration: config,
@@ -119,15 +127,50 @@ final class OverviewNativePreviewStream: OverviewPreviewStreamControl {
         )
     }
 
+    func reconfigure(to request: OverviewPreviewRequest) {
+        let config = Self.configuration(
+            pixelWidth: request.pixelWidth, pixelHeight: request.pixelHeight, fps: request.framesPerSecond
+        )
+        stream.updateConfiguration(config) { error in
+            if error != nil { FallbackFiringRecorder.shared.note(.capture, "overviewStreamReconfigureException") }
+        }
+    }
+
+    private static func configuration(pixelWidth: Int, pixelHeight: Int, fps: Int) -> SCStreamConfiguration {
+        let config = SCStreamConfiguration()
+        config.width = pixelWidth
+        config.height = pixelHeight
+        config.pixelFormat = kCVPixelFormatType_32BGRA
+        config.captureDynamicRange = .SDR
+        config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(max(1, fps)))
+        config.queueDepth = 3
+        config.showsCursor = false
+        config.capturesAudio = false
+        config.captureMicrophone = false
+        config.scalesToFit = true
+        config.preservesAspectRatio = true
+        config.ignoreShadowsSingleWindow = true
+        return config
+    }
+
     func start() async throws {
+        guard OverviewScreenCaptureGate.allowsCaptureNow else { throw OverviewCaptureRefused() }
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
             stream.startCapture { error in
                 if let error { continuation.resume(throwing: error) } else { continuation.resume() }
             }
         }
+        if !isCounted {
+            isCounted = true
+            OverviewScreenCaptureGate.streamStarted()
+        }
     }
 
     func stop() {
+        if isCounted {
+            isCounted = false
+            OverviewScreenCaptureGate.streamStopped()
+        }
         stream.stopCapture { [self] error in
             withExtendedLifetime(self) {}
             if error != nil { FallbackFiringRecorder.shared.note(.capture, "overviewStreamStopException") }

@@ -123,64 +123,6 @@ final class VerticalOverflowTests: XCTestCase {
         XCTAssertFalse(result.isEdgeHidden)
     }
 
-    func testTopHiddenColumnRetainsLivePerWindowFrames() throws {
-        let column = NiriContainer()
-        let windows = [
-            NiriWindow(token: WindowToken(pid: 77, windowId: 77)),
-            NiriWindow(token: WindowToken(pid: 78, windowId: 78))
-        ]
-        for window in windows { column.appendChild(window) }
-        let result = layoutTopCrossingColumn(column, orientation: .vertical)
-        let windowWidth = workingFrame.width / CGFloat(windows.count)
-        XCTAssertEqual(result.edgeHiddenFrames.count, windows.count)
-        for (index, window) in windows.enumerated() {
-            let frame = try XCTUnwrap(result.edgeHiddenFrames[window.token])
-            XCTAssertEqual(frame, CGRect(
-                x: workingFrame.minX + CGFloat(index) * windowWidth,
-                y: workingFrame.midY,
-                width: windowWidth,
-                height: workingFrame.height
-            ))
-            XCTAssertEqual(result.hiddenHandles[window.token], AxisHideEdge.maximum.encodedHideSide)
-            XCTAssertNotEqual(result.frames[window.token], frame)
-            XCTAssertTrue(frame.intersects(portrait.frame))
-        }
-    }
-
-    func testTopEdgeFramesExcludeActiveAndHorizontalColumns() {
-        let column = NiriContainer()
-        let window = NiriWindow(token: WindowToken(pid: 77, windowId: 77))
-        column.appendChild(window)
-        for orientation: Monitor.Orientation in [.horizontal, .vertical] {
-            for isActive in [false, true] where orientation == .horizontal || isActive {
-                let result = layoutTopCrossingColumn(column, orientation: orientation, isActive: isActive)
-                XCTAssertTrue(result.edgeHiddenFrames.isEmpty)
-                XCTAssertNil(result.hiddenHandles[window.token])
-            }
-        }
-    }
-
-    func testTopEdgeFramesOnlyShowTheActiveTabAndClearOnAnEmptyPass() {
-        let column = NiriContainer()
-        let active = NiriWindow(token: WindowToken(pid: 77, windowId: 77))
-        let inactive = NiriWindow(token: WindowToken(pid: 78, windowId: 78))
-        column.appendChild(active)
-        column.appendChild(inactive)
-        column.displayMode = .tabbed
-        var result = layoutTopCrossingColumn(column, orientation: .vertical)
-        XCTAssertEqual(Set(result.edgeHiddenFrames.keys), [active.token])
-        NiriLayoutEngine().calculateLayoutInto(
-            result: &result,
-            state: ViewportState(),
-            workspaceId: WorkspaceDescriptor.ID(),
-            geometry: NiriLayoutGeometry(
-                workingArea: WorkingAreaContext(workingFrame: workingFrame, viewFrame: portrait.frame, scale: 1),
-                gaps: LayoutGaps(horizontal: 0, vertical: 0), orientation: .vertical
-            )
-        )
-        XCTAssertTrue(result.edgeHiddenFrames.isEmpty)
-    }
-
     func testBothVerticalHideSidesParkOutsideBottomGapAndAvoidLaptopAfterSizeClamp() throws {
         let controller = WindowAdmissionTestSupport.controller()
         func monitor(_ context: HiddenPlacementMonitorContext) -> Monitor {
@@ -215,71 +157,6 @@ final class VerticalOverflowTests: XCTestCase {
                 }
             }
         }
-    }
-
-    func testCenteredVerticalParksSitOnThePhysicalPixelGrid() throws {
-        let controller = WindowAdmissionTestSupport.controller()
-        for scale: CGFloat in [1, 2] {
-            func monitor(_ context: HiddenPlacementMonitorContext) -> Monitor {
-                Monitor(
-                    id: context.id, displayId: context.id.displayId,
-                    frame: context.frame, visibleFrame: context.visibleFrame,
-                    hasNotch: false, backingScale: scale, name: "Parking"
-                )
-            }
-            let source = monitor(portrait)
-            controller.workspaceManager.applyMonitorConfigurationChange([source, monitor(laptop)])
-            let pixel = 1 / scale
-            for (shortfallInPixels, offsetFromCenter) in [(CGFloat(1), pixel / 2), (2, 0)] {
-                let size = CGSize(
-                    width: workingFrame.width,
-                    height: portrait.visibleFrame.height - shortfallInPixels * pixel
-                )
-                let origin = try XCTUnwrap(controller.layoutRefreshController.liveFrameHideOrigin(
-                    for: CGRect(origin: workingFrame.origin, size: size),
-                    monitor: source, side: AxisHideEdge.maximum.encodedHideSide, reason: .layoutTransient
-                ))
-                let centered = portrait.visibleFrame.midY - size.height / 2
-                XCTAssertEqual(abs(origin.y - centered), offsetFromCenter)
-                XCTAssertEqual((origin.y * scale).rounded(), origin.y * scale)
-                let parked = CGRect(origin: origin, size: size)
-                XCTAssertFalse(parked.intersects(laptop.frame))
-                XCTAssertEqual(
-                    parked.intersection(portrait.frame).width,
-                    LayoutRefreshController.hiddenWindowEdgeRevealEpsilon
-                )
-            }
-        }
-    }
-
-    private func layoutTopCrossingColumn(
-        _ column: NiriContainer,
-        orientation: Monitor.Orientation,
-        isActive: Bool = false
-    ) -> LayoutResult {
-        let engine = NiriLayoutEngine()
-        let area = WorkingAreaContext(workingFrame: workingFrame, viewFrame: portrait.frame, scale: 1)
-        let span = orientation == .vertical ? workingFrame.height : workingFrame.width
-        let context = NiriCalculationContext(
-            geometry: NiriLayoutGeometry(
-                workingArea: area, gaps: LayoutGaps(horizontal: 0, vertical: 0), orientation: orientation
-            ),
-            time: 0, hiddenPlacementMonitor: portrait, hiddenPlacementMonitors: [portrait, laptop]
-        )
-        let viewport = NiriLayoutViewport(
-            area: area, orientation: orientation, workspaceOffset: 0, viewPositions: [0], revealMargin: 0
-        )
-        let pass = NiriColumnLayoutPass(
-            context: context, viewport: viewport, activeIndex: isActive ? 1 : 0,
-            viewPosition: 0, selectedNodeId: nil, isSettled: false, tuckContentFrame: nil
-        )
-        var result = LayoutResult(frames: [:], hiddenHandles: [:])
-        engine.layoutProjectedColumn(
-            NiriProjectedColumn(column: column, windows: column.windowNodes, durableIndex: 1),
-            prepared: NiriPreparedLayoutColumn(span: span, renderOffset: .zero, position: span / 2),
-            at: 1, pass: pass, result: &result
-        )
-        return result
     }
 
     private func visibility(

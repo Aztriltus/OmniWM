@@ -3,17 +3,8 @@
 
 import AppKit
 import Foundation
-import OmniWMIPC
 
 extension WMController {
-    struct StatusBarWorkspaceSummary: Equatable {
-        let monitorId: Monitor.ID
-        let workspaceLabel: String
-        let workspaceRawName: String
-        let focusedAppName: String?
-        let layout: ActiveLayoutKind
-    }
-
     struct WindowDecisionEvaluation {
         let token: WindowToken
         let facts: WindowRuleFacts

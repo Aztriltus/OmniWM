@@ -9,8 +9,8 @@ import XCTest
 final class NiriMinimumSizeResizeTests: XCTestCase {
     func testShrinkingPastTheMinimumDoesNotBankSteps() throws {
         for orientation in [Monitor.Orientation.horizontal, .vertical] {
-            let engine = NiriLayoutEngine(visibleContainerCount: 3)
-            engine.defaultContainerPrimarySpan = nil
+            let engine = NiriLayoutEngine()
+            engine.screenProfile = .opening(visibleColumns: 3)
             let workspaceId = WorkspaceDescriptor.ID()
             let frame = CGRect(x: 0, y: 0, width: 1200, height: 1200)
             let monitor = Monitor(

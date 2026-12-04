@@ -59,9 +59,17 @@ struct NiriLayoutSnapshot {
         let sizing: NiriColumnSizing
         let displayMode: ColumnDisplay
         let activeTile: Int
+        /// The desktop tile, with each window's place in it relative to the tile's top-left corner, in points
+        /// (`DesktopTileGeometry.relative`).
+        var isDesktopTile = false
+        var tileFrames: [WindowToken: CGRect] = [:]
+        /// Windows of the desktop tile that are placed afresh, centred at this size, when the snapshot is restored.
+        var tileArrivalSizes: [WindowToken: CGSize] = [:]
 
+        /// Where floating windows sit inside the tile is not a layout change: moving one is not an undo step.
         func hasSameLayout(as other: Column) -> Bool {
             windows == other.windows
+                && isDesktopTile == other.isDesktopTile
                 && sizing == other.sizing
                 && displayMode == other.displayMode
                 && (displayMode == .normal || activeTile == other.activeTile)
@@ -76,8 +84,6 @@ struct NiriLayoutSnapshot {
     let manualWidthColumnCount: Int?
     let manualHeightColumnCount: Int?
     let focused: WindowToken?
-    var away: [NiriLayoutAway] = []
-    var foreignTransfer: NiriForeignTransfer?
 
     static var empty: NiriLayoutSnapshot {
         NiriLayoutSnapshot(columns: [], manualWidthColumnCount: nil, manualHeightColumnCount: nil, focused: nil)
@@ -88,26 +94,6 @@ struct NiriLayoutSnapshot {
             && zip(columns, other.columns).allSatisfy { $0.hasSameLayout(as: $1) }
             && manualWidthColumnCount == other.manualWidthColumnCount
             && manualHeightColumnCount == other.manualHeightColumnCount
-    }
-}
-
-struct NiriLayoutAway {
-    let workspaceId: WorkspaceDescriptor.ID
-    let tokens: [WindowToken]
-    let snapshot: NiriLayoutSnapshot
-}
-
-struct NiriForeignTransfer {
-    let departed: [WindowToken]
-    let away: [DwindleLayoutAway]
-}
-
-struct NiriLayoutTransfers {
-    var bringIn: [(token: WindowToken, from: WorkspaceDescriptor.ID)] = []
-    var sendAway: [NiriLayoutAway] = []
-
-    var isEmpty: Bool {
-        bringIn.isEmpty && sendAway.isEmpty
     }
 }
 
@@ -150,59 +136,8 @@ struct NiriLayoutHistory {
         direction == .undo ? undoSnapshots.last : redoSnapshots.last
     }
 
-    func hasForeignEntry(_ direction: NiriLayoutHistoryDirection) -> Bool {
-        switch direction {
-        case .undo:
-            guard !undoSnapshots.isEmpty else { return false }
-            return undoSnapshots[undoSnapshots.count - 1].foreignTransfer != nil
-        case .redo:
-            guard !redoSnapshots.isEmpty else { return false }
-            return redoSnapshots[redoSnapshots.count - 1].foreignTransfer != nil
-        }
-    }
-
-    func withForeignEntry<Result>(
-        _ direction: NiriLayoutHistoryDirection,
-        _ body: (borrowing NiriLayoutSnapshot) -> Result
-    ) -> Result? {
-        guard hasForeignEntry(direction) else { return nil }
-        switch direction {
-        case .undo: return body(undoSnapshots[undoSnapshots.count - 1])
-        case .redo: return body(redoSnapshots[redoSnapshots.count - 1])
-        }
-    }
-
-    mutating func recordForeign(_ snapshot: consuming NiriLayoutSnapshot) {
-        Self.pushOwned(snapshot, onto: &undoSnapshots)
-        redoSnapshots.removeAll()
-        newest = nil
-    }
-
-    mutating func pushForeign(
-        _ snapshot: consuming NiriLayoutSnapshot,
-        onto direction: NiriLayoutHistoryDirection
-    ) {
-        switch direction {
-        case .undo: Self.pushOwned(snapshot, onto: &undoSnapshots)
-        case .redo: Self.pushOwned(snapshot, onto: &redoSnapshots)
-        }
-    }
-
-    private static func pushOwned(_ snapshot: consuming NiriLayoutSnapshot, onto list: inout [NiriLayoutSnapshot]) {
-        list.append(snapshot)
-        if list.count > Self.limit { list.removeFirst(list.count - Self.limit) }
-    }
-
     mutating func pop(_ direction: NiriLayoutHistoryDirection) -> NiriLayoutSnapshot? {
         direction == .undo ? popUndo() : popRedo()
-    }
-
-    mutating func pushOpposite(of direction: NiriLayoutHistoryDirection, _ snapshot: NiriLayoutSnapshot) {
-        if direction == .undo {
-            pushRedo(snapshot)
-        } else {
-            pushUndo(snapshot)
-        }
     }
 
     mutating func popUndo() -> NiriLayoutSnapshot? {
@@ -260,7 +195,13 @@ extension NiriLayoutEngine {
             windows: column.windowNodes.map(\.token),
             sizing: NiriColumnSizing(column, engine: self),
             displayMode: column.displayMode,
-            activeTile: column.activeTileIdx
+            activeTile: column.activeTileIdx,
+            isDesktopTile: column.isDesktopTile,
+            tileFrames: column.isDesktopTile
+                ? column.windowNodes.reduce(into: [WindowToken: CGRect]()) { frames, window in
+                    frames[window.token] = window.tileFrame
+                }
+                : [:]
         )
     }
 
@@ -304,11 +245,10 @@ extension NiriLayoutEngine {
         var history = workspace.layoutHistory
         defer { workspace.layoutHistory = history }
         while let entry = history.last(direction) {
-            guard entry.foreignTransfer == nil else { return nil }
-            guard layoutHistoryTransfers(entry, in: workspaceId).isEmpty else { return nil }
             _ = history.pop(direction)
             guard let current = layoutSnapshot(in: workspaceId, focused: focused) else { return nil }
-            guard restoreLayoutSnapshot(entry, in: workspaceId),
+            // Undo covers the tile's place and width, not where floating windows were moved inside it.
+            guard restoreLayoutSnapshot(entry, in: workspaceId, restoresTileFrames: false),
                   let restored = layoutSnapshot(in: workspaceId, focused: nil),
                   !restored.hasSameLayout(as: current)
             else { continue }
@@ -323,10 +263,16 @@ extension NiriLayoutEngine {
     }
 
     @discardableResult
-    func restoreLayoutSnapshot(_ snapshot: NiriLayoutSnapshot, in workspaceId: WorkspaceDescriptor.ID) -> Bool {
+    func restoreLayoutSnapshot(
+        _ snapshot: NiriLayoutSnapshot,
+        in workspaceId: WorkspaceDescriptor.ID,
+        restoresTileFrames: Bool = true
+    ) -> Bool {
         guard let root = root(for: workspaceId) else { return false }
         let windows = Dictionary(root.allWindows.map { ($0.token, $0) }, uniquingKeysWith: { first, _ in first })
-        return restoreLayoutSnapshot(snapshot, in: workspaceId, root: root, windows: windows)
+        return restoreLayoutSnapshot(
+            snapshot, in: workspaceId, root: root, windows: windows, restoresTileFrames: restoresTileFrames
+        )
     }
 
     @discardableResult
@@ -349,20 +295,28 @@ extension NiriLayoutEngine {
         _ snapshot: NiriLayoutSnapshot,
         in workspaceId: WorkspaceDescriptor.ID,
         root: NiriRoot,
-        windows: consuming [WindowToken: NiriWindow]
+        windows: consuming [WindowToken: NiriWindow],
+        restoresTileFrames: Bool = true
     ) -> Bool {
+        // A window's mode decides whether it is in the desktop tile; a snapshot never moves it in or out.
         let wanted = snapshot.columns.compactMap { column -> (NiriLayoutSnapshot.Column, [NiriWindow])? in
-            let present = column.windows.compactMap { windows[$0] }
-            return present.isEmpty ? nil : (column, present)
+            let present = column.windows.compactMap { windows[$0] }.filter { window in
+                window.parent == nil || isInDesktopTile(window) == column.isDesktopTile
+            }
+            // The desktop tile is kept even when it holds no window.
+            return present.isEmpty && !column.isDesktopTile ? nil : (column, present)
         }
         guard !wanted.isEmpty else { return false }
 
         let current = root.columns
         let existing = Dictionary(uniqueKeysWithValues: current.map { ($0.id, $0) })
+        // There is one desktop tile: the snapshot's tile is the strip's tile whatever its id.
+        let currentTile = current.first(where: \.isDesktopTile)
         let placed = wanted.map { column, present in
-            (column, present, existing[column.id] ?? NiriContainer())
+            (column, present, existing[column.id] ?? (column.isDesktopTile ? currentTile : nil) ?? NiriContainer())
         }
-        for (_, present, container) in placed {
+        for (column, present, container) in placed {
+            container.isDesktopTile = column.isDesktopTile
             for (index, window) in present.enumerated()
                 where window.parent !== container || container.children.firstIndex(where: { $0 === window }) != index
             {
@@ -373,7 +327,7 @@ extension NiriLayoutEngine {
         var order = placed.map(\.2)
         let kept = Set(order.map(\.id))
         for (index, column) in current.enumerated()
-            where !kept.contains(column.id) && !column.windowNodes.isEmpty
+            where !kept.contains(column.id) && (!column.windowNodes.isEmpty || column.isDesktopTile)
         {
             let previous = current[..<index].reversed().first { candidate in order.contains { $0 === candidate } }
             let at = previous.flatMap { previous in order.firstIndex { $0 === previous } }.map { $0 + 1 } ?? 0
@@ -382,16 +336,31 @@ extension NiriLayoutEngine {
         for (index, column) in order.enumerated() {
             root.insertChild(column, at: index)
         }
-        for column in root.columns where column.windowNodes.isEmpty {
+        for column in root.columns where column.windowNodes.isEmpty && !column.isDesktopTile {
             column.remove()
         }
 
         for (column, _, container) in placed {
             column.sizing.restore(to: container, engine: self)
-            container.displayMode = column.displayMode
+            container.displayMode = column.isDesktopTile ? .normal : column.displayMode
             container.setActiveTileIdx(column.activeTile)
             updateTabbedColumnVisibility(column: container)
+            if column.isDesktopTile, restoresTileFrames {
+                for window in container.windowNodes {
+                    if let frame = column.tileFrames[window.token] {
+                        window.tileFrame = frame
+                        window.tileArrivalSize = nil
+                        window.tileArrivalOrigin = nil
+                    } else if let size = column.tileArrivalSizes[window.token] {
+                        window.tileFrame = nil
+                        window.tileArrivalSize = size
+                        window.tileArrivalOrigin = nil
+                    }
+                }
+                container.desktopTileValidatedSize = nil
+            }
         }
+        mergeDesktopTiles(in: workspaceId)
         let workspace = ensureState(for: workspaceId)
         workspace.manualWidthColumnCount = snapshot.manualWidthColumnCount
         workspace.manualHeightColumnCount = snapshot.manualHeightColumnCount

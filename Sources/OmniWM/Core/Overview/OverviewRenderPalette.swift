@@ -15,35 +15,31 @@ struct OverviewRenderPalette {
     }
 
     private static let backdropDefault = Components(red: 0.05, green: 0.05, blue: 0.08, alpha: 0)
-    private static let normalBorderDefault = Components(red: 0.3, green: 0.3, blue: 0.35, alpha: 0.5)
-    private static let hoveredBorderDefault = Components(red: 0.4, green: 0.6, blue: 1.0, alpha: 1.0)
-    private static let selectedBorderDefault = Components(red: 0.3, green: 0.8, blue: 0.4, alpha: 1.0)
+    private static let normalBorderDefault = Components(red: 1, green: 1, blue: 1, alpha: 0)
+    private static let hoveredBorderDefault = Components(red: 1, green: 1, blue: 1, alpha: 0.28)
 
     static let `default` = OverviewRenderPalette(
         backdrop: cgColor(backdropDefault),
         normalBorder: cgColor(normalBorderDefault),
         hoveredBorder: cgColor(hoveredBorderDefault),
-        selectedBorder: cgColor(selectedBorderDefault)
+        selectedBorder: accentColor()
     )
 
     let backdrop: CGColor
     let normalBorder: CGColor
     let hoveredBorder: CGColor
     let selectedBorder: CGColor
-    let focusBorder: BorderConfig?
 
-    init(
-        backdropColor: SettingsColor,
-        normalBorderColor: SettingsColor,
-        hoveredBorderColor: SettingsColor,
-        selectedBorderColor: SettingsColor,
-        focusBorder: BorderConfig? = nil
-    ) {
+    init(backdropColor: SettingsColor) {
         backdrop = Self.cgColor(backdropColor, fallback: Self.backdropDefault)
-        normalBorder = Self.cgColor(normalBorderColor, fallback: Self.normalBorderDefault)
-        hoveredBorder = Self.cgColor(hoveredBorderColor, fallback: Self.hoveredBorderDefault)
-        selectedBorder = Self.cgColor(selectedBorderColor, fallback: Self.selectedBorderDefault)
-        self.focusBorder = focusBorder
+        normalBorder = Self.cgColor(Self.normalBorderDefault)
+        hoveredBorder = Self.cgColor(Self.hoveredBorderDefault)
+        selectedBorder = Self.accentColor()
+    }
+
+    /// The system accent colour, so the selection ring matches the rest of macOS.
+    static func accentColor() -> CGColor {
+        NSColor.controlAccentColor.usingColorSpace(.sRGB)?.cgColor ?? NSColor.controlAccentColor.cgColor
     }
 
     private init(
@@ -56,7 +52,6 @@ struct OverviewRenderPalette {
         self.normalBorder = normalBorder
         self.hoveredBorder = hoveredBorder
         self.selectedBorder = selectedBorder
-        focusBorder = nil
     }
 
     private static func cgColor(_ color: SettingsColor, fallback: Components) -> CGColor {

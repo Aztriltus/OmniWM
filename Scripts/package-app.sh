@@ -4,8 +4,8 @@ set -euo pipefail
 CONFIG="${1:-release}"
 SIGN_AND_NOTARIZE="${2:-true}"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-APP_NAME="${OMNIWM_APP_NAME:-OmniWM}"
-BUNDLE_ID="${OMNIWM_BUNDLE_ID:-com.barut.OmniWM}"
+APP_NAME="${OMNIWM_APP_NAME:-ZmniWM}"
+BUNDLE_ID="${OMNIWM_BUNDLE_ID:-com.zacheryng.ZmniWM}"
 CANARY_TAG="${OMNIWM_CANARY_TAG:-}"
 if [[ -n "$CANARY_TAG" && ! "$CANARY_TAG" =~ ^canary-[0-9]{8}-[0-9]{4}-[0-9]+-[0-9]+$ ]]; then
   echo "package-app: invalid Canary release tag" >&2
@@ -18,28 +18,25 @@ case "$APP_NAME" in
     ;;
 esac
 APP_DIR="$ROOT_DIR/dist/$APP_NAME.app"
-GHOSTTY_LIBRARY_DIR="$("$ROOT_DIR/Scripts/ghostty-preflight.sh" print-library-dir)"
-SWIFT_BUILD_ARGS=(-c "$CONFIG" --arch arm64)
+SWIFT_BUILD_ARGS=(-c "$CONFIG" --arch arm64 -j "${OMNIWM_BUILD_JOBS:-4}")
 
 # Signing identity and notarization profile
 SIGNING_IDENTITY="${OMNIWM_SIGNING_IDENTITY:-Developer ID Application: Oliver Nikolic (VF8LDJRGFM)}"
 NOTARIZE_PROFILE="${OMNIWM_NOTARIZE_PROFILE:-OmniWM-Notarize}"
 ENTITLEMENTS="$ROOT_DIR/OmniWM.entitlements"
 
-echo "Running release checks..."
-make -C "$ROOT_DIR" release-check
+if [ "$CONFIG" = "release" ] && [ "$SIGN_AND_NOTARIZE" != "dev" ]; then
+  echo "Running release checks..."
+  make -C "$ROOT_DIR" release-check
+fi
 
-"$ROOT_DIR/Scripts/ghostty-preflight.sh" verify
-
-echo "Building OmniWM arm64 binary ($CONFIG)..."
-LIBRARY_PATH="$GHOSTTY_LIBRARY_DIR${LIBRARY_PATH:+:$LIBRARY_PATH}" swift build "${SWIFT_BUILD_ARGS[@]}"
-BUILD_DIR="$(LIBRARY_PATH="$GHOSTTY_LIBRARY_DIR${LIBRARY_PATH:+:$LIBRARY_PATH}" swift build "${SWIFT_BUILD_ARGS[@]}" --show-bin-path)"
+echo "Building ZmniWM arm64 binary ($CONFIG)..."
+swift build "${SWIFT_BUILD_ARGS[@]}"
+BUILD_DIR="$(swift build "${SWIFT_BUILD_ARGS[@]}" --show-bin-path)"
 EXECUTABLE="$BUILD_DIR/OmniWM"
-CLI_EXECUTABLE="$BUILD_DIR/omniwmctl"
 
 echo "Verifying arm64 binaries..."
 lipo -info "$EXECUTABLE"
-lipo -info "$CLI_EXECUTABLE"
 
 echo "Packaging $APP_DIR"
 rm -rf "$APP_DIR"
@@ -47,27 +44,20 @@ mkdir -p "$APP_DIR/Contents/MacOS"
 mkdir -p "$APP_DIR/Contents/Resources"
 
 cp "$EXECUTABLE" "$APP_DIR/Contents/MacOS/OmniWM"
-cp "$CLI_EXECUTABLE" "$APP_DIR/Contents/MacOS/omniwmctl"
 cp "$ROOT_DIR/Info.plist" "$APP_DIR/Contents/Info.plist"
 if command -v plutil >/dev/null 2>&1; then
   plutil -replace OMNIWMGitHash -string "$(git -C "$ROOT_DIR" rev-parse --short HEAD 2>/dev/null || echo SNAPSHOT)" "$APP_DIR/Contents/Info.plist"
   if [[ -n "$CANARY_TAG" ]]; then
     plutil -replace OMNIWMCanaryTag -string "$CANARY_TAG" "$APP_DIR/Contents/Info.plist"
   fi
-  if [ "$APP_NAME" != "OmniWM" ] || [ "$BUNDLE_ID" != "com.barut.OmniWM" ]; then
+  if [ "$APP_NAME" != "ZmniWM" ] || [ "$BUNDLE_ID" != "com.zacheryng.ZmniWM" ]; then
     plutil -replace CFBundleIdentifier -string "$BUNDLE_ID" "$APP_DIR/Contents/Info.plist"
     plutil -replace CFBundleName -string "$APP_NAME" "$APP_DIR/Contents/Info.plist"
     plutil -replace CFBundleDisplayName -string "$APP_NAME" "$APP_DIR/Contents/Info.plist"
   fi
 fi
 cp "$ROOT_DIR/Resources/AppIcon.icns" "$APP_DIR/Contents/Resources/AppIcon.icns"
-mkdir -p "$APP_DIR/Contents/Resources/Licenses"
-cp "$ROOT_DIR/Sources/OmniWMLuau/LICENSE.txt" "$APP_DIR/Contents/Resources/Licenses/Luau-LICENSE.txt"
-cp "$ROOT_DIR/Sources/OmniWMLuau/lua_LICENSE.txt" "$APP_DIR/Contents/Resources/Licenses/Lua-LICENSE.txt"
-cp "$ROOT_DIR/Resources/Licenses/"*.txt "$APP_DIR/Contents/Resources/Licenses/"
 cp -R "$BUILD_DIR/OmniWM_OmniWM.bundle" "$APP_DIR/Contents/Resources/"
-mkdir -p "$APP_DIR/Contents/Frameworks"
-cp "$BUILD_DIR/libOmniWMNowPlaying.dylib" "$APP_DIR/Contents/Frameworks/libOmniWMNowPlaying.dylib"
 python3 "$ROOT_DIR/Scripts/localization.py" package \
   --bundle "$BUILD_DIR/OmniWM_OmniWM.bundle" --app "$APP_DIR"
 
@@ -77,8 +67,6 @@ fi
 
 if [ "$SIGN_AND_NOTARIZE" = "true" ]; then
   echo "Signing $APP_DIR with hardened runtime..."
-  codesign --force --options runtime --sign "$SIGNING_IDENTITY" --timestamp "$APP_DIR/Contents/Frameworks/libOmniWMNowPlaying.dylib"
-  codesign --force --options runtime --sign "$SIGNING_IDENTITY" --timestamp "$APP_DIR/Contents/MacOS/omniwmctl"
   codesign --force --options runtime --entitlements "$ENTITLEMENTS" --sign "$SIGNING_IDENTITY" --timestamp "$APP_DIR/Contents/MacOS/OmniWM"
   codesign --force --options runtime --entitlements "$ENTITLEMENTS" --sign "$SIGNING_IDENTITY" --timestamp "$APP_DIR"
 
@@ -109,11 +97,9 @@ elif [ "$SIGN_AND_NOTARIZE" = "dev" ]; then
     IDENTITY="$SIGNING_IDENTITY"
   else
     IDENTITY="-"
-    echo "No '$SIGNING_IDENTITY' certificate found; using ad-hoc signing. macOS may request permissions again after rebuilding. See CONTRIBUTING.md for certificate setup." >&2
+    echo "No '$SIGNING_IDENTITY' certificate found; using ad-hoc signing. macOS may request permissions again after rebuilding." >&2
   fi
   echo "Signing $APP_DIR for development (identity: $IDENTITY)..."
-  codesign --force --sign "$IDENTITY" "$APP_DIR/Contents/Frameworks/libOmniWMNowPlaying.dylib"
-  codesign --force --sign "$IDENTITY" "$APP_DIR/Contents/MacOS/omniwmctl"
   codesign --force --entitlements "$ENTITLEMENTS" --sign "$IDENTITY" "$APP_DIR/Contents/MacOS/OmniWM"
   codesign --force --entitlements "$ENTITLEMENTS" --sign "$IDENTITY" "$APP_DIR"
   codesign --verify --verbose "$APP_DIR"

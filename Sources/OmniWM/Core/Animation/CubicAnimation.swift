@@ -26,11 +26,6 @@ struct CubicConfig {
     }
 
     static let `default` = CubicConfig()
-    static let hyprlandDwindle = CubicConfig(
-        duration: 0.2,
-        controlPoint1: CGPoint(x: 0.23, y: 1.0),
-        controlPoint2: CGPoint(x: 0.32, y: 1.0)
-    )
 
     func value(at progress: Double) -> Double {
         let x = min(1.0, max(0.0, progress))
@@ -103,36 +98,5 @@ struct CubicConfig {
         let quadraticCoefficient = 3.0 * (p2 - p1) - linearCoefficient
         let cubicCoefficient = 1.0 - linearCoefficient - quadraticCoefficient
         return (3.0 * cubicCoefficient * parameter + 2.0 * quadraticCoefficient) * parameter + linearCoefficient
-    }
-}
-
-struct CubicAnimation {
-    private let from: Double
-    private let target: Double
-    private let startTime: TimeInterval
-    let config: CubicConfig
-
-    init(
-        from: Double,
-        to: Double,
-        startTime: TimeInterval,
-        config: CubicConfig = .default
-    ) {
-        self.from = from
-        target = to
-        self.startTime = startTime
-        self.config = config
-    }
-
-    func value(at time: TimeInterval) -> Double {
-        let elapsed = max(0, time - startTime)
-        let progress = min(1.0, elapsed / config.duration)
-        let easedProgress = config.value(at: progress)
-        return from + easedProgress * (target - from)
-    }
-
-    func isComplete(at time: TimeInterval) -> Bool {
-        let elapsed = max(0, time - startTime)
-        return elapsed >= config.duration
     }
 }

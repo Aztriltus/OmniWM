@@ -16,9 +16,11 @@ struct OverviewLayerMotion {
     private let position: CGPoint
     private let bounds: CGRect
     private let opacity: Float
+    private let transform: CATransform3D
     private let modelPosition: CGPoint
     private let modelBounds: CGRect
     private let modelOpacity: Float
+    private let modelTransform: CATransform3D
     private let response: Double?
 
     init(_ layer: CALayer, response: Double? = nil) {
@@ -27,9 +29,11 @@ struct OverviewLayerMotion {
         position = Self.displayedPosition(of: layer)
         bounds = Self.displayedBounds(of: layer)
         opacity = Self.displayedOpacity(of: layer)
+        transform = Self.displayedTransform(of: layer)
         modelPosition = layer.position
         modelBounds = layer.bounds
         modelOpacity = layer.opacity
+        modelTransform = layer.transform
     }
 
     func apply(_ transition: OverviewNativeTransition, at time: CFTimeInterval, replacing: Bool) {
@@ -37,8 +41,9 @@ struct OverviewLayerMotion {
             Self.remove(from: layer)
             return
         }
+        let transformChanged = !CATransform3DEqualToTransform(modelTransform, layer.transform)
         guard replacing || modelPosition != layer.position || modelBounds != layer.bounds || modelOpacity != layer
-            .opacity else { return }
+            .opacity || transformChanged else { return }
         let animation = transition.makeAnimation(keyPath: "", response: response)
         if replacing {
             animation.beginTime = layer.convertTime(transition.startTime, from: nil)
@@ -78,21 +83,50 @@ struct OverviewLayerMotion {
                 changed: opacity != layer.opacity
             )
         }
+        // A card in the zoom moves by its transform alone (`OverviewCardTransform`); the spring starts from the
+        // transform on screen, so a release hands over from the fingers without a jump.
+        if replacing || transformChanged {
+            add(
+                animation,
+                keyPath: "transform",
+                from: NSValue(caTransform3D: transform),
+                to: NSValue(caTransform3D: layer.transform),
+                changed: !CATransform3DEqualToTransform(transform, layer.transform)
+            )
+        }
     }
 
     static func remove(from layer: CALayer) {
-        for key in ["position", "bounds", "opacity"] { layer.removeAnimation(forKey: "overview.\(key)") }
+        for key in ["position", "bounds", "opacity", "transform"] { layer.removeAnimation(forKey: "overview.\(key)") }
     }
 
     static func displayedFrame(of layer: CALayer) -> CGRect {
         let position = displayedPosition(of: layer)
         let bounds = displayedBounds(of: layer)
+        let transform = displayedTransform(of: layer)
+        guard CATransform3DIsIdentity(transform) else {
+            return OverviewCardTransform.frame(
+                bounds: bounds.size,
+                position: position,
+                transform: transform,
+                anchorPoint: layer.anchorPoint
+            )
+        }
         return CGRect(
             x: position.x - bounds.width * layer.anchorPoint.x,
             y: position.y - bounds.height * layer.anchorPoint.y,
             width: bounds.width,
             height: bounds.height
         )
+    }
+
+    static func displayedTransform(of layer: CALayer) -> CATransform3D {
+        guard let animation = layer.animation(forKey: "overview.transform") as? CABasicAnimation else {
+            return layer.transform
+        }
+        return layer.presentation()?.transform
+            ?? (animation.fromValue as? NSValue)?.caTransform3DValue
+            ?? layer.transform
     }
 
     static func displayedBounds(of layer: CALayer) -> CGRect {

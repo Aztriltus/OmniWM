@@ -52,6 +52,9 @@ enum StructuralMutationOutcome: Equatable {
     var overflowReports: [WindowToken: TimeInterval] = [:]
     var isOverflowCheckScheduled = false
     var unshownOverflowMessage: UnshownOverflowMessage?
+    var screenArrangements = ScreenArrangementMemory()
+    /// Whether the desktop tile itself is selected (`NiriLayoutHandler+DesktopTileSelection.swift`).
+    var desktopTileSelection = DesktopTileSelection()
 
     struct NiriLayoutPass {
         let motion: MotionSnapshot
@@ -205,42 +208,6 @@ enum StructuralMutationOutcome: Equatable {
             return !overlap.isEmpty
         }
     }
-
-    func activatePointerHoveredWindow(
-        _ window: NiriWindow,
-        in workspaceId: WorkspaceDescriptor.ID
-    ) {
-        guard let controller, let engine = controller.niriEngine else { return }
-        var shouldStartScrollAnimation = false
-        var shouldRequestRelayout = false
-
-        controller.workspaceManager.withNiriViewportState(for: workspaceId) { state in
-            activateNode(
-                window,
-                in: workspaceId,
-                state: &state,
-                options: .init(
-                    layoutRefresh: false,
-                    axFocus: false,
-                    startAnimation: false
-                )
-            )
-            shouldStartScrollAnimation = state.hasPendingOffsetAnimation
-            shouldRequestRelayout = state.offsetTransition.kind == .jump
-        }
-
-        controller.focusWindow(window.token, origin: .focusFollowsMouse)
-
-        if shouldStartScrollAnimation {
-            startScrollAnimationIfNeeded(
-                for: workspaceId,
-                state: controller.workspaceManager.niriViewportState(for: workspaceId),
-                engine: engine
-            )
-        } else if shouldRequestRelayout {
-            requestLayoutCommandRelayout(in: workspaceId)
-        }
-    }
 }
 
 struct NodeActivationOptions {
@@ -252,7 +219,8 @@ struct NodeActivationOptions {
     var axFocus: Bool = true
     var focusOrigin: ManagedFocusOrigin = .keyboardOrProgrammatic
     var startAnimation: Bool = true
-    var clickFocusWithoutScrolling: Bool = false
+    /// How the strip scrolls to the node when it does.
+    var scrollPreference: StripRest.Preference = .minimal
 }
 
 @MainActor struct NiriOperationContext {
@@ -307,12 +275,9 @@ struct NodeActivationOptions {
         let layoutFrames = controller.layoutFrames(for: monitor, scale: scale)
         let workingArea = WorkingAreaContext(
             workingFrame: workingFrame,
-            singleWindowFrame: layoutFrames.workingFrame,
-            borderSafeFillFrame: layoutFrames.borderSafeFillFrame,
             fullscreenLayoutFrame: controller.niriFullscreenLayoutFrame(
                 layoutFrames.fullscreenLayoutFrame,
                 workingFrame: layoutFrames.workingFrame,
-                roomGapLimits: layoutFrames.roomGapLimits,
                 monitor: monitor,
                 gap: gaps
             ),
@@ -359,5 +324,3 @@ struct NodeActivationOptions {
         )
     }
 }
-
-extension NiriLayoutHandler: LayoutSizable {}

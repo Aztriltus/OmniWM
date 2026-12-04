@@ -56,7 +56,7 @@ final class OverviewPreviewRetentionTests: XCTestCase {
         try await publish(frames[2], through: driver.streams[2], into: capture)
         capture.reconcile(represented: Set(handles), visible: [])
         XCTAssertGreaterThan(capture.cachedByteCount, budget)
-        driver.makeCapture(consumer: .workspaceBarHover, maximumRetainedBytes: budget).clear()
+        driver.makeCapture(consumer: .workspaceSwipe, maximumRetainedBytes: budget).clear()
         XCTAssertGreaterThan(capture.cachedByteCount, budget)
         driver.coordinator.releaseCaches(reason: .memoryPressure)
         XCTAssertGreaterThan(capture.cachedByteCount, budget)

@@ -8,8 +8,4 @@ extension WorldStore {
     func isAppHidden(pid: pid_t) -> Bool {
         hiddenAppPIDs.contains(pid)
     }
-
-    func scratchpadIndex(for token: WindowToken) -> ScratchpadIndex? {
-        scratchpads.membersBySlot.first { $0.value.contains(token) }?.key
-    }
 }

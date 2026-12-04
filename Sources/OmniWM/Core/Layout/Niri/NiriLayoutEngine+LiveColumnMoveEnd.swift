@@ -13,7 +13,6 @@ extension NiriLayoutEngine {
     ) -> Bool {
         assertSanctionedMutation()
         guard var move = liveColumnMove, move.workspaceId == context.workspaceId else { return false }
-        restoreWidenedLiveColumn(move.carry?.widenedColumn)
         let overLanding = move.landing != nil
         if overLanding || move.home == .stackSlot {
             return endLiveMoveInPlace(

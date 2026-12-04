@@ -26,13 +26,27 @@ extension NiriLayoutEngine {
         clearInteractiveResize()
     }
 
+    /// The column the resize in progress changes: the resized window's column, or the desktop tile itself when its
+    /// frame's edge is being dragged (`InteractiveResize.windowId` is then the tile's id).
+    func interactiveResizeColumn() -> NiriContainer? {
+        guard let resize = interactiveResize else { return nil }
+        let node = findNode(by: resize.windowId, in: resize.workspaceId)
+        if let window = node as? NiriWindow { return findColumn(containing: window, in: resize.workspaceId) }
+        if let column = node as? NiriContainer, column.isDesktopTile { return column }
+        return nil
+    }
+
+    func isInteractivelyResized(_ column: NiriContainer, in workspaceId: WorkspaceDescriptor.ID) -> Bool {
+        interactiveResize?.workspaceId == workspaceId && interactiveResizeColumn() === column
+    }
+
     func hitTestTiled(
         point: CGPoint,
         in workspaceId: WorkspaceDescriptor.ID
     ) -> NiriWindow? {
         guard let root = root(for: workspaceId) else { return nil }
 
-        for column in root.columns {
+        for column in root.columns where !column.isDesktopTile {
             for child in column.children {
                 guard let window = child as? NiriWindow,
                       isProjectedFocusableWindow(window, in: workspaceId),
@@ -55,7 +69,7 @@ extension NiriLayoutEngine {
 
         var firstVisibleMatch: NiriWindow?
 
-        for column in root.columns {
+        for column in root.columns where !column.isDesktopTile {
             for child in column.children {
                 guard let window = child as? NiriWindow,
                       isProjectedFocusableWindow(window, in: workspaceId),
@@ -149,6 +163,7 @@ extension NiriLayoutEngine {
               isProjectedFocusableWindow(window, in: workspaceId),
               !window.isFullscreen, !window.constraints.isFixed,
               let column = findColumn(containing: window, in: workspaceId),
+              !column.isDesktopTile,
               let columnIndex = columnIndex(of: column, in: workspaceId)
         else { return nil }
 
@@ -214,22 +229,7 @@ extension NiriLayoutEngine {
             originalContainerSpan = edges.hasVertical
                 ? interactiveResizeStartHeight(for: column, window: windowNode, workspaceId: workspaceId)
                 : nil
-            if edges.hasHorizontal,
-               let singleWindowContext = singleWindowLayoutContext(
-                   in: workspaceId,
-                   excluding: projectionExclusions(in: workspaceId)
-               ),
-               singleWindowContext.container === column
-            {
-                originalWindowBaseline = .fixedPixels(
-                    windowNode.resolvedWidth
-                        ?? windowNode.frame?.width
-                        ?? windowNode.renderedFrame?.width
-                        ?? windowNode.widthWeight
-                )
-            } else {
-                originalWindowBaseline = edges.hasHorizontal ? .weight(windowNode.widthWeight) : nil
-            }
+            originalWindowBaseline = edges.hasHorizontal ? .weight(windowNode.widthWeight) : nil
         }
         return (originalContainerSpan, originalWindowBaseline)
     }
@@ -242,7 +242,22 @@ extension NiriLayoutEngine {
     ) -> Bool {
         guard let resize = interactiveResize else { return false }
 
-        guard let windowNode = findNode(by: resize.windowId, in: resize.workspaceId) as? NiriWindow else {
+        let node = findNode(by: resize.windowId, in: resize.workspaceId)
+        if let tile = node as? NiriContainer, tile.isDesktopTile {
+            // The edge of the desktop tile's frame: only the tile's width follows the pointer.
+            let context = ResizeUpdateContext(
+                resize: resize,
+                delta: CGPoint(
+                    x: currentLocation.x - resize.startMouseLocation.x,
+                    y: currentLocation.y - resize.startMouseLocation.y
+                ),
+                monitorFrame: monitorFrame,
+                gaps: gaps
+            )
+            return resizeHorizontalColumn(tile, context: context, viewportState: viewportState)
+        }
+
+        guard let windowNode = node as? NiriWindow else {
             clearInteractiveResize()
             return false
         }
@@ -274,6 +289,8 @@ extension NiriLayoutEngine {
         for column: NiriContainer,
         workspaceId: WorkspaceDescriptor.ID
     ) -> (min: CGFloat, max: CGFloat?) {
+        // The desktop tile is not sized by its floating windows (`NiriContainer.widthBounds`).
+        guard !column.isDesktopTile else { return (1, nil) }
         let windows = projectedWindows(in: column, workspaceId: workspaceId)
         var minimum: CGFloat = 1
         var maximum: CGFloat?
@@ -297,6 +314,7 @@ extension NiriLayoutEngine {
         for column: NiriContainer,
         workspaceId: WorkspaceDescriptor.ID
     ) -> (min: CGFloat, max: CGFloat?) {
+        guard !column.isDesktopTile else { return (1, nil) }
         let windows = projectedWindows(in: column, workspaceId: workspaceId)
         var minimum: CGFloat = 1
         var maximum: CGFloat?
@@ -330,30 +348,19 @@ extension NiriLayoutEngine {
             return
         }
 
+        let context = NiriInteractionContext(
+            workspaceId: resize.workspaceId,
+            motion: motion,
+            workingFrame: workingFrame,
+            gaps: gaps,
+            orientation: resize.orientation
+        )
+        settleInteractiveResizeOnScreenWidth(context: context, state: &state)
         interactiveResize = nil
         if let windowNode = findNode(by: resize.windowId, in: resize.workspaceId) as? NiriWindow {
-            ensureSelectionVisible(
-                node: windowNode,
-                context: .init(
-                    workspaceId: resize.workspaceId,
-                    motion: motion,
-                    workingFrame: workingFrame,
-                    gaps: gaps,
-                    orientation: resize.orientation
-                ),
-                state: &state
-            )
+            ensureSelectionVisible(node: windowNode, context: context, state: &state)
             if resize.originalContainerSpan != nil {
-                recoverSettledCoverage(
-                    context: .init(
-                        workspaceId: resize.workspaceId,
-                        motion: motion,
-                        workingFrame: workingFrame,
-                        gaps: gaps,
-                        orientation: resize.orientation
-                    ),
-                    state: &state
-                )
+                recoverSettledCoverage(context: context, state: &state)
             }
         }
 

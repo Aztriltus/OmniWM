@@ -22,9 +22,6 @@ extension MouseEventHandler {
 
     var isInteractiveGestureActive: Bool {
         state.isMoving || state.isResizing || isViewportGestureActive
-            || state.nativeTitleBarDrag?.dwindleResizeWorkspaceId != nil
-            || state.nativeTitleBarDrag?.dwindleLiveDrag == true
-            || liveDragSession?.carriedWindow?.layout == .dwindle
             || isLiveColumnDragActive
     }
 
@@ -73,7 +70,6 @@ extension MouseEventHandler {
     }
 
     func handleInputSuppressionBegan() {
-        state.latestFocusFollowsMouseSample = nil
         clearNativeTitleBarDrag()
         cancelActiveMouseInteraction()
         dropPendingTapEvents()
@@ -84,7 +80,6 @@ extension MouseEventHandler {
     }
 
     func handleAppVisibilityChanged() {
-        state.latestFocusFollowsMouseSample = nil
         clearNativeTitleBarDrag()
         cancelActiveMouseInteraction()
         dropPendingTapEvents()
@@ -100,31 +95,19 @@ extension MouseEventHandler {
 
     func cancelActiveMouseInteraction() {
         guard let controller else { return }
-        cancelLiveCrossDisplayMove()
-        cancelLiveDwindleTabPull()
-        cancelLiveDwindleDrag()
         cancelLiveColumnDrag()
         let wasActive = state.isMoving || state.isResizing
 
         if state.isMoving {
-            let restoredWorkspace: WorkspaceDescriptor.ID?
-            if state.moveLayout == .dwindle, let engine = controller.dwindleEngine,
-               let wsId = engine.liveMoveWorkspaceId
-            {
-                restoredWorkspace = controller.workspaceManager.withEngineMutationScope(in: wsId, source: .mouse) {
-                    engine.liveMoveCancel(at: controller.animationClock.now())
-                }
-            } else {
-                restoredWorkspace = controller.niriEngine?.interactiveMove?.workspaceId ?? state.lockedGestureContext?
-                    .workspaceId
-                controller.niriEngine?.interactiveMoveCancel()
-            }
+            let restoredWorkspace = controller.niriEngine?.interactiveMove?.workspaceId ?? state.lockedGestureContext?
+                .workspaceId
+            controller.niriEngine?.interactiveMoveCancel()
             clearMoveInteractionState()
             restoreManagedMove(in: restoredWorkspace)
         }
 
         if state.isResizing {
-            finishActiveResize()
+            finishNiriResize()
             clearResizeInteractionState()
         }
 
@@ -135,43 +118,17 @@ extension MouseEventHandler {
     }
 
     func recoverAfterTapDisable() {
-        cancelScriptGeometryPress()
         cancelActiveMouseInteraction()
         let pressedButtons = pressedMouseButtonsProvider()
         if pressedButtons & MouseButton.left.pressedMask == 0 {
             finishNativeTitleBarDragIfNeeded(button: .left)
+            finishDesktopTilePress()
         }
         if let button = tapInputs.capturedInteractionButton, pressedButtons & button.pressedMask == 0 {
             tapInputs.capturedInteractionButton = nil
         }
         if let button = state.parkingEdgePressButton, pressedButtons & button.pressedMask == 0 {
             state.parkingEdgePressButton = nil
-        }
-        if let button = tapInputs.capturedOtherMouseButton, pressedButtons & (1 << Int(button)) == 0 {
-            tapInputs.capturedOtherMouseButton = nil
-        }
-    }
-
-    private func finishActiveResize() {
-        if state.resizeLayout == .dwindle {
-            finishDwindleResize()
-        } else {
-            finishNiriResize()
-        }
-    }
-
-    func finishDwindleResize() {
-        guard let controller, let engine = controller.dwindleEngine else { return }
-        guard let workspaceId = engine.interactiveResize?.workspaceId else { return }
-        guard engine.interactiveResize?.didChange == true else {
-            engine.clearInteractiveResize()
-            return
-        }
-        controller.workspaceManager.recordLayoutOperation(.splitRatioChanged, in: workspaceId, source: .mouse) {
-            _ = engine.interactiveResizeEnd()
-        }
-        if controller.hasStartedServices {
-            controller.layoutRefreshController.requestImmediateRelayout(reason: .interactiveGesture)
         }
     }
 
@@ -235,30 +192,21 @@ extension MouseEventHandler {
 
     func clearMoveInteractionState() {
         state.isMoving = false
-        state.moveLayout = nil
         state.activeInteractionSource = nil
     }
 
     func clearResizeInteractionState() {
         state.isResizing = false
         state.activeInteractionSource = nil
-        state.resizeLayout = nil
         state.currentHoveredEdges = []
     }
 
     func completeActiveMove(at location: CGPoint) {
-        if state.moveLayout == .dwindle {
-            finishDwindleMove(at: location)
-        } else {
-            endCarriedWindowMove(at: location)
-            return
-        }
-        clearMoveInteractionState()
-        NSCursor.arrow.set()
+        endCarriedWindowMove(at: location)
     }
 
     func completeActiveResize() {
-        finishActiveResize()
+        finishNiriResize()
         clearResizeInteractionState()
         NSCursor.arrow.set()
     }

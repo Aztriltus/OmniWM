@@ -39,10 +39,6 @@ final class EventInterpreter: EventIntakeSink {
         case let .application(event):
             handleApplicationIntakeEvent(event, sequence: stamped.seq, controller: controller)
 
-        case let .observedApplication(event, identity):
-            handleApplicationIntakeEvent(event, sequence: stamped.seq, controller: controller)
-            ConfigScriptEventObservers.applicationChanged(event, identity: identity, controller: controller)
-
         case let .axWindow(event):
             handleAXWindowIntakeEvent(event, sequence: stamped.seq, controller: controller)
 
@@ -51,9 +47,6 @@ final class EventInterpreter: EventIntakeSink {
 
         case let .hotkeyInvocation(invocation):
             handleHotkeyInvocation(invocation, sequence: stamped.seq, controller: controller)
-
-        case let .windowSwitcherAction(action, generation):
-            controller.handleWindowSwitcherAction(action, generation: generation)
 
         case let .intentExpired(intentId, deadlineGeneration):
             controller.axEventHandler.handleIntentExpired(
@@ -72,15 +65,21 @@ final class EventInterpreter: EventIntakeSink {
              .mouseScroll:
             handleMouseIntakeEvent(stamped.event, handler: controller.mouseEventHandler)
 
-        case let .pointerEdgeCrossed(target):
-            controller.mouseWarpHandler.notePointerEdgeCrossing(to: target)
-
-        case .pointerEdgeOwnershipChanged:
-            controller.mouseEventHandler.reconcileMouseMoveSubscription()
-
         case let .windowConstraintsResolved(fact):
             controller.layoutRefreshController.applyResolvedConstraints(fact)
         }
+    }
+
+    func intakeBatchWillBegin() {
+        controller?.axEventHandler.beginWindowSubscriptionBatch()
+    }
+
+    func intakeBatchDidEnd() {
+        controller?.axEventHandler.endWindowSubscriptionBatch()
+    }
+
+    func intakeQuietPeriodExpired() {
+        controller?.endTransitionQuietPeriod()
     }
 
     private func handleMouseIntakeEvent(_ event: IntakeEvent, handler: MouseEventHandler) {
@@ -137,11 +136,9 @@ final class EventInterpreter: EventIntakeSink {
         case .systemSleep:
             _ = controller.workspaceManager.recordReconcileEvent(.systemSleep(source: .service))
             controller.mouseEventHandler.suspendMultitouchForSleep()
-            ConfigScriptEventObservers.systemSlept(controller: controller)
 
         case .systemWake:
             controller.serviceLifecycleManager.handleSystemWake()
-            ConfigScriptEventObservers.systemWoke(controller: controller)
 
         default:
             preconditionFailure("Unexpected non-lifecycle intake event")
@@ -152,8 +149,8 @@ final class EventInterpreter: EventIntakeSink {
         InputTrace.record(
             "hotkey.dispatch.begin seq=\(sequence)"
                 + " source=\(TraceFormat.token(controller.workspaceManager.selectedManagedToken))"
-                + " repeat=\(invocation.trigger?.isRepeat.description ?? "unknown")"
-                + " cmd=\(invocation.command.displayName)"
+                + " repeat=\(invocation.isRepeat)"
+                + " action=\(invocation.action.rawValue)"
         )
         let result = CommandHandler.handleHotkeyInvocation(invocation, controller: controller)
         InputTrace.record(

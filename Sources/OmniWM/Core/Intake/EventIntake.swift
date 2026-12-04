@@ -18,8 +18,6 @@ struct LeftMouseDownIntake: Sendable {
     let windowServerFrames: [WindowToken: CGRect]
     var dragTarget: (location: CGPoint, windowId: Int)?
     var clickCount: Int64 = 1
-    var scriptGeometryGeneration: UInt64 = 0
-    var scriptGeometryWindowID: UInt32 = 0
 }
 
 struct MouseScrollIntake: Sendable {
@@ -69,6 +67,17 @@ struct MouseScrollIntake: Sendable {
 @MainActor
 protocol EventIntakeSink: AnyObject {
     func handleIntakeEvent(_ stamped: StampedIntakeEvent)
+    /// One drain's events are about to be delivered; work they request may be gathered until `intakeBatchDidEnd`.
+    func intakeBatchWillBegin()
+    func intakeBatchDidEnd()
+    /// A quiet period reached its cap and stopped holding events.
+    func intakeQuietPeriodExpired()
+}
+
+extension EventIntakeSink {
+    func intakeBatchWillBegin() {}
+    func intakeBatchDidEnd() {}
+    func intakeQuietPeriodExpired() {}
 }
 
 @MainActor
@@ -143,8 +152,19 @@ final class EventIntake {
     }
 
     private nonisolated let buffer = OSAllocatedUnfairLock(initialState: Buffer())
-    nonisolated let scriptApplicationRegistration = Atomic<UInt64>(0)
     private weak var sink: EventIntakeSink?
+    /// Non-urgent events held back while an Overview transition runs (`beginQuietPeriod`).
+    private var quiet = IntakeQuietPeriod<StampedIntakeEvent>()
+    var clock: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+
+    var isQuiet: Bool {
+        quiet.isActive && !quiet.hasExpired(now: clock())
+    }
+
+    /// Events held back by quiet periods since launch.
+    var quietPeriodHeldTotal: Int {
+        quiet.heldTotal
+    }
 
     nonisolated var lastSeq: UInt64 {
         buffer.withLock { $0.nextSeq - 1 }
@@ -213,7 +233,29 @@ final class EventIntake {
             return dropped
         }
         sink = nil
-        completeDroppedCommands(dropped)
+        completeDroppedCommands(dropped + quiet.takeAll())
+    }
+
+    /// An Overview transition began: from now until `endQuietPeriod` (or `IntakeQuietPeriod.hardCap`), only urgent
+    /// events are delivered; the rest wait and are delivered in order afterwards.
+    func beginQuietPeriod() {
+        quiet.begin(now: clock())
+    }
+
+    /// The transition ended: what was held is delivered on the next turn of the run loop, before anything newer.
+    func endQuietPeriod() {
+        quiet.end()
+        guard !quiet.held.isEmpty else { return }
+        requestDrain()
+    }
+
+    private func requestDrain() {
+        let shouldSchedule = buffer.withLock { state -> Bool in
+            guard state.isOpen, !state.drainScheduled else { return false }
+            state.drainScheduled = true
+            return true
+        }
+        if shouldSchedule { scheduleDrain() }
     }
 
     @discardableResult
@@ -382,10 +424,20 @@ final class EventIntake {
             recycleDrainedEvents(events)
         }
         guard let sink else { return }
-        for stamped in events {
-            EventIntakeTrace.measure(stamped) {
-                sink.handleIntakeEvent(stamped)
+        let wasQuiet = quiet.isActive
+        let heldBefore = quiet.held.count
+        let delivering = quiet.route(events, now: clock(), isUrgent: { IntakeQuietPolicy.isUrgent($0.event) })
+        // A period that ran past its cap ended inside `route`: everything it held is in `delivering`.
+        if wasQuiet, !quiet.isActive { sink.intakeQuietPeriodExpired() }
+        guard !delivering.isEmpty else { return }
+        OverviewMainThreadProfiler.shared.measure(heldBefore > 0 && quiet.held.isEmpty ? .eventIntakeFlush : .eventIntake) {
+            sink.intakeBatchWillBegin()
+            for stamped in delivering {
+                EventIntakeTrace.measure(stamped) {
+                    sink.handleIntakeEvent(stamped)
+                }
             }
+            sink.intakeBatchDidEnd()
         }
     }
 
@@ -444,37 +496,9 @@ extension EventIntake {
     nonisolated static var active: EventIntake? {
         activeIntake.withLock { $0 }
     }
-
-    nonisolated static var activeApplicationRegistration: UInt64 {
-        activeIntake.withLock { $0?.scriptApplicationRegistration.load(ordering: .acquiring) ?? 0 }
-    }
 }
 
 private let activeIntake = OSAllocatedUnfairLock<EventIntake?>(initialState: nil)
 
 extension EventIntake {
-    func firstQueuedClose(in tokens: [WindowToken]) -> Int? {
-        let candidates = tokens.map { token in
-            (token: token, generation: AppAXContextRegistry.contexts[token.pid]?.callbackGeneration)
-        }
-        return buffer.withLock { state in
-            var earliest: Int?
-            for stamped in state.orderedEvents {
-                let row: Int?
-                switch stamped.event {
-                case let .cgs(.closed(windowId)):
-                    row = tokens.firstIndex { $0.windowId == Int(windowId) }
-                case let .axWindow(.windowDestroyed(pid, ref, generation)):
-                    row = candidates.firstIndex {
-                        $0.token.pid == pid && $0.token.windowId == ref.windowId
-                            && (generation == nil || $0.generation == generation)
-                    }
-                default:
-                    continue
-                }
-                if let row, row < (earliest ?? tokens.count) { earliest = row }
-            }
-            return earliest
-        }
-    }
 }

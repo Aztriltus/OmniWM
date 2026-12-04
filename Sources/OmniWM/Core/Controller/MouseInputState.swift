@@ -21,10 +21,8 @@ struct MouseInputState {
         let monitorId: Monitor.ID
         let fingerCount: Int
         let columnScrollCandidate: Bool
-        let columnScrollAxis: WorkspaceSwipeAxis
-        let workspaceAxis: WorkspaceSwipeAxis?
+        let columnScrollAxis: GestureAxis
         let overviewAction: OverviewGestureAction?
-        let windowGestureTarget: WindowToken?
         let startLocation: CGPoint
         var contactSession: MultitouchContactSession?
     }
@@ -43,15 +41,6 @@ struct MouseInputState {
         case awaitingCorrection
     }
 
-    struct ScriptGeometryPress {
-        let generation: UInt64
-        let timestamp: CGEventTimestamp
-        var floatingToken: WindowToken?
-        var tiledToken: WindowToken?
-        var targetResolved = false
-        var released = false
-    }
-
     struct NativeTitleBarDrag: Equatable {
         let token: WindowToken
         var phase: NativeTitleBarDragPhase = .armed
@@ -64,13 +53,10 @@ struct MouseInputState {
         var pendingWriteStartFrame: CGRect?
         var lateResize = false
         var liveStartFrame: CGRect?
-        var dwindleResizeWorkspaceId: WorkspaceDescriptor.ID?
         var liveDrag = false
         var liveDragDeclined = false
         var liveDragHandedOver = false
         var canStartLiveNiriDrag = false
-        var canStartLiveDwindleDrag = false
-        var dwindleLiveDrag = false
         var pointerWasDragged = false
         var pressLocation: CGPoint?
         var releaseLocation: CGPoint?
@@ -111,7 +97,6 @@ struct MouseInputState {
         let token: WindowToken
         let anchorLocation: CGPoint
         let startFrame: CGRect
-        var layout: ActiveLayoutKind = .niri
     }
 
     struct LiveDropScroll {
@@ -139,20 +124,6 @@ struct MouseInputState {
         var issuedTerminalFailureCorrection = false
     }
 
-    struct NativeCrossDisplayMove {
-        let token: WindowToken
-        let workspaceId: WorkspaceDescriptor.ID
-        let startFrame: CGRect
-        var wasDragged = false
-        var releaseLocation: CGPoint?
-    }
-
-    struct FocusFollowsMouseSample {
-        let location: CGPoint
-        let modifiersRawValue: UInt64
-        let windowIdUnderPointer: Int?
-    }
-
     var eventTap: CFMachPort?
     var runLoopSource: CFRunLoopSource?
     var eventTapRunLoop: CFRunLoop?
@@ -178,8 +149,6 @@ struct MouseInputState {
     }
 
     var parkingEdgePressButton: MouseEventHandler.MouseButton?
-    var resizeLayout: LayoutType?
-    var moveLayout: LayoutType?
     var awaitsNativeTitleBarDragTarget = false
     var nativeTitleBarDragPressTimestamp: CGEventTimestamp?
     var nativeTitleBarDragFallbackToken: WindowToken?
@@ -189,15 +158,12 @@ struct MouseInputState {
     var leftPressModifiers: CGEventFlags = []
     var leftPressWasDragged = false
     var leftReleaseLocation: CGPoint?
-    var scriptGeometryPress: ScriptGeometryPress?
+    /// A left press inside the desktop tile: its windows, and whether the pointer has since dragged (then the user
+    /// owns their frames until release).
+    var desktopTilePress: DesktopTilePress?
     var nativeResizeStart: NativeResizeStart?
     var nativeResizeStartRejections: [WindowToken: NativeResizeStartRejection] = [:]
     var nativeResizeCorrectionsByWindowId: [Int: NativeResizeCorrection] = [:]
-    var nativeCrossDisplayMove: NativeCrossDisplayMove?
-
-    var lastFocusFollowsMouseTime: Date = .distantPast
-    var latestFocusFollowsMouseSample: FocusFollowsMouseSample?
-    let focusFollowsMouseDebounce: TimeInterval = 0.1
 
     var gestureStartX: CGFloat = 0.0
     var gestureStartY: CGFloat = 0.0
@@ -208,8 +174,6 @@ struct MouseInputState {
     var activeGestureMode: TrackpadGestureMode?
     var gestureFingerCountMismatchSince: TimeInterval?
     var viewportGestureSessionID: AnimationDriver.GestureSessionID?
-    var workspaceSwipeFired = false
-    let workspaceSwipeTracker = SwipeTracker()
     var suppressGestureStartUntilAllTouchesLift = false
     var contactSessions = MultitouchContactSessions()
     var consumedTrackpadSessions: [UInt64: MultitouchContactSession] = [:]
@@ -219,7 +183,6 @@ struct MouseInputState {
 
 struct TapFilterInputs: Equatable {
     var capturedInteractionButton: MouseEventHandler.MouseButton?
-    var capturedOtherMouseButton: Int64?
     var gesturePhase = MouseInputState.GesturePhase.idle
     var consumeTrackpadScrollUntilAllTouchesLift = false
     var suppressTrackpadMomentumScroll = false
@@ -280,4 +243,10 @@ struct LiveStripTrace: Equatable {
     private static func ids(_ windowIds: [Int]) -> String {
         windowIds.map(String.init).joined(separator: "+")
     }
+}
+
+struct DesktopTilePress: Equatable {
+    let workspaceId: WorkspaceDescriptor.ID
+    let tokens: [WindowToken]
+    var isHeld = false
 }

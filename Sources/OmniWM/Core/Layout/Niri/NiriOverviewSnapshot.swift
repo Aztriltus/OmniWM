@@ -19,6 +19,7 @@ struct NiriOverviewColumnSnapshot: Equatable {
     var stripFrame: CGRect?
     var isTabbed = false
     var activeToken: WindowToken?
+    var isDesktopTile = false
 }
 
 struct NiriOverviewStripGeometry: Equatable {
@@ -51,33 +52,26 @@ extension NiriLayoutEngine {
             in: workspaceId, workingFrame: context.area.workingFrame,
             gaps: context.primaryGap, orientation: context.orientation, motion: nil
         )
-        let snapshots: [NiriOverviewColumnSnapshot]
-        let viewportPosition: CGFloat
-        if let single = singleWindowLayoutContext(in: workspaceId), let column = columns.first {
-            snapshots = [overviewSingleColumn(column, single: single, context: context)]
-            viewportPosition = 0
-        } else {
-            let prepared = prepareLayoutColumns(
-                columns, area: context.area, primaryGap: context.primaryGap,
-                time: context.time, orientation: context.orientation
+        let prepared = prepareLayoutColumns(
+            columns, area: context.area, primaryGap: context.primaryGap,
+            time: context.time, orientation: context.orientation
+        )
+        let activeIndex = projectedActiveColumnIndex(state: state, columns: columns, in: workspaceId)
+        let viewportPosition = prepared[activeIndex].position + state.viewOffset
+        let snapshots = columns.enumerated().map { index, column in
+            let preparedColumn = prepared[index]
+            let rect = context.area.canonicalContainerRect(
+                position: preparedColumn.position, span: preparedColumn.span, orientation: context.orientation
             )
-            let activeIndex = projectedActiveColumnIndex(state: state, columns: columns, in: workspaceId)
-            viewportPosition = prepared[activeIndex].position + state.viewOffset
-            snapshots = columns.enumerated().map { index, column in
-                let preparedColumn = prepared[index]
-                let rect = context.area.canonicalContainerRect(
-                    position: preparedColumn.position, span: preparedColumn.span, orientation: context.orientation
-                )
-                return overviewColumn(
-                    column,
-                    placement: NiriContainerPlacement(
-                        canonicalRect: rect,
-                        renderedRect: rect,
-                        secondarySpanOverride: nil
-                    ),
-                    context: context, viewPosition: viewportPosition
-                )
-            }
+            return overviewColumn(
+                column,
+                placement: NiriContainerPlacement(
+                    canonicalRect: rect,
+                    renderedRect: rect,
+                    secondarySpanOverride: nil
+                ),
+                context: context, viewPosition: viewportPosition
+            )
         }
         return NiriOverviewWorkspaceSnapshot(
             workspaceId: workspaceId, columns: snapshots,
@@ -91,40 +85,21 @@ extension NiriLayoutEngine {
         )
     }
 
-    private func overviewSingleColumn(
-        _ column: NiriProjectedColumn,
-        single: SingleWindowLayoutContext,
-        context: NiriCalculationContext
-    ) -> NiriOverviewColumnSnapshot {
-        let rect = resolvedSingleWindowRect(
-            for: single, in: context.area.singleWindowFrame,
-            borderSafeFillFrame: context.area.borderSafeFillFrame,
-            fullscreenLayoutFrame: context.area.fullscreenLayoutFrame,
-            scale: context.area.scale, gaps: context.geometry.gaps, orientation: context.orientation
-        )
-        return overviewColumn(
-            column,
-            placement: single.layoutPlacement(
-                for: rect, workspaceOffset: 0, scale: context.area.scale,
-                time: context.time, orientation: context.orientation
-            ),
-            context: context, viewPosition: 0, isSingleWindowFit: true
-        )
-    }
-
     private func overviewColumn(
         _ column: NiriProjectedColumn,
         placement: NiriContainerPlacement,
         context: NiriCalculationContext,
-        viewPosition: CGFloat,
-        isSingleWindowFit: Bool = false
+        viewPosition: CGFloat
     ) -> NiriOverviewColumnSnapshot {
+        if column.column.isDesktopTile {
+            return overviewDesktopTile(column, placement: placement, context: context, viewPosition: viewPosition)
+        }
         let isTabbed = column.column.isTabbed && column.windows.count > 1
         let frames = NiriContainerLayoutFrames(
             canonicalRect: placement.canonicalRect, renderedRect: placement.canonicalRect,
             tabOffset: isTabbed ? renderStyle.tabIndicatorWidth : 0, layoutFrames: context.frames
         )
-        let secondaryGap = isSingleWindowFit ? 0 : context.secondaryGap
+        let secondaryGap = context.secondaryGap
         let spans = resolveWindowSpans(
             container: column.column, windows: column.windows,
             axis: NiriAxisLayout(
@@ -139,7 +114,7 @@ extension NiriLayoutEngine {
                 for: window.sizingMode, position: position, span: spans[index].value, layoutFrames: context.frames
             )
             if !isTabbed { position += spans[index].value + secondaryGap }
-            let isViewportAnchored = isSingleWindowFit || window.sizingMode != .normal
+            let isViewportAnchored = window.sizingMode != .normal
             return NiriOverviewTileSnapshot(
                 token: window.token, preferredHeight: layout.frame.height,
                 stripFrame: overviewLocalFrame(
@@ -153,6 +128,35 @@ extension NiriLayoutEngine {
             tiles: tiles.reversed(),
             stripFrame: overviewLocalFrame(placement.canonicalRect, context: context, viewPosition: viewPosition),
             isTabbed: isTabbed, activeToken: projectedActiveWindow(in: column)?.token
+        )
+    }
+
+    /// The desktop tile in its place on the strip, each floating window drawn at its place inside it.
+    private func overviewDesktopTile(
+        _ column: NiriProjectedColumn,
+        placement: NiriContainerPlacement,
+        context: NiriCalculationContext,
+        viewPosition: CGFloat
+    ) -> NiriOverviewColumnSnapshot {
+        let rect = placement.canonicalRect
+        let tiles = column.windows.map { window in
+            let size = window.tileArrivalSize ?? CGSize(width: rect.width / 2, height: rect.height / 2)
+            let frame = DesktopTileGeometry.clamped(
+                window.tileFrame.map { DesktopTileGeometry.absolute($0, in: rect) }
+                    ?? DesktopTileGeometry.placed(size: size, in: DesktopTileFrameGeometry.innerRect(tile: rect)),
+                in: DesktopTileFrameGeometry.innerRect(tile: rect),
+                minimumSize: window.constraints.normalized().minSize
+            )
+            return NiriOverviewTileSnapshot(
+                token: window.token, preferredHeight: frame.height,
+                stripFrame: overviewLocalFrame(frame, context: context, viewPosition: viewPosition)
+            )
+        }
+        return NiriOverviewColumnSnapshot(
+            index: column.durableIndex, widthWeight: 1, preferredWidth: rect.width,
+            tiles: tiles,
+            stripFrame: overviewLocalFrame(rect, context: context, viewPosition: viewPosition),
+            isTabbed: false, activeToken: nil, isDesktopTile: true
         )
     }
 

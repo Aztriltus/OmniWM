@@ -51,18 +51,18 @@ struct ManagedWindowRuleEffects: Equatable, Sendable {
 
 struct WindowRuleProvenance: Equatable, Sendable {
     var layout: UUID?
-    var workspace: UUID?
     var minWidth: UUID?
     var minHeight: UUID?
     var initialContainerPrimarySpan: UUID?
-    var scratchpad: UUID?
 
     static let none = WindowRuleProvenance()
 }
 
 struct ManagedWindowAdmissionHints: Equatable, Sendable {
     var initialNiriContainerPrimarySpan: Double?
-    var scratchpad: ScratchpadIndex?
+    /// The window floats on its own, not attached to another window, so it lives in the desktop tile
+    /// (`DesktopTileAdmission`).
+    var joinsDesktopTile = false
 
     static let none = ManagedWindowAdmissionHints()
 }
@@ -71,8 +71,6 @@ struct WindowDecision: Equatable, Sendable {
     let disposition: WindowDecisionDisposition
     let source: WindowDecisionSource
     let layoutDecisionKind: WindowDecisionLayoutKind
-    let workspaceName: String?
-    var assignToWorkspaceForAllWindows = false
     let ruleEffects: ManagedWindowRuleEffects
     let admissionHints: ManagedWindowAdmissionHints
     let ruleProvenance: WindowRuleProvenance

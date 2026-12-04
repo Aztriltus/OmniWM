@@ -3,17 +3,10 @@
 
 import AppKit
 import Foundation
-import OmniWMIPC
 
 @MainActor
 final class WorkspaceNavigationHandler {
     weak var controller: WMController?
-
-    enum WorkspaceMoveFocusPolicy {
-        case configured
-        case alwaysFollow
-        case retainCurrent
-    }
 
     init(controller: WMController) {
         self.controller = controller
@@ -55,6 +48,21 @@ final class WorkspaceNavigationHandler {
             in: workspaceId,
             onMonitor: monitorId
         )
+    }
+
+    func clearManagedFocusAfterEmptyWorkspaceSwitch() {
+        guard let controller else { return }
+        let canceledRequest = controller.intentLedger.cancelManagedRequest()
+        if let canceledRequest {
+            _ = controller.workspaceManager.cancelManagedFocusRequest(
+                matching: canceledRequest.token,
+                workspaceId: canceledRequest.workspaceId,
+                requestId: canceledRequest.requestId
+            )
+            controller.intentLedger.discardPendingFocus(canceledRequest.token)
+        }
+        _ = controller.workspaceManager.clearNativeFocusOwner()
+        controller.windowFocusOperations.activateApp(getpid())
     }
 
     func interactionMonitorId(for controller: WMController) -> Monitor.ID? {

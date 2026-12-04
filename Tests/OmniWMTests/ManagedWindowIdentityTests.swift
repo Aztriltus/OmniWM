@@ -34,31 +34,29 @@ private final class ManagedWindowRebindLiveness {
 final class ManagedWindowIdentityTests: XCTestCase {
     func testWorkspaceManagerRejectsDuplicateWindowIdBeforeReconcileMutation() throws {
         let controller = WindowAdmissionTestSupport.controller()
-        let firstWorkspace = try XCTUnwrap(
+        // The strip is the only workspace; the duplicate arrives for it under another pid and asking to float.
+        let workspace = try XCTUnwrap(
             controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
-        )
-        let secondWorkspace = try XCTUnwrap(
-            controller.workspaceManager.workspaceId(for: "2", createIfMissing: true)
         )
         let windowId = 467_501
         let existingToken = controller.workspaceManager.addWindow(
             AXWindowRef(element: AXUIElementCreateApplication(467_601), windowId: windowId),
             pid: 467_601,
             windowId: windowId,
-            to: firstWorkspace
+            to: workspace
         )
 
         let returnedToken = controller.workspaceManager.addWindow(
             AXWindowRef(element: AXUIElementCreateApplication(467_602), windowId: windowId),
             pid: 467_602,
             windowId: windowId,
-            to: secondWorkspace,
+            to: workspace,
             mode: .floating
         )
 
         XCTAssertEqual(returnedToken, existingToken)
         XCTAssertEqual(controller.workspaceManager.allEntries().map(\.token), [existingToken])
-        XCTAssertEqual(controller.workspaceManager.entry(for: existingToken)?.workspaceId, firstWorkspace)
+        XCTAssertEqual(controller.workspaceManager.entry(for: existingToken)?.workspaceId, workspace)
         XCTAssertEqual(controller.workspaceManager.entry(for: existingToken)?.mode, .tiling)
     }
 

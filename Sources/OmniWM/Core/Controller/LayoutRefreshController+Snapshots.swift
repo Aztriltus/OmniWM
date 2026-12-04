@@ -30,9 +30,7 @@ extension LayoutRefreshController {
     ) -> LayoutWindowSnapshot {
         let layoutReason = entry.layoutReason
         let constraints: WindowSizeConstraints
-        if let metadata = entry.target.hostedMetadata {
-            constraints = WindowSizeConstraints(minSize: metadata.minimumSize, maxSize: .zero, isFixed: false)
-        } else if isExcluded || !resolveConstraints || layoutReason == .nativeFullscreen {
+        if isExcluded || !resolveConstraints || layoutReason == .nativeFullscreen {
             constraints = controller.workspaceManager.cachedConstraints(for: entry.token) ?? .unconstrained
         } else if let cached = controller.workspaceManager.cachedConstraints(for: entry.token) {
             constraints = cached
@@ -109,9 +107,7 @@ extension LayoutRefreshController {
             frame: monitor.frame,
             visibleFrame: monitor.visibleFrame,
             workingFrame: layoutFrames?.workingFrame ?? monitor.visibleFrame,
-            borderSafeFillFrame: layoutFrames?.borderSafeFillFrame ?? monitor.visibleFrame,
             fullscreenLayoutFrame: layoutFrames?.fullscreenLayoutFrame ?? monitor.visibleFrame,
-            roomGapLimits: layoutFrames?.roomGapLimits ?? [:],
             scale: scale,
             orientation: orientation ?? monitor.autoOrientation
         )
@@ -144,6 +140,21 @@ extension LayoutRefreshController {
                     controller: controller
                 ))
             }
+        controller.workspaceManager.windowQueries
+            .forEachWindowForLayoutSnapshot(in: workspaceId, mode: .floating) { entry in
+                guard entry.isDesktopTileMember else { return }
+                let isExcluded = controller.workspaceManager.isWindowSuppressedByMacOS(entry)
+                if isExcluded { excludedTokens.insert(entry.token) }
+                var snapshot = buildWindowSnapshot(
+                    for: entry,
+                    isExcluded: isExcluded,
+                    resolveConstraints: resolveConstraints,
+                    bounds: (monitorSnapshot.workingFrame.size, neighborAxes),
+                    controller: controller
+                )
+                snapshot.desktopTileArrivalFrame = entry.floatingState?.lastFrame ?? .zero
+                windows.append(snapshot)
+            }
 
         return WorkspaceRefreshInput(
             workspaceId: workspaceId,
@@ -162,40 +173,6 @@ extension LayoutRefreshController {
 }
 
 extension LayoutRefreshController {
-    func destinationConstraints(for token: WindowToken, on monitor: Monitor) -> WindowSizeConstraints {
-        guard let controller, let entry = controller.workspaceManager.entry(for: token) else { return .unconstrained }
-        var constraints = controller.workspaceManager.cachedConstraints(
-            for: token,
-            maxAge: .greatestFiniteMagnitude
-        ) ?? .unconstrained
-        _ = mergeObservedAndRuleConstraints(&constraints, entry: entry, controller: controller)
-        return Self.overflowCappedConstraints(
-            constraints,
-            layoutReason: entry.layoutReason,
-            workArea: buildMonitorSnapshot(for: monitor).workingFrame.size,
-            cappedAxes: monitor.neighborAxes(among: controller.workspaceManager.monitors)
-        )
-    }
-
-    func cachedLayoutConstraints(
-        for token: WindowToken,
-        bounds: (workArea: CGSize, cappedAxes: MonitorNeighborAxes)
-    ) -> WindowSizeConstraints {
-        guard let controller, let entry = controller.workspaceManager.entry(for: token) else { return .unconstrained }
-        var constraints = if let metadata = entry.target.hostedMetadata {
-            WindowSizeConstraints(minSize: metadata.minimumSize, maxSize: .zero, isFixed: false)
-        } else {
-            controller.workspaceManager.cachedConstraints(for: token, maxAge: .greatestFiniteMagnitude)
-                ?? .unconstrained
-        }
-        _ = mergeObservedAndRuleConstraints(&constraints, entry: entry, controller: controller)
-        return Self.overflowCappedConstraints(
-            constraints,
-            layoutReason: entry.layoutReason,
-            workArea: bounds.workArea,
-            cappedAxes: bounds.cappedAxes
-        )
-    }
 
     private func mergeObservedAndRuleConstraints(
         _ mergedConstraints: inout WindowSizeConstraints,

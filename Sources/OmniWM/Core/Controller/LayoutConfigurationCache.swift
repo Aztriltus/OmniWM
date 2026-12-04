@@ -25,29 +25,3 @@ struct InnerGapCacheEntry {
     let key: Key
     let value: CGFloat
 }
-
-struct BorderConfigCacheEntry {
-    let revision: UInt64
-    let isDark: Bool
-    let keyboardMode: KeyboardModeKind
-    let value: BorderConfig
-}
-
-extension WMController {
-    func resolvedBorderConfig() -> BorderConfig {
-        let revision = settings.layoutConfigurationRevision
-        if let cachedBorderConfig,
-           cachedBorderConfig.revision == revision,
-           cachedBorderConfig.isDark == borderUsesDarkAppearance,
-           cachedBorderConfig.keyboardMode == keyboardModeKind
-        {
-            return cachedBorderConfig.value
-        }
-        let value = BorderConfig.from(settings: settings, isDark: borderUsesDarkAppearance)
-            .indicating(keyboardModeKind)
-        cachedBorderConfig = BorderConfigCacheEntry(
-            revision: revision, isDark: borderUsesDarkAppearance, keyboardMode: keyboardModeKind, value: value
-        )
-        return value
-    }
-}

@@ -98,7 +98,6 @@ extension WorkspaceManager {
 
         if layoutReason(for: token) != .nativeFullscreen {
             setLayoutReason(.nativeFullscreen, for: token)
-            scriptWindowFullscreenObserver?.nativeFullscreenChanged(true, for: token, confirming: existing, in: self)
             changed = true
         }
         if ownsNativeFocus {
@@ -168,30 +167,7 @@ extension WorkspaceManager {
             clearExternalFocusIdentity(matching: resolvedToken)
         }
         drainPendingRuntimeMonitorOverrideClears()
-        if restored {
-            scriptWindowFullscreenObserver?.nativeFullscreenChanged(
-                false,
-                for: resolvedToken,
-                confirming: record,
-                in: self
-            )
-        }
         return restored
     }
 
-    func nativeFullscreenCommandTarget(frontmostToken: WindowToken?) -> WindowToken? {
-        if let frontmostToken,
-           let record = nativeFullscreenRecord(for: frontmostToken),
-           record.currentToken == frontmostToken,
-           record.transition == .suspended || record.transition == .exitRequested
-        {
-            return record.currentToken
-        }
-
-        let candidates = nativeFullscreenRecordsByOriginalToken.values.filter {
-            $0.transition == .suspended || $0.transition == .exitRequested
-        }
-        guard candidates.count == 1 else { return nil }
-        return candidates[0].currentToken
-    }
 }

@@ -17,7 +17,6 @@ struct NiriGatherDestination: Equatable {
 enum NiriGatherWindowIssue: Equatable {
     case notFound
     case outsideReach
-    case scratchpad
     case nativeFullscreen
     case appHidden
     case minimized
@@ -61,9 +60,7 @@ extension NiriLayoutHandler {
         let manager = controller.workspaceManager
         let destinationId = destination.workspaceId
         guard manager.descriptor(for: destinationId) != nil else { return .refused(.destinationUnavailable) }
-        guard manager.activeLayoutKind(for: destinationId) == .niri,
-              let engine = controller.niriEngine
-        else {
+        guard let engine = controller.niriEngine else {
             return .refused(.unsupportedLayout)
         }
 
@@ -143,9 +140,6 @@ extension NiriLayoutHandler {
     }
 
     private func gatherStateIssue(for entry: WindowState, manager: WorkspaceManager) -> NiriGatherWindowIssue? {
-        if manager.scratchpadIndex(for: entry.token) != nil || entry.hiddenState?.isScratchpad == true {
-            return .scratchpad
-        }
         if entry.layoutReason == .nativeFullscreen || manager.nativeFullscreenRecord(for: entry.token) != nil {
             return .nativeFullscreen
         }
@@ -153,7 +147,6 @@ extension NiriLayoutHandler {
         if entry.observedState.isMinimized { return .minimized }
         if entry.observedState.isNativeWithdrawn { return .nativeWithdrawn }
         if entry.mode == .floating { return .floating }
-        if manager.activeLayoutKind(for: entry.workspaceId) != .niri { return .unsupportedLayout }
         return nil
     }
 }

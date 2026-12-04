@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
+
+import Foundation
+
+enum WorkspaceIDPolicy {
+    static func normalizeRawID(_ candidate: String) -> String? {
+        guard let value = Int(candidate), value > 0 else { return nil }
+        let normalized = String(value)
+        guard normalized == candidate else { return nil }
+        return normalized
+    }
+
+    static func rawID(from workspaceNumber: Int) -> String? {
+        guard workspaceNumber > 0 else { return nil }
+        return String(workspaceNumber)
+    }
+
+    static func workspaceNumber(from rawID: String) -> Int? {
+        guard let normalized = normalizeRawID(rawID) else { return nil }
+        return Int(normalized)
+    }
+
+    static func sortsBefore(_ lhs: String, _ rhs: String) -> Bool {
+        switch (workspaceNumber(from: lhs), workspaceNumber(from: rhs)) {
+        case let (lhs?, rhs?):
+            return lhs < rhs
+        case (.some, .none):
+            return true
+        case (.none, .some):
+            return false
+        case (.none, .none):
+            return lhs.localizedStandardCompare(rhs) == .orderedAscending
+        }
+    }
+}

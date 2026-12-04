@@ -63,7 +63,7 @@ extension NiriLayoutEngine {
         gaps: CGFloat = 0,
         animateWindowMovement: Bool = true
     ) -> Bool {
-        guard column.displayMode != mode else { return false }
+        guard column.displayMode != mode, !column.isDesktopTile else { return false }
 
         cancelResizeForDisplayChange(column)
 

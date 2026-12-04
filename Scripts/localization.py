@@ -15,25 +15,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOGS = ROOT / "Sources/OmniWM/Resources"
-SHELL_WIDGETS = (ROOT / "Sources/OmniWM/ShellDefault",)
-STYLES = ROOT / "styles"
 FORMAT = re.compile(
     r"%(?:(\d+)\$)?[-+#0 ']*(?:\d+|\*)?(?:\.(?:\d+|\*))?"
     r"(hh|ll|h|l|q|z|t|j|L)?([@diuoxXfFeEgGaAcCsSp])"
 )
 SUBSTITUTION = re.compile(r"%(?:(\d+)\$)?#@([A-Za-z_][A-Za-z_0-9]*)@")
 INFO_KEYS = (
-    "NSAppleEventsUsageDescription",
-    "NSAudioCaptureUsageDescription",
-    "NSBluetoothAlwaysUsageDescription",
-    "NSCalendarsFullAccessUsageDescription",
-    "NSLocationUsageDescription",
-    "NSLocationWhenInUseUsageDescription",
-    "NSMicrophoneUsageDescription",
     "NSScreenCaptureUsageDescription",
 )
-CATALOG_NAMES = ("Localizable", "Commands", "InfoPlist", "Shell")
-SHELL_KEY = re.compile(r'omniwm\.l10n\(\s*"((?:[^"\\]|\\.)*)"')
+CATALOG_NAMES = ("Localizable", "Commands", "InfoPlist")
 PLURAL_CATEGORIES = {
     "ar": {"zero", "one", "two", "few", "many", "other"},
     "da": {"one", "other"},
@@ -211,94 +201,11 @@ def validate_catalog_data(data, label):
             raise ValueError(f"{label}: {key!r}: {error}") from error
 
 
-def read_shell_metadata(folders):
-    patterns = ("style.luau", "strings/*.luau", "widgets/*/settings.luau", "widgets/*/component.manifest.luau")
-    paths = sorted({file for folder in folders for pattern in patterns for file in folder.glob(pattern)})
-    if not paths:
-        return {}
-    result = subprocess.run(
-        [str(swiftly_bin() / "swift"), "run", "--quiet", "--arch", "arm64",
-         "--scratch-path", str(ROOT / ".build/localization"), "omniwm-metadata", *map(str, paths)],
-        cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True,
-    )
-    return {Path(name): value for name, value in json.loads(result.stdout).items()}
-
-
-def shell_keys(folder, metadata):
-    required = set()
-    optional = set()
-    for file in folder.rglob("*.luau"):
-        if file in metadata:
-            if file.name in ("settings.luau", "component.manifest.luau"):
-                data = metadata[file]
-                if file.name == "component.manifest.luau" and "title" in data:
-                    optional.add(data["title"])
-                for key, option in data.get("options", {}).items():
-                    required.add(option.get("title", key))
-                    optional.update(option.get("choices", []))
-        elif file != folder / "shell.luau" and file.parent != folder / "themes":
-            required.update(SHELL_KEY.findall(file.read_text(encoding="utf-8")))
-    return required, required | optional
-
-
-def table_arguments(key, english):
-    expected = arguments(key)
-    if key not in english:
-        return expected
-    declared = arguments(english[key])
-    if expected and declared != expected:
-        raise ValueError(f"English format {declared} differs from key format {expected}")
-    return expected or declared
-
-
-def validate_style_strings(styles, shell_strings, metadata):
-    for style in styles:
-        tables = {file.stem: values for file, values in metadata.items() if file.parent == style / "strings"}
-        english = tables.get("en", {})
-        required, allowed = shell_keys(style, metadata)
-        missing = sorted(required - english.keys() - shell_strings.keys())
-        if missing:
-            raise ValueError(f"{style.name}/strings/en.luau: missing keys {missing}")
-        for locale, table in tables.items():
-            label = f"{style.name}/strings/{locale}.luau"
-            unused = sorted(table.keys() - allowed)
-            if unused:
-                raise ValueError(f"{label}: keys the style does not use {unused}")
-            for key, value in table.items():
-                if not isinstance(value, str):
-                    raise ValueError(f"{label}: {key!r} must be a string")
-                try:
-                    matches = arguments(value) == table_arguments(key, english)
-                except ValueError as error:
-                    raise ValueError(f"{label}: {key!r}: {error}") from error
-                if not matches:
-                    raise ValueError(f"{label}: {key!r} format differs from English")
-
-
-def validate_shell_usage(strings, folders, metadata):
-    used = set().union(*(shell_keys(folder, metadata)[0] for folder in folders))
-    missing = sorted(used - strings.keys())
-    if missing:
-        raise ValueError(f"Shell.xcstrings: widgets use missing keys {missing}")
-    unused = sorted(strings.keys() - used)
-    if unused:
-        raise ValueError(f"Shell.xcstrings: keys no widget uses {unused}")
-    plural = sorted(key for key, entry in strings.items()
-                    if any(has_plural(node) for node in entry.get("localizations", {}).values()))
-    if plural:
-        raise ValueError(f"Shell.xcstrings: plural variations are not supported {plural}")
-
-
-def validate_catalogs(catalog_dir=CATALOGS, info_plist=ROOT / "Info.plist", widgets=SHELL_WIDGETS, styles=STYLES):
+def validate_catalogs(catalog_dir=CATALOGS, info_plist=ROOT / "Info.plist"):
     for name in CATALOG_NAMES:
         path = catalog_dir / f"{name}.xcstrings"
         data = json.loads(path.read_text())
         validate_catalog_data(data, path.name)
-        if name == "Shell":
-            style_folders = sorted(folder for folder in styles.iterdir() if folder.is_dir())
-            metadata = read_shell_metadata((*widgets, *style_folders))
-            validate_shell_usage(data["strings"], widgets, metadata)
-            validate_style_strings(style_folders, data["strings"], metadata)
         if name == "InfoPlist":
             info = plistlib.loads(info_plist.read_bytes())
             for key in INFO_KEYS:
@@ -377,10 +284,6 @@ def validate_locale_completeness(catalog_dir, languages):
         raise ValueError("locale completeness failed:\n" + "\n".join(problems))
 
 
-def swiftly_bin():
-    return Path(os.environ.get("SWIFTLY_HOME_DIR") or Path.home() / ".swiftly") / "bin"
-
-
 def decode_task_store(data):
     sized = {0xC4: (1, False), 0xC5: (2, False), 0xC6: (4, False), 0xD9: (1, True), 0xDA: (2, True), 0xDB: (4, True)}
     containers = {0xDC: (2, False), 0xDD: (4, False), 0xDE: (2, True), 0xDF: (4, True)}
@@ -438,8 +341,12 @@ def driver_arguments(scratch, module):
     if not stores:
         raise ValueError(f"no Swift Build task store in {scratch}")
     matches = []
-    _, _, tasks = decode_task_store(stores[-1].read_bytes())
+    tasks = decode_task_store(stores[-1].read_bytes())
+    if not isinstance(tasks, list):
+        raise ValueError(f"unexpected Swift Build task store layout in {stores[-1]}")
     for task in tasks:
+        if not isinstance(task, list):
+            raise ValueError(f"unexpected Swift Build task entry in {stores[-1]}")
         if len(task) != 25 or not isinstance(task[4], list) or task[4][:1] != ["SwiftDriver Compilation"]:
             continue
         arguments = [value.decode() if isinstance(value, bytes) else value for _, value in task[6]]
@@ -636,16 +543,10 @@ def localized_strings(dump):
 
 
 def compiler_stringsdata():
-    library_dir = subprocess.run(
-        [str(ROOT / "Scripts/ghostty-preflight.sh"), "print-library-dir"],
-        cwd=ROOT, check=True, capture_output=True, text=True,
-    ).stdout.strip()
     environment = os.environ.copy()
-    library_path = environment.get("LIBRARY_PATH")
-    environment["LIBRARY_PATH"] = library_dir + (f":{library_path}" if library_path else "")
     scratch = ROOT / ".build/localization"
     subprocess.run([
-        str(swiftly_bin() / "swift"), "build",
+        "swift", "build",
         "--build-system", "swiftbuild", "--arch", "arm64",
         "--configuration", "debug", "--product", "OmniWM",
         "--scratch-path", str(scratch),

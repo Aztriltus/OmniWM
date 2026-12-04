@@ -60,7 +60,6 @@ extension MouseEventHandler {
         let viewport = manager.niriViewportState(for: workspaceId)
         var strip = engine.liveColumnStrip(context: context, state: viewport)
         traceLiveStrip(updateLabel, in: workspaceId, at: location, strip: strip, viewport: viewport)
-        publishLiveDragHold(on: monitor, strip: strip, context: context, state: viewport)
         let gate = liveEdgeScrollGate(home: move.home, at: reference, engine: engine, workspaceId: workspaceId)
         guard gate != .blocked else { return false }
         if gate == .stopped {
@@ -107,10 +106,7 @@ extension MouseEventHandler {
         }
         if !state.gestureOwnsWindowInteraction, pointerHasLeft(monitor, at: location) {
             traceLiveDrag(label, at: location)
-            if !carryLiveColumnDrag(from: workspaceId, at: location) {
-                MouseTrace.record("live-drag carry refused at=\(TraceFormat.point(location)) from=\(workspaceId)")
-                handOverLiveColumnDrag()
-            }
+            handOverLiveColumnDrag()
             return nil
         }
         return monitor

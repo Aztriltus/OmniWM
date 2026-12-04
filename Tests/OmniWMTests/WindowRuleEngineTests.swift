@@ -4,7 +4,6 @@
 import AppKit
 import ApplicationServices
 @testable import OmniWM
-import OmniWMIPC
 import XCTest
 
 @MainActor
@@ -290,49 +289,6 @@ final class WindowRuleEngineTests: XCTestCase {
         )
     }
 
-    func testDefaultMinimumSizeRuleAndLaterWorkspaceRuleBothApply() {
-        let engine = WindowRuleEngine()
-        let defaults = BuiltInSettingsDefaults.appRules
-        guard let ghostty = defaults.first(where: { $0.bundleId == "com.mitchellh.ghostty" }) else {
-            return XCTFail("Missing the default Ghostty rule")
-        }
-        let workspaceRule = AppRule(bundleId: "com.mitchellh.ghostty", assignToWorkspace: "1")
-        engine.rebuild(rules: defaults + [workspaceRule])
-
-        let decision = evaluate(engine, facts(appName: "Ghostty", bundleId: "com.mitchellh.ghostty"))
-
-        XCTAssertEqual(decision.workspaceName, "1")
-        XCTAssertEqual(
-            decision.ruleEffects,
-            ManagedWindowRuleEffects(minWidth: ghostty.minWidth, minHeight: ghostty.minHeight)
-        )
-        XCTAssertEqual(
-            decision.ruleProvenance,
-            WindowRuleProvenance(workspace: workspaceRule.id, minWidth: ghostty.id, minHeight: ghostty.id)
-        )
-    }
-
-    func testEachSettingTakesTheMostSpecificThenEarliestRule() {
-        let engine = WindowRuleEngine()
-        let early = AppRule(bundleId: "com.test.app", assignToWorkspace: "1", minWidth: 300)
-        let late = AppRule(
-            bundleId: "com.test.app", assignToWorkspace: "2", assignToWorkspaceForAllWindows: true, minHeight: 200
-        )
-        let specific = AppRule(bundleId: "com.test.app", titleSubstring: "Editor", minWidth: 500)
-        engine.rebuild(rules: [early, late, specific])
-
-        let decision = evaluate(engine, facts(appName: "Test", bundleId: "com.test.app", title: "Editor"))
-
-        XCTAssertEqual(decision.source, .userRule(specific.id))
-        XCTAssertEqual(decision.workspaceName, "1")
-        XCTAssertFalse(decision.assignToWorkspaceForAllWindows)
-        XCTAssertEqual(decision.ruleEffects, ManagedWindowRuleEffects(minWidth: 500, minHeight: 200))
-        XCTAssertEqual(
-            decision.ruleProvenance,
-            WindowRuleProvenance(workspace: early.id, minWidth: specific.id, minHeight: late.id)
-        )
-    }
-
     func testAutomaticRuleTakesLayoutFromAnotherMatchingRule() {
         let engine = WindowRuleEngine()
         let automatic = AppRule(bundleId: "com.test.app", titleSubstring: "Doc", minWidth: 400)
@@ -346,186 +302,6 @@ final class WindowRuleEngineTests: XCTestCase {
         XCTAssertEqual(decision.source, .userRule(floating.id))
         XCTAssertEqual(decision.ruleEffects.minWidth, 400)
         XCTAssertEqual(decision.ruleProvenance, WindowRuleProvenance(layout: floating.id, minWidth: automatic.id))
-    }
-
-    func testTitleScopedRuleJoinsCompositionOnceTheTitleMatches() {
-        let engine = WindowRuleEngine()
-        let bundleRule = AppRule(bundleId: "com.test.app", assignToWorkspace: "2")
-        let titleRule = AppRule(bundleId: "com.test.app", titleSubstring: "Doc", minWidth: 400)
-        engine.rebuild(rules: [bundleRule, titleRule])
-
-        let untitled = evaluate(engine, facts(appName: "Test", bundleId: "com.test.app"))
-        XCTAssertEqual(untitled.deferredReason, .requiredTitleMissing)
-        XCTAssertEqual(untitled.workspaceName, "2")
-        XCTAssertNil(untitled.ruleEffects.minWidth)
-
-        let titled = evaluate(engine, facts(appName: "Test", bundleId: "com.test.app", title: "Doc"))
-        XCTAssertEqual(titled.workspaceName, "2")
-        XCTAssertEqual(titled.ruleEffects.minWidth, 400)
-        XCTAssertEqual(titled.ruleProvenance, WindowRuleProvenance(workspace: bundleRule.id, minWidth: titleRule.id))
-    }
-
-    func testScratchpadRuleBecomesAdmissionDestination() {
-        let engine = WindowRuleEngine()
-        let rule = AppRule(bundleId: "com.test.app", scratchpad: 2)
-        engine.rebuild(rules: [rule])
-
-        let decision = evaluate(engine, facts(appName: "Test", bundleId: "com.test.app"))
-
-        XCTAssertEqual(decision.admissionHints.scratchpad, 2)
-        XCTAssertNil(decision.workspaceName)
-        XCTAssertEqual(decision.ruleProvenance, WindowRuleProvenance(scratchpad: rule.id))
-    }
-
-    func testWhitespaceWorkspaceDoesNotBlockScratchpadDestination() {
-        let engine = WindowRuleEngine()
-        let rule = AppRule(bundleId: "com.test.app", assignToWorkspace: "  ", scratchpad: 2)
-        engine.rebuild(rules: [rule])
-
-        let decision = evaluate(engine, facts(appName: "Test", bundleId: "com.test.app"))
-
-        XCTAssertEqual(decision.admissionHints.scratchpad, 2)
-        XCTAssertNil(decision.workspaceName)
-        XCTAssertEqual(decision.ruleProvenance, WindowRuleProvenance(scratchpad: rule.id))
-    }
-
-    func testWhitespaceWorkspaceIsNotADestination() {
-        let engine = WindowRuleEngine()
-        let rule = AppRule(bundleId: "com.test.app", layout: .float, assignToWorkspace: "  ")
-        engine.rebuild(rules: [rule])
-
-        let decision = evaluate(engine, facts(appName: "Test", bundleId: "com.test.app"))
-
-        XCTAssertNil(decision.workspaceName)
-        XCTAssertNil(decision.ruleProvenance.workspace)
-    }
-
-    func testMoreSpecificWorkspaceRuleBeatsScratchpadRule() {
-        let engine = WindowRuleEngine()
-        let scratchpadRule = AppRule(bundleId: "com.test.app", scratchpad: 2)
-        let workspaceRule = AppRule(bundleId: "com.test.app", titleSubstring: "Doc", assignToWorkspace: "3")
-        engine.rebuild(rules: [scratchpadRule, workspaceRule])
-
-        let decision = evaluate(engine, facts(appName: "Test", bundleId: "com.test.app", title: "Doc"))
-
-        XCTAssertEqual(decision.workspaceName, "3")
-        XCTAssertNil(decision.admissionHints.scratchpad)
-        XCTAssertEqual(decision.ruleProvenance, WindowRuleProvenance(workspace: workspaceRule.id))
-    }
-
-    func testMoreSpecificScratchpadRuleBeatsWorkspaceRule() {
-        let engine = WindowRuleEngine()
-        let workspaceRule = AppRule(bundleId: "com.test.app", assignToWorkspace: "3")
-        let scratchpadRule = AppRule(bundleId: "com.test.app", titleSubstring: "Doc", scratchpad: 2)
-        engine.rebuild(rules: [workspaceRule, scratchpadRule])
-
-        let decision = evaluate(engine, facts(appName: "Test", bundleId: "com.test.app", title: "Doc"))
-
-        XCTAssertEqual(decision.admissionHints.scratchpad, 2)
-        XCTAssertNil(decision.workspaceName)
-        XCTAssertEqual(decision.ruleProvenance, WindowRuleProvenance(scratchpad: scratchpadRule.id))
-    }
-
-    func testRuleSettingScratchpadAndWorkspaceUsesOnlyWorkspace() {
-        let engine = WindowRuleEngine()
-        let rule = AppRule(bundleId: "com.test.app", assignToWorkspace: "3", scratchpad: 2)
-        engine.rebuild(rules: [rule])
-
-        let decision = evaluate(engine, facts(appName: "Test", bundleId: "com.test.app"))
-
-        XCTAssertEqual(decision.workspaceName, "3")
-        XCTAssertNil(decision.admissionHints.scratchpad)
-        XCTAssertEqual(decision.ruleProvenance, WindowRuleProvenance(workspace: rule.id))
-    }
-
-    func testRuleSettingScratchpadAndTileLayoutKeepsOnlyTileLayout() {
-        let engine = WindowRuleEngine()
-        let rule = AppRule(bundleId: "com.test.app", layout: .tile, scratchpad: 2)
-        engine.rebuild(rules: [rule])
-
-        let decision = evaluate(engine, facts(appName: "Test", bundleId: "com.test.app"))
-
-        XCTAssertEqual(decision.disposition, .managed)
-        XCTAssertEqual(decision.layoutDecisionKind, .explicitLayout)
-        XCTAssertNil(decision.admissionHints.scratchpad)
-        XCTAssertEqual(decision.ruleProvenance, WindowRuleProvenance(layout: rule.id))
-    }
-
-    func testManualOverrideKeepsScratchpadDestination() {
-        let engine = WindowRuleEngine()
-        let rule = AppRule(bundleId: "com.test.app", scratchpad: 4)
-        engine.rebuild(rules: [rule])
-
-        let decision = WindowRuleEngine.applyingManualOverride(
-            evaluate(engine, facts(appName: "Test", bundleId: "com.test.app")),
-            manualOverride: .forceTile
-        )
-
-        XCTAssertEqual(decision.source, .manualOverride)
-        XCTAssertEqual(decision.admissionHints.scratchpad, 4)
-        XCTAssertEqual(decision.ruleProvenance, WindowRuleProvenance(scratchpad: rule.id))
-    }
-
-    func testManualOverrideKeepsComposedEffectsAndDropsLayoutProvenance() {
-        let engine = WindowRuleEngine()
-        let floating = AppRule(
-            bundleId: "com.test.app", layout: .float, assignToWorkspace: "2", assignToWorkspaceForAllWindows: true
-        )
-        let sized = AppRule(bundleId: "com.test.app", titleSubstring: "Doc", minWidth: 400)
-        engine.rebuild(rules: [floating, sized])
-
-        let decision = WindowRuleEngine.applyingManualOverride(
-            evaluate(engine, facts(appName: "Test", bundleId: "com.test.app", title: "Doc")),
-            manualOverride: .forceTile
-        )
-
-        XCTAssertEqual(decision.disposition, .managed)
-        XCTAssertEqual(decision.source, .manualOverride)
-        XCTAssertEqual(decision.workspaceName, "2")
-        XCTAssertTrue(decision.assignToWorkspaceForAllWindows)
-        XCTAssertEqual(decision.ruleEffects.minWidth, 400)
-        XCTAssertEqual(decision.ruleProvenance, WindowRuleProvenance(workspace: floating.id, minWidth: sized.id))
-    }
-
-    func testDebugDumpNamesTheRuleBehindEachSetting() {
-        let workspaceRuleId = UUID()
-        let minWidthRuleId = UUID()
-        let scratchpadRuleId = UUID()
-        let snapshot = WindowDecisionDebugSnapshot(
-            token: nil,
-            appName: "Test",
-            bundleId: "com.test.app",
-            title: nil,
-            axRole: nil,
-            axSubrole: nil,
-            appFullscreen: false,
-            manualOverride: nil,
-            disposition: .managed,
-            source: .userRule(minWidthRuleId),
-            layoutDecisionKind: .fallbackLayout,
-            deferredReason: nil,
-            admissionOutcome: .trackedTiling,
-            workspaceName: "2",
-            scratchpad: 5,
-            minWidth: 400,
-            minHeight: nil,
-            initialNiriContainerPrimarySpan: nil,
-            ruleProvenance: WindowRuleProvenance(
-                workspace: workspaceRuleId,
-                minWidth: minWidthRuleId,
-                scratchpad: scratchpadRuleId
-            ),
-            heuristicReasons: [],
-            attributeFetchSucceeded: true
-        )
-        let lines = Set(snapshot.formattedDump().split(separator: "\n").map(String.init))
-
-        XCTAssertTrue(lines.contains("workspaceRuleId=\(workspaceRuleId.uuidString)"))
-        XCTAssertTrue(lines.contains("scratchpad=5"))
-        XCTAssertTrue(lines.contains("scratchpadRuleId=\(scratchpadRuleId.uuidString)"))
-        XCTAssertTrue(lines.contains("minWidthRuleId=\(minWidthRuleId.uuidString)"))
-        XCTAssertTrue(lines.contains("minHeightRuleId=nil"))
-        XCTAssertTrue(lines.contains("layoutRuleId=nil"))
     }
 
     func testSystemTextInputPanelStaysUnmanagedWithWildcard() {
@@ -627,19 +403,6 @@ final class WindowRuleEngineTests: XCTestCase {
             evaluate(engine, facts(appName: "Editor", bundleId: rule.bundleId, title: "Settings")).source,
             .userRule(rule.id)
         )
-    }
-
-    func testRuleProjectionValidityMatrix() {
-        let cases: [(label: String, rule: AppRule, valid: Bool)] = [
-            ("anchored app name", AppRule(bundleId: "", appNameSubstring: "VMD", layout: .float), true),
-            ("no anchor", AppRule(bundleId: "", layout: .float), false),
-            ("effectless", AppRule(bundleId: "com.test.app", appNameSubstring: "Test"), false)
-        ]
-        for row in cases {
-            let snapshot = IPCRuleProjection.snapshot(from: row.rule, position: 1, invalidRegexMessagesByRuleId: [:])
-            XCTAssertEqual(snapshot.isValid, row.valid, row.label)
-            XCTAssertEqual(snapshot.validationMessages.isEmpty, row.valid, row.label)
-        }
     }
 
     func testEffectlessRuleDoesNotShadowEffectiveRule() {
@@ -868,53 +631,6 @@ final class WindowRuleEngineTests: XCTestCase {
         }
     }
 
-    func testPictureInPictureDropsUserEffectsWhileMissingTitleDefers() {
-        let engine = WindowRuleEngine()
-        for browser in pictureInPictureBrowsers {
-            let rule = AppRule(
-                bundleId: browser.bundleId,
-                assignToWorkspace: "2",
-                initialContainerPrimarySpan: 0.42,
-                minWidth: 420,
-                minHeight: 240
-            )
-            engine.rebuild(rules: [rule])
-            let pictureInPicture = evaluate(
-                engine,
-                facts(appName: "Browser", bundleId: rule.bundleId, title: browser.title),
-                appFullscreen: true
-            )
-            let missingTitle = evaluate(
-                engine,
-                facts(appName: "Browser", bundleId: rule.bundleId),
-                appFullscreen: true
-            )
-
-            XCTAssertEqual(pictureInPicture.disposition, .unmanaged)
-            XCTAssertEqual(pictureInPicture.source, .builtInRule(WindowRuleEngine.externalSurfaceRuleName))
-            XCTAssertEqual(pictureInPicture.layoutDecisionKind, .explicitLayout)
-            XCTAssertNil(pictureInPicture.deferredReason)
-            XCTAssertNil(pictureInPicture.workspaceName)
-            XCTAssertEqual(pictureInPicture.ruleEffects, .none)
-            XCTAssertEqual(pictureInPicture.admissionHints, .none)
-            XCTAssertEqual(missingTitle.disposition, .undecided)
-            XCTAssertEqual(missingTitle.source, .userRule(rule.id))
-            XCTAssertEqual(missingTitle.deferredReason, .requiredTitleMissing)
-            XCTAssertEqual(missingTitle.workspaceName, "2")
-            XCTAssertEqual(missingTitle.ruleEffects, ManagedWindowRuleEffects(
-                minWidth: 420,
-                minHeight: 240
-            ))
-            XCTAssertEqual(missingTitle.ruleProvenance, WindowRuleProvenance(
-                workspace: rule.id,
-                minWidth: rule.id,
-                minHeight: rule.id,
-                initialContainerPrimarySpan: rule.id
-            ))
-            XCTAssertEqual(missingTitle.admissionHints.initialNiriContainerPrimarySpan, 0.42)
-        }
-    }
-
     func testAutomaticRuleEffectsAndManualOverridesDoNotAdmitExternalSurfaces() {
         let engine = WindowRuleEngine()
         let rule = AppRule(bundleId: "org.example.widget-host", minWidth: 420)
@@ -992,37 +708,6 @@ final class WindowRuleEngineTests: XCTestCase {
                 XCTAssertEqual(decision.disposition, .unmanaged)
                 XCTAssertEqual(decision.source, .builtInRule(WindowRuleEngine.externalSurfaceRuleName))
                 XCTAssertFalse(decision.tracksWindow)
-            }
-        }
-    }
-
-    func testPictureInPictureExclusionPrecedesUserRulesAndManualOverrides() {
-        let engine = WindowRuleEngine()
-        for browser in pictureInPictureBrowsers {
-            engine.rebuild(rules: [AppRule(
-                bundleId: browser.bundleId,
-                axRole: kAXWindowRole as String,
-                axSubrole: kAXStandardWindowSubrole as String,
-                layout: .tile,
-                assignToWorkspace: "2",
-                minWidth: 500
-            )])
-            let decision = evaluate(
-                engine,
-                facts(appName: "Browser", bundleId: browser.bundleId, title: browser.title),
-                appFullscreen: true
-            )
-
-            XCTAssertEqual(decision.disposition, .unmanaged)
-            XCTAssertEqual(decision.admissionOutcome, .ignored)
-            XCTAssertNil(decision.workspaceName)
-            XCTAssertEqual(decision.ruleEffects, .none)
-            XCTAssertEqual(decision.admissionHints, .none)
-            for manualOverride in [ManualWindowOverride.forceTile, .forceFloat] {
-                XCTAssertEqual(
-                    WindowRuleEngine.applyingManualOverride(decision, manualOverride: manualOverride),
-                    decision
-                )
             }
         }
     }
@@ -1134,45 +819,6 @@ final class WindowRuleEngineTests: XCTestCase {
 
         XCTAssertEqual(preciseDecision.disposition, .floating)
         XCTAssertEqual(preciseDecision.source, .userRule(preciseRule.id))
-    }
-
-    func testExplicitInclusionComposesOnlyAmongIncludingRules() {
-        let token = WindowToken(pid: 84_073, windowId: 84_074)
-        let rootFacts = transientFacts(
-            bundleId: "org.example.widget-host",
-            windowServer: transientWindowServerInfo(token: token, parentId: 0)
-        )
-        let broad = AppRule(bundleId: "org.example.widget-host", assignToWorkspace: "3", minWidth: 500)
-        let precise = AppRule(
-            bundleId: "org.example.widget-host",
-            axRole: kAXWindowRole as String,
-            axSubrole: kAXUnknownSubrole as String,
-            layout: .float
-        )
-        let engine = WindowRuleEngine()
-        engine.rebuild(rules: [broad, precise])
-        let decision = evaluate(engine, rootFacts, token: token)
-
-        XCTAssertEqual(decision.disposition, .floating)
-        XCTAssertEqual(decision.source, .userRule(precise.id))
-        XCTAssertNil(decision.workspaceName)
-        XCTAssertEqual(decision.ruleEffects, .none)
-        XCTAssertEqual(decision.ruleProvenance, WindowRuleProvenance(layout: precise.id))
-
-        let splitEngine = WindowRuleEngine()
-        splitEngine.rebuild(rules: [
-            AppRule(
-                bundleId: "org.example.widget-host",
-                axRole: kAXWindowRole as String,
-                axSubrole: kAXUnknownSubrole as String,
-                minWidth: 300
-            ),
-            AppRule(bundleId: "org.example.widget-host", layout: .float)
-        ])
-        let splitDecision = evaluate(splitEngine, rootFacts, token: token)
-
-        XCTAssertEqual(splitDecision.disposition, .unmanaged)
-        XCTAssertEqual(splitDecision.source, .builtInRule(WindowRuleEngine.externalSurfaceRuleName))
     }
 
     func testIncompleteFactsCannotBeAdmittedByRulesOrManualOverrides() {
@@ -1391,7 +1037,7 @@ final class WindowRuleEngineTests: XCTestCase {
         }
     }
 
-    func testFootQuakePanelStaysUnmanagedUnderABroadBundleTileRule() {
+    func testFootFloatingPanelStaysUnmanagedUnderABroadBundleTileRule() {
         let token = WindowToken(pid: 84_101, windowId: 84_102)
         let panelFacts = WindowRuleFacts(
             appName: "foot",
@@ -1462,80 +1108,6 @@ final class WindowRuleEngineTests: XCTestCase {
             XCTAssertEqual(decision.admissionRejectionReason, .externalSurface)
             XCTAssertNil(decision.deferredReason)
         }
-    }
-
-    func testHelpTagPrecedesRulesFullscreenAndManualOverrides() {
-        let userEngine = WindowRuleEngine()
-        let explicitRule = AppRule(
-            bundleId: "com.google.Chrome",
-            layout: .tile,
-            assignToWorkspace: "Web",
-            minWidth: 500,
-            minHeight: 375
-        )
-        userEngine.rebuild(rules: [explicitRule])
-        let userDecision = evaluate(
-            userEngine,
-            facts(
-                appName: "Google Chrome",
-                bundleId: "com.google.Chrome",
-                role: kAXHelpTagRole as String,
-                subrole: kAXUnknownSubrole as String,
-                hasCloseButton: false,
-                hasFullscreenButton: false,
-                hasZoomButton: false,
-                hasMinimizeButton: false
-            ),
-            appFullscreen: true
-        )
-
-        XCTAssertEqual(userDecision.source, .builtInRule(WindowRuleEngine.externalSurfaceRuleName))
-        XCTAssertEqual(userDecision.disposition, .unmanaged)
-        XCTAssertNil(userDecision.workspaceName)
-        XCTAssertEqual(userDecision.ruleEffects, .none)
-
-        for override in [ManualWindowOverride.forceTile, .forceFloat] {
-            let overridden = WindowRuleEngine.applyingManualOverride(userDecision, manualOverride: override)
-            XCTAssertEqual(overridden, userDecision)
-        }
-
-        for bundleId in ["com.valvesoftware.steam", "com.apple.textinputmenuagent"] {
-            let decision = evaluate(
-                WindowRuleEngine(),
-                facts(
-                    appName: "Help Surface",
-                    bundleId: bundleId,
-                    role: kAXHelpTagRole as String,
-                    subrole: kAXUnknownSubrole as String,
-                    hasCloseButton: false,
-                    hasFullscreenButton: false,
-                    hasZoomButton: false,
-                    hasMinimizeButton: false
-                )
-            )
-            XCTAssertEqual(decision.source, .builtInRule(WindowRuleEngine.externalSurfaceRuleName))
-            XCTAssertEqual(decision.disposition, .unmanaged)
-        }
-
-        let titleEngine = WindowRuleEngine()
-        titleEngine.rebuild(
-            rules: [AppRule(bundleId: "com.google.Chrome", titleSubstring: "Tooltip", layout: .tile)]
-        )
-        let titleDecision = evaluate(
-            titleEngine,
-            facts(
-                appName: "Google Chrome",
-                bundleId: "com.google.Chrome",
-                role: kAXHelpTagRole as String,
-                subrole: kAXUnknownSubrole as String,
-                hasCloseButton: false,
-                hasFullscreenButton: false,
-                hasZoomButton: false,
-                hasMinimizeButton: false
-            )
-        )
-        XCTAssertEqual(titleDecision.source, .builtInRule(WindowRuleEngine.externalSurfaceRuleName))
-        XCTAssertNil(titleDecision.deferredReason)
     }
 
     func testParentedHelpTagAndInputMethodShareExternalAdmissionSemantics() {

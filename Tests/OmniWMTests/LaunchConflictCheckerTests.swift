@@ -130,7 +130,7 @@ final class LaunchConflictCheckerTests: XCTestCase {
 
     func testMatcherRejectsBundleIdentifierCaseVariantsAndSubstringMatches() {
         let bundleIdentifiers = [
-            "COM.BARUT.OMNIWM",
+            "COM.ZACHERYNG.ZMNIWM",
             "com.barut.OmniWM.helper",
             "prefix.bobko.aerospace",
             "com.amethyst.Amethyst.beta",
@@ -186,6 +186,20 @@ final class LaunchConflictCheckerTests: XCTestCase {
         )
 
         XCTAssertEqual(checker.scan(), .blocked(.conflicts([.omniWM])))
+    }
+
+    func testScanBlocksWhileUpstreamOmniWMOrAnotherForkInstanceIsRunning() {
+        for bundleIdentifier in ["com.barut.OmniWM", "com.zacheryng.ZmniWM"] {
+            let checker = LaunchConflictChecker(
+                environment: .init(
+                    applicationSnapshots: { [self.snapshot(pid: 901, bundleIdentifier: bundleIdentifier)] },
+                    processSnapshots: { _ in [] },
+                    currentPID: { 900 }
+                )
+            )
+
+            XCTAssertEqual(checker.scan(), .blocked(.conflicts([.omniWM])), bundleIdentifier)
+        }
     }
 
     func testScanIsClearWhenOnlyCurrentOmniWMMatches() {

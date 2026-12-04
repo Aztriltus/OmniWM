@@ -23,11 +23,9 @@ final class NiriRemovalViewportTests: XCTestCase {
         orientation: Monitor.Orientation,
         gap: CGFloat,
         viewportSpan: CGFloat,
-        crossSpan: CGFloat,
-        centerMode: CenterFocusedColumn = .never
+        crossSpan: CGFloat
     ) -> Fixture {
         let engine = NiriLayoutEngine()
-        engine.updateConfiguration(centerFocusedColumn: centerMode)
 
         let workspaceId = WorkspaceDescriptor.ID()
         let workingFrame: CGRect = switch orientation {
@@ -156,7 +154,8 @@ final class NiriRemovalViewportTests: XCTestCase {
 
         XCTAssertEqual(result.removedColumnIndicesBefore, [2])
         XCTAssertTrue(result.viewportNeedsRecalc)
-        XCTAssertEqual(viewOrigin(fixture), -8)
+        // Past the strip's end, the strip comes back to its last column centred, the furthest it may rest.
+        XCTAssertEqual(viewOrigin(fixture), 708 - (1440 - 700) / 2)
     }
 
     func testRemovalLeftOfActiveColumnClampsReachableTrailingViewport() {
@@ -213,108 +212,13 @@ final class NiriRemovalViewportTests: XCTestCase {
         XCTAssertEqual(viewOrigin(fixture), -100)
     }
 
-    func testAlwaysCenteredSelectionStaysCenteredAfterTrailingRemoval() {
-        var fixture = makeFixture(
-            spans: [500, 500, 500],
-            orientation: .horizontal,
-            gap: 0,
-            viewportSpan: 1000,
-            crossSpan: 800,
-            centerMode: .always
-        )
-        focusColumn(at: 1, in: &fixture)
-        XCTAssertEqual(viewOrigin(fixture), 250)
-
-        let result = removeToken(at: 2, from: &fixture)
-
-        XCTAssertEqual(result.removedColumnIndicesBefore, [2])
-        XCTAssertFalse(result.viewportNeedsRecalc)
-        XCTAssertEqual(viewOrigin(fixture), 250)
-    }
-
-    func testOverflowCenteredSelectionStaysCenteredAfterTrailingRemoval() {
-        var fixture = makeFixture(
-            spans: [700, 700, 700],
-            orientation: .horizontal,
-            gap: 0,
-            viewportSpan: 1000,
-            crossSpan: 800,
-            centerMode: .onOverflow
-        )
-        focusColumn(at: 1, in: &fixture)
-        XCTAssertEqual(viewOrigin(fixture), 550)
-
-        let result = removeToken(at: 2, from: &fixture)
-
-        XCTAssertEqual(result.removedColumnIndicesBefore, [2])
-        XCTAssertFalse(result.viewportNeedsRecalc)
-        XCTAssertEqual(viewOrigin(fixture), 550)
-    }
-
-    func testWithStripEndsKeptATrailingRemovalLeavesNoEmptyScreen() {
-        var fixture = makeFixture(
-            spans: [700, 700, 700],
-            orientation: .horizontal,
-            gap: 0,
-            viewportSpan: 1000,
-            crossSpan: 800,
-            centerMode: .onOverflow
-        )
-        fixture.engine.policies.keepsStripEndsOnScreen = true
-        focusColumn(at: 1, in: &fixture)
-        XCTAssertEqual(viewOrigin(fixture), 550, accuracy: 0.5)
-
-        _ = removeToken(at: 2, from: &fixture)
-
-        XCTAssertEqual(viewOrigin(fixture), 400, accuracy: 0.5)
-    }
-
-    func testOverflowCenteringUsesActivePairWithNarrowEdgeColumns() {
-        var fixture = makeFixture(
-            spans: [100, 600, 600, 100, 100],
-            orientation: .horizontal,
-            gap: 0,
-            viewportSpan: 1000,
-            crossSpan: 800,
-            centerMode: .onOverflow
-        )
-        focusColumn(at: 1, in: &fixture)
-        XCTAssertEqual(viewOrigin(fixture), -100)
-
-        let result = removeToken(at: 4, from: &fixture)
-
-        XCTAssertEqual(result.removedColumnIndicesBefore, [4])
-        XCTAssertFalse(result.viewportNeedsRecalc)
-        XCTAssertEqual(viewOrigin(fixture), -100)
-    }
-
-    func testOverflowFitStateClampsAfterTrailingRemovalShrinksContent() {
-        var fixture = makeFixture(
-            spans: [400, 400, 400, 400],
-            orientation: .horizontal,
-            gap: 0,
-            viewportSpan: 1000,
-            crossSpan: 800,
-            centerMode: .onOverflow
-        )
-        focusColumn(at: 2, in: &fixture)
-        XCTAssertEqual(viewOrigin(fixture), 600)
-
-        let result = removeToken(at: 3, from: &fixture)
-
-        XCTAssertEqual(result.removedColumnIndicesBefore, [3])
-        XCTAssertTrue(result.viewportNeedsRecalc)
-        XCTAssertEqual(viewOrigin(fixture), 200)
-    }
-
     func testTileOnlyRemovalDoesNotMutateViewport() throws {
         var fixture = makeFixture(
             spans: [500, 500, 500],
             orientation: .horizontal,
             gap: 0,
             viewportSpan: 1000,
-            crossSpan: 800,
-            centerMode: .always
+            crossSpan: 800
         )
         let columns = fixture.engine.columns(in: fixture.workspaceId)
         let stackedWindow = columns[1].windowNodes[0]
@@ -352,7 +256,7 @@ final class NiriRemovalViewportTests: XCTestCase {
             ),
             state: &fixture.state
         )
-        XCTAssertEqual(viewOrigin(fixture), -250)
+        XCTAssertEqual(viewOrigin(fixture), 0)
         let stateBeforeRemoval = fixture.state
 
         let result = removeToken(at: 1, from: &fixture)

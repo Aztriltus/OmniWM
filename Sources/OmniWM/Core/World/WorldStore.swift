@@ -12,44 +12,16 @@ final class WorldStore {
     private(set) var seq: UInt64 = 0
     private(set) var focus = FocusSessionSnapshot()
     private(set) var viewports: [WorkspaceDescriptor.ID: ViewportState] = [:]
-    private(set) var scratchpads = ScratchpadState()
     private(set) var hiddenAppPIDs: Set<pid_t> = []
     private var appVisibilityGenerationByPID: [pid_t: UInt64] = [:]
     private(set) var monitorSessions: [Monitor.ID: MonitorSession] = [:]
     private(set) var spaceTopology = SpaceTopology()
     private(set) var niriEngine: NiriLayoutEngine?
-    private(set) var dwindleEngine: DwindleLayoutEngine?
-    private var activeLayoutResolver: ((WorkspaceDescriptor.ID) -> ActiveLayoutKind)?
     private(set) var epochMarks = InvalidationMarks()
     private var broadcastMarks = InvalidationMarks()
     private var workspaceMarks: [WorkspaceDescriptor.ID: InvalidationMarks] = [:]
     private(set) var commitDepth = 0
     private var currentCommitEvent: WMEvent?
-
-    var pendingScriptWindowState: ConfigScriptEventObservers?
-    var scriptWindowModeObserver: ConfigScriptEventObservers?
-    var scriptWindowMinimizeObserver: ConfigScriptEventObservers?
-    var scriptWindowMoveObserver: ConfigScriptEventObservers?
-    private var pendingWindowMoves: ConfigScriptWindowMoves?
-
-    func installWindowModeObserver(_ observer: ConfigScriptEventObservers?) {
-        scriptWindowModeObserver = observer
-        model.onModeChange = observer?.noteModeChange(_:was:)
-    }
-
-    func installWindowMoveObserver(_ observer: ConfigScriptEventObservers?) {
-        scriptWindowMoveObserver = observer
-        guard let catalog = observer?.controller?.workspaceManager.workspaceCatalog else {
-            pendingWindowMoves = nil
-            model.onMembershipChange = nil
-            return
-        }
-        let moves = ConfigScriptWindowMoves()
-        pendingWindowMoves = moves
-        model.onMembershipChange = { [unowned self] change in
-            moves.record(change, depth: commitDepth, primary: currentCommitEvent?.token, catalog: catalog)
-        }
-    }
 
     init(validatesScopes: Bool = WorldStore.validatesScopesByDefault, nowProvider: @escaping () -> Date = Date.init) {
         let model = WindowModel()
@@ -74,7 +46,6 @@ final class WorldStore {
                 false
             }
             preMutate()
-            let familyEvents = hostedFamilyEvents(for: event, monitors: monitors)
             applyWindowMutationBeforePlan(event, monitors: monitors)
             let existingEntry = event.token.flatMap { model.entry(for: $0) }
             let normalizedEvent = EventNormalizer.normalize(
@@ -90,12 +61,10 @@ final class WorldStore {
                 monitors: monitors,
                 windowExistedBeforeMutation: windowExistedBeforeMutation
             )
-            var resolvedPlan = resolvePlan(plan, normalizedEvent.token, reducerSnapshot)
-            applyHostedFamilyEvents(familyEvents, monitors: monitors, snapshot: snapshot, plan: &resolvedPlan)
+            let resolvedPlan = resolvePlan(plan, normalizedEvent.token, reducerSnapshot)
             applyWindowRemovalAfterPlan(event, monitors: monitors)
 
-            var committedSnapshot = resolvedPlan.mutatesRuntimeState || event.mutatesSnapshotAfterPlan || !familyEvents
-                .isEmpty
+            var committedSnapshot = resolvedPlan.mutatesRuntimeState || event.mutatesSnapshotAfterPlan
                 ? snapshot()
                 : reducerSnapshot
             completeSnapshot(&committedSnapshot)
@@ -106,12 +75,6 @@ final class WorldStore {
                 committedSnapshot: committedSnapshot,
                 validateInvariants: isOutermost
             )
-            if let observer = pendingScriptWindowState, !windowExistedBeforeMutation, case .windowAdmitted = event {
-                observer.discardFirstAdmissionChanges(event.token)
-            }
-            if scriptWindowMoveObserver != nil, let moves = pendingWindowMoves {
-                publishMoves(transaction, in: moves, depth: commitDepth, wasTracked: windowExistedBeforeMutation)
-            }
             return transaction
         }
     }
@@ -122,13 +85,10 @@ final class WorldStore {
         let previousCommitEvent = currentCommitEvent
         currentCommitEvent = event
         defer {
+            if commitDepth == 1 { niriEngine?.observeDesktopTile() }
             commitDepth -= 1
             pushEngineSanction()
             currentCommitEvent = previousCommitEvent
-            if let observer = pendingScriptWindowState, commitDepth == 0 {
-                pendingScriptWindowState = nil
-                observer.publishSettledWindowStates()
-            }
         }
         seq &+= 1
         return body(commitDepth == 1)
@@ -186,17 +146,12 @@ final class WorldStore {
         case .windowRekeyed:
             applyWindowRekey(event)
 
-        case let .nativeFullscreenTransition(token, _, _, _, _):
-            niriEngine?.discardInitialPlacement(for: token)
-            fallthrough
-
-        case .topLevelInventoryObserved,
+        case .nativeFullscreenTransition,
+             .topLevelInventoryObserved,
              .floatingGeometryUpdated,
-             .hostedWindowGeometryObserved,
              .floatingStateChanged,
              .manualLayoutOverrideChanged,
              .niriPlacementsResolved,
-             .dwindlePlacementsResolved,
              .hiddenStateChanged,
              .managedReplacementMetadataChanged:
             model.applyFieldMutation(event, monitors: monitors)
@@ -212,8 +167,7 @@ final class WorldStore {
             }
 
         case let .windowAdmissionHintsChanged(token, _, admissionHints, _):
-            guard canUpdateAdmissionHints(for: token) else { return }
-            model.setAdmissionHints(admissionHints, for: token)
+            model.setAdmissionHints(resolvedAdmissionHints(admissionHints, for: token), for: token)
 
         case .hiddenApplicationsChanged:
             applyHiddenApplications(event)
@@ -244,12 +198,6 @@ final class WorldStore {
 
     private func applySessionEventBeforePlan(_ event: WMEvent) {
         switch event {
-        case let .scratchpadMembershipChanged(token, index, _):
-            scratchpads.assign(token, to: index)
-
-        case let .scratchpadRevealChanged(index, _):
-            scratchpads.reveal(index)
-
         case let .visibleWorkspacesChanged(sessions, _):
             monitorSessions = sessions
 
@@ -283,9 +231,7 @@ final class WorldStore {
             _,
             _
         ) = event else { preconditionFailure("Unexpected event for applyWindowAdmission") }
-        let resolvedAdmissionHints = canUpdateAdmissionHints(for: token)
-            ? admissionHints
-            : model.admissionHints(for: token) ?? admissionHints
+        let resolvedAdmissionHints = resolvedAdmissionHints(admissionHints, for: token)
         model.upsert(
             target: target,
             pid: token.pid,
@@ -297,7 +243,7 @@ final class WorldStore {
             lifetimeAuthority: lifetimeAuthority,
             managedReplacementMetadata: metadata
         )
-        reconcileNiriMembership(for: token, keeping: mode == .tiling ? workspaceId : nil, monitors: monitors)
+        reconcileNiriMembership(for: token, keeping: livesInStrip(token) ? workspaceId : nil, monitors: monitors)
         refreshProjectionExclusions(in: [workspaceId])
     }
 
@@ -312,8 +258,6 @@ final class WorldStore {
             managedReplacementMetadata: metadata
         )
         _ = niriEngine?.rekeyWindow(from: from, to: to, in: workspaceId)
-        _ = dwindleEngine?.rekeyWindow(from: from, to: to, in: workspaceId)
-        scratchpads.rekey(from: from, to: to)
         refreshProjectionExclusions(in: [workspaceId])
     }
 
@@ -336,18 +280,6 @@ final class WorldStore {
 }
 
 extension WorldStore {
-    func configVisibleMonitorID(for workspace: WorkspaceDescriptor.ID) -> Monitor.ID? {
-        ConfigScriptCatalogMonitor.visibleID(for: workspace, in: &monitorSessions)
-    }
-
-    func readConfigWindow<Result>(_ token: WindowToken, _ read: (borrowing WindowState) -> Result) -> Result? {
-        model.withEntry(token, read)
-    }
-
-    func configWindow(for token: WindowToken, withoutMetadata: Bool = false) -> ConfigScriptWindowIdentity? {
-        model.configWindow(for: token, withoutMetadata: withoutMetadata)
-    }
-
     func appVisibilityGeneration(for pid: pid_t) -> UInt64 {
         appVisibilityGenerationByPID[pid] ?? 0
     }
@@ -387,7 +319,7 @@ extension WorldStore {
         model.updateWorkspace(for: token, workspace: workspace)
         reconcileNiriMembership(
             for: token,
-            keeping: model.mode(for: token) == .tiling ? workspace : nil,
+            keeping: livesInStrip(token) ? workspace : nil,
             monitors: monitors
         )
     }
@@ -397,7 +329,7 @@ extension WorldStore {
         model.setMode(mode, for: token)
         reconcileNiriMembership(
             for: token,
-            keeping: mode == .tiling ? model.workspace(for: token) : nil,
+            keeping: livesInStrip(token) ? model.workspace(for: token) : nil,
             monitors: monitors
         )
     }
@@ -435,17 +367,7 @@ extension WorldStore {
     }
 
     func layoutTopology(for workspaceId: WorkspaceDescriptor.ID) -> LayoutTopology {
-        switch activeLayoutResolver?(workspaceId) {
-        case .dwindle:
-            return LayoutTopology(dwindleFullscreenTokens: dwindleEngine?.fullscreenTokens(in: workspaceId) ?? [])
-        case .niri,
-             nil:
-            return LayoutTopology(columns: niriEngine?.topologyColumns(in: workspaceId) ?? [])
-        }
-    }
-
-    func installActiveLayoutResolver(_ resolver: ((WorkspaceDescriptor.ID) -> ActiveLayoutKind)?) {
-        activeLayoutResolver = resolver
+        LayoutTopology(columns: niriEngine?.topologyColumns(in: workspaceId) ?? [])
     }
 
     @discardableResult
@@ -470,11 +392,6 @@ extension WorldStore {
         model.storeNiriPlacement(placement, detached: detached, for: token, monitors: monitors)
     }
 
-    func installDwindleEngine(_ engine: DwindleLayoutEngine?) {
-        engine?.isMutationSanctioned = isEngineMutationSanctioned
-        dwindleEngine = engine
-    }
-
     func applyViewportPlan(_ viewportPlan: ViewportPlan) {
         assertInCommit("applyViewportPlan")
         switch viewportPlan {
@@ -495,5 +412,32 @@ extension WorldStore {
     @discardableResult
     func setObservedSizeEvidence(_ evidence: ObservedSizeEvidence, for token: WindowToken) -> Bool {
         model.setObservedSizeEvidence(evidence, for: token)
+    }
+}
+
+extension WorldStore {
+    /// Hints that place a window are kept once it is placed; whether it lives in the desktop tile always follows
+    /// the newest decision, since that changes with its mode.
+    func resolvedAdmissionHints(
+        _ admissionHints: ManagedWindowAdmissionHints,
+        for token: WindowToken
+    ) -> ManagedWindowAdmissionHints {
+        guard !canUpdateAdmissionHints(for: token), var kept = model.admissionHints(for: token) else {
+            return admissionHints
+        }
+        kept.joinsDesktopTile = admissionHints.joinsDesktopTile
+        return kept
+    }
+
+    /// Whether the window has a place on the strip: tiled, or floating in the desktop tile.
+    func livesInStrip(_ token: WindowToken) -> Bool {
+        switch model.mode(for: token) {
+        case .tiling:
+            true
+        case .floating:
+            model.admissionHints(for: token)?.joinsDesktopTile == true && model.layoutReason(for: token) == .standard
+        case nil:
+            false
+        }
     }
 }

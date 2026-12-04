@@ -3,7 +3,6 @@
 
 import AppKit
 import Foundation
-import OmniWMIPC
 
 extension WMController {
     @discardableResult
@@ -14,104 +13,27 @@ extension WMController {
         )
     }
 
-    func reassignManagedWindow(
-        _ token: WindowToken,
-        to workspaceId: WorkspaceDescriptor.ID
-    ) {
-        workspaceManager.setWorkspace(for: token, to: workspaceId)
-    }
-
-    func recoverSourceFocusAfterMove(
-        in workspaceId: WorkspaceDescriptor.ID,
-        preferredNodeId: NodeId? = nil,
-        preferredToken: WindowToken? = nil
-    ) {
-        let monitorId = workspaceManager.monitorId(for: workspaceId)
-
-        switch workspaceManager.activeLayoutKind(for: workspaceId) {
-        case .niri:
-            if let engine = niriEngine {
-                let preferredTokenNode: NiriWindow? = preferredToken.flatMap { token in
-                    guard !isManagedWindowSuppressedByMacOS(token) else { return nil }
-                    return engine.findNode(for: token, in: workspaceId)
-                }
-                let preferredNode = preferredNodeId
-                    .flatMap { engine.findNode(by: $0, in: workspaceId) as? NiriWindow }
-                    .flatMap { node in
-                        isManagedWindowSuppressedByMacOS(node.token) ? nil : node
-                    }
-                if let node = preferredTokenNode ?? preferredNode {
-                    _ = workspaceManager.commitWorkspaceSelection(
-                        nodeId: node.id,
-                        focusedToken: node.token,
-                        in: workspaceId,
-                        onMonitor: monitorId
-                    )
-                    return
-                }
-            }
-        case .dwindle:
-            if let token = dwindleEngine?.selectedNode(in: workspaceId)?.windowToken,
-               !isManagedWindowSuppressedByMacOS(token)
-            {
-                _ = workspaceManager.commitWorkspaceSelection(
-                    nodeId: nil,
-                    focusedToken: token,
-                    in: workspaceId,
-                    onMonitor: monitorId
-                )
-                return
-            }
-            if let preferredToken,
-               !isManagedWindowSuppressedByMacOS(preferredToken),
-               dwindleEngine?.findNode(for: preferredToken, in: workspaceId) != nil
-            {
-                commitWorkspaceFocusCandidate(preferredToken, in: workspaceId)
-                return
-            }
-        }
-
-        _ = workspaceManager.resolveAndSetWorkspaceFocusToken(in: workspaceId, onMonitor: monitorId)
-    }
-
-    @discardableResult
     private func commitWorkspaceFocusCandidate(
         _ token: WindowToken,
-        in workspaceId: WorkspaceDescriptor.ID,
-        focusDwindleCandidate: Bool = false
-    ) -> Bool {
+        in workspaceId: WorkspaceDescriptor.ID
+    ) {
         let monitorId = workspaceManager.monitorId(for: workspaceId)
 
-        switch workspaceManager.activeLayoutKind(for: workspaceId) {
-        case .niri:
-            if let engine = niriEngine,
-               let node = engine.findNode(for: token, in: workspaceId)
-            {
-                _ = workspaceManager.commitWorkspaceSelection(
-                    nodeId: node.id,
-                    focusedToken: token,
-                    in: workspaceId,
-                    onMonitor: monitorId
-                )
-                return false
-            }
-        case .dwindle:
-            if let engine = dwindleEngine,
-               engine.findNode(for: token, in: workspaceId) != nil
-            {
-                _ = workspaceManager.commitWorkspaceSelection(
-                    nodeId: nil,
-                    focusedToken: token,
-                    in: workspaceId,
-                    onMonitor: monitorId
-                )
-                let activation = dwindleLayoutHandler.activateWindow(
-                    token,
-                    in: workspaceId,
-                    focusAfterLayout: focusDwindleCandidate
-                )
-                return focusDwindleCandidate && activation != .missing
-            }
+        // Focus recovery after a relayout reads the window macOS still has focused. While the desktop tile is the
+        // strip's selection, or an edge is being dragged, it only remembers that window: making it the strip's
+        // selection again would have the next relayout scroll the strip back to it (on 2026-12-04 a right-edge drag
+        // growing the empty tile scrolled the strip left on every move this way).
+        if let engine = niriEngine,
+           let node = engine.findNode(for: token, in: workspaceId),
+           !niriLayoutHandler.holdsStripSelection(in: workspaceId)
+        {
+            _ = workspaceManager.commitWorkspaceSelection(
+                nodeId: node.id,
+                focusedToken: token,
+                in: workspaceId,
+                onMonitor: monitorId
+            )
+            return
         }
 
         _ = workspaceManager.applySessionPatch(
@@ -122,7 +44,6 @@ extension WMController {
                 plannedSeq: workspaceManager.worldSeq
             )
         )
-        return false
     }
 
     func ensureFocusedTokenValid(
@@ -145,14 +66,8 @@ extension WMController {
                entry.workspaceId == workspaceId,
                !isManagedWindowSuppressedByMacOS(preferredRecoveryToken)
             {
-                let routedDwindleFocus = commitWorkspaceFocusCandidate(
-                    preferredRecoveryToken,
-                    in: workspaceId,
-                    focusDwindleCandidate: true
-                )
-                if !routedDwindleFocus {
-                    focusWindow(preferredRecoveryToken)
-                }
+                commitWorkspaceFocusCandidate(preferredRecoveryToken, in: workspaceId)
+                focusWindow(preferredRecoveryToken)
                 return
             }
         }
@@ -172,13 +87,7 @@ extension WMController {
             return
         }
 
-        let routedDwindleFocus = commitWorkspaceFocusCandidate(
-            nextFocusToken,
-            in: workspaceId,
-            focusDwindleCandidate: true
-        )
-        if !routedDwindleFocus {
-            focusWindow(nextFocusToken)
-        }
+        commitWorkspaceFocusCandidate(nextFocusToken, in: workspaceId)
+        focusWindow(nextFocusToken)
     }
 }

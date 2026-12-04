@@ -2,7 +2,6 @@
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
 @testable import OmniWM
-import OmniWMIPC
 import XCTest
 
 @MainActor
@@ -62,22 +61,4 @@ final class NativeWindowSuppressionTests: XCTestCase {
         }
     }
 
-    func testWithdrawnWindowIsNotVisibleInIPCWithoutChangingAppHiddenState() throws {
-        let controller = WindowAdmissionTestSupport.controller(prefix: "NativeWindowSuppressionIPC")
-        defer { controller.serviceLifecycleManager.stop() }
-        let token = WindowToken(pid: 776_103, windowId: 776_203)
-        let workspace = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
-        _ = controller.workspaceManager.focusWorkspace(named: "1")
-        _ = WindowAdmissionTestSupport.track(token, in: workspace, controller: controller)
-        XCTAssertTrue(controller.axEventHandler.updateWindowNativeWithdrawalState(
-            true, token: token, requestRefresh: false
-        ))
-        let router = IPCQueryRouter(controller: controller, appVersion: nil, sessionToken: "native-withdrawal-tests")
-        router.windowOrderedInProvider = { _ in true }
-
-        let window = try XCTUnwrap(router.windowsResult(IPCQueryRequest(name: .windows)).windows.first)
-
-        XCTAssertEqual(window.isVisible, false)
-        XCTAssertEqual(window.isAppHidden, false)
-    }
 }

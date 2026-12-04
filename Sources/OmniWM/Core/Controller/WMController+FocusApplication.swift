@@ -7,7 +7,7 @@ import Foundation
 extension WMController {
     func shouldRaiseManagedFocus(origin: ManagedFocusOrigin, entry: borrowing WindowState) -> Bool {
         guard origin == .focusFollowsMouse else { return true }
-        guard settings.focus.raiseOnMouseFocus else { return false }
+        guard false else { return false }
         guard entry.mode == .tiling, let windowId = UInt32(exactly: entry.windowId) else { return true }
         var candidates: Set<UInt32> = []
         for workspaceId in workspaceManager.visibleWorkspaceIds() {
@@ -48,7 +48,10 @@ extension WMController {
 
         let focusesWithoutRaise = !shouldRaiseManagedFocus(origin: liveRequest.origin, entry: entry)
         guard let axRef = entry.axRef else {
-            return focusHostedWindow(entry, request: liveRequest, raisesWindow: !focusesWithoutRaise)
+            if !canFocusWindow(pid: entry.pid, windowId: entry.windowId) {
+                cancelManagedFocusRequestAndRestoreSource(liveRequest)
+            }
+            return false
         }
         guard focusesWithoutRaise else {
             return frontManagedFocusRequest(liveRequest, entry: entry, raisesWindow: raisesWindow)
@@ -84,18 +87,6 @@ extension WMController {
         return performWindowFocusOnly(pid: entry.pid, windowId: entry.windowId, axRef: axRef)
     }
 
-    private func focusHostedWindow(
-        _ entry: WindowState,
-        request: ManagedFocusRequest,
-        raisesWindow: Bool
-    ) -> Bool {
-        guard canFocusWindow(pid: entry.pid, windowId: entry.windowId) else {
-            cancelManagedFocusRequestAndRestoreSource(request)
-            return false
-        }
-        return shellAppWindowManager.focus(entry.token, raisesWindow: raisesWindow)
-    }
-
     func completeSameAppFocusHandoff(_ request: ManagedFocusRequest) {
         guard let liveRequest = intentLedger.activeManagedRequest(requestId: request.requestId),
               liveRequest.token == request.token,
@@ -110,8 +101,7 @@ extension WMController {
         else {
             return
         }
-        guard focusFollowsMouseEnabled,
-              focusFollowsMouseAllowsFocus(on: liveRequest.token, validatesPointer: true),
+        guard liveRequest.origin != .focusFollowsMouse,
               canFocusWindow(pid: entry.pid, windowId: entry.windowId)
         else {
             cancelManagedFocusRequestAndRestoreSource(
@@ -121,10 +111,7 @@ extension WMController {
             return
         }
         let raisesWindow = shouldRaiseManagedFocus(origin: liveRequest.origin, entry: entry)
-        guard let axRef = entry.axRef else {
-            _ = shellAppWindowManager.focus(entry.token, raisesWindow: raisesWindow)
-            return
-        }
+        guard let axRef = entry.axRef else { return }
         if raisesWindow {
             windowFocusOperations.activateApp(entry.pid)
         }
@@ -147,20 +134,8 @@ extension WMController {
 
     private func validateMouseFocusRequest(_ liveRequest: ManagedFocusRequest, validatesPointer: Bool) -> Bool {
         guard liveRequest.origin == .focusFollowsMouse else { return true }
-        guard focusFollowsMouseEnabled,
-              focusFollowsMouseAllowsFocus(on: liveRequest.token, validatesPointer: validatesPointer)
-        else {
-            cancelManagedFocusRequestAndRestoreSource(liveRequest)
-            return false
-        }
-        return true
-    }
-
-    private func focusFollowsMouseAllowsFocus(on token: WindowToken, validatesPointer: Bool) -> Bool {
-        guard validatesPointer, mouseEventHandler.hasLatestFocusFollowsMouseSample else {
-            return focusPolicyEngine.evaluate(.focusFollowsMouse).allowsFocusChange
-        }
-        return mouseEventHandler.latestFocusFollowsMouseToken() == token
+        cancelManagedFocusRequestAndRestoreSource(liveRequest)
+        return false
     }
 
     private func frontManagedFocusRequest(
@@ -168,7 +143,7 @@ extension WMController {
         entry: WindowState,
         raisesWindow: Bool
     ) -> Bool {
-        guard let axRef = entry.axRef else { return shellAppWindowManager.focus(entry.token) }
+        guard let axRef = entry.axRef else { return false }
         let applied = raisesWindow
             ? performWindowFronting(pid: entry.pid, windowId: entry.windowId, axRef: axRef)
             : submitWindowFocus(pid: entry.pid, windowId: entry.windowId, axRef: axRef)

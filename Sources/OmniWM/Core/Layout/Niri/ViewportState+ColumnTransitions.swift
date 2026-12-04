@@ -10,14 +10,9 @@ extension ViewportState {
         columns: [NiriContainer],
         context: NiriInteractionContext,
         animate: Bool,
-        centerMode: CenterFocusedColumn,
-        alwaysCenterSingleColumn: Bool = false,
-        fromColumnIndex: Int? = nil,
-        edges: ViewportEdgeRules = .init(),
         scale: CGFloat = 2.0,
         viewFrame: CGRect? = nil
     ) {
-        preservesGestureOffset = false
         guard !columns.isEmpty else { return }
         let clampedIndex = newIndex.clamped(to: 0 ... (columns.count - 1))
 
@@ -28,7 +23,6 @@ extension ViewportState {
             sizeKeyPath: context.orientation.renderedSpanKeyPath
         )
 
-        let prevActiveColumn = activeColumnIndex
         activeColumnIndex = clampedIndex
 
         let newActivePosition = containerPosition(
@@ -52,15 +46,16 @@ extension ViewportState {
             containers: columns,
             context: context,
             currentViewStart: settledActivePosition + viewOffset,
-            centerMode: centerMode,
-            alwaysCenterSingleColumn: alwaysCenterSingleColumn,
-            fromContainerIndex: fromColumnIndex ?? prevActiveColumn,
-            edges: edges,
             scale: scale,
             viewFrame: viewFrame
         )
 
         applyColumnTransition(targetOffset: targetOffset, motion: context.motion, animate: animate, scale: scale)
+        noteRest(StripRest.kind(
+            at: settledActivePosition + viewOffset,
+            of: clampedIndex,
+            in: Self.restStrip(columns, context: context, scale: scale, viewFrame: viewFrame)
+        ))
     }
 
     private mutating func applyColumnTransition(
@@ -88,20 +83,20 @@ extension ViewportState {
         viewOffsetToRestore = nil
     }
 
+    /// Scrolls the strip so the container shows. With `.centre` the container goes to its centred place. With
+    /// `.minimal` a resting place the strip holds for the container is kept (recomputed for its current width);
+    /// otherwise the strip moves only as far as needed to show it, to the nearer flush place. The kind of place it
+    /// ends at is recorded.
     mutating func ensureContainerVisible(
         containerIndex: Int,
         containers: [NiriContainer],
         context: NiriInteractionContext,
         animate: Bool = true,
-        centerMode: CenterFocusedColumn = .never,
-        alwaysCenterSingleColumn: Bool = false,
+        preference: StripRest.Preference = .minimal,
         animationConfig: SpringConfig? = nil,
-        fromContainerIndex: Int? = nil,
-        edges: ViewportEdgeRules = .init(),
         scale: CGFloat = 2.0,
         viewFrame: CGRect? = nil
     ) {
-        preservesGestureOffset = false
         guard !containers.isEmpty, containerIndex >= 0, containerIndex < containers.count else { return }
 
         let sizeKeyPath = context.orientation.settledSpanKeyPath
@@ -113,22 +108,32 @@ extension ViewportState {
             sizeKeyPath: sizeKeyPath
         )
         let stationaryViewStart = activePos + stationaryOffset
+        let strip = Self.restStrip(containers, context: context, scale: scale, viewFrame: viewFrame)
+        let targetPosition = strip.columns[containerIndex].position
+        let held = containerIndex == activeColumnIndex ? heldRest : .free
 
-        let targetOffset = computeVisibleOffset(
-            containerIndex: containerIndex,
-            containers: containers,
-            context: context,
-            currentViewStart: stationaryViewStart,
-            centerMode: centerMode,
-            alwaysCenterSingleColumn: alwaysCenterSingleColumn,
-            fromContainerIndex: fromContainerIndex,
-            edges: edges,
-            scale: scale,
-            viewFrame: viewFrame
-        )
+        let targetStart: CGFloat
+        if preference == .centre, let centred = StripRest.viewStart(.centred, of: containerIndex, in: strip) {
+            targetStart = centred
+        } else if let kept = StripRest.viewStart(held, of: containerIndex, in: strip) {
+            targetStart = kept
+        } else {
+            targetStart = targetPosition + computeVisibleOffset(
+                containerIndex: containerIndex,
+                containers: containers,
+                context: context,
+                currentViewStart: stationaryViewStart,
+                scale: scale,
+                viewFrame: viewFrame
+            )
+        }
 
-        guard let targetOffset = Self.visibilityCorrection(from: stationaryOffset, to: targetOffset, scale: scale)
-        else { return }
+        guard let targetOffset = Self.visibilityCorrection(
+            from: stationaryOffset, to: targetStart - targetPosition, scale: scale
+        ) else {
+            noteRest(StripRest.kind(at: targetPosition + viewOffset, of: containerIndex, in: strip))
+            return
+        }
 
         if animate {
             animateToOffset(
@@ -140,6 +145,29 @@ extension ViewportState {
         } else {
             jumpOffset(to: targetOffset)
         }
+        noteRest(StripRest.kind(at: targetStart, of: containerIndex, in: strip))
+    }
+
+    /// The strip's resting places as the settled layout will draw them.
+    static func restStrip(
+        _ containers: [NiriContainer],
+        context: NiriInteractionContext,
+        scale: CGFloat,
+        viewFrame: CGRect?
+    ) -> StripRest.Strip {
+        StripRest.Strip(
+            containers: containers,
+            areas: ViewportFittingAreas(geometry: NiriViewportGeometry(
+                gap: context.gaps,
+                viewportSpan: context.primarySpan,
+                orientation: context.orientation,
+                workingArea: context.workingFrame,
+                viewFrame: viewFrame,
+                scale: scale
+            )),
+            gap: context.gaps,
+            sizeKeyPath: context.orientation.settledSpanKeyPath
+        )
     }
 }
 

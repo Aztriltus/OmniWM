@@ -37,6 +37,11 @@ extension LayoutRefreshController {
             workspaceId: plan.workspaceId,
             displayId: plan.monitor.displayId
         )
+        controller.surfaceReconciler.applyAcceptedDesktopTileFrame(
+            plan.diff.desktopTileFrame,
+            workspaceId: plan.workspaceId,
+            displayId: plan.monitor.displayId
+        )
     }
 
     func applyEffectPlan(_ plan: EffectPlan, controller: WMController) {
@@ -83,7 +88,6 @@ extension LayoutRefreshController {
         for postLayoutAction in forwardedPostLayoutActions(acceptedSeqs) {
             postLayoutAction.runIfCurrent(using: controller.workspaceManager)
         }
-        controller.scratchpadStacking.resumeRehomedScratchpadStackingAfterFocusHandoff()
 
         completeEffectPlan(plan, controller: controller)
     }
@@ -98,7 +102,6 @@ extension LayoutRefreshController {
             let resolvedActiveWorkspaceIds = activeWorkspaceIds ?? currentActiveWorkspaceIds()
             activeWorkspaceIds = resolvedActiveWorkspaceIds
             controller.withRuntimeFrameJobCancellationSuppressed {
-                controller.scratchpadStacking.rehomeRevealedScratchpad(activeWorkspaceIds: resolvedActiveWorkspaceIds)
                 restoreWorkspaceInactiveFloatingWindows(activeWorkspaceIds: resolvedActiveWorkspaceIds)
                 hideInactiveWorkspaces(activeWorkspaceIds: resolvedActiveWorkspaceIds)
             }
@@ -124,7 +127,6 @@ extension LayoutRefreshController {
         if plan.effects.subscribeManagedWindows {
             controller.axEventHandler.subscribeToManagedWindows()
         }
-        workspaceSwipe.warmPreviews()
     }
 }
 
@@ -151,15 +153,6 @@ extension LayoutRefreshController {
         else {
             return nil
         }
-        if let disposition = plan.dwindleAnimationTargetDisposition,
-           !dwindleHandler.canAcceptAnimationTarget(
-               disposition,
-               workspaceId: plan.workspaceId,
-               monitor: plan.monitor
-           )
-        {
-            return nil
-        }
         controller.workspaceManager.quietArrivalTokens.subtract(plan.quietArrivalTokens)
         return acceptLayoutPlan(plan, suppressWindowActivation: suppressWindowActivation, controller: controller)
     }
@@ -169,19 +162,10 @@ extension LayoutRefreshController {
         suppressWindowActivation: Bool,
         controller: WMController
     ) -> AcceptedSeq {
-        controller.niriEdgePictures.reconcile(plan)
         applyLayoutMutations(plan, controller: controller)
         publishAcceptedLayoutSurfaces(plan, controller: controller)
         controller.niriLayoutHandler.followOverflowMessage(in: plan.workspaceId)
         controller.niriLayoutHandler.scheduleOverflowCheck()
-        if let disposition = plan.dwindleAnimationTargetDisposition {
-            acceptDwindleAnimationTarget(
-                disposition,
-                workspaceId: plan.workspaceId,
-                displayId: plan.monitor.displayId,
-                plannedSeq: controller.workspaceManager.worldSeq
-            )
-        }
         if !plan.animationDirectives.isEmpty {
             applyAnimationDirectives(
                 plan.animationDirectives,

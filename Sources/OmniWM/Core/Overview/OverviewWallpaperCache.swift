@@ -13,11 +13,14 @@ final class OverviewWallpaperCache {
 
     private final class Capture {
         let frame: CGRect
+        /// The desktop picture's file when this was taken: a different file means the wallpaper changed.
+        let url: URL?
         var unavailable = false
         var thumbnails: [Int: CGImage] = [:]
 
-        init(frame: CGRect) {
+        init(frame: CGRect, url: URL?) {
             self.frame = frame
+            self.url = url
         }
     }
 
@@ -25,6 +28,9 @@ final class OverviewWallpaperCache {
     private var urlsByDisplay: [CGDirectDisplayID: URL] = [:]
     private var capturesByDisplay: [CGDirectDisplayID: Capture] = [:]
     var captureWallpaper: (CGRect) -> CGImage?
+    /// Whether the wallpaper may be captured now: only while Overview is opening, open or closing. Otherwise the
+    /// desktop picture's file is used, which needs no capture.
+    var mayCapture: @MainActor () -> Bool = { OverviewScreenCaptureGate.allowsCaptureNow }
     var desktopImageURL: (CGDirectDisplayID) -> URL? = { displayId in
         NSScreen.screens.first { $0.displayId == displayId }
             .flatMap { NSWorkspace.shared.desktopImageURL(for: $0) }
@@ -57,8 +63,9 @@ final class OverviewWallpaperCache {
 
     func capturedImage(for displayId: CGDirectDisplayID, frame: CGRect, maxPixelSize: Int) -> CGImage? {
         guard !frame.isEmpty else { return nil }
-        if capturesByDisplay[displayId]?.frame != frame {
-            capturesByDisplay[displayId] = Capture(frame: frame)
+        let url = desktopImageURL(displayId)
+        if capturesByDisplay[displayId]?.frame != frame || capturesByDisplay[displayId]?.url != url {
+            capturesByDisplay[displayId] = Capture(frame: frame, url: url)
         }
         guard let capture = capturesByDisplay[displayId] else { return nil }
         if let thumbnail = capture.thumbnails[maxPixelSize] { return thumbnail }
@@ -68,7 +75,7 @@ final class OverviewWallpaperCache {
             capture.thumbnails[maxPixelSize] = thumbnail
             return thumbnail
         }
-        guard !capture.unavailable else { return nil }
+        guard !capture.unavailable, mayCapture() else { return nil }
         guard let image = captureWallpaper(frame),
               image.width >= Int(ceil(frame.width)), image.height >= Int(ceil(frame.height)),
               let thumbnail = Self.thumbnail(image, maxPixelSize: maxPixelSize)

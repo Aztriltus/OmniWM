@@ -32,7 +32,6 @@ extension WorldStore {
         monitors: [Monitor]
     ) {
         guard let engine = niriEngine else { return }
-        engine.discardInitialPlacement(for: token, keeping: authoritativeWorkspaceId)
         let authoritativePlacement = authoritativeWorkspaceId.flatMap {
             engine.persistedPlacement(for: token, in: $0)
         }
@@ -261,17 +260,11 @@ extension WorldStore {
         in workspaceIds: Set<WorkspaceDescriptor.ID>
     ) {
         for workspaceId in workspaceIds {
-            let tiledEntries = windows.windows(in: workspaceId).filter { $0.mode == .tiling }
-            let authoritativeTokens = Set(tiledEntries.lazy.map(\.token))
+            let tiledEntries = windows.windows(in: workspaceId).filter { $0.mode == .tiling || $0.isDesktopTileMember }
             let excludedTokens = Set(tiledEntries.lazy.filter {
                 self.hiddenAppPIDs.contains($0.pid) || $0.observedState.isNativeSuppressed
             }.map(\.token))
             niriEngine?.setProjectionExclusions(excludedTokens, in: workspaceId)
-            dwindleEngine?.setExcludedTokens(
-                excludedTokens,
-                authoritativeTokens: authoritativeTokens,
-                in: workspaceId
-            )
         }
     }
 

@@ -21,25 +21,6 @@ extension WorkspaceManager {
         )
     }
 
-    func setDwindleRestorePlacements(_ placements: [WindowToken: PersistedDwindlePlacement]) {
-        var changedPlacements: [WindowToken: PersistedDwindlePlacement] = [:]
-        for (token, captured) in placements {
-            guard let entry = windowQueries.entry(for: token), entry.mode == .tiling else { continue }
-            let stored = StateReducer.dwindleRestorePlacement(for: entry)
-            let placement = captured.preservingPrunedSteps(of: stored)
-            if placement != stored {
-                changedPlacements[token] = placement
-            }
-        }
-        guard !changedPlacements.isEmpty else { return }
-        recordReconcileEvent(
-            .dwindlePlacementsResolved(
-                placements: changedPlacements,
-                source: .workspaceManager
-            )
-        )
-    }
-
     func managedReplacementMetadata(for token: WindowToken) -> ManagedReplacementMetadata? {
         windowQueries.managedReplacementMetadata(for: token)
     }
@@ -96,7 +77,7 @@ extension WorkspaceManager {
 
     @discardableResult
     func setWindowMode(_ mode: TrackedWindowMode, for token: WindowToken) -> Bool {
-        guard let entry = entry(for: token), entry.target.hostedMetadata?.role.parent == nil else { return false }
+        guard let entry = entry(for: token) else { return false }
         let oldMode = entry.mode
         guard oldMode != mode else { return false }
 
@@ -168,19 +149,6 @@ extension WorkspaceManager {
             )
         )
         return windowQueries.admissionHints(for: token) == admissionHints
-    }
-
-    @discardableResult
-    func observeHostedWindowGeometry(frame: CGRect, for token: WindowToken) -> Bool {
-        guard token.pid == getpid(), let entry = entry(for: token), entry.target.hostedMetadata != nil,
-              frame.origin.x.isFinite, frame.origin.y.isFinite, frame.size.hasFinitePositiveDimensions(),
-              entry.observedState.frame != frame else { return false }
-        let reference = frame.center.monitorApproximation(in: monitors) ?? monitor(for: entry.workspaceId)
-        recordReconcileEvent(.hostedWindowGeometryObserved(
-            token: token, workspaceId: entry.workspaceId, monitorId: reference?.id, frame: frame,
-            source: .workspaceManager
-        ))
-        return true
     }
 
     func updateFloatingGeometry(

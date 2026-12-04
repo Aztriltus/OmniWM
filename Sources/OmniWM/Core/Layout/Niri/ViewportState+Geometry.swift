@@ -17,7 +17,6 @@ struct ViewportFittingAreas {
     let parent: CGRect
     let orientation: Monitor.Orientation
     let scale: CGFloat
-    var edgePeeks: EdgePeekSpans?
 
     var viewSpan: CGFloat {
         span(of: parent)
@@ -97,7 +96,6 @@ extension ViewportFittingAreas {
             orientation: orientation,
             scale: geometry.scale
         )
-        edgePeeks = geometry.edgePeeks
     }
 
     private func computeFitOffset(
@@ -143,7 +141,7 @@ extension ViewportFittingAreas {
             return 0
         }
 
-        let area = fittingArea(for: target)
+        let area = area(for: target.mode)
         let areaStart = origin(of: area)
         let padding = target.mode.isMaximized ? 0 : gap
         let newOffset = computeFitOffset(
@@ -154,33 +152,6 @@ extension ViewportFittingAreas {
             gap: padding
         )
         return newOffset - areaStart
-    }
-
-    func centeredOffset(
-        currentViewStart: CGFloat,
-        target: ViewportColumnTarget,
-        gap: CGFloat
-    ) -> CGFloat {
-        if target.mode.isFullscreen {
-            return fitOffset(
-                currentViewStart: currentViewStart,
-                target: target,
-                gap: gap
-            )
-        }
-
-        let area = self.area(for: target.mode)
-        let areaSpan = span(of: area)
-        let areaStart = origin(of: area)
-        if areaSpan <= target.span {
-            return fitOffset(
-                currentViewStart: currentViewStart,
-                target: target,
-                gap: gap
-            )
-        }
-
-        return -(areaSpan - target.span) / 2 - areaStart
     }
 }
 
@@ -266,23 +237,20 @@ extension ViewportState {
         return sizeSum + gapSum
     }
 
-    func computeCenteredOffset(
+    func computeVisibleOffset(
         containerIndex: Int,
         containers: [NiriContainer],
         context: NiriInteractionContext,
-        viewFrame: CGRect? = nil,
-        scale: CGFloat = 2.0
+        currentViewStart: CGFloat,
+        scale: CGFloat = 2.0,
+        viewFrame: CGRect? = nil
     ) -> CGFloat {
         guard !containers.isEmpty, containerIndex >= 0, containerIndex < containers.count else { return 0 }
 
         let sizeKeyPath = context.orientation.settledSpanKeyPath
-        let viewportSpan: CGFloat = switch context.orientation {
-        case .horizontal: context.workingFrame.width
-        case .vertical: context.workingFrame.height
-        }
         let areas = ViewportFittingAreas(geometry: NiriViewportGeometry(
             gap: context.gaps,
-            viewportSpan: viewportSpan,
+            viewportSpan: context.primarySpan,
             orientation: context.orientation,
             workingArea: context.workingFrame,
             viewFrame: viewFrame,
@@ -291,85 +259,13 @@ extension ViewportState {
         let target = ViewportColumnTarget(
             index: containerIndex,
             position: containerPosition(
-                at: containerIndex,
-                containers: containers,
-                gap: context.gaps,
-                sizeKeyPath: sizeKeyPath
+                at: containerIndex, containers: containers, gap: context.gaps, sizeKeyPath: sizeKeyPath
             ),
             span: containers[containerIndex][keyPath: sizeKeyPath],
             mode: containers[containerIndex].effectiveSizingMode,
             columnCount: containers.count
         )
-
-        return areas.centeredOffset(
-            currentViewStart: target.position,
-            target: target,
-            gap: context.gaps
-        )
-    }
-
-    func computeVisibleOffset(
-        containerIndex: Int,
-        containers: [NiriContainer],
-        context: NiriInteractionContext,
-        currentViewStart: CGFloat,
-        centerMode: CenterFocusedColumn,
-        alwaysCenterSingleColumn: Bool = false,
-        fromContainerIndex: Int? = nil,
-        edges: ViewportEdgeRules = .init(),
-        scale: CGFloat = 2.0,
-        viewFrame: CGRect? = nil
-    ) -> CGFloat {
-        guard !containers.isEmpty, containerIndex >= 0, containerIndex < containers.count else { return 0 }
-
-        let sizeKeyPath = context.orientation.settledSpanKeyPath
-        let geometry = NiriViewportGeometry(
-            gap: context.gaps,
-            viewportSpan: context.primarySpan,
-            orientation: context.orientation,
-            workingArea: context.workingFrame,
-            viewFrame: viewFrame,
-            scale: scale
-        )
-        let position = containerPosition(
-            at: containerIndex, containers: containers, gap: context.gaps, sizeKeyPath: sizeKeyPath
-        )
-        return geometry.visibleOffset(
-            NiriViewportVisibility(
-                index: containerIndex, count: containers.count, position: position, fromIndex: fromContainerIndex,
-                viewStart: currentViewStart,
-                centerMode: alwaysCenterSingleColumn && containers.count == 1 ? .always : centerMode,
-                edges: edges
-            ),
-            mode: containers[containerIndex].effectiveSizingMode,
-            positionAt: {
-                containerPosition(
-                    at: $0, containers: containers, gap: context.gaps, sizeKeyPath: sizeKeyPath
-                )
-            },
-            spanAt: { containers[$0][keyPath: sizeKeyPath] }
-        )
-    }
-
-    static func centredStripStart(
-        of containers: [NiriContainer],
-        context: NiriInteractionContext,
-        scale: CGFloat
-    ) -> CGFloat? {
-        guard !containers.isEmpty else { return nil }
-        let sizeKeyPath = context.orientation.settledSpanKeyPath
-        let viewportSpan = switch context.orientation {
-        case .horizontal: context.workingFrame.width
-        case .vertical: context.workingFrame.height
-        }
-        let stripSpan = containers.reduce(0) { $0 + $1[keyPath: sizeKeyPath] }
-            + CGFloat(containers.count - 1) * context.gaps
-        return centredStripOffset(stripSpan: stripSpan, viewSpan: viewportSpan, gap: context.gaps, scale: scale)
-    }
-
-    static func centredStripOffset(stripSpan: CGFloat, viewSpan: CGFloat, gap: CGFloat, scale: CGFloat) -> CGFloat? {
-        guard stripSpan + gap * 2 <= viewSpan + FrameTolerance.screenMatch else { return nil }
-        return ((stripSpan - viewSpan) / 2).roundedToPhysicalPixel(scale: scale)
+        return areas.fitOffset(currentViewStart: currentViewStart, target: target, gap: context.gaps)
     }
 
     static func stripEndOffsets(stripSpan: CGFloat, viewSpan: CGFloat, gap: CGFloat) -> ClosedRange<CGFloat>? {
@@ -378,10 +274,4 @@ extension ViewportState {
         guard latest >= earliest - FrameTolerance.screenMatch else { return nil }
         return earliest ... max(earliest, latest)
     }
-}
-
-struct ViewportEdgeRules: Equatable {
-    var keepsStripEndsOnScreen = false
-    var centersFittingStrip = false
-    var peeks: EdgePeekSpans?
 }

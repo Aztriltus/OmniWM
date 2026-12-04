@@ -128,10 +128,6 @@ extension LayoutRefreshController {
         for policy: HiddenStatePolicy,
         existingState: HiddenState?
     ) -> HiddenReason {
-        if existingState?.isScratchpad == true, policy.reason != .scratchpad {
-            return .scratchpad
-        }
-
         if policy.preserveWorkspaceInactive,
            existingState?.workspaceInactive == true,
            policy.reason == .layoutTransient
@@ -144,8 +140,6 @@ extension LayoutRefreshController {
             return .workspaceInactive
         case .layoutTransient:
             return .layoutTransient(policy.side)
-        case .scratchpad:
-            return .scratchpad
         }
     }
 
@@ -159,15 +153,6 @@ extension LayoutRefreshController {
         observedFrame: CGRect? = nil
     ) -> Bool {
         guard let controller else { return false }
-        if entry.target.hostedMetadata != nil {
-            return hideHostedWindow(
-                entry,
-                monitor: monitor,
-                side: side,
-                reason: reason,
-                preserveWorkspaceInactive: true
-            )
-        }
         let frameEntry = (pid: entry.pid, windowId: entry.windowId)
         switch resolveHideOperation(
             for: entry,
@@ -227,6 +212,7 @@ extension LayoutRefreshController {
         trustsKnownFrames: Bool = false
     ) {
         guard !targets.isEmpty, let controller else { return }
+        let trustsKnownFrames = frameReadPolicy.trustsKnownFrames(requested: trustsKnownFrames)
         if !isAnimationTick {
             primeFrames(for: targets) { trustsKnownFrames && controller.axManager.knownFrame(for: $0.windowId) != nil }
         }
@@ -239,8 +225,6 @@ extension LayoutRefreshController {
 
         for target in targets {
             let entry = target.entry
-            if routeHostedHide(target, reason: reason, preserveWorkspaceInactive: preserveWorkspaceInactive) { continue
-            }
             switch resolveHideOperation(
                 for: entry,
                 monitor: target.monitor,
@@ -279,33 +263,6 @@ extension LayoutRefreshController {
         }
     }
 
-    private func routeHostedHide(
-        _ target: HideTarget, reason: HideReason, preserveWorkspaceInactive: Bool
-    ) -> Bool {
-        guard target.entry.target.hostedMetadata != nil else { return false }
-        _ = hideHostedWindow(
-            target.entry,
-            monitor: target.monitor,
-            side: target.side,
-            reason: reason,
-            preserveWorkspaceInactive: preserveWorkspaceInactive
-        )
-        return true
-    }
-
-    private func hideHostedWindow(
-        _ entry: WindowState, monitor: Monitor, side: HideSide, reason: HideReason,
-        preserveWorkspaceInactive: Bool
-    ) -> Bool {
-        guard let controller, let frame = controller.shellAppWindowManager.frame(for: entry.token) else { return false }
-        let state = updatedHiddenState(
-            for: entry, frame: frame, monitor: monitor,
-            policy: .init(side: side, reason: reason, preserveWorkspaceInactive: preserveWorkspaceInactive)
-        )
-        controller.workspaceManager.setHiddenState(state, for: entry.token)
-        return controller.shellAppWindowManager.setHidden(true, for: entry.token)
-    }
-
     func liveFrameHideOrigin(
         for frame: CGRect,
         monitor: Monitor,
@@ -317,12 +274,11 @@ extension LayoutRefreshController {
         let orthogonalOrigin: CGFloat
         let requestedEdge: AxisHideEdge
         switch reason {
-        case .workspaceInactive,
-             .scratchpad:
+        case .workspaceInactive:
             orthogonalOrigin = frame.origin.y
             requestedEdge = AxisHideEdge(encodedHideSide: side)
         case .layoutTransient:
-            switch controller.settings.monitors.effectiveOrientation(for: monitor) {
+            switch FixedSettings.orientation {
             case .horizontal:
                 orthogonalOrigin = frame.origin.y
                 requestedEdge = AxisHideEdge(encodedHideSide: side)

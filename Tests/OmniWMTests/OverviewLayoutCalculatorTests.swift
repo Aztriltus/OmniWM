@@ -38,13 +38,7 @@ final class OverviewLayoutCalculatorTests: XCTestCase {
     func testProjectionUsesEachMonitorsNotchHeightForSearchPosition() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
-        let settings = SettingsStore(
-            persistence: SettingsFilePersistence(
-                directory: directory.appendingPathComponent("config"), startWatching: false, deferSaves: false
-            ),
-            runtimeState: RuntimeStateStore(directory: directory.appendingPathComponent("state"), deferSaves: false),
-            autosaveEnabled: false
-        )
+        let settings = SettingsStore(runtimeState: RuntimeStateStore(directory: directory.appendingPathComponent("state"), deferSaves: false))
         let controller = WMController(settings: settings)
         let monitors = [CGFloat(0), 32].enumerated().map { index, notchHeight in
             let displayId = CGDirectDisplayID(93_001 + index)
@@ -101,38 +95,26 @@ final class OverviewLayoutCalculatorTests: XCTestCase {
         XCTAssertEqual(section.windows.first?.originalFrame, CGRect(x: -640.25, y: 25.5, width: 300, height: 200))
     }
 
-    func testNiriColumnsKeepRealStripGeometryAndDropZoneCoordinates() throws {
+    func testNiriColumnsAreFittedInOrderAtOneScale() throws {
         let (layout, handles) = makeMixedLayout()
         let section = try XCTUnwrap(layout.workspaceSections.first { $0.name == "Niri" })
         let columns = try XCTUnwrap(layout.niriColumnsByWorkspace[section.workspaceId])
-        let dropZones = try XCTUnwrap(layout.niriColumnDropZonesByWorkspace[section.workspaceId])
 
-        XCTAssertFalse(section.isActive)
-        assertFrame(section.labelFrame, CGRect(x: -170, y: 60, width: 940, height: 40))
-        assertFrame(section.visibleFrame, CGRect(x: 40.625, y: -375, width: 518.75, height: 415))
-        assertFrame(section.sectionFrame, CGRect(x: -200, y: -375, width: 1000, height: 455))
         XCTAssertEqual(columns.map(\.columnIndex), [3, 8])
-        assertFrames(columns.map(\.frame), [
-            CGRect(x: 40.625, y: -375, width: 103.75, height: 415),
-            CGRect(x: 152.675, y: -375, width: 103.75, height: 415)
-        ])
         XCTAssertEqual(columns.map(\.windowHandles), [[handles[2], handles[3]], [handles[4]]])
-        assertFrames(section.windows.map(\.overviewFrame), [
-            CGRect(x: 40.625, y: -9.28125, width: 103.75, height: 49.28125),
-            CGRect(x: 40.625, y: -66.8625, width: 103.75, height: 49.28125),
-            CGRect(x: 152.675, y: -11.875, width: 103.75, height: 51.875)
-        ])
-        XCTAssertEqual(dropZones.map(\.insertIndex), [3, 8, 9])
-        assertFrames(dropZones.map(\.frame), [
-            CGRect(x: 20.625, y: -375, width: 20, height: 415),
-            CGRect(x: 144.375, y: -375, width: 8.3, height: 415),
-            CGRect(x: 256.425, y: -375, width: 20, height: 415)
-        ])
-        XCTAssertEqual(section.hiddenColumnsBefore, 0)
-        XCTAssertEqual(section.hiddenColumnsAfter, 0)
+        XCTAssertEqual(columns.map(\.line), [0, 0])
+        XCTAssertEqual(section.lineFrames.count, 1)
+        XCTAssertLessThan(columns[0].frame.maxX, columns[1].frame.minX)
+        // Every row sits inside its column's card block.
+        for column in columns {
+            for handle in column.windowHandles {
+                let frame = try XCTUnwrap(layout.window(for: handle)).overviewFrame
+                XCTAssertTrue(column.frame.insetBy(dx: -0.01, dy: -0.01).contains(frame), "\(frame) in \(column.frame)")
+            }
+        }
     }
 
-    func testNiriStripFramesProjectAtTheirRealPositions() throws {
+    func testNiriStripFramesKeepTheirProportionsAtOneScale() throws {
         let workspaceId = WorkspaceDescriptor.ID()
         let handles = (1 ... 2).map { WindowHandle(id: WindowToken(pid: 9, windowId: $0)) }
         let layout = makeStripLayout(
@@ -145,91 +127,63 @@ final class OverviewLayoutCalculatorTests: XCTestCase {
         )
         let section = try XCTUnwrap(layout.workspaceSections.first)
         let columns = try XCTUnwrap(layout.niriColumnsByWorkspace[workspaceId])
-
-        XCTAssertEqual(section.visibleFrame.width, 425)
-        assertFrame(columns[0].frame, CGRect(
-            x: section.visibleFrame.minX - 380 * 0.425,
-            y: section.visibleFrame.minY + 40 * 0.425,
-            width: 400 * 0.425,
-            height: 700 * 0.425
-        ))
-        assertFrame(columns[1].frame, CGRect(
-            x: section.visibleFrame.minX + 40 * 0.425,
-            y: section.visibleFrame.minY + 40 * 0.425,
-            width: 600 * 0.425,
-            height: 700 * 0.425
-        ))
+        let scale = columns[0].frame.width / 400
+        XCTAssertLessThanOrEqual(scale, OverviewFitLayout.maximumScale + 0.0001)
+        XCTAssertEqual(columns[0].frame.height, 700 * scale, accuracy: 0.001)
+        XCTAssertEqual(columns[1].frame.width, 600 * scale, accuracy: 0.001)
+        XCTAssertEqual(columns[1].frame.minX - columns[0].frame.maxX, OverviewFitLayout.columnGap, accuracy: 0.001)
+        XCTAssertTrue(section.visibleFrame.contains(columns[0].frame.union(columns[1].frame)))
         XCTAssertEqual(section.windows.map(\.overviewFrame), columns.map(\.frame))
-    }
-
-    func testEmptyWorkspacesKeepFullHeightRibbonsThatAcceptDrops() throws {
-        let (layout, _) = makeMixedLayout()
-        let section = try XCTUnwrap(layout.workspaceSections.first { $0.name == "Empty" })
-
-        XCTAssertTrue(section.isEmpty)
-        XCTAssertEqual(layout.workspaceSections.count, 3)
-        assertFrame(section.visibleFrame, CGRect(x: 40.625, y: -870, width: 518.75, height: 415))
-        XCTAssertEqual(section.visibleFrame.size, layout.workspaceSections.first?.visibleFrame.size)
-        assertFrame(section.sectionFrame, CGRect(x: -200, y: -870, width: 1000, height: 455))
-        let point = CGPoint(x: section.visibleFrame.midX, y: section.visibleFrame.midY)
-        XCTAssertEqual(layout.ribbonSection(at: point)?.workspaceId, section.workspaceId)
+        // Nothing scrolls: the content fits the screen.
         XCTAssertEqual(
-            layout.resolveDragTarget(at: point, draggedHandle: nil),
-            .workspaceMove(workspaceId: section.workspaceId)
+            OverviewLayoutCalculator.scrollOffsetBounds(layout: layout, screenFrame: CGRect(x: 0, y: 0, width: 1000, height: 800)),
+            0 ... 0
         )
-        XCTAssertNotNil(OverviewRenderGeometry.restAnchor(for: section))
     }
 
-    func testStripPanIsClampedToRibbonAndCountsOverflowColumns() throws {
+    func testAnEmptyDesktopTileIsLaidOutAsAColumn() throws {
         let workspaceId = WorkspaceDescriptor.ID()
-        let handles = (1 ... 6).map { WindowHandle(id: WindowToken(pid: 11, windowId: $0)) }
-        let frames = handles.indices.map {
-            CGRect(x: CGFloat($0) * 820 - 1_640, y: 0, width: 800, height: 700)
-        }
-        var layout = makeStripLayout(workspaceId: workspaceId, handles: handles, frames: frames)
-        var section = try XCTUnwrap(layout.workspaceSections.first)
-        XCTAssertEqual(section.hiddenColumnsBefore, 1)
-        XCTAssertEqual(section.hiddenColumnsAfter, 2)
-        XCTAssertEqual(layout.overflowPills(for: section).map(\.edge), [.leading, .trailing])
-        XCTAssertEqual(layout.overflowPills(for: section).map(\.count), [1, 2])
-        XCTAssertNil(layout.windowHit(at: CGPoint(x: section.ribbonFrame.minX - 200, y: section.ribbonFrame.midY)))
-
-        let range = layout.stripPanRange(for: workspaceId)
-        XCTAssertEqual(range, -697 ... 433.5)
-        XCTAssertTrue(layout.panStrip(workspaceId, by: 10_000))
-        XCTAssertEqual(layout.stripPanByWorkspace[workspaceId], 1020)
-        section = try XCTUnwrap(layout.workspaceSections.first)
-        XCTAssertEqual(section.hiddenColumnsBefore, 0)
-        XCTAssertEqual(section.windows.first?.overviewFrame.minX, section.ribbonFrame.minX)
-        XCTAssertFalse(layout.panStrip(workspaceId, by: 1))
-
-        let rebuilt = makeStripLayout(
-            workspaceId: workspaceId, handles: handles, frames: frames,
-            stripPans: layout.stripPanByWorkspace
+        let handle = WindowHandle(id: WindowToken(pid: 12, windowId: 1))
+        let frame = CGRect(x: 0, y: 0, width: 500, height: 700)
+        let snapshot = NiriOverviewWorkspaceSnapshot(
+            workspaceId: workspaceId,
+            columns: [
+                NiriOverviewColumnSnapshot(
+                    index: 0, widthWeight: 1, preferredWidth: 500,
+                    tiles: [NiriOverviewTileSnapshot(token: handle.id, preferredHeight: 700, stripFrame: frame)],
+                    stripFrame: frame
+                ),
+                NiriOverviewColumnSnapshot(
+                    index: 1, widthWeight: 1, preferredWidth: 300, tiles: [],
+                    stripFrame: CGRect(x: 512, y: 0, width: 300, height: 700), isDesktopTile: true
+                )
+            ],
+            strip: NiriOverviewStripGeometry(workingFrame: CGRect(x: 0, y: 0, width: 1000, height: 700), secondaryGap: 20)
         )
-        XCTAssertEqual(rebuilt.workspaceSections.first?.windows.first?.overviewFrame.minX, section.ribbonFrame.minX)
-        XCTAssertEqual(rebuilt.stripPanRevealing(handles[0]), 0)
-        XCTAssertLessThan(rebuilt.stripPanRevealing(handles[5]), 0)
-    }
-
-    func testDragAutoScrollVelocityOnlyInsideEdgeBands() {
-        let viewport = CGRect(x: 0, y: 0, width: 1000, height: 800)
+        let layout = OverviewLayoutCalculator(screenFrame: CGRect(x: 0, y: 0, width: 1000, height: 800), scale: 1)
+            .calculateLayout(
+                workspaces: [OverviewWorkspaceLayoutItem(id: workspaceId, name: "Strip", isActive: true)],
+                windows: [handle: OverviewWindowLayoutData(
+                    token: handle.id, workspaceId: workspaceId, title: "W", appName: "A", appIcon: nil, frame: frame
+                )],
+                niriSnapshotsByWorkspace: [workspaceId: snapshot],
+                searchQuery: ""
+            )
+        let columns = try XCTUnwrap(layout.niriColumnsByWorkspace[workspaceId])
+        XCTAssertEqual(columns.count, 2)
+        let tile = try XCTUnwrap(columns.last)
+        XCTAssertTrue(tile.isDesktopTile)
+        XCTAssertTrue(tile.windowHandles.isEmpty)
+        XCTAssertEqual(tile.frame.width / 300, columns[0].frame.width / 500, accuracy: 0.0001)
+        let scene = try XCTUnwrap(layout.dropScene(for: workspaceId, dragging: .window(handle)))
         XCTAssertEqual(
-            OverviewLayoutCalculator.dragAutoScrollVelocity(pointerY: 400, viewportFrame: viewport, scale: 1),
-            0
+            OverviewDropResolver.placement(at: CGPoint(x: tile.frame.midX, y: tile.frame.midY), in: scene),
+            .desktopTile
         )
-        XCTAssertGreaterThan(
-            OverviewLayoutCalculator.dragAutoScrollVelocity(pointerY: 790, viewportFrame: viewport, scale: 1),
-            0
-        )
-        XCTAssertLessThan(
-            OverviewLayoutCalculator.dragAutoScrollVelocity(pointerY: 10, viewportFrame: viewport, scale: 1),
-            0
-        )
-        XCTAssertEqual(
-            abs(OverviewLayoutCalculator.dragAutoScrollVelocity(pointerY: 800, viewportFrame: viewport, scale: 1)),
-            1_400
-        )
+        // The window was alone in the first column: without it the tile is the only column, and its slot is its card.
+        XCTAssertEqual(scene.columns.count, 1)
+        XCTAssertEqual(scene.shown, .column(0))
+        XCTAssertEqual(scene.slot, layout.window(for: handle)?.overviewFrame)
     }
 
     func testMixedProjectionPreservesHandleIdentitySearchAndContentBounds() {
@@ -237,7 +191,8 @@ final class OverviewLayoutCalculatorTests: XCTestCase {
 
         XCTAssertEqual(layout.workspaceSections.count, 3)
         XCTAssertEqual(layout.scale, 1.25)
-        XCTAssertEqual(layout.totalContentHeight, 1515, accuracy: CGFloat.rounding(operations: 19, at: 1515))
+        // The fitted strip section spans the screen; the generic and empty sections stack above it.
+        XCTAssertEqual(layout.totalContentHeight, 1184, accuracy: CGFloat.rounding(operations: 19, at: 1515))
         XCTAssertEqual(layout.allWindows.map(\.matchesSearch), [false, true, true, false, false])
         for (window, handle) in zip(layout.allWindows, handles) {
             XCTAssertTrue(window.handle === handle)
@@ -246,7 +201,7 @@ final class OverviewLayoutCalculatorTests: XCTestCase {
             layout: layout,
             screenFrame: CGRect(x: -200, y: -100, width: 1000, height: 800)
         )
-        XCTAssertEqual(bounds.lowerBound, -820, accuracy: CGFloat.rounding(operations: 21, at: 1515))
+        XCTAssertEqual(bounds.lowerBound, -489, accuracy: CGFloat.rounding(operations: 21, at: 1515))
         XCTAssertEqual(bounds.upperBound, 0)
     }
 
@@ -361,8 +316,7 @@ extension OverviewLayoutCalculatorTests {
         workspaceId: WorkspaceDescriptor.ID,
         handles: [WindowHandle],
         frames: [CGRect],
-        workingFrame: CGRect = CGRect(x: 0, y: 0, width: 1000, height: 700),
-        stripPans: [WorkspaceDescriptor.ID: CGFloat] = [:]
+        workingFrame: CGRect = CGRect(x: 0, y: 0, width: 1000, height: 700)
     ) -> OverviewLayout {
         let windows = Dictionary(uniqueKeysWithValues: handles.map { handle in
             (handle, OverviewWindowLayoutData(
@@ -390,7 +344,7 @@ extension OverviewLayoutCalculatorTests {
             .calculateLayout(
                 workspaces: [OverviewWorkspaceLayoutItem(id: workspaceId, name: "Strip", isActive: true)],
                 windows: windows, niriSnapshotsByWorkspace: [workspaceId: snapshot],
-                searchQuery: "", stripPans: stripPans
+                searchQuery: ""
             )
     }
 

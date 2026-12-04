@@ -17,7 +17,7 @@ final class OverviewWindowFacts {
     }
 
     func windowFrame(_ entry: WindowState) -> CGRect? {
-        guard entry.axRef != nil else { return wmController?.shellAppWindowManager.frame(for: entry.token) }
+        guard entry.axRef != nil else { return nil }
         return environment.windowFrame(entry)
     }
 
@@ -27,7 +27,7 @@ final class OverviewWindowFacts {
         appInfoCache: AppInfoCache
     ) -> OverviewWindowLayoutData {
         let presentation = appInfoCache.presentation(for: entry, title: environment.windowTitle(entry))
-        let title = presentationTitle(for: entry, fallback: presentation.title ?? "")
+        let title = presentation.title ?? ""
         return OverviewWindowLayoutData(
             token: entry.token,
             workspaceId: entry.workspaceId,
@@ -38,13 +38,6 @@ final class OverviewWindowFacts {
             isNativeFullscreen: entry.layoutReason == .nativeFullscreen,
             floatingPreviewFrame: floatingPreviewFrame(for: entry)
         )
-    }
-
-    func presentationTitle(for entry: WindowState, fallback: String) -> String {
-        guard let metadata = entry.target.hostedMetadata else { return fallback }
-        guard metadata.role == .main,
-              wmController?.shellAppWindowManager.activeSheet(for: entry.token) != nil else { return metadata.title }
-        return metadata.title + " — " + String(localized: "Dialog open")
     }
 
     func floatingPreviewFrame(for entry: WindowState) -> CGRect? {
@@ -67,12 +60,11 @@ final class OverviewWindowFacts {
         _ entry: WindowState,
         workspaceManager: WorkspaceManager
     ) -> Bool {
-        entry.target.hostedMetadata?.role.isSheet != true
-            && !workspaceManager.isWindowSuppressedByMacOS(entry.token)
+        !workspaceManager.isWindowSuppressedByMacOS(entry.token)
     }
 
     func isStructurallyMutable(_ entry: WindowState) -> Bool {
-        entry.layoutReason == .standard && entry.target.hostedMetadata?.role.parent == nil
+        entry.layoutReason == .standard
     }
 
     func cachedNiriSnapshot(
@@ -91,17 +83,11 @@ final class OverviewWindowFacts {
             guard !tiles.isEmpty else { return nil }
             return NiriOverviewColumnSnapshot(
                 index: column.index, widthWeight: column.widthWeight, preferredWidth: column.preferredWidth,
-                tiles: tiles, stripFrame: column.stripFrame, isTabbed: column.isTabbed, activeToken: column.activeToken
+                tiles: tiles, stripFrame: column.stripFrame, isTabbed: column.isTabbed, activeToken: column.activeToken,
+                isDesktopTile: column.isDesktopTile
             )
         }
         guard !columns.isEmpty else { return nil }
         return NiriOverviewWorkspaceSnapshot(workspaceId: snapshot.workspaceId, columns: columns, strip: snapshot.strip)
-    }
-
-    func isNiriLayout(workspaceId: WorkspaceDescriptor.ID) -> Bool {
-        guard let wmController else { return false }
-        guard let name = wmController.workspaceManager.descriptor(for: workspaceId)?.name else { return false }
-        let layoutType = wmController.settings.workspaces.layoutType(for: name)
-        return layoutType != .dwindle
     }
 }

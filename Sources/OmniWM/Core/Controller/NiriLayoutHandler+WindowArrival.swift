@@ -15,13 +15,18 @@ extension NiriLayoutHandler {
         let wasEmpty = existingHandleIds.subtracting(snapshot.excludedTokens).isEmpty
         let newTokens = insertion.newTokens.filter { !snapshot.quietArrivalTokens.contains($0) }
         let nativeArrival = nativeArrivalToken(in: newTokens)
+        // A floating window macOS did not make key (a Fonts panel, an updater prompt in the background) joins the
+        // desktop tile where it stands: the tiler neither activates it nor scrolls the strip to the tile.
+        let arrivals = newTokens.filter { token in
+            token == nativeArrival || !pass.engine.isDesktopTileMember(token, in: pass.wsId)
+        }
 
         var arrival = ArrivalContext(
             activateWindowToken: nil, rememberedFocusToken: nil,
             hasNewWindowArrival: false, shouldStartScrollForNewWindow: false
         )
         if snapshot.hasCompletedInitialRefresh,
-           let newToken = nativeArrival ?? newTokens.last,
+           let newToken = nativeArrival ?? arrivals.last,
            let newNode = pass.engine.findNode(for: newToken, in: pass.wsId),
            snapshot.isActiveWorkspace
         {
@@ -32,7 +37,7 @@ extension NiriLayoutHandler {
             state.selectedNodeId = newNode.id
 
             if wasEmpty {
-                activateFirstArrival(newNode, pass: pass, state: &state, excludedTokens: snapshot.excludedTokens)
+                activateFirstArrival(newNode, pass: pass, state: &state)
             } else if isTabLocalArrival {
                 activateTabLocalWindow(
                     newNode,
@@ -51,8 +56,7 @@ extension NiriLayoutHandler {
                 pass.engine.ensureSelectionVisible(
                     node: newNode,
                     context: pass.interactionContext,
-                    state: &state,
-                    fromContainerIndex: state.activeColumnIndex
+                    state: &state
                 )
 
                 if shouldRestorePrevOffset {
@@ -117,32 +121,19 @@ extension NiriLayoutHandler {
     private func activateFirstArrival(
         _ newNode: NiriWindow,
         pass: NiriLayoutPass,
-        state: inout ViewportState,
-        excludedTokens: Set<WindowToken>
+        state: inout ViewportState
     ) {
-        if pass.engine.singleWindowLayoutContext(
-            in: pass.wsId,
-            excluding: excludedTokens
-        ) != nil {
-            resetViewportForSingleWindowFit(state: &state)
-            if let column = pass.engine.column(of: newNode),
-               let durableIndex = pass.engine.columnIndex(of: column, in: pass.wsId)
-            {
-                state.activeColumnIndex = durableIndex
-            }
-        } else {
-            pass.engine.ensureSelectionVisible(
-                node: newNode,
-                context: .init(
-                    workspaceId: pass.wsId,
-                    motion: .disabled,
-                    workingFrame: pass.insetFrame,
-                    gaps: pass.gap,
-                    orientation: pass.orientation
-                ),
-                state: &state
-            )
-        }
+        pass.engine.ensureSelectionVisible(
+            node: newNode,
+            context: .init(
+                workspaceId: pass.wsId,
+                motion: .disabled,
+                workingFrame: pass.insetFrame,
+                gaps: pass.gap,
+                orientation: pass.orientation
+            ),
+            state: &state
+        )
     }
 
     private func animateNewWindowArrivals(

@@ -64,6 +64,23 @@ enum OverviewRenderGeometry {
         }
     }
 
+    /// Where a card's picture is drawn inside the card: the whole card when the picture has the card's shape to
+    /// within `pictureShapeTolerance` (every source does: the display crop is the window's rectangle, stills and
+    /// streams are asked for in the window's shape and differ only by rounding to whole pixels), so no source leaves
+    /// a sliver on any side and switching source never moves it; otherwise fitted and centred.
+    /// `inset` is how far `bounds` lies inside the card on every side: the shape compared is the card's.
+    static func pictureRect(contentSize: CGSize, in bounds: CGRect, inset: CGFloat = 0) -> CGRect {
+        let card = bounds.insetBy(dx: -inset, dy: -inset)
+        guard contentSize.width > 0, contentSize.height > 0, card.width > 0, card.height > 0 else { return bounds }
+        let mismatch = (contentSize.width / contentSize.height) / (card.width / card.height)
+        if abs(mismatch - 1) <= pictureShapeTolerance { return bounds }
+        return aspectFitRect(contentSize: contentSize, in: bounds)
+    }
+
+    /// 1.5%: a whole-pixel rounding of a picture down to 70 pixels on a side, and the card's 1 pt inset, never a
+    /// letterboxed picture (those were off by 3% and more).
+    static let pictureShapeTolerance: CGFloat = 0.015
+
     static func aspectFitRect(contentSize: CGSize, in bounds: CGRect) -> CGRect {
         guard contentSize.width > 0, contentSize.height > 0, bounds.width > 0, bounds.height > 0 else {
             return bounds

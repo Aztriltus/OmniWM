@@ -192,43 +192,4 @@ final class WindowInfoConnectionTests: XCTestCase {
             XCTAssertNil(sky.queryWindowInfoOffMainConnection(UInt32.max))
         }
     #endif
-
-    func testConnectionReturnsCornerValuesParsedOffMain() async throws {
-        let connection = SkyLight.WindowInfoConnection(
-            mainConnectionId: 1, create: { (.success, 42) }, release: { _ in }
-        )
-        let result = try await connection.perform { _ in
-            XCTAssertFalse(Thread.isMainThread)
-            let resolved = [NSNumber(value: 0)] as CFArray
-            let raw = [NSNumber(value: 11.5)] as CFArray
-            return SkyLight.cornerSample(resolved: resolved, raw: raw, observedSize: CGSize(width: 200, height: 150))
-        }
-        XCTAssertEqual(result, WindowCornerSample(
-            radii: WindowCornerRadii(uniform: 11.5), observedSize: CGSize(width: 200, height: 150), source: .raw
-        ))
-    }
-
-    #if OMNIWM_LIVE_CHECKS
-        func testLiveDedicatedConnectionReadsCornersAcrossProcesses() async throws {
-            let sky = SkyLight.shared
-            defer { sky.stopWindowInfoQueries() }
-            let windows = sky.queryAllVisibleWindows().filter {
-                $0.pid != getpid() && $0.pid > 0 && $0.level == 0 && $0.frame.width > 0 && $0.frame.height > 0
-            }.prefix(8)
-            var comparisons = 0
-            for window in windows {
-                let token = WindowToken(pid: window.pid, windowId: Int(window.id))
-                guard let expected = sky.cornerSample(forWindowId: token.windowId) else { continue }
-                let actual = try await sky.cornerSampleDeferred(for: token)
-                XCTAssertEqual(actual, expected)
-                let mismatchedPidToken = WindowToken(pid: -1, windowId: token.windowId)
-                let mismatchedPidSample = try await sky.cornerSampleDeferred(for: mismatchedPidToken)
-                XCTAssertEqual(mismatchedPidSample, expected)
-                comparisons += 1
-            }
-            XCTAssertGreaterThan(comparisons, 0)
-            let missing = try await sky.cornerSampleDeferred(for: WindowToken(pid: -1, windowId: Int(UInt32.max)))
-            XCTAssertNil(missing)
-        }
-    #endif
 }

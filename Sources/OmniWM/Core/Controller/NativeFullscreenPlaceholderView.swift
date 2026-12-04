@@ -5,8 +5,7 @@ import AppKit
 import CoreText
 
 final class NativeFullscreenPlaceholderView: NSView {
-    private static let status = String(localized: "In macOS Full Screen")
-    private static let subtitle = String(localized: "Move or resize this slot; the window will return here.")
+    private static let status = String(localized: "Fullscreen")
     private static let activationModifiers: NSEvent.ModifierFlags = [.command, .control, .option, .shift, .function]
     private static let titleFont = NSFont.systemFont(ofSize: 17, weight: .semibold) as CTFont
     private static let subtitleFont = NSFont.systemFont(ofSize: 12) as CTFont
@@ -14,14 +13,9 @@ final class NativeFullscreenPlaceholderView: NSView {
     private let appName: String
     private let icon: CGImage?
     private var titleLine: CTLine
-    private static let statusLine = makeLine(status, font: subtitleFont, color: .white)
-    private static let subtitleLine = makeLine(
-        subtitle,
-        font: subtitleFont,
-        color: NSColor.white.withAlphaComponent(0.78)
-    )
+    private static let statusLine = makeLine(status, font: subtitleFont, color: NSColor.white.withAlphaComponent(0.78))
     private static let titleEllipsis = makeLine("…", font: titleFont, color: .white)
-    private static let subtitleEllipsis = makeLine(
+    private static let statusEllipsis = makeLine(
         "…",
         font: subtitleFont,
         color: NSColor.white.withAlphaComponent(0.78)
@@ -29,7 +23,6 @@ final class NativeFullscreenPlaceholderView: NSView {
     private(set) var titleText: String
     private(set) var displayedTitleLine: CTLine?
     private(set) var displayedStatusLine: CTLine?
-    private var displayedSubtitleLine: CTLine?
     private var textWidth: CGFloat = -1
     private var tracking: NSTrackingArea?
     private var isHovered = false
@@ -40,7 +33,7 @@ final class NativeFullscreenPlaceholderView: NSView {
     var onActivate: (() -> Void)?
 
     init(windowTitle: String, appName: String?, icon: NSImage?) {
-        let resolvedAppName = appName.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Application")
+        let resolvedAppName = appName.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "App")
         self.appName = resolvedAppName
         titleText = Self.resolvedTitle(windowTitle, appName: resolvedAppName)
         titleLine = Self.makeLine(titleText, font: Self.titleFont, color: .white)
@@ -49,7 +42,7 @@ final class NativeFullscreenPlaceholderView: NSView {
         super.init(frame: .zero)
         wantsLayer = true
         layerContentsRedrawPolicy = .onSetNeedsDisplay
-        toolTip = String(localized: "Press to switch Spaces. The tiling position remains reserved.")
+        toolTip = String(localized: "Click to switch to it")
         updateTextGeometry()
     }
 
@@ -187,11 +180,11 @@ final class NativeFullscreenPlaceholderView: NSView {
     }
 
     override func accessibilityLabel() -> String? {
-        String(localized: "\(titleText), in macOS Full Screen")
+        String(localized: "\(titleText), fullscreen")
     }
 
-    override func accessibilityHelp() -> String? {
-        String(localized: "Press to switch to the app's macOS Full Screen Space. Its tiling position remains reserved.")
+    override func isAccessibilitySelected() -> Bool {
+        isSelected
     }
 
     override func accessibilityValue() -> Any? {
@@ -246,27 +239,22 @@ final class NativeFullscreenPlaceholderView: NSView {
         let iconSide = min(96, max(48, shortestSide * 0.2))
         let titleHeight = CGFloat(CTFontGetAscent(Self.titleFont) + CTFontGetDescent(Self.titleFont))
         let subtitleHeight = CGFloat(CTFontGetAscent(Self.subtitleFont) + CTFontGetDescent(Self.subtitleFont))
-        let contentHeight = iconSide + 16 + titleHeight + 12 + subtitleHeight * 2
+        let contentHeight = iconSide + 16 + titleHeight + 6 + subtitleHeight
         let contentBottom = max((bounds.height - contentHeight) / 2, 4)
         let iconFrame = CGRect(
             x: (bounds.width - iconSide) / 2,
-            y: contentBottom + titleHeight + subtitleHeight * 2 + 28,
+            y: contentBottom + titleHeight + subtitleHeight + 22,
             width: iconSide,
             height: iconSide
         )
         drawIcon(in: iconFrame, context: context)
         drawCentered(
             line: displayedTitleLine,
-            baseline: contentBottom + subtitleHeight * 2 + 12,
-            context: context
-        )
-        drawCentered(
-            line: displayedStatusLine,
             baseline: contentBottom + subtitleHeight + 6,
             context: context
         )
         drawCentered(
-            line: displayedSubtitleLine,
+            line: displayedStatusLine,
             baseline: contentBottom,
             context: context
         )
@@ -307,8 +295,7 @@ final class NativeFullscreenPlaceholderView: NSView {
         guard textWidth != nextWidth else { return }
         textWidth = nextWidth
         displayedTitleLine = Self.truncatedLine(titleLine, width: nextWidth, token: Self.titleEllipsis)
-        displayedStatusLine = Self.truncatedLine(Self.statusLine, width: nextWidth, token: Self.subtitleEllipsis)
-        displayedSubtitleLine = Self.truncatedLine(Self.subtitleLine, width: nextWidth, token: Self.subtitleEllipsis)
+        displayedStatusLine = Self.truncatedLine(Self.statusLine, width: nextWidth, token: Self.statusEllipsis)
         needsDisplay = true
     }
 

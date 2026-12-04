@@ -134,45 +134,6 @@ final class ColumnModeToastLifecycleTests: XCTestCase {
         XCTAssertFalse(replacementPanel.isVisible)
         XCTAssertNil(toast.source)
     }
-
-    func testHidesWhenSourceDisplayChangesWorkspace() throws {
-        let controller = WindowAdmissionTestSupport.controller(prefix: "ColumnModeToastLifecycleTests")
-        let frame = CGRect(x: 0, y: 0, width: 1000, height: 800)
-        let monitor = Monitor(
-            id: .init(displayId: 1),
-            displayId: 1,
-            frame: frame,
-            visibleFrame: frame,
-            hasNotch: false,
-            name: "Toast"
-        )
-        controller.workspaceManager.applyMonitorConfigurationChange([monitor])
-        let sourceWorkspace = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
-        let destination = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "2", createIfMissing: true))
-        XCTAssertTrue(controller.workspaceManager.setActiveWorkspace(sourceWorkspace, on: monitor.id))
-
-        let toast = controller.columnModeToast
-        defer { toast.destroy() }
-        let source = ColumnModeToastController.Source(workspaceId: sourceWorkspace, monitorId: monitor.id)
-        toast.show(
-            .columnMode(isTabbed: true),
-            columnFrame: column,
-            visibleFrame: visible,
-            motion: .disabled,
-            source: source
-        )
-        let panel = try XCTUnwrap(controller.ownedWindowRegistry.visibleWindows(kind: .columnModeToast)
-            .first as? NSPanel)
-        XCTAssertTrue(panel.isVisible)
-
-        controller.handleSessionStateChanged(surfaceScope: .full)
-        XCTAssertTrue(panel.isVisible)
-        XCTAssertEqual(toast.source, source)
-
-        XCTAssertTrue(controller.workspaceManager.setActiveWorkspace(destination, on: monitor.id))
-        XCTAssertFalse(panel.isVisible)
-        XCTAssertNil(toast.source)
-    }
 }
 
 @MainActor

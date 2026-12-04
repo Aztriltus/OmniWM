@@ -18,17 +18,6 @@ extension WorkspaceManager {
         windowQueries.windows(in: workspace, mode: .tiling)
     }
 
-    func barVisibleEntries(
-        in workspace: WorkspaceDescriptor.ID,
-        showFloatingWindows: Bool = false
-    ) -> [WindowState] {
-        var entries = tiledEntries(in: workspace)
-        if showFloatingWindows {
-            entries.append(contentsOf: barVisibleFloatingEntries(in: workspace))
-        }
-        return entries
-    }
-
     func floatingEntries(in workspace: WorkspaceDescriptor.ID) -> [WindowState] {
         windowQueries.windows(in: workspace, mode: .floating)
     }
@@ -39,12 +28,6 @@ extension WorkspaceManager {
               !isWindowSuppressedByMacOS(entry)
         else { return false }
         return !isHiddenInCorner(entry.token)
-    }
-
-    private func barVisibleFloatingEntries(in workspace: WorkspaceDescriptor.ID) -> [WindowState] {
-        floatingEntries(in: workspace).filter {
-            !isScratchpadToken($0.token) && hiddenState(for: $0.token)?.isScratchpad != true
-        }
     }
 
     func handle(for token: WindowToken) -> WindowHandle? {
@@ -92,10 +75,6 @@ extension WorkspaceManager {
 
     func allEntries() -> [WindowState] {
         windowQueries.allEntries()
-    }
-
-    func allFloatingEntries() -> [WindowState] {
-        windowQueries.allEntries(mode: .floating)
     }
 
     func windowMode(for token: WindowToken) -> TrackedWindowMode? {

@@ -20,30 +20,25 @@ enum OverviewRenderStyle {
         static let textDimmed = CGColor(gray: 0.4, alpha: 1.0)
         static let workspaceLabelActive = CGColor(red: 0.3, green: 0.7, blue: 1.0, alpha: 1.0)
         static let workspaceLabelInactive = CGColor(gray: 0.6, alpha: 1.0)
-        static let dropTarget = CGColor(red: 0.2, green: 0.8, blue: 1.0, alpha: 1.0)
-        static let columnBackground = CGColor(red: 0.12, green: 0.12, blue: 0.16, alpha: 0.6)
-        static let columnBorder = CGColor(red: 0.25, green: 0.25, blue: 0.3, alpha: 1.0)
-        static let columnDivider = CGColor(red: 0.2, green: 0.2, blue: 0.25, alpha: 0.8)
-        static let ribbonFallback = CGColor(red: 0.12, green: 0.12, blue: 0.16, alpha: 1.0)
-        static let ribbonShadeActive = CGColor(gray: 0, alpha: 0.12)
-        static let ribbonShadeInactive = CGColor(gray: 0, alpha: 0.12)
-        static let overflowPillBackground = CGColor(gray: 0.05, alpha: 0.82)
+        static let desktopTileFill = CGColor(gray: 1, alpha: 0.05)
+        static let desktopTileBorder = CGColor(gray: 1, alpha: 0.22)
+        static let tabStripBackground = CGColor(gray: 0.05, alpha: 0.72)
+        /// Behind the picture (its letterbox, or the whole card before a picture arrives): opaque, so the wallpaper
+        /// never shows through a card.
+        static let cardBackground = CGColor(red: 0.1, green: 0.1, blue: 0.12, alpha: 1)
+        /// The scrim over a resting card's picture, under its app icon; its strength is `OverviewCardEmphasis`'s.
+        static let cardScrim = CGColor(gray: 0, alpha: 1)
     }
 
     enum Metrics {
-        static let windowCornerRadius: CGFloat = 8
-        static let windowBorderWidth: CGFloat = 2
+        static let windowCornerRadius: CGFloat = 10
+        static let windowBorderWidth: CGFloat = 1.5
         static let selectedBorderWidth: CGFloat = 3
         static let closeButtonSize: CGFloat = 20
         static let closeButtonPadding: CGFloat = 6
         static let thumbnailInset: CGFloat = 1
         static let searchBarCornerRadius: CGFloat = 10
         static let searchBarBorderWidth: CGFloat = 1.5
-        static let dropLineHeight: CGFloat = 4
-        static let dropOutlineWidth: CGFloat = 3
-        static let dropLineWidth: CGFloat = 4
-        static let columnCornerRadius: CGFloat = 10
-        static let dividerHeight: CGFloat = 2
-        static let ribbonCornerRadius: CGFloat = 12
+        static let columnCornerRadius: CGFloat = 12
     }
 }

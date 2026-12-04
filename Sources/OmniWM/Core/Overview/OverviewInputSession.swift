@@ -8,12 +8,11 @@ import Foundation
 final class OverviewInputSession {
     private let environment: OverviewEnvironment
     private weak var wmController: WMController?
-    private var reservesKeyboard = false
     private var localEventMonitor: Any?
-    private var applicationDidResignObserver: NSObjectProtocol?
+    private var applicationActivationObserver: NSObjectProtocol?
     private var screenParametersObserver: NSObjectProtocol?
     private var inputHandler: OverviewInputHandler?
-    private var onResignActive: (() -> Void)?
+    private var onApplicationActivated: ((pid_t?) -> Void)?
     private var onDisplayChange: (() -> Void)?
 
     init(environment: OverviewEnvironment, wmController: WMController) {
@@ -23,46 +22,23 @@ final class OverviewInputSession {
 
     func start(
         inputHandler: OverviewInputHandler?,
-        onResignActive: @escaping () -> Void,
+        onApplicationActivated: @escaping (pid_t?) -> Void,
         onDisplayChange: @escaping () -> Void
     ) {
         self.inputHandler = inputHandler
-        self.onResignActive = onResignActive
+        self.onApplicationActivated = onApplicationActivated
         self.onDisplayChange = onDisplayChange
-        refreshShortcutsIfActive()
         installLocalEventMonitor()
-        installApplicationDidResignObserver()
+        installApplicationActivationObserver()
         installScreenParametersObserver()
     }
 
-    func claimKeyboard() {
-        guard !reservesKeyboard, let inputHandler, let wmController else { return }
-        reservesKeyboard = true
-        wmController.hotkeys.setOverviewShortcutChords(inputHandler.shortcuts.overviewChords)
-    }
-
-    func refreshShortcutsIfActive() {
-        guard let inputHandler, let wmController else { return }
-        let shortcuts = wmController.presentationShortcuts()
-        inputHandler.shortcuts = shortcuts
-        if reservesKeyboard {
-            wmController.hotkeys.setOverviewShortcutChords(shortcuts.overviewChords)
-        }
-    }
-
-    func releaseKeyboard() {
-        guard reservesKeyboard else { return }
-        reservesKeyboard = false
-        wmController?.hotkeys.setOverviewShortcutChords([])
-    }
-
     func stop() {
-        releaseKeyboard()
         removeLocalEventMonitor()
-        removeApplicationDidResignObserver()
+        removeApplicationActivationObserver()
         removeScreenParametersObserver()
         inputHandler = nil
-        onResignActive = nil
+        onApplicationActivated = nil
         onDisplayChange = nil
     }
 
@@ -70,10 +46,12 @@ final class OverviewInputSession {
         removeLocalEventMonitor()
         localEventMonitor = environment.addLocalEventMonitor([.keyDown, .magnify]) { [weak self] event in
             guard let self else { return event }
-            let handled = if event.type == .magnify {
-                self.inputHandler?.handleMagnification(event) == true
-            } else {
-                self.inputHandler?.handleKeyDown(event) == true
+            let handled = OverviewMainThreadProfiler.shared.measure(.overviewInput) {
+                if event.type == .magnify {
+                    self.inputHandler?.handleMagnification(event) == true
+                } else {
+                    self.inputHandler?.handleKeyDown(event) == true
+                }
             }
             return handled ? nil : event
         }
@@ -86,23 +64,27 @@ final class OverviewInputSession {
         }
     }
 
-    private func installApplicationDidResignObserver() {
-        removeApplicationDidResignObserver()
-        applicationDidResignObserver = environment.notificationCenter.addObserver(
-            forName: NSApplication.didResignActiveNotification,
+    /// Overview's panel never becomes key in the normal path and the app is never activated for it, so another app
+    /// taking over shows only as that app becoming active (`NSWorkspace.didActivateApplicationNotification`).
+    private func installApplicationActivationObserver() {
+        removeApplicationActivationObserver()
+        applicationActivationObserver = environment.workspaceNotificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
             object: nil,
             queue: .main
-        ) { [weak self] _ in
+        ) { [weak self] notification in
+            let pid = (notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?
+                .processIdentifier
             MainActor.assumeIsolated {
-                self?.onResignActive?()
+                self?.onApplicationActivated?(pid)
             }
         }
     }
 
-    private func removeApplicationDidResignObserver() {
-        if let applicationDidResignObserver {
-            environment.notificationCenter.removeObserver(applicationDidResignObserver)
-            self.applicationDidResignObserver = nil
+    private func removeApplicationActivationObserver() {
+        if let applicationActivationObserver {
+            environment.workspaceNotificationCenter.removeObserver(applicationActivationObserver)
+            self.applicationActivationObserver = nil
         }
     }
 

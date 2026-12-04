@@ -257,18 +257,11 @@ struct LiveColumnMove {
         let activeColumnId: NodeId?
     }
 
-    struct WidenedColumn {
-        let workspaceId: WorkspaceDescriptor.ID
-        let columnId: NodeId
-        let sizing: NiriContainerSizingState
-    }
-
     struct Carry {
         let originalWorkspaceId: WorkspaceDescriptor.ID
         let originalOwnSizing: NiriContainerSizingState
         var parkedHomeColumn: NiriContainer?
         var visitedStrips: [VisitedStrip] = []
-        var widenedColumn: WidenedColumn?
     }
 
     let windowId: NodeId

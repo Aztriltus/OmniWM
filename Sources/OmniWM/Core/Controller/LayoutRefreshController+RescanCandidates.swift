@@ -14,12 +14,7 @@ extension LayoutRefreshController {
         else { return }
         let decision = prepareFullRescanWindowDecision(candidate, identity: identity, context: context)
         let window = FullRescanEvaluatedWindow(candidate: candidate, identity: identity, decision: decision)
-        let scratchpadAdmission = identity.isTracked
-            ? nil
-            : decision.effectiveTrackedMode.flatMap {
-                context.controller.scratchpadAdmission(for: decision.evaluation, requestedMode: $0)
-            }
-        let requestedMode = scratchpadAdmission == nil ? decision.effectiveTrackedMode : .floating
+        let requestedMode = decision.effectiveTrackedMode
         let admitted = requestedMode.flatMap { mode in
             if decision.shouldPreservePreFullscreenState { return WindowAdmission(mode: mode) }
             return context.controller.resolveWindowAdmission(
@@ -36,7 +31,6 @@ extension LayoutRefreshController {
             reconcileTrackedFullRescanWindow(
                 window,
                 admitted: admitted,
-                scratchpadAdmission: scratchpadAdmission,
                 context: context,
                 progress: &progress
             )
@@ -56,21 +50,17 @@ extension LayoutRefreshController {
     private func reconcileTrackedFullRescanWindow(
         _ window: FullRescanEvaluatedWindow,
         admitted: WindowAdmission,
-        scratchpadAdmission: ScratchpadAdmission?,
         context: FullRescanMutationContext,
         progress: inout FullRescanProgress
     ) {
         let trackedMode = admitted.mode
-        let replacementAdmission = scratchpadAdmission.map {
-            WindowAdmission(mode: $0.replacementMode(for: admitted), geometry: admitted.geometry)
-        } ?? admitted
         let structuralMatch = fullRescanStructuralMatch(
             window,
-            trackedMode: replacementAdmission.mode,
+            trackedMode: trackedMode,
             context: context
         )
         if rekeyFullRescanReplacement(
-            window, admitted: replacementAdmission, match: structuralMatch, context: context, progress: &progress
+            window, admitted: admitted, match: structuralMatch, context: context, progress: &progress
         ) { return }
         let resolved = resolveFullRescanPlacement(
             window,
@@ -83,12 +73,9 @@ extension LayoutRefreshController {
             window,
             trackedMode: trackedMode,
             assignment: assignment,
-            initialPlacement: scratchpadAdmission == nil && structuralMatch == nil ? resolved : nil,
             context: context
         )
-        progress.affectedWorkspaceIds
-            .insert(admission.initialPlacement?.workspaceId ?? admission.assignment.workspaceId)
-        let arrival = fullRescanScratchpadArrival(window, scratchpadAdmission: scratchpadAdmission, context: context)
+        progress.affectedWorkspaceIds.insert(admission.assignment.workspaceId)
         let admittedToken = admitFullRescanWindow(window, admission: admission, context: context)
         guard completeFullRescanTracking(
             window,
@@ -104,45 +91,7 @@ extension LayoutRefreshController {
             admittedToken: admittedToken,
             context: context
         )
-        joinFullRescanScratchpad(
-            scratchpadAdmission, window: window, admitted: admitted,
-            admittedToken: admittedToken, arrival: arrival
-        )
         progress.seenKeys.insert(admittedToken)
-    }
-
-    private func fullRescanScratchpadArrival(
-        _ window: FullRescanEvaluatedWindow,
-        scratchpadAdmission: ScratchpadAdmission?,
-        context: FullRescanMutationContext
-    ) -> ScratchpadJoinArrival? {
-        guard let scratchpadAdmission else { return nil }
-        let controller = context.controller
-        guard window.decision.createPlacementContext != nil else {
-            return .quiet(previousFocusToken: controller.workspaceManager.selectedManagedToken)
-        }
-        return controller.axEventHandler.scratchpadJoinArrival(
-            window.identity.token,
-            in: scratchpadAdmission.index,
-            canCountAsFocused: !window.decision.appFullscreen && window.candidate.minimizedAttribute != true
-        )
-    }
-
-    private func joinFullRescanScratchpad(
-        _ scratchpadAdmission: ScratchpadAdmission?,
-        window: FullRescanEvaluatedWindow,
-        admitted: WindowAdmission,
-        admittedToken: WindowToken,
-        arrival: ScratchpadJoinArrival?
-    ) {
-        guard let scratchpadAdmission, let arrival, let controller else { return }
-        controller.joinScratchpadOnAdmission(
-            admittedToken,
-            scratchpadAdmission,
-            observedFrame: window.candidate.capturedAppKitFrame ?? admitted.geometry?.frame,
-            appFullscreen: window.decision.appFullscreen,
-            arrival: arrival
-        )
     }
 
     private func shouldYieldFullRescanWindow(

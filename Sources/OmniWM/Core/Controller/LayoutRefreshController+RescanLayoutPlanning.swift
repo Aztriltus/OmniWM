@@ -18,22 +18,17 @@ extension LayoutRefreshController {
             context: context,
             affectedWorkspaceIds: affectedWorkspaceIds
         )
-        let (niriWorkspaces, dwindleWorkspaces) = partitionWorkspacesByLayoutType(layoutWorkspaceIds)
+        let niriWorkspaces = existingLayoutWorkspaces(layoutWorkspaceIds)
 
         let workspacePlans = buildWorkspacePlansInBatch {
             var plans: [WorkspaceLayoutPlan] = []
-            plans.reserveCapacity(niriWorkspaces.count + dwindleWorkspaces.count)
+            plans.reserveCapacity(niriWorkspaces.count)
             if !niriWorkspaces.isEmpty {
                 plans.append(contentsOf: self.niriHandler.layoutWithNiriEngine(
                     activeWorkspaces: niriWorkspaces,
                     useScrollAnimationPath: false,
                     removalSeeds: niriRemovalSeeds
                 ))
-            }
-            if !dwindleWorkspaces.isEmpty {
-                plans.append(
-                    contentsOf: self.dwindleHandler.layoutWithDwindleEngine(activeWorkspaces: dwindleWorkspaces)
-                )
             }
             return plans
         }

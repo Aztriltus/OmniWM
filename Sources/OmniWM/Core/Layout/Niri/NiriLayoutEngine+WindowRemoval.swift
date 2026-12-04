@@ -54,7 +54,6 @@ extension NiriLayoutEngine {
 
         let root = workspaceState.root
         let activeIndexBefore = root.columns.isEmpty ? nil : state.activeColumnIndex
-        let wasSingleWindow = singleWindowLayoutContext(in: context.workspaceId) != nil
         let removalTokens = tokens.intersection(root.windowIdSet)
         guard !removalTokens.isEmpty else {
             return emptyRemovalResult(
@@ -80,7 +79,6 @@ extension NiriLayoutEngine {
         state.selectedNodeId = finalSelection
 
         finishRemovalVisibility(finalSelection, batch: batch, progress: &progress, context: context, state: &state)
-        clearManualSpanOverridesOnSingleWindowEntry(in: context.workspaceId, wasSingleWindow: wasSingleWindow)
 
         return removalResult(
             progress,
@@ -186,15 +184,14 @@ extension NiriLayoutEngine {
     ) {
         if let finalSelection,
            !progress.visibilityWasCorrected,
-           let fromIndexForVisibility = progress.fromIndexForVisibility,
+           progress.fromIndexForVisibility != nil,
            let selectedNode = batch.root.findNode(by: finalSelection),
            progress.viewportNeedsRecalc
         {
             ensureSelectionVisible(
                 node: selectedNode,
                 context: context,
-                state: &state,
-                fromContainerIndex: fromIndexForVisibility
+                state: &state
             )
             progress.visibilityWasCorrected = true
         }
@@ -240,7 +237,8 @@ extension NiriLayoutEngine {
         let windows = column.windowNodes
         guard tileIndex >= 0, tileIndex < windows.count else { return TileRemovalStep() }
 
-        if windows.count == 1 {
+        // The desktop tile stays on the strip without its last window.
+        if windows.count == 1, !column.isDesktopTile {
             return removeColumnByIdx(
                 columnIndex,
                 context: context,

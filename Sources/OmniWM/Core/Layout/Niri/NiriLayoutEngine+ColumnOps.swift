@@ -223,7 +223,7 @@ extension NiriLayoutEngine {
         in workspaceId: WorkspaceDescriptor.ID,
         state: inout ViewportState
     ) {
-        guard column.children.isEmpty else { return }
+        guard column.children.isEmpty, !column.isDesktopTile else { return }
 
         // Window-close removals use removeWindows(...); this is structural cleanup for move/consume paths.
         column.remove()
@@ -250,10 +250,14 @@ extension NiriLayoutEngine {
         guard !columns.isEmpty else { return false }
 
         for projectedColumn in columns {
-            beginManualPrimarySpanResize(projectedColumn.column, in: workspaceId, orientation: orientation)
+            beginManualPrimarySpanResize(
+                projectedColumn.column,
+                in: workspaceId,
+                geometry: NiriSizingGeometry(workingFrame: workingFrame, gaps: gaps, orientation: orientation)
+            )
         }
 
-        let resolvedWidth = configuredContainerResetPrimarySpan(in: workspaceId)
+        let resolvedWidth = resolvedContainerResetPrimarySpan(in: workspaceId)
         switch orientation {
         case .horizontal:
             let targetPixels = (workingFrame.width - gaps) * resolvedWidth.proportion - gaps
@@ -327,7 +331,6 @@ extension NiriLayoutEngine {
         context: NiriInteractionContext,
         state: inout ViewportState,
         animationConfig: SpringConfig? = nil,
-        fromContainerIndex: Int? = nil,
         previousProjectedAnchor: NiriProjectedViewportAnchor? = nil
     ) {
         if let firstWindow = projectedWindows(in: column, workspaceId: context.workspaceId).first {
@@ -336,7 +339,6 @@ extension NiriLayoutEngine {
                 context: context,
                 state: &state,
                 animationConfig: animationConfig,
-                fromContainerIndex: fromContainerIndex,
                 previousProjectedAnchor: previousProjectedAnchor
             )
         }

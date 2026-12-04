@@ -10,14 +10,9 @@ final class NiriLayoutEngine {
         case inheritSource
     }
 
-    static let defaultPresetContainerPrimarySpanValues: [CGFloat] = [1.0 / 3.0, 0.5, 2.0 / 3.0]
-    static let defaultPresetContainerPrimarySpans: [PresetSize] = defaultPresetContainerPrimarySpanValues
-        .map { .proportion($0) }
     static let defaultPresetWindowSecondarySpanValues: [CGFloat] = [1.0 / 3.0, 0.5, 2.0 / 3.0]
     static let defaultPresetWindowSecondarySpans: [PresetSize] = defaultPresetWindowSecondarySpanValues
         .map { .proportion($0) }
-    private static let presetMatchTolerance: CGFloat = 0.001
-
     var monitors: [Monitor.ID: NiriMonitor] = [:]
 
     var states: [WorkspaceDescriptor.ID: NiriWorkspaceState] = [:]
@@ -28,28 +23,17 @@ final class NiriLayoutEngine {
 
     var excludedTokensByWorkspace: [WorkspaceDescriptor.ID: Set<WindowToken>] = [:]
 
-    var visibleContainerCount: Int
     var infiniteLoop: Bool
 
-    var centerFocusedColumn: CenterFocusedColumn = .never
-
-    var alwaysCenterSingleColumn: Bool = false
-
-    var singleWindowFit: SingleWindowFit = .fullScreen
-
-    var edgeOverscroll: NiriEdgeOverscroll = .disabled
-
     var shrinkToFit = false
-
-    var edgePicturesAvailable = true
 
     var renderStyle: NiriRenderStyle = .default
 
     var interactiveResize: InteractiveResize?
     var interactiveMove: InteractiveMove?
+    /// Windows the user just opened, as opposed to ones found already open; only these fill rows.
     var openingWindows: Set<WindowToken> = []
     var fullSpanViewportRestoreCount = 0
-    var initialPlacements: [WindowToken: NiriInitialPlacement] = [:]
     var liveColumnMove: LiveColumnMove?
     var liveStackDrop: LiveColumnMove.StackDrop?
 
@@ -68,6 +52,13 @@ final class NiriLayoutEngine {
         }
     }
 
+    /// How the desktop tile started on each kind of screen the last time the user shaped it; read once at launch.
+    var desktopTileMemory = DesktopTileMemory()
+    /// Called with the whole memory when the tile's width or end of the strip changes in a way that should stick.
+    var onDesktopTileMemoryChange: ((DesktopTileMemory) -> Void)?
+    /// What `observeDesktopTile` saw last, per strip.
+    var observedDesktopTiles: [WorkspaceDescriptor.ID: DesktopTileObservation] = [:]
+
     var isMutationSanctioned = true
 
     func assertSanctionedMutation(_ operation: StaticString = #function) {
@@ -85,7 +76,6 @@ final class NiriLayoutEngine {
             clearInteractiveResize()
         }
         if let live = liveColumnMove, live.workspaceId == workspaceId {
-            restoreWidenedLiveColumn(live.carry?.widenedColumn)
             releaseLiveLandingState(of: live)
             endLiveColumnMove()
         }
@@ -111,7 +101,6 @@ final class NiriLayoutEngine {
            live.workspaceId == workspaceId,
            windowIds.contains(live.windowId)
         {
-            restoreWidenedLiveColumn(live.carry?.widenedColumn)
             releaseLiveLandingState(of: live)
             endLiveColumnMove()
         }
@@ -123,7 +112,13 @@ final class NiriLayoutEngine {
         }
     }
 
-    var presetContainerPrimarySpans: [PresetSize] = NiriLayoutEngine.defaultPresetContainerPrimarySpans
+    /// The profile used for a strip that is not on a known screen.
+    var screenProfile = ScreenProfile.defaults(for: .external) {
+        didSet {
+            if oldValue.widths != screenProfile.widths { resetAllPresetWidthIndices() }
+        }
+    }
+
     var presetWindowSecondarySpans: [PresetSize] = NiriLayoutEngine.defaultPresetWindowSecondarySpans {
         didSet {
             if oldValue != presetWindowSecondarySpans {
@@ -134,17 +129,7 @@ final class NiriLayoutEngine {
 
     var policies = NiriStripPolicies()
 
-    var hasSetEdgePeekCaps = false
-    var edgePeeksPossible = false
-
-    var edgePeekShare: CGFloat? {
-        didSet { refreshEdgePeeksPossible() }
-    }
-
-    var defaultContainerPrimarySpan: CGFloat? = 0.5
-
-    init(visibleContainerCount: Int = 2, infiniteLoop: Bool = false) {
-        self.visibleContainerCount = max(1, min(5, visibleContainerCount))
+    init(infiniteLoop: Bool = false) {
         self.infiniteLoop = infiniteLoop
     }
 
@@ -165,7 +150,7 @@ final class NiriLayoutEngine {
     func claimEmptyColumnIfWorkspaceEmpty(in root: NiriRoot) -> NiriContainer? {
         guard root.allWindows.isEmpty else { return nil }
 
-        let emptyColumns = root.columns.filter(\.children.isEmpty)
+        let emptyColumns = root.columns.filter { $0.children.isEmpty && !$0.isDesktopTile }
         guard let target = emptyColumns.first else { return nil }
 
         for column in emptyColumns.dropFirst() {
@@ -178,7 +163,7 @@ final class NiriLayoutEngine {
     func removeEmptyColumnsIfWorkspaceEmpty(in root: NiriRoot) {
         guard root.allWindows.isEmpty else { return }
 
-        let emptyColumns = root.columns.filter(\.children.isEmpty)
+        let emptyColumns = root.columns.filter { $0.children.isEmpty && !$0.isDesktopTile }
         for column in emptyColumns {
             column.remove()
         }
@@ -190,49 +175,6 @@ final class NiriLayoutEngine {
 
     func columns(in workspaceId: WorkspaceDescriptor.ID) -> [NiriContainer] {
         root(for: workspaceId)?.columns ?? []
-    }
-
-    struct SingleWindowLayoutContext {
-        let container: NiriContainer
-        let window: NiriWindow
-        let fit: SingleWindowFit
-    }
-
-    func singleWindowLayoutContext(
-        in workspaceId: WorkspaceDescriptor.ID,
-        excluding excludedTokens: Set<WindowToken>? = nil
-    ) -> SingleWindowLayoutContext? {
-        let fit = effectiveSingleWindowFit(in: workspaceId)
-        guard fit.mode != .containerPrimarySpan else {
-            return nil
-        }
-
-        let effectiveExcludedTokens = excludedTokens ?? projectionExclusions(in: workspaceId)
-        var occupiedColumn: NiriContainer?
-        for column in columns(in: workspaceId)
-            where column.windowNodes.contains(where: { !effectiveExcludedTokens.contains($0.token) })
-        {
-            guard occupiedColumn == nil else { return nil }
-            occupiedColumn = column
-        }
-        guard let column = occupiedColumn, !column.isTabbed else {
-            return nil
-        }
-
-        var projectedWindow: NiriWindow?
-        for candidate in column.windowNodes where !effectiveExcludedTokens.contains(candidate.token) {
-            guard projectedWindow == nil else { return nil }
-            projectedWindow = candidate
-        }
-        guard let window = projectedWindow, window.sizingMode == .normal else {
-            return nil
-        }
-
-        return SingleWindowLayoutContext(
-            container: column,
-            window: window,
-            fit: fit
-        )
     }
 
     func wrapIndex(_ idx: Int, total: Int, in workspaceId: WorkspaceDescriptor.ID) -> Int? {
@@ -298,59 +240,22 @@ final class NiriLayoutEngine {
     }
 
     func updateConfiguration(
-        visibleContainerCount: Int? = nil,
         infiniteLoop: Bool? = nil,
-        centerFocusedColumn: CenterFocusedColumn? = nil,
-        alwaysCenterSingleColumn: Bool? = nil,
-        singleWindowFit: SingleWindowFit? = nil,
-        edgeOverscroll: NiriEdgeOverscroll? = nil,
-        presetContainerPrimarySpans: [PresetSize]? = nil,
-        defaultContainerPrimarySpan: CGFloat?? = nil,
-        shrinkToFit: Bool? = nil,
-        edgePeekShare: CGFloat?? = nil
+        shrinkToFit: Bool? = nil
     ) {
         assertSanctionedMutation()
         if let shrinkToFit {
             self.shrinkToFit = shrinkToFit
         }
-        if let edgePeekShare {
-            self.edgePeekShare = edgePeekShare
-        }
-        if let max = visibleContainerCount {
-            self.visibleContainerCount = max.clamped(to: 1 ... 5)
-        }
         if let loop = infiniteLoop {
             self.infiniteLoop = loop
         }
-        if let center = centerFocusedColumn {
-            self.centerFocusedColumn = center
-        }
-        if let centerSingle = alwaysCenterSingleColumn {
-            self.alwaysCenterSingleColumn = centerSingle
-        }
-        if let edgeOverscroll {
-            self.edgeOverscroll = edgeOverscroll
-        }
-        if let singleWindowFit {
-            self.singleWindowFit = singleWindowFit
-        }
-        // Double optional distinguishes "no config change" from "set Auto/nil".
-        if let defaultContainerPrimarySpan {
-            self.defaultContainerPrimarySpan = defaultContainerPrimarySpan?.clamped(to: 0.05 ... 1.0)
-        }
-
-        if let presets = presetContainerPrimarySpans, !presets.isEmpty {
-            self.presetContainerPrimarySpans = presets
-            resetAllPresetWidthIndices()
-        }
     }
 
-    private func resetAllPresetWidthIndices() {
+    func resetAllPresetWidthIndices() {
         for state in states.values {
-            for child in state.root.children {
-                if let column = child as? NiriContainer {
-                    column.presetWidthIdx = nil
-                }
+            for column in state.root.columns {
+                column.presetWidthIdx = nil
             }
         }
     }
@@ -363,40 +268,26 @@ extension NiriLayoutEngine {
         resolvedContainerResetPrimarySpan(for: monitorContaining(workspace: workspaceId))
     }
 
+    /// The opening width of the screen's profile, and its place in the profile's widths.
     func resolvedContainerResetPrimarySpan(
         for monitorId: Monitor.ID?
     ) -> (proportion: CGFloat, presetWidthIdx: Int?) {
-        let settings = monitorId.map(effectiveSettings(for:)) ?? globalResolvedSettings()
-        if settings.defaultContainerPrimarySpan == nil, !settings.fitsVisibleContainerCount,
-           case let .proportion(span)? = presetContainerPrimarySpans.first?.kind
-        {
-            return (span, 0)
-        }
-        return configuredContainerResetPrimarySpan(settings)
+        let profile = (monitorId.map(effectiveSettings(for:)) ?? globalResolvedSettings()).screenProfile
+        return (CGFloat(profile.openingWidth.value), profile.widths.firstIndex(of: profile.openingWidth))
     }
 
-    func configuredContainerResetPrimarySpan(
-        in workspaceId: WorkspaceDescriptor.ID
-    ) -> (proportion: CGFloat, presetWidthIdx: Int?) {
-        configuredContainerResetPrimarySpan(effectiveSettings(in: workspaceId))
+    func screenProfile(in workspaceId: WorkspaceDescriptor.ID) -> ScreenProfile {
+        effectiveSettings(in: workspaceId).screenProfile
     }
 
-    private func configuredContainerResetPrimarySpan(
-        _ settings: ResolvedNiriSettings
-    ) -> (proportion: CGFloat, presetWidthIdx: Int?) {
-        if let defaultSpan = settings.defaultContainerPrimarySpan {
-            let span = CGFloat(defaultSpan)
-            return (span, matchingPresetIndex(for: span))
-        }
-        return (1.0 / CGFloat(settings.visibleContainerCount), nil)
+    /// The widths a column steps through on the screen this strip is on.
+    func presetContainerPrimarySpans(in workspaceId: WorkspaceDescriptor.ID) -> [PresetSize] {
+        screenProfile(in: workspaceId).widths.map { .proportion(CGFloat($0.value)) }
     }
 
     func initialContainerSizingState(for proportion: CGFloat) -> NiriContainerSizingState {
         precondition(proportion.isFinite && (0.05 ... 1.0).contains(proportion))
-        return initialContainerSizingState(
-            for: proportion,
-            presetWidthIndex: matchingPresetIndex(for: proportion)
-        )
+        return initialContainerSizingState(for: proportion, presetWidthIndex: nil)
     }
 
     private func initialContainerSizingState(
@@ -481,12 +372,5 @@ extension NiriLayoutEngine {
             savedHeight: column.savedHeight,
             hasManualSingleWindowHeightOverride: column.hasManualSingleWindowHeightOverride
         )
-    }
-
-    private func matchingPresetIndex(for width: CGFloat) -> Int? {
-        presetContainerPrimarySpans.firstIndex { preset in
-            guard case let .proportion(presetWidth) = preset.kind else { return false }
-            return abs(presetWidth - width) <= Self.presetMatchTolerance
-        }
     }
 }

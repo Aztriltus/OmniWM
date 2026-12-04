@@ -220,16 +220,13 @@ final class ForeignTransientFocusRecoveryTests: XCTestCase {
 
     func testNativeFullscreenOwnerSuppressesAutomaticRecovery() throws {
         let fixture = try makeFixture(prefix: "OmniWMFullscreenOwnerRecoveryScopeTests")
-        let ownerWorkspaceId = try XCTUnwrap(
-            fixture.controller.workspaceManager.workspaceId(for: "2", createIfMissing: true)
-        )
         let ownerToken = fixture.controller.workspaceManager.addWindow(
             WindowAdmissionTestSupport.axRef(
                 for: WindowToken(pid: 559_010, windowId: 559_212)
             ),
             pid: 559_010,
             windowId: 559_212,
-            to: ownerWorkspaceId
+            to: fixture.workspaceId
         )
 
         XCTAssertTrue(fixture.controller.workspaceManager.markNativeFullscreenSuspended(ownerToken))
@@ -246,10 +243,9 @@ final class ForeignTransientFocusRecoveryTests: XCTestCase {
         let manager = controller.workspaceManager
         let fullscreen = fixture.mainToken
         XCTAssertTrue(manager.markNativeFullscreenSuspended(fullscreen))
-        let destination = try XCTUnwrap(manager.workspaceId(for: "2", createIfMissing: true))
+        let destination = fixture.workspaceId
         let target = WindowToken(pid: fullscreen.pid + 1, windowId: fullscreen.windowId + 1)
         _ = WindowAdmissionTestSupport.track(target, in: destination, controller: controller)
-        _ = manager.focusWorkspace(id: destination)
         let request = try XCTUnwrap(controller.focusWindow(target))
         XCTAssertEqual(manager.activeNativeFullscreenFocusOwnerToken, fullscreen)
         XCTAssertEqual(manager.pendingFocusedToken, target)
@@ -263,49 +259,6 @@ final class ForeignTransientFocusRecoveryTests: XCTestCase {
             manager.pendingManagedFocusMatches(token: target, workspaceId: destination, requestId: request.requestId)
         )
         XCTAssertEqual(controller.intentLedger.activeManagedRequest?.requestId, request.requestId)
-    }
-
-    func testUnrelatedNativeFullscreenTransitionDoesNotSuppressManagedBorder() throws {
-        let fixture = try makeFixture(prefix: "OmniWMFullscreenBorderScopeTests")
-        let otherWorkspaceId = try XCTUnwrap(
-            fixture.controller.workspaceManager.workspaceId(for: "2", createIfMissing: true)
-        )
-        let otherToken = fixture.controller.workspaceManager.addWindow(
-            WindowAdmissionTestSupport.axRef(
-                for: WindowToken(pid: 559_011, windowId: 559_213)
-            ),
-            pid: 559_011,
-            windowId: 559_213,
-            to: otherWorkspaceId
-        )
-        let frame = CGRect(x: 120, y: 90, width: 800, height: 600)
-        let world = WorldView(controller: fixture.controller, liveBoundsProvider: { windowId in
-            windowId == fixture.mainToken.windowId ? frame : nil
-        })
-
-        XCTAssertTrue(
-            fixture.controller.workspaceManager.requestNativeFullscreenEnter(
-                otherToken,
-                in: otherWorkspaceId
-            )
-        )
-        XCTAssertNotNil(SurfaceDerivation.deriveBorder(world: world))
-
-        let sameWorkspaceToken = fixture.controller.workspaceManager.addWindow(
-            WindowAdmissionTestSupport.axRef(
-                for: WindowToken(pid: 559_012, windowId: 559_214)
-            ),
-            pid: 559_012,
-            windowId: 559_214,
-            to: fixture.workspaceId
-        )
-        XCTAssertTrue(
-            fixture.controller.workspaceManager.requestNativeFullscreenEnter(
-                sameWorkspaceToken,
-                in: fixture.workspaceId
-            )
-        )
-        XCTAssertNil(SurfaceDerivation.deriveBorder(world: world))
     }
 
     func testExitRequestedPlaceholderCannotReclaimExternalFocus() async throws {
@@ -325,7 +278,7 @@ final class ForeignTransientFocusRecoveryTests: XCTestCase {
         )
 
         fixture.controller.activateNativeFullscreenPlaceholder(fixture.mainToken)
-        _ = fixture.controller.windowActionHandler.focusWindowFromBar(token: fixture.mainToken)
+        _ = fixture.controller.windowActionHandler.focusManagedWindow(token: fixture.mainToken)
         await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
 
         XCTAssertFalse(manager.nativeFocusOwner.isExternal)

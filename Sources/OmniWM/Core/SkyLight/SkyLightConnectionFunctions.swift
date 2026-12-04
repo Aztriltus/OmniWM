@@ -8,14 +8,20 @@ struct SkyLightConnectionFunctions {
     typealias MainConnectionIDFunc = @convention(c) () -> Int32
     typealias NewConnectionFunc = @convention(c) (Int32, UnsafeMutablePointer<Int32>) -> CGError
     typealias ReleaseConnectionFunc = @convention(c) (Int32) -> CGError
+    typealias SetConnectionPropertyFunc = @convention(c) (Int32, Int32, CFString, CFTypeRef) -> CGError
 
     let mainConnectionID: MainConnectionIDFunc
     let newConnection: NewConnectionFunc?
     let releaseConnection: ReleaseConnectionFunc?
+    /// `SLSSetConnectionProperty` (alias `CGSSetConnectionProperty`). Optional: only the background cursor uses it.
+    let setConnectionProperty: SetConnectionPropertyFunc?
 
     init(resolver: inout SkyLightSymbolResolver) {
         mainConnectionID = resolver.resolve("SLSMainConnectionID", as: MainConnectionIDFunc.self)
         newConnection = resolver.resolveOptional("SLSNewConnection", as: NewConnectionFunc.self)
         releaseConnection = resolver.resolveOptional("SLSReleaseConnection", as: ReleaseConnectionFunc.self)
+        setConnectionProperty = resolver.resolveOptional(
+            "SLSSetConnectionProperty", as: SetConnectionPropertyFunc.self
+        ) ?? resolver.resolveOptional("CGSSetConnectionProperty", as: SetConnectionPropertyFunc.self)
     }
 }

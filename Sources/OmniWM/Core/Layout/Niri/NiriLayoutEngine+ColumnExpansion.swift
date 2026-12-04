@@ -19,7 +19,7 @@ extension NiriLayoutEngine {
         }
         guard column.windowNodes.allSatisfy({ $0.sizingMode == .normal }) else { return }
 
-        if centerFocusedColumn == .always || context.orientation == .vertical {
+        if context.orientation == .vertical {
             toggleContainerFullPrimarySpan(
                 column,
                 context: context,
@@ -60,10 +60,10 @@ extension NiriLayoutEngine {
 
         guard let leftmostColX = plan.leftmostColumnX, let activeColX = plan.activeColumnX else { return nil }
         let targetWidth = (column.cachedWidth + plan.availableWidth).clamped(to: 1 ... NiriSizeChange.maxPixels)
-        beginManualPrimarySpanResize(column, in: context.workspaceId, orientation: context.orientation)
+        beginManualPrimarySpanResize(column, in: context.workspaceId, geometry: context.sizingGeometry)
         applyColumnWidth(
             column,
-            width: .fixed(targetWidth),
+            width: context.sizingGeometry.proportion(ofPrimarySpan: targetWidth),
             presetIndex: nil,
             context: context,
             state: &state,

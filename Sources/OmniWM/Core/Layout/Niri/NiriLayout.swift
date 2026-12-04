@@ -8,7 +8,6 @@ import QuartzCore
 struct LayoutResult {
     var frames: [WindowToken: CGRect]
     var hiddenHandles: [WindowToken: HideSide]
-    var edgeHiddenFrames: [WindowToken: CGRect] = [:]
 }
 
 struct NiriContainerPlacement {
@@ -104,31 +103,29 @@ extension NiriLayoutEngine {
         isSettled: Bool = false,
         tucksStationaryEdges: Bool = false,
         excludedTokens: Set<WindowToken>? = nil,
-        edgePictures: NiriEdgePictureState = .none,
         recordsPresentationGeometry: Bool = false,
         projection: consuming [NiriProjectedColumn]? = nil
     ) {
-        result.edgeHiddenFrames.removeAll(keepingCapacity: true)
         if let excludedTokens { setProjectionExclusions(excludedTokens, in: workspaceId) }
         let excludedTokens = projectionExclusions(in: workspaceId)
         let projectedColumns = (consume projection) ?? projectedColumns(in: workspaceId)
-        guard !projectedColumns.isEmpty else {
-            if recordsPresentationGeometry {
-                for column in columns(in: workspaceId) { column.edgeHiddenFrame = nil }
-            }
-            return
-        }
+        guard !projectedColumns.isEmpty else { return }
         let context = NiriCalculationContext(
             geometry: geometry, time: animationTime ?? CACurrentMediaTime(),
             hiddenPlacementMonitor: hiddenPlacementMonitor,
-            hiddenPlacementMonitors: hiddenPlacementMonitors, edgePictures: edgePictures,
+            hiddenPlacementMonitors: hiddenPlacementMonitors,
             recordsPresentationGeometry: recordsPresentationGeometry
         )
         clearExcludedColumnFrames(
             in: workspaceId, excluding: excludedTokens, recordsPresentationGeometry: recordsPresentationGeometry
         )
-        applyEdgePeekCaps(in: workspaceId, workingFrame: context.area.workingFrame, gap: context.primaryGap)
         if animationTime == nil {
+            storePrimarySpansAsShares(
+                in: workspaceId,
+                geometry: NiriSizingGeometry(
+                    workingFrame: context.area.workingFrame, gaps: context.primaryGap, orientation: context.orientation
+                )
+            )
             reconcilePrimarySpanFit(
                 in: workspaceId,
                 workingFrame: context.area.workingFrame,
@@ -136,14 +133,6 @@ extension NiriLayoutEngine {
                 orientation: context.orientation,
                 motion: nil
             )
-        }
-        if let single = singleWindowLayoutContext(in: workspaceId, excluding: excludedTokens) {
-            layoutSingleWindow(
-                single, context: context, result: &result,
-                viewportOffset: effectiveSettings(in: workspaceId).edgeOverscroll == .disabled
-                    ? 0 : viewOffsetOverride ?? state.viewOffset
-            )
-            return
         }
         layoutProjectedColumns(
             projectedColumns, selection: NiriViewportSelection(state: state, workspaceId: workspaceId),

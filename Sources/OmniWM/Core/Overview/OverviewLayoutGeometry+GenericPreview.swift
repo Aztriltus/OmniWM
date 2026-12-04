@@ -8,7 +8,6 @@ extension OverviewLayoutGeometry {
     func buildGenericWorkspaceSection(
         workspace: OverviewWorkspaceLayoutItem,
         windows: [(WindowHandle, OverviewWindowLayoutData)],
-        dwindleGroups: [OverviewDwindleGroup] = [],
         searchQuery: String,
         currentY: inout CGFloat
     ) -> OverviewWorkspaceSection? {
@@ -21,35 +20,10 @@ extension OverviewLayoutGeometry {
         let labelFrame = makeWorkspaceLabelFrame(currentY: &currentY)
         let visibleFrame = visibleFrame(top: currentY, scale: stripScale)
 
-        var windowItems: [OverviewWindowItem] = []
-        windowItems.reserveCapacity(orderedWindows.count)
-        let windowsByHandle = dwindleGroups.isEmpty ? [:] : Dictionary(uniqueKeysWithValues: windows)
-        let groupByHandle = Dictionary(uniqueKeysWithValues: dwindleGroups.enumerated().flatMap { index, group in
-            group.windowHandles.map { ($0, index) }
-        })
-        var emittedGroups: Set<Int> = []
-
-        for (handle, windowData) in orderedWindows {
-            if let groupIndex = groupByHandle[handle] {
-                guard emittedGroups.insert(groupIndex).inserted else { continue }
-                let group = dwindleGroups[groupIndex]
-                let members = group.windowHandles.compactMap { member -> OverviewWindowItem? in
-                    guard let data = windowsByHandle[member] else { return nil }
-                    return makeGenericWindowItem(
-                        handle: member, data: data, visibleFrame: visibleFrame, searchQuery: searchQuery
-                    )
-                }
-                let displayed = members.first { !searchQuery.isEmpty && $0.matchesSearch }?.handle
-                    ?? members.first { $0.handle == group.activeHandle }?.handle ?? members.first?.handle
-                for var member in members {
-                    member.isDisplayed = member.handle == displayed
-                    windowItems.append(member)
-                }
-            } else {
-                windowItems.append(makeGenericWindowItem(
-                    handle: handle, data: windowData, visibleFrame: visibleFrame, searchQuery: searchQuery
-                ))
-            }
+        let windowItems = orderedWindows.map { handle, windowData in
+            makeGenericWindowItem(
+                handle: handle, data: windowData, visibleFrame: visibleFrame, searchQuery: searchQuery
+            )
         }
 
         return makeWorkspaceSection(

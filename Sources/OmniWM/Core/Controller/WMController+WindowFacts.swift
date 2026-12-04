@@ -3,7 +3,6 @@
 
 import AppKit
 import Foundation
-import OmniWMIPC
 
 extension WMController {
     func resolvedAppInfo(for pid: pid_t) -> AppInfoCache.AppInfo? {
@@ -130,9 +129,16 @@ extension WMController {
             token: token,
             appFullscreen: appFullscreen
         )
-        let decision = applyingManualOverride
-            ? WindowRuleEngine.applyingManualOverride(baseDecision, manualOverride: manualOverride)
-            : baseDecision
+        let decision = DesktopTileAdmission.applying(
+            to: applyingManualOverride
+                ? WindowRuleEngine.applyingManualOverride(baseDecision, manualOverride: manualOverride)
+                : baseDecision,
+            facts: facts,
+            appHasWindowOnStrip: appHasWindowOnStrip(besides: token),
+            admittedMembership: workspaceManager.entry(for: token).flatMap {
+                $0.mode == .floating && $0.layoutReason == .standard ? $0.admissionHints.joinsDesktopTile : nil
+            }
+        )
         return WindowDecisionEvaluation(
             token: token,
             facts: facts,
@@ -141,6 +147,13 @@ extension WMController {
             manualOverride: manualOverride,
             admissionGeometry: admissionGeometry
         )
+    }
+
+    /// Whether another window of the same app is on the strip: tiled, or in the desktop tile.
+    private func appHasWindowOnStrip(besides token: WindowToken) -> Bool {
+        workspaceManager.entries(forPid: token.pid).contains { entry in
+            entry.token != token && (entry.mode == .tiling || entry.isDesktopTileMember)
+        }
     }
 
     private static func ownedWindowDispositionEvaluation(token: WindowToken) -> WindowDecisionEvaluation {
@@ -168,7 +181,6 @@ extension WMController {
                 disposition: .unmanaged,
                 source: .builtInRule(WindowRuleEngine.ownedWindowRuleName),
                 layoutDecisionKind: .explicitLayout,
-                workspaceName: nil,
                 ruleEffects: .none,
                 admissionHints: .none,
                 ruleProvenance: .none,

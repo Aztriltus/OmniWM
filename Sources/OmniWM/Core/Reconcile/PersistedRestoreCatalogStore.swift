@@ -20,7 +20,6 @@ struct PersistedWindowRestoreCatalogBuildEntry: Sendable {
     let rescueEligible: Bool
     let niriPlacement: PersistedNiriPlacement?
     let detachedNiriContainerSizingState: NiriContainerSizingState?
-    let dwindlePlacement: PersistedDwindlePlacement?
 
     func persistedEntry() -> PersistedWindowRestoreEntry? {
         guard let key = PersistedWindowRestoreKey(metadata: metadata) else { return nil }
@@ -39,8 +38,7 @@ struct PersistedWindowRestoreCatalogBuildEntry: Sendable {
                 restoreToFloating: restoreToFloating,
                 rescueEligible: rescueEligible,
                 niriPlacement: niriPlacement,
-                detachedNiriContainerSizingState: detachedNiriContainerSizingState,
-                dwindlePlacement: dwindlePlacement
+                detachedNiriContainerSizingState: detachedNiriContainerSizingState
             )
         )
     }

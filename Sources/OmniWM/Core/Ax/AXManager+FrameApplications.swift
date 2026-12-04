@@ -5,9 +5,6 @@ import AppKit
 import ApplicationServices
 import CoreGraphics
 import Foundation
-#if OMNIWM_SCRIPT_ARC_AUDIT
-    import ScriptARCCounters
-#endif
 
 extension AXManager {
     func applyFramesParallel(
@@ -17,11 +14,15 @@ extension AXManager {
     ) {
         let writable = framesAllowedToWrite(frames)
         guard !writable.isEmpty else { return }
-        applyWritableFramesParallel(
-            writable,
-            terminalObserver: terminalObserver,
-            verify: verify
-        )
+        // Windows are about to move: a touch-down picture of the display no longer shows them where they will be.
+        OverviewGeometryClock.noteChange()
+        OverviewMainThreadProfiler.shared.measure(.axFrameWrite) {
+            applyWritableFramesParallel(
+                writable,
+                terminalObserver: terminalObserver,
+                verify: verify
+            )
+        }
     }
 
     func applyWritableFramesParallel(
@@ -102,6 +103,7 @@ extension AXManager {
 
     private func isFrameAllowedToWrite(_ target: AXFrameApplicationTarget) -> Bool {
         !macOSHiddenAppPIDs.contains(target.pid)
+            && !pointerHeldWindowIds.contains(target.windowId)
             && !isWindowNativeSuppressed(WindowToken(pid: target.pid, windowId: target.windowId))
             && !excludeFrameWriteForNativeTitleBarDrag(
                 pid: target.pid,
@@ -127,9 +129,6 @@ extension AXManager {
         }
 
         for (pid, appFrames) in requestsByPID {
-            #if OMNIWM_SCRIPT_ARC_AUDIT
-                if script_arc_placement_frame_mailbox(UInt32(appFrames.count), true) { continue }
-            #endif
             guard let context = AppAXContextRegistry.contexts[pid] else {
                 handleParkFrameApplyResults(
                     appFrames.map {

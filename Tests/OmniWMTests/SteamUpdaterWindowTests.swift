@@ -62,7 +62,6 @@ final class SteamUpdaterWindowTests: XCTestCase {
         let controller = WindowAdmissionTestSupport.controller(prefix: "SteamUpdaterWindowTests")
         let manager = controller.workspaceManager
         let source = try XCTUnwrap(manager.workspaceId(for: "1", createIfMissing: true))
-        let destination = try XCTUnwrap(manager.workspaceId(for: "2", createIfMissing: true))
         let token = WindowToken(pid: 72_001, windowId: 72_002)
         let frame = CGRect(x: 150, y: 200, width: 400, height: 133)
 
@@ -75,9 +74,6 @@ final class SteamUpdaterWindowTests: XCTestCase {
         XCTAssertEqual(manager.floatingEntries(in: source).map(\.token), [token])
         XCTAssertFalse(manager.promoteLifetimeAuthorityForObservedTopLevelWindows([token]))
 
-        manager.setWorkspace(for: token, to: destination)
-        XCTAssertEqual(manager.floatingEntries(in: destination).map(\.token), [token])
-        XCTAssertTrue(manager.floatingEntries(in: source).isEmpty)
         XCTAssertEqual(manager.removeWindow(pid: token.pid, windowId: token.windowId)?.token, token)
         XCTAssertNil(manager.entry(for: token))
     }

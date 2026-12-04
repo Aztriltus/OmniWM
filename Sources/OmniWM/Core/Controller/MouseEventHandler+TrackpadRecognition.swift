@@ -85,9 +85,6 @@ extension MouseEventHandler {
             let since = state.gestureFingerCountMismatchSince ?? snapshot.timestamp
             state.gestureFingerCountMismatchSince = since
             let held = snapshot.timestamp - since
-            if activeTouchCount > 0, held < (state.activeGestureMode?.fingerCountGrace ?? 0) {
-                return
-            }
             MouseTrace.record("gesture: \(requiredFingers) -> \(activeTouchCount) fingers, ending")
             TrackpadScrollTrace.record(.termination(
                 reason: "finger-count", required: requiredFingers, fingers: activeTouchCount, held: held
@@ -96,25 +93,6 @@ extension MouseEventHandler {
                 finalizeCommittedGestureAfterTouchRelease(timestamp: snapshot.timestamp)
                 return
             }
-        } else if tapInputs.gesturePhase == .armed, activeTouchCount > requiredFingers,
-                  state.lockedGestureContext?.overviewAction == nil,
-                  let config = trackpadGestureConfig,
-                  TrackpadGestureIntent.windowGestureMode(config, fingerCount: activeTouchCount) != nil,
-                  let average = Self.averageGestureTouchPosition(
-                      requiredFingers: activeTouchCount,
-                      touches: snapshot.touches
-                  )
-        {
-            MouseTrace.record("gesture: re-arm \(requiredFingers) -> \(activeTouchCount) fingers")
-            resetGestureState()
-            armGestureIfPossible(
-                at: snapshot.location,
-                activeTouchCount: activeTouchCount,
-                average: average,
-                timestamp: snapshot.timestamp
-            )
-            state.lockedGestureContext?.contactSession = snapshot.contactSession
-            return
         }
         let wasOverviewCandidate = state.lockedGestureContext?.overviewAction != nil
         if tapInputs.gesturePhase == .armed {
@@ -131,7 +109,7 @@ extension MouseEventHandler {
     private func gestureFramePreconditionsSatisfied(at location: CGPoint) -> Bool {
         guard let controller else { return false }
         guard controller.isEnabled,
-              controller.settings.effectiveTrackpadGesturesEnabled
+              FixedSettings.trackpadGesturesEnabled
         else {
             abortActiveGestureIfNeeded()
             return false
@@ -172,20 +150,11 @@ extension MouseEventHandler {
         timestamp: TimeInterval
     ) {
         guard let context = resolveGestureArmContext(at: location, fingerCount: activeTouchCount) else {
-            if let config = trackpadGestureConfig,
-               TrackpadGestureIntent.windowGestureMode(config, fingerCount: activeTouchCount) != nil
-            {
-                state.suppressGestureStartUntilAllTouchesLift = true
-            }
             return
         }
         MouseTrace.record("gesture: armed \(activeTouchCount) fingers at \(TraceFormat.point(location))")
         controller?.noteUserAction()
         state.lockedGestureContext = context
-        if context.workspaceAxis != nil {
-            state.workspaceSwipeTracker.reset()
-            state.workspaceSwipeTracker.push(delta: 0, timestamp: timestamp)
-        }
         state.gestureStartX = average.x
         state.gestureStartY = average.y
         state.gestureLastAverageX = average.x
@@ -194,15 +163,9 @@ extension MouseEventHandler {
         tapInputs.gesturePhase = .armed
         if context.overviewAction == .resume {
             _ = controller?.windowActionHandler.beginOverviewGesture()
-        }
-        if let axis = context.workspaceAxis,
-           controller?.layoutRefreshController.workspaceSwipe.prepare(
-               monitorId: context.monitorId, timestamp: timestamp
-           ) == true
-        {
-            tapInputs.gesturePhase = .committed
-            state.activeGestureMode = .workspaceSwitch(axis: axis)
-            state.workspaceSwipeFired = true
+        } else if context.overviewAction == .open {
+            // The earliest moment a swipe up could open Overview: its picture of the display can be on its way.
+            controller?.windowActionHandler.prepareOverviewGesture()
         }
     }
 
@@ -214,42 +177,27 @@ extension MouseEventHandler {
         guard let monitor = location.monitorApproximation(in: controller.workspaceManager.monitors),
               let workspace = controller.workspaceManager.activeWorkspaceOrFirst(on: monitor.id)
         else { return nil }
-        let layoutType = controller.settings.workspaces.layoutType(for: workspace.name)
-        let supportsColumnScroll = supportsColumnScroll(layoutType, in: controller)
-        let target = TrackpadGestureIntent.windowGestureMode(config, fingerCount: fingerCount) != nil
-            ? windowGestureTarget(at: location, wsId: workspace.id, layoutType: layoutType) : nil
+        let supportsColumnScroll = supportsColumnScroll(in: controller)
         guard TrackpadGestureIntent.hasCandidateMode(
             config,
             fingerCount: fingerCount,
-            columnContextAvailable: supportsColumnScroll,
-            windowContextAvailable: target != nil
+            columnContextAvailable: supportsColumnScroll
         ) else { return nil }
         let columnScrollCandidate = config.columnScrollEnabled
             && fingerCount == config.columnScrollFingerCount
             && supportsColumnScroll
-        let isWorkspaceCandidate = config.workspaceSwipeEnabled && fingerCount == config.workspaceSwipeFingerCount
         let columnScrollAxis = gestureColumnScrollAxis(
             workspaceId: workspace.id,
             monitor: monitor,
             supportsColumnScroll: supportsColumnScroll
         )
-        let workspaceAxis: WorkspaceSwipeAxis? = if isWorkspaceCandidate {
-            TrackpadGestureIntent.effectiveWorkspaceSwipeAxis(
-                config,
-                columnScrollAxis: supportsColumnScroll ? columnScrollAxis : nil
-            )
-        } else {
-            nil
-        }
         return .init(
             workspaceId: workspace.id,
             monitorId: monitor.id,
             fingerCount: fingerCount,
             columnScrollCandidate: columnScrollCandidate,
             columnScrollAxis: columnScrollAxis,
-            workspaceAxis: workspaceAxis,
             overviewAction: fingerCount == config.overviewFingerCount ? config.overviewAction : nil,
-            windowGestureTarget: target,
             startLocation: location
         )
     }
@@ -273,15 +221,6 @@ extension MouseEventHandler {
             rawDeltaY: (average.y - state.gestureLastAverageY) * GestureEventSnapshot.normalizedPositionToGestureUnits,
             previousTimestamp: state.gestureLastTimestamp
         )
-
-        if let axis = lockedContext.workspaceAxis,
-           tapInputs.gesturePhase == .armed || state.activeGestureMode == .workspaceSwitch(axis: axis)
-        {
-            state.workspaceSwipeTracker.push(
-                delta: Double(axis == .horizontal ? metrics.rawDeltaX : metrics.rawDeltaY),
-                timestamp: timestamp
-            )
-        }
 
         if tapInputs.gesturePhase == .armed {
             let distanceSquared = metrics.cumulativeX * metrics.cumulativeX

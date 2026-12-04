@@ -10,7 +10,6 @@ import XCTest
 final class NiriProjectedViewportAnchorTests: XCTestCase {
     func testExternalFocusWithHiddenColumnKeepsViewOrigin() throws {
         let engine = NiriLayoutEngine()
-        engine.updateConfiguration(centerFocusedColumn: .never)
 
         let workspaceId = WorkspaceDescriptor.ID()
         let gap: CGFloat = 16

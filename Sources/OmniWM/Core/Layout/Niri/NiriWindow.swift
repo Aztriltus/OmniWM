@@ -64,6 +64,15 @@ final class NiriWindow: NiriNode {
 
     var lastFocusedTime: Date?
 
+    /// In the desktop tile: the window's frame relative to the tile's top-left corner, in points
+    /// (`DesktopTileGeometry.relative`).
+    /// Nil until the window has been placed in the tile.
+    var tileFrame: CGRect?
+    /// In the desktop tile and not yet placed: the size the window had when it joined.
+    var tileArrivalSize: CGSize?
+    /// In the desktop tile and not yet placed: where the window was on screen when it joined, when known.
+    var tileArrivalOrigin: CGPoint?
+
     var isHiddenInTabbedMode: Bool = false
 
     var moveXAnimation: MoveAnimation?

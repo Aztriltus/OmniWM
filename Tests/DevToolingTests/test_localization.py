@@ -43,7 +43,7 @@ def task(rule, arguments, directory="/work"):
 def write_store(scratch, tasks, name="current"):
     store = scratch / f"out/Intermediates.noindex/XCBuildData/{name}.xcbuilddata/task-store.msgpack"
     store.parent.mkdir(parents=True)
-    store.write_bytes(pack([[0, []], [0, []], tasks]))
+    store.write_bytes(pack(tasks))
     return store
 
 
@@ -149,18 +149,18 @@ class LocalizationTests(unittest.TestCase):
             plist = root / "Info.plist"
             plist.write_bytes(plistlib.dumps(info))
             empty = {"sourceLanguage": "en", "strings": {}, "version": "1.0"}
-            for name in ("Localizable", "Commands", "Shell"):
+            for name in ("Localizable", "Commands"):
                 (root / f"{name}.xcstrings").write_text(json.dumps(empty))
             strings = {
                 key: {"localizations": {"en": unit(value)}} for key, value in info.items()
             }
             catalog_path = root / "InfoPlist.xcstrings"
             catalog_path.write_text(json.dumps({**empty, "strings": strings}))
-            localization.validate_catalogs(root, plist, widgets=(root,), styles=root)
+            localization.validate_catalogs(root, plist)
             strings[localization.INFO_KEYS[0]]["localizations"]["en"] = unit("Wrong text")
             catalog_path.write_text(json.dumps({**empty, "strings": strings}))
             with self.assertRaisesRegex(ValueError, "must match Info.plist"):
-                localization.validate_catalogs(root, plist, widgets=(root,), styles=root)
+                localization.validate_catalogs(root, plist)
 
     def test_command_english_value_matches_compiler_default(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -186,13 +186,12 @@ class LocalizationTests(unittest.TestCase):
                 "Localizable": {"": {}, "Open": {"localizations": {"fr": unit("Ouvrir")}}},
                 "Commands": {"command.open": {"localizations": {"fr": unit("Ouvrir")}}},
                 "InfoPlist": {"NSMicrophoneUsageDescription": {"localizations": {"fr": unit("Microphone")}}},
-                "Shell": {"Wind %@": {"localizations": {"fr": unit("Vent %@")}}},
             }
             for name, strings in entries.items():
                 (root / f"{name}.xcstrings").write_text(json.dumps({"strings": strings}))
             localization.validate_locale_completeness(root, ["fr"])
             for name, key in (("Localizable", "Open"), ("Commands", "command.open"),
-                              ("InfoPlist", "NSMicrophoneUsageDescription"), ("Shell", "Wind %@")):
+                              ("InfoPlist", "NSMicrophoneUsageDescription")):
                 translated = entries[name][key]["localizations"].pop("fr")
                 (root / f"{name}.xcstrings").write_text(json.dumps({"strings": entries[name]}))
                 with self.assertRaisesRegex(ValueError, rf"fr {name}.xcstrings: 1 incomplete"):
@@ -212,7 +211,7 @@ class LocalizationTests(unittest.TestCase):
                 "fr": plural,
             }}}
             (root / "Localizable.xcstrings").write_text(json.dumps({"strings": strings}))
-            for name in ("Commands", "InfoPlist", "Shell"):
+            for name in ("Commands", "InfoPlist"):
                 (root / f"{name}.xcstrings").write_text(json.dumps({"strings": {}}))
             localization.validate_locale_completeness(root, ["fr"])
 
@@ -247,111 +246,6 @@ class LocalizationTests(unittest.TestCase):
             }
             (root / "Localizable.xcstrings").write_text(json.dumps({"strings": strings}))
             localization.validate_locale_completeness(root, ["ja"])
-
-    def test_shell_catalog_must_match_bundled_widget_keys(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            widgets = Path(temporary)
-            (widgets / "widget-weather.luau").write_text('ui.text{ text = omniwm.l10n("Wind %@", speed) }')
-            strings = {"Wind %@": {"localizations": {"en": unit("Wind %@")}}}
-            localization.validate_shell_usage(strings, (widgets,), {})
-            with self.assertRaisesRegex(ValueError, "keys no widget uses"):
-                localization.validate_shell_usage({**strings, "Rain": {}}, (widgets,), {})
-            with self.assertRaisesRegex(ValueError, "use missing keys"):
-                localization.validate_shell_usage({}, (widgets,), {})
-            plural = {"variations": {"plural": {"one": unit("%lld"), "other": unit("%lld")}}}
-            with self.assertRaisesRegex(ValueError, "plural variations"):
-                localization.validate_shell_usage({"Wind %@": {"localizations": {"en": plural}}}, (widgets,), {})
-
-    def test_style_tables_need_english_for_used_keys_and_matching_formats(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            style = Path(temporary) / "probe"
-            strings = style / "strings"
-            strings.mkdir(parents=True)
-            (style / "widget.luau").write_text(
-                'ui.text{ text = omniwm.l10n("Wind %@", speed) .. omniwm.l10n("Shared") }'
-            )
-            manifest = style / "style.luau"
-            manifest.touch()
-            shell = {"Shared": {}}
-            english = strings / "en.luau"
-            translation = strings / "de.luau"
-            metadata = {
-                manifest: {"title": "Probe", "summary": "A probe."},
-                english: {"Wind %@": "Wind %@"},
-                translation: {"Wind %@": "Wind %@"},
-            }
-            localization.validate_style_strings((style,), shell, metadata)
-            metadata[translation] = {"Wind %@": "Wind %lld"}
-            with self.assertRaisesRegex(ValueError, "format differs"):
-                localization.validate_style_strings((style,), shell, metadata)
-            for unused in ({"Rain": "Regen"}, {"Probe": "Sonde"}):
-                metadata[translation] = unused
-                with self.assertRaisesRegex(ValueError, "does not use"):
-                    localization.validate_style_strings((style,), shell, metadata)
-            component = style / "widgets/converter/component.manifest.luau"
-            component.parent.mkdir(parents=True)
-            component.touch()
-            metadata[component] = {
-                "title": "Image converter", "options": {"mode": {"type": "choice", "title": "Mode", "choices": ["ftop"]}},
-            }
-            metadata[english]["Mode"] = "Mode"
-            metadata[translation] = {"Image converter": "Bildkonverter", "ftop": "Oben"}
-            localization.validate_style_strings((style,), shell, metadata)
-            del metadata[translation]
-            metadata[english]["Wind %@"] = "Wind %lld"
-            with self.assertRaisesRegex(ValueError, "differs from key format"):
-                localization.validate_style_strings((style,), shell, metadata)
-            metadata[english] = {"Wind %@": "Wind %@"}
-            with self.assertRaisesRegex(ValueError, "missing keys"):
-                localization.validate_style_strings((style,), shell, metadata)
-
-    def test_shell_catalog_tracks_titles_from_both_widget_manifests(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            widget = root / "widgets/probe"
-            widget.mkdir(parents=True)
-            metadata = {
-                widget / "settings.luau": {"options": {"date": {"type": "boolean", "title": "Show date"},
-                                                       "label": {"type": "string"}}},
-                widget / "component.manifest.luau": {"options": {"width": {"type": "number", "title": "展开宽度"}}},
-            }
-            for file in metadata:
-                file.touch()
-            titles = ("Show date", "展开宽度", "label")
-            for missing in titles:
-                with self.subTest(missing=missing):
-                    strings = {key: {} for key in titles if key != missing}
-                    with self.assertRaisesRegex(ValueError, missing):
-                        localization.validate_shell_usage(strings, (root,), metadata)
-            localization.validate_shell_usage(dict.fromkeys(titles, {}), (root,), metadata)
-
-    def test_metadata_reader_batches_literal_documents_and_preserves_same_named_executable_modules(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            style = Path(temporary)
-            files = (
-                style / "style.luau",
-                style / "widgets/clock/settings.luau",
-                style / "widgets/clock/component.manifest.luau",
-                style / "strings/de.luau",
-            )
-            embedded = 'omniwm.l10n("within metadata")'
-            metadata = {file: {"description": embedded} for file in files}
-            for file in files:
-                file.parent.mkdir(parents=True, exist_ok=True)
-                file.write_text(f"""return {{ description = '{embedded}' }}""")
-            library = style / "lib/clock/settings.luau"
-            library.parent.mkdir(parents=True)
-            library.write_text('return omniwm.l10n("Library key")')
-            nodes = {str(file): table for file, table in metadata.items()}
-            with patch.object(localization.subprocess, "run") as run:
-                run.return_value.stdout = json.dumps(nodes)
-                result = localization.read_shell_metadata((style,))
-            self.assertEqual(run.call_count, 1)
-            command = run.call_args.args[0]
-            self.assertEqual(command[0], str(localization.swiftly_bin() / "swift"))
-            self.assertEqual(command[command.index("omniwm-metadata") + 1:], sorted(nodes))
-            self.assertEqual(result, metadata)
-            self.assertEqual(localization.shell_keys(style, result), ({"Library key"}, {"Library key"}))
 
     def test_packaging_places_locales_in_main_app_bundle(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -397,8 +291,8 @@ class CompilerMetadataTests(unittest.TestCase):
                 ([swiftc, "-module-name", "OmniWM", "-g"], "/core"),
             )
             self.assertEqual(localization.driver_arguments(scratch, "OmniWMApp")[1], "/app")
-            with self.assertRaisesRegex(ValueError, "expected one Swift compilation of OmniWMShellCore"):
-                localization.driver_arguments(scratch, "OmniWMShellCore")
+            with self.assertRaisesRegex(ValueError, "expected one Swift compilation of OmniWMMissing"):
+                localization.driver_arguments(scratch, "OmniWMMissing")
 
     def test_driver_arguments_follow_the_most_recently_used_build_description(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -479,14 +373,6 @@ class CompilerMetadataTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unsupported localization initializer"):
                 localization.localized_strings(dump)
 
-    def test_swiftly_bin_follows_swiftly_home(self):
-        default = Path.home() / ".swiftly/bin"
-        for home, expected in ((None, default), ("", default), ("/custom swiftly", Path("/custom swiftly/bin"))):
-            with self.subTest(home=home), patch.dict("os.environ", {"SWIFTLY_HOME_DIR": home or ""}):
-                if home is None:
-                    os.environ.pop("SWIFTLY_HOME_DIR")
-                self.assertEqual(localization.swiftly_bin(), expected)
-
     def extraction(self, root, localized):
         scratch = root / ".build/localization"
         source = root / "Sources/OmniWM/Sample.swift"
@@ -501,15 +387,12 @@ class CompilerMetadataTests(unittest.TestCase):
             arguments = ["builtin", "--", "/toolchain/usr/bin/swiftc", "-module-name", module, f"@{file_list}", "-c"]
             tasks.append(task(["SwiftDriver Compilation", module], arguments, str(root)))
         write_store(scratch, tasks)
-        library = root / "Frameworks/GhosttyKit.xcframework/macos-arm64"
         calls = []
 
         def run(arguments, **kwargs):
             calls.append(arguments)
             self.assertEqual(kwargs["check"], True)
-            if arguments[0].endswith("ghostty-preflight.sh"):
-                return subprocess.CompletedProcess(arguments, 0, stdout=f"{library}\n")
-            self.assertEqual(kwargs["env"]["LIBRARY_PATH"], f"{library}:/existing/libraries")
+            self.assertEqual(kwargs["env"]["LIBRARY_PATH"], "/existing/libraries")
             if arguments[1] != "build":
                 self.assertEqual(kwargs["cwd"], str(root))
                 for path, outputs in json.loads(Path(arguments[-1]).read_text()).items():
@@ -518,19 +401,19 @@ class CompilerMetadataTests(unittest.TestCase):
             return subprocess.CompletedProcess(arguments, 0)
 
         with patch.object(localization, "ROOT", root), \
-                patch.dict("os.environ", {"LIBRARY_PATH": "/existing/libraries", "SWIFTLY_HOME_DIR": "/custom swiftly"}), \
+                patch.dict("os.environ", {"LIBRARY_PATH": "/existing/libraries"}), \
                 patch.object(localization.subprocess, "run", side_effect=run):
             return localization.compiler_stringsdata(), calls, source
 
-    def test_extraction_builds_with_swiftly_then_dumps_each_module(self):
+    def test_extraction_builds_then_dumps_each_module(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
             found, calls, source = self.extraction(root, localized=True)
-            self.assertEqual(calls[1], [
-                "/custom swiftly/bin/swift", "build", "--build-system", "swiftbuild", "--arch", "arm64",
+            self.assertEqual(calls[0], [
+                "swift", "build", "--build-system", "swiftbuild", "--arch", "arm64",
                 "--configuration", "debug", "--product", "OmniWM", "--scratch-path", str(root / ".build/localization"),
             ])
-            self.assertEqual([call[0] for call in calls[2:]], ["/toolchain/usr/bin/swiftc"] * 2)
+            self.assertEqual([call[0] for call in calls[1:]], ["/toolchain/usr/bin/swiftc"] * 2)
             self.assertEqual(len(found), 1)
             data = json.loads(found[0].read_text())
             self.assertEqual(data["source"], str(source))
@@ -547,13 +430,11 @@ class CompilerMetadataTests(unittest.TestCase):
             root = Path(temporary).resolve()
             failure = subprocess.CalledProcessError(1, ["swift", "build"])
             with patch.object(localization, "ROOT", root), \
-                    patch.object(localization.subprocess, "run", side_effect=[
-                        subprocess.CompletedProcess([], 0, stdout="/ghostty\n"), failure,
-                    ]) as run:
+                    patch.object(localization.subprocess, "run", side_effect=[failure]) as run:
                 with self.assertRaises(subprocess.CalledProcessError) as raised:
                     localization.compiler_stringsdata()
             self.assertIs(raised.exception, failure)
-            self.assertEqual(run.call_count, 2)
+            self.assertEqual(run.call_count, 1)
 
 
 if __name__ == "__main__":

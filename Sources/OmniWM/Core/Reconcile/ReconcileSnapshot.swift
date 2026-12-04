@@ -144,7 +144,6 @@ struct RestoreIntent: Equatable {
     var rescueEligible: Bool
     var niriPlacement: PersistedNiriPlacement?
     var detachedNiriContainerSizingState: NiriContainerSizingState?
-    var dwindlePlacement: PersistedDwindlePlacement?
 }
 
 enum ReplacementCorrelation {

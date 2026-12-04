@@ -66,8 +66,7 @@ enum StateReducer {
             restoreToFloating: entry.mode == .floating,
             rescueEligible: entry.desiredState.rescueEligible || floatingState?.restoreToFloating == true,
             niriPlacement: niriRestorePlacement(for: entry),
-            detachedNiriContainerSizingState: entry.restoreIntent?.detachedNiriContainerSizingState,
-            dwindlePlacement: dwindleRestorePlacement(for: entry)
+            detachedNiriContainerSizingState: entry.restoreIntent?.detachedNiriContainerSizingState
         )
     }
 
@@ -80,15 +79,6 @@ enum StateReducer {
         return staysOnRestoreWorkspace
             ? preservedNiriPlacement
             : preservedNiriPlacement?.withoutColumnPosition
-    }
-
-    static func dwindleRestorePlacement(for entry: WindowState) -> PersistedDwindlePlacement? {
-        let keepsTilingPlacement = entry.mode == .tiling && entry.restoreIntent?.workspaceId == entry.workspaceId
-        return keepsTilingPlacement ? entry.restoreIntent?.dwindlePlacement : nil
-    }
-
-    static func replay(_ trace: [ReconcileTraceRecord]) -> [ActionPlan] {
-        trace.map(\.plan)
     }
 
     static func lifecyclePhase(for mode: TrackedWindowMode) -> WindowLifecyclePhase {
@@ -145,9 +135,6 @@ enum StateReducer {
              .windowModeChanged:
             reduceWorkspaceAssignment(event, context: context, plan: &plan)
             return true
-        case .hostedWindowGeometryObserved:
-            reduceHostedGeometry(event, context: context, plan: &plan)
-            return true
         case .floatingGeometryUpdated,
              .floatingStateChanged,
              .manualLayoutOverrideChanged,
@@ -156,7 +143,6 @@ enum StateReducer {
             reduceFloatingState(event, context: context, plan: &plan)
             return true
         case .niriPlacementsResolved,
-             .dwindlePlacementsResolved,
              .layoutOperationPerformed,
              .managedReplacementMetadataChanged:
             reducePlacementNotes(event, context: context, plan: &plan)
@@ -233,9 +219,7 @@ enum StateReducer {
         plan: inout ActionPlan
     ) -> Bool {
         switch event {
-        case .scratchpadMembershipChanged,
-             .scratchpadRevealChanged,
-             .visibleWorkspacesChanged,
+        case .visibleWorkspacesChanged,
              .spaceTopologyChanged,
              .topologyChanged,
              .activeSpaceChanged,

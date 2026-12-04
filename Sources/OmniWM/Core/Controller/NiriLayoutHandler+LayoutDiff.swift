@@ -89,7 +89,7 @@ extension NiriLayoutHandler {
         snapshot: NiriWorkspaceSnapshot,
         isSettled: Bool
     ) -> WorkspaceLayoutDiff {
-        var diff = layoutDiff(
+        layoutDiff(
             windows: snapshot.windows,
             frames: layout.frames,
             hiddenHandles: layout.hiddenHandles,
@@ -102,18 +102,6 @@ extension NiriLayoutHandler {
                 settledContext: isSettled ? (snapshot.monitor, state) : nil
             )
         )
-        diff.edgeHiddenFrames = edgeHiddenFrames(engine: pass.engine, snapshot: snapshot)
-        diff.picturePreparation = picturePreparation(
-            engine: pass.engine, snapshot: snapshot, state: state, isSettled: isSettled
-        )
-        return diff
-    }
-
-    func edgeHiddenFrames(engine: NiriLayoutEngine, snapshot: NiriWorkspaceSnapshot) -> [WindowToken: CGRect] {
-        engine.layoutPool.edgeHiddenFrames.filter { token, _ in
-            snapshot.windows.contains { $0.token == token && !$0.isNativeFullscreenSuspended }
-                && !snapshot.excludedTokens.contains(token)
-        }
     }
 
     func layoutDiff(
@@ -298,8 +286,6 @@ extension NiriLayoutHandler {
 
         let area = WorkingAreaContext(
             workingFrame: pass.insetFrame,
-            singleWindowFrame: snapshot.monitor.workingFrame,
-            borderSafeFillFrame: snapshot.monitor.borderSafeFillFrame,
             fullscreenLayoutFrame: snapshot.fullscreenLayoutFrame,
             viewFrame: snapshot.monitor.frame,
             scale: snapshot.monitor.scale
@@ -320,7 +306,7 @@ extension NiriLayoutHandler {
                 )
             },
             isSettled: isSettled, edgeTuck: edgeTuck,
-            excludedTokens: snapshot.excludedTokens, edgePictures: snapshot.edgePictures,
+            excludedTokens: snapshot.excludedTokens,
             recordsPresentationGeometry: true,
             projection: consume projection
         )

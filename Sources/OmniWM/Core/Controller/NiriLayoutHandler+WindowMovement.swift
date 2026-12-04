@@ -59,65 +59,31 @@ extension NiriLayoutHandler {
         direction: Direction,
         state: inout ViewportState
     ) -> NiriStructuralMutation? {
-        let allowEdgeWrap = !ctx.controller.settings.focus.moveCrossesMonitorAtEdge
-        let stacksIntoColumn = ctx.controller.settings.niri.moveWindowStacksIntoColumn
-        let movesAcrossContainers = direction.primaryStep(for: ctx.orientation) != nil
-        if !stacksIntoColumn, movesAcrossContainers,
-           let column = ctx.engine.findColumn(containing: ctx.windowNode, in: ctx.wsId),
-           ctx.engine.projectedWindows(in: column, workspaceId: ctx.wsId).count == 1,
-           !adjacentColumnIsTabbed(to: column, direction: direction, in: ctx)
-        {
-            guard ctx.engine.moveColumn(
-                column,
-                direction: direction,
-                context: ctx.interactionContext(motion: ctx.motion),
-                state: &state
-            ) else {
-                return nil
-            }
-            return NiriStructuralMutation(operation: .columnMoved)
-        }
         let oldFrames = ctx.engine.captureWindowFrames(in: ctx.wsId)
-        let motion = ctx.orientation == .vertical && movesAcrossContainers
-            ? MotionSnapshot.disabled
-            : ctx.motion
-        guard ctx.engine.moveWindow(
-            ctx.windowNode,
-            direction: direction,
-            context: ctx.interactionContext(motion: motion),
-            state: &state,
-            allowEdgeWrap: allowEdgeWrap
-        ) else {
-            return nil
+        let context = ctx.interactionContext(motion: ctx.motion)
+        let move = switch direction {
+        case .left,
+             .right:
+            ctx.engine.shortcutMoveSideways(ctx.windowNode, direction: direction, context: context, state: &state)
+        case .up,
+             .down:
+            ctx.engine.shortcutMoveVertically(ctx.windowNode, direction: direction, context: context, state: &state)
         }
-
-        let yContainmentFrame = ctx.orientation == .vertical ? ctx.monitor.frame : nil
-        if !movesAcrossContainers {
+        switch move {
+        case nil:
+            return nil
+        case .columnMoved:
+            return NiriStructuralMutation(operation: .columnMoved)
+        case .windowMovedInColumn:
             return NiriStructuralMutation(
                 operation: .windowMovedInColumn(token: ctx.windowNode.token),
-                stackSwap: (oldFrames, yContainmentFrame)
+                stackSwap: (oldFrames, nil)
             )
-        }
-
-        if ctx.orientation == .vertical {
-            ctx.preparePredictedAnimation(state: state, oldFrames: oldFrames, yContainmentFrame: yContainmentFrame)
-        } else {
+        case .windowExpelled,
+             .windowJoinedColumn:
             ctx.preparePredictedSizeAnimation(state: state, oldFrames: oldFrames)
+            return NiriStructuralMutation(operation: .windowConsumedOrExpelled(token: ctx.windowNode.token))
         }
-        return NiriStructuralMutation(operation: .windowConsumedOrExpelled(token: ctx.windowNode.token))
-    }
-
-    private func adjacentColumnIsTabbed(
-        to column: NiriContainer,
-        direction: Direction,
-        in ctx: NiriOperationContext
-    ) -> Bool {
-        guard let step = direction.primaryStep(for: ctx.orientation) else { return false }
-        let columns = ctx.engine.projectedColumns(in: ctx.wsId)
-        guard let index = columns.firstIndex(where: { $0.column === column }),
-              columns.indices.contains(index + step)
-        else { return false }
-        return columns[index + step].column.isTabbed
     }
 
     @discardableResult
@@ -164,120 +130,4 @@ extension NiriLayoutHandler {
         return outcome
     }
 
-    func moveWindowOrToAdjacentWorkspace(
-        direction: Direction,
-        widening changeStart: inout NiriLayoutChangeStart?
-    ) {
-        guard direction == .down || direction == .up else { return }
-        guard moveWindowWithinContainer(direction: direction) == .atWorkspaceEdge else { return }
-        changeStart = coveringEveryNiriWorkspace(changeStart)
-        controller?.workspaceNavigationHandler.moveWindowToAdjacentWorkspace(direction: direction)
-    }
-
-    func moveWindowOrToAdjacentWorkspace(
-        handle: WindowHandle,
-        direction: Direction
-    ) -> StructuralMutationOutcome {
-        guard direction == .down || direction == .up else { return .unchanged }
-        let outcome = moveWindowWithinContainer(handle: handle, direction: direction)
-        guard case .atWorkspaceEdge = outcome else { return outcome }
-        return controller?.workspaceNavigationHandler.moveWindowToAdjacentWorkspace(
-            handle: handle,
-            direction: direction
-        ) ?? .unchanged
-    }
-
-    func consumeTransferredWindow(
-        _ token: WindowToken,
-        in workspaceId: WorkspaceDescriptor.ID,
-        enteringFrom direction: Direction,
-        anchorToken: WindowToken?
-    ) {
-        guard let controller, let engine = controller.niriEngine else { return }
-        guard let monitor = controller.workspaceManager.monitor(for: workspaceId) else { return }
-        let context = transferredWindowContext(
-            workspaceId: workspaceId,
-            monitor: monitor,
-            engine: engine,
-            controller: controller
-        )
-        var targetState = controller.workspaceManager.niriViewportState(for: workspaceId)
-
-        var consumed = false
-
-        controller.workspaceManager.withEngineMutationScope(in: workspaceId, label: "drag_drop_move") {
-            guard let movedNode = engine.findNode(for: token, in: workspaceId),
-                  let column = engine.findColumn(containing: movedNode, in: workspaceId)
-            else { return }
-
-            movedNode.stopMoveAnimations()
-
-            let anchorColumn = anchorToken
-                .flatMap { engine.findNode(for: $0, in: workspaceId) }
-                .flatMap { engine.findColumn(containing: $0, in: workspaceId) }
-
-            if let anchorColumn, anchorColumn.id != column.id {
-                consumed = engine.consumeWindow(
-                    movedNode,
-                    into: anchorColumn,
-                    enteringFrom: direction,
-                    context: context,
-                    state: &targetState
-                )
-            }
-
-            if !consumed {
-                activateUnconsumedWindow(
-                    movedNode, engine: engine,
-                    context: context,
-                    state: &targetState
-                )
-            }
-        }
-
-        targetState.cancelAnimation()
-
-        _ = controller.workspaceManager.applySessionPatch(
-            .init(
-                workspaceId: workspaceId,
-                viewportState: targetState,
-                rememberedFocusToken: token,
-                plannedSeq: controller.workspaceManager.worldSeq
-            )
-        )
-    }
-
-    private func activateUnconsumedWindow(
-        _ movedNode: NiriWindow,
-        engine: NiriLayoutEngine,
-        context: NiriInteractionContext,
-        state: inout ViewportState
-    ) {
-        engine.activateWindow(movedNode.id, in: context.workspaceId)
-        state.selectedNodeId = movedNode.id
-        engine.ensureSelectionVisible(
-            node: movedNode,
-            context: context,
-            state: &state
-        )
-    }
-
-    private func transferredWindowContext(
-        workspaceId: WorkspaceDescriptor.ID,
-        monitor: Monitor,
-        engine: NiriLayoutEngine,
-        controller: WMController
-    ) -> NiriInteractionContext {
-        let workingFrame = controller.niriWorkingFrame(for: monitor)
-        let gaps = controller.innerGap(for: monitor)
-        let orientation = resolvedOrientation(
-            for: workspaceId,
-            monitor: monitor,
-            engine: engine
-        )
-        return NiriInteractionContext(
-            workspaceId: workspaceId, motion: .disabled, workingFrame: workingFrame,
-            gaps: gaps, orientation: orientation
-        )
-    }
 }

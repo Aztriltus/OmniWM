@@ -87,8 +87,12 @@ struct HiddenWindowPlacementResolver {
         self.monitors = monitors
     }
 
+    /// How much of a parked window stays on screen, in points: a parked window is left this sliver inside the
+    /// display's edge rather than wholly off it.
+    static let edgeSliver: CGFloat = 1
+
     static func effectiveReveal(baseReveal: CGFloat) -> CGFloat {
-        baseReveal > 0 ? 1 : 0
+        baseReveal > 0 ? edgeSliver : 0
     }
 
     func placement(

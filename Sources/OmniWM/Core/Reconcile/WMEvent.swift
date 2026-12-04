@@ -72,13 +72,6 @@ enum WMEvent: Equatable {
         mode: TrackedWindowMode,
         source: WMEventSource
     )
-    case hostedWindowGeometryObserved(
-        token: WindowToken,
-        workspaceId: WorkspaceDescriptor.ID,
-        monitorId: Monitor.ID?,
-        frame: CGRect,
-        source: WMEventSource
-    )
     case floatingGeometryUpdated(
         token: WindowToken,
         workspaceId: WorkspaceDescriptor.ID,
@@ -108,10 +101,6 @@ enum WMEvent: Equatable {
     )
     case niriPlacementsResolved(
         placements: [WindowToken: PersistedNiriPlacement],
-        source: WMEventSource
-    )
-    case dwindlePlacementsResolved(
-        placements: [WindowToken: PersistedDwindlePlacement],
         source: WMEventSource
     )
     case hiddenApplicationsChanged(
@@ -253,15 +242,6 @@ enum WMEvent: Equatable {
         nodeId: NodeId,
         source: WMEventSource
     )
-    case scratchpadMembershipChanged(
-        token: WindowToken,
-        index: ScratchpadIndex?,
-        source: WMEventSource
-    )
-    case scratchpadRevealChanged(
-        index: ScratchpadIndex?,
-        source: WMEventSource
-    )
     case visibleWorkspacesChanged(
         sessions: [Monitor.ID: MonitorSession],
         source: WMEventSource
@@ -339,7 +319,6 @@ extension WMEvent {
              let .workspaceAssigned(token, _, _, _, _),
              let .windowModeChanged(token, _, _, _, _),
              let .floatingGeometryUpdated(token, _, _, _, _, _, _),
-             let .hostedWindowGeometryObserved(token, _, _, _, _),
              let .floatingStateChanged(token, _, _, _),
              let .manualLayoutOverrideChanged(token, _, _, _),
              let .windowAdmissionHintsChanged(token, _, _, _),
@@ -367,9 +346,6 @@ extension WMEvent {
              .nativeFocusOwnerChanged,
              .nativeFullscreenPlaceholderSelected,
              .niriPlacementsResolved,
-             .dwindlePlacementsResolved,
-             .scratchpadMembershipChanged,
-             .scratchpadRevealChanged,
              .selectionChanged,
              .spaceTopologyChanged,
              .suppressedFocusChanged,
@@ -402,8 +378,6 @@ extension WMEvent {
             "workspace_assigned token=\(token) from=\(from?.uuidString ?? "nil") to=\(to.uuidString)"
         case let .windowModeChanged(token, workspaceId, _, mode, _):
             "window_mode_changed token=\(token) workspace=\(workspaceId.uuidString) mode=\(mode)"
-        case let .hostedWindowGeometryObserved(token, workspaceId, _, frame, _):
-            "hosted_window_geometry_observed token=\(token) workspace=\(workspaceId.uuidString) frame=\(frame.debugDescription)"
         case let .floatingGeometryUpdated(token, workspaceId, _, frame, _, restoreToFloating, _):
             "floating_geometry_updated token=\(token) workspace=\(workspaceId.uuidString) frame=\(frame.debugDescription) restore=\(restoreToFloating)"
         case let .floatingStateChanged(token, workspaceId, state, _):
@@ -414,8 +388,6 @@ extension WMEvent {
             "window_admission_hints_changed token=\(token) workspace=\(workspaceId.uuidString) initial_niri_container_primary_span=\(admissionHints.initialNiriContainerPrimarySpan.map { String($0) } ?? "nil")"
         case let .niriPlacementsResolved(placements, _):
             "niri_placements_resolved count=\(placements.count)"
-        case let .dwindlePlacementsResolved(placements, _):
-            "dwindle_placements_resolved count=\(placements.count)"
         case let .hiddenApplicationsChanged(pids, affectedWorkspaceIds, _):
             "hidden_applications_changed pids=\(pids.count) workspaces=\(affectedWorkspaceIds.count)"
         case let .appVisibilityInvalidated(pid, affectedWorkspaceIds, _):
@@ -470,10 +442,6 @@ extension WMEvent {
             "viewport_forgotten workspaces=\(workspaceIds.count)"
         case let .selectionChanged(workspaceId, nodeId, _):
             "selection_changed workspace=\(workspaceId.uuidString) node=\(nodeId)"
-        case let .scratchpadMembershipChanged(token, index, _):
-            "scratchpad_membership_changed token=\(token) index=\(index.map(String.init(describing:)) ?? "nil")"
-        case let .scratchpadRevealChanged(index, _):
-            "scratchpad_reveal_changed index=\(index.map(String.init(describing:)) ?? "nil")"
         case let .visibleWorkspacesChanged(sessions, _):
             "visible_workspaces_changed monitors=\(sessions.count)"
         case let .spaceTopologyChanged(topology, _):

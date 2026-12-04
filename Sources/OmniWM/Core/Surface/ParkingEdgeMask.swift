@@ -10,7 +10,7 @@ final class ParkingEdgeMaskManager {
     private let sleep: @MainActor (Duration) async throws -> Void
     var canInteract: @MainActor (Bool) -> Bool = { _ in true }
     var animationsEnabled: @MainActor () -> Bool = { true }
-    var navigationInterval: @MainActor () -> TimeInterval = { SettingsExport.Focus.defaults().edgeNavigationInterval }
+    var navigationInterval: @MainActor () -> TimeInterval = { FixedSettings.edgeNavigationInterval }
     var onActivate: (@MainActor (ParkingEdgeMaskKey, ParkingEdgeNavigation) -> Bool)?
 
     init(
@@ -40,7 +40,7 @@ final class ParkingEdgeMaskManager {
                     canInteract: { [weak self] in self?.canInteract($0) == true },
                     animationsEnabled: { [weak self] in self?.animationsEnabled() == true },
                     navigationInterval: { [weak self] in
-                        self?.navigationInterval() ?? SettingsExport.Focus.defaults().edgeNavigationInterval
+                        self?.navigationInterval() ?? FixedSettings.edgeNavigationInterval
                     },
                     onActivate: { [weak self] in self?.onActivate?(mask.key, $0) == true }
                 )
@@ -94,7 +94,7 @@ final class ParkingEdgeMaskWindow: NSPanel {
         canInteract: @escaping @MainActor (Bool) -> Bool,
         animationsEnabled: @escaping @MainActor () -> Bool,
         navigationInterval: @escaping @MainActor () -> TimeInterval = {
-            SettingsExport.Focus.defaults().edgeNavigationInterval
+            FixedSettings.edgeNavigationInterval
         },
         onActivate: @escaping @MainActor (ParkingEdgeNavigation) -> Bool
     ) {

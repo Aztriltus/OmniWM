@@ -419,7 +419,7 @@ extension MultitouchGestureSource {
         guard rawFrameMailbox.offer(frame, generation: token.generation, slot: token.slot) else { return }
         DispatchQueue.main.async { [weak self] in
             MainActor.assumeIsolated {
-                self?.drainRawFrameMailbox()
+                OverviewMainThreadProfiler.shared.measure(.gestureFrame) { self?.drainRawFrameMailbox() }
             }
         }
     }

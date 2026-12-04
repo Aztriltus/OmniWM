@@ -402,78 +402,6 @@ final class NiriAdmissionRestoreStateTests: XCTestCase {
         XCTAssertEqual(replacementEngine.column(of: restoredNode)?.height, expectedContainerHeight)
     }
 
-    func testDuplicateMembershipRepairCommitsAuthoritativePlacement() throws {
-        let controller = Self.controller()
-        let sourceWorkspaceId = try XCTUnwrap(
-            controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
-        )
-        let targetWorkspaceId = try XCTUnwrap(
-            controller.workspaceManager.workspaceId(for: "2", createIfMissing: true)
-        )
-        controller.niriLayoutHandler.enableNiriLayout()
-
-        let axRef = AXWindowRef(element: AXUIElementCreateApplication(809), windowId: 100)
-        let token = controller.workspaceManager.addWindow(
-            axRef,
-            pid: 809,
-            windowId: 100,
-            to: targetWorkspaceId
-        )
-        let engine = try XCTUnwrap(controller.niriEngine)
-        let expectedWindowState = PersistedNiriWindowState(
-            sizingMode: .normal,
-            height: .fixed(620),
-            savedHeight: .auto(weight: 1.5),
-            windowWidth: .fixed(490)
-        )
-        let expectedContainerHeight = ProportionalSize.proportion(0.74)
-        controller.workspaceManager.withEngineMutationScope {
-            let staleNode = engine.addWindow(
-                token: token,
-                to: sourceWorkspaceId,
-                afterSelection: nil
-            )
-            let authoritativeNode = engine.addWindow(
-                token: token,
-                to: targetWorkspaceId,
-                afterSelection: nil
-            )
-            engine.column(of: staleNode)?.height = .proportion(0.2)
-            guard let authoritativeColumn = engine.column(of: authoritativeNode) else {
-                XCTFail("Expected authoritative Niri container")
-                return
-            }
-            authoritativeColumn.height = expectedContainerHeight
-            authoritativeNode.sizingMode = expectedWindowState.sizingMode
-            authoritativeNode.height = expectedWindowState.height
-            authoritativeNode.savedHeight = expectedWindowState.savedHeight
-            authoritativeNode.windowWidth = expectedWindowState.windowWidth
-            XCTAssertTrue(
-                controller.workspaceManager.captureDetachedNiriPlacement(
-                    for: token,
-                    in: sourceWorkspaceId
-                )
-            )
-        }
-
-        XCTAssertNotNil(
-            controller.workspaceManager.restoreIntent(for: token)?.detachedNiriContainerSizingState
-        )
-        _ = controller.workspaceManager.addWindow(
-            axRef,
-            pid: token.pid,
-            windowId: token.windowId,
-            to: targetWorkspaceId
-        )
-
-        XCTAssertNil(engine.findNode(for: token, in: sourceWorkspaceId))
-        XCTAssertNotNil(engine.findNode(for: token, in: targetWorkspaceId))
-        let restoreIntent = try XCTUnwrap(controller.workspaceManager.restoreIntent(for: token))
-        XCTAssertNil(restoreIntent.detachedNiriContainerSizingState)
-        XCTAssertEqual(restoreIntent.niriPlacement?.column.height, expectedContainerHeight)
-        XCTAssertEqual(restoreIntent.niriPlacement?.window, expectedWindowState)
-    }
-
     func testEngineReplacementCapturesLiveSizing() throws {
         let controller = Self.controller()
         let workspaceId = try XCTUnwrap(
@@ -580,15 +508,7 @@ final class NiriAdmissionRestoreStateTests: XCTestCase {
             reloadedRuntimeState.windowRestoreCatalog?.entries.first?.restoreIntent.detachedNiriContainerSizingState,
             expected
         )
-        let settings = SettingsStore(
-            persistence: SettingsFilePersistence(
-                directory: root.appendingPathComponent("config", isDirectory: true),
-                startWatching: false,
-                deferSaves: false
-            ),
-            runtimeState: reloadedRuntimeState,
-            autosaveEnabled: false
-        )
+        let settings = SettingsStore(runtimeState: reloadedRuntimeState)
         let controller = Self.controller(settings: settings)
         let workspaceId = try XCTUnwrap(
             controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
@@ -615,19 +535,10 @@ final class NiriAdmissionRestoreStateTests: XCTestCase {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("OmniWMTests-\(UUID().uuidString)", isDirectory: true)
         let runtimeDirectory = root.appendingPathComponent("state", isDirectory: true)
-        let configDirectory = root.appendingPathComponent("config", isDirectory: true)
-        let firstSettings = SettingsStore(
-            persistence: SettingsFilePersistence(
-                directory: configDirectory,
-                startWatching: false,
-                deferSaves: false
-            ),
-            runtimeState: RuntimeStateStore(
+        let firstSettings = SettingsStore(runtimeState: RuntimeStateStore(
                 directory: runtimeDirectory,
                 deferSaves: false
-            ),
-            autosaveEnabled: false
-        )
+            ))
         let firstController = Self.controller(settings: firstSettings)
         let firstWorkspaceId = try XCTUnwrap(
             firstController.workspaceManager.workspaceId(for: "1", createIfMissing: true)
@@ -697,18 +608,10 @@ final class NiriAdmissionRestoreStateTests: XCTestCase {
         XCTAssertEqual(persistedEntry.restoreIntent.floatingFrame, rememberedFrame)
         XCTAssertTrue(persistedEntry.restoreIntent.rescueEligible)
 
-        let secondSettings = SettingsStore(
-            persistence: SettingsFilePersistence(
-                directory: configDirectory,
-                startWatching: false,
-                deferSaves: false
-            ),
-            runtimeState: RuntimeStateStore(
+        let secondSettings = SettingsStore(runtimeState: RuntimeStateStore(
                 directory: runtimeDirectory,
                 deferSaves: false
-            ),
-            autosaveEnabled: false
-        )
+            ))
         let secondController = Self.controller(settings: secondSettings)
         let secondWorkspaceId = try XCTUnwrap(
             secondController.workspaceManager.workspaceId(for: "1", createIfMissing: true)
@@ -822,18 +725,10 @@ final class NiriAdmissionRestoreStateTests: XCTestCase {
             deferSaves: false
         )
         runtimeState.windowRestoreCatalog = PersistedWindowRestoreCatalog(entries: [persistedEntry])
-        let settings = SettingsStore(
-            persistence: SettingsFilePersistence(
-                directory: root.appendingPathComponent("config", isDirectory: true),
-                startWatching: false,
-                deferSaves: false
-            ),
-            runtimeState: RuntimeStateStore(
+        let settings = SettingsStore(runtimeState: RuntimeStateStore(
                 directory: root.appendingPathComponent("state", isDirectory: true),
                 deferSaves: false
-            ),
-            autosaveEnabled: false
-        )
+            ))
         let controller = Self.controller(settings: settings)
         let workspaceId = try XCTUnwrap(
             controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
@@ -883,324 +778,16 @@ final class NiriAdmissionRestoreStateTests: XCTestCase {
         XCTAssertEqual(restoredNode.windowWidth, windowState.windowWidth)
     }
 
-    func testNiriSourceMoveKeepsLiveSizingOverAdmissionHint() throws {
-        let controller = Self.controller()
-        let sourceWorkspaceId = try XCTUnwrap(
-            controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
-        )
-        let targetWorkspaceId = try XCTUnwrap(
-            controller.workspaceManager.workspaceId(for: "2", createIfMissing: true)
-        )
-        controller.niriLayoutHandler.enableNiriLayout()
-
-        let token = controller.workspaceManager.addWindow(
-            AXWindowRef(element: AXUIElementCreateApplication(805), windowId: 95),
-            pid: 805,
-            windowId: 95,
-            to: sourceWorkspaceId,
-            admissionHints: ManagedWindowAdmissionHints(initialNiriContainerPrimarySpan: 0.5),
-            managedReplacementMetadata: ManagedReplacementMetadata(
-                bundleId: "com.example.source-move-width",
-                workspaceId: sourceWorkspaceId,
-                mode: .tiling,
-                role: kAXWindowRole as String,
-                subrole: kAXStandardWindowSubrole as String,
-                title: "Source Move",
-                windowLevel: 0,
-                parentWindowId: nil,
-                frame: nil
-            )
-        )
-        let expected = NiriContainerSizingState(
-            width: .proportion(0.88),
-            presetWidthIndex: nil,
-            isFullWidth: false,
-            savedWidth: nil,
-            hasManualSingleWindowWidthOverride: false,
-            height: .proportion(0.8),
-            isFullHeight: false,
-            savedHeight: .fixed(700),
-            hasManualSingleWindowHeightOverride: true
-        )
-        let expectedWindowState = PersistedNiriWindowState(
-            sizingMode: .normal,
-            height: .fixed(610),
-            savedHeight: .auto(weight: 1.5),
-            windowWidth: .fixed(470)
-        )
-        let engine = try XCTUnwrap(controller.niriEngine)
-        var node: NiriWindow?
-        controller.workspaceManager.withEngineMutationScope {
-            let addedNode = engine.addWindow(token: token, to: sourceWorkspaceId, afterSelection: nil)
-            node = addedNode
-            guard let column = engine.column(of: addedNode) else {
-                XCTFail("Expected Niri column")
-                return
-            }
-            Self.apply(expected, to: column)
-            addedNode.sizingMode = expectedWindowState.sizingMode
-            addedNode.height = expectedWindowState.height
-            addedNode.savedHeight = expectedWindowState.savedHeight
-            addedNode.windowWidth = expectedWindowState.windowWidth
-        }
-
-        let result = controller.workspaceManager.withBatchedWorkspaceMove(
-            sourceWorkspaceId: sourceWorkspaceId,
-            targetWorkspaceId: targetWorkspaceId
-        ) { sourceState, targetState in
-            guard let node,
-                  let moveResult = engine.moveWindowToWorkspace(
-                      node,
-                      from: sourceWorkspaceId,
-                      to: targetWorkspaceId,
-                      sourceState: &sourceState,
-                      targetState: &targetState
-                  )
-            else {
-                return nil
-            }
-            return (moveResult, [token])
-        }
-
-        XCTAssertNotNil(result)
-        XCTAssertEqual(engine.containerSizingState(for: token, in: targetWorkspaceId), expected)
-        XCTAssertNil(controller.workspaceManager.restoreIntent(for: token)?.detachedNiriContainerSizingState)
-        XCTAssertEqual(
-            controller.workspaceManager.restoreIntent(for: token)?.niriPlacement?.window,
-            expectedWindowState
-        )
-        XCTAssertEqual(
-            controller.workspaceManager.admissionHints(for: token)?.initialNiriContainerPrimarySpan,
-            0.5
-        )
-
-        controller.workspaceManager.flushPersistedWindowRestoreCatalogNow()
-        let persisted = try XCTUnwrap(
-            controller.settings.loadPersistedWindowRestoreCatalog().entries.first {
-                $0.identity?.windowId == token.windowId
-            }
-        )
-        XCTAssertNil(persisted.restoreIntent.detachedNiriContainerSizingState)
-        XCTAssertEqual(persisted.restoreIntent.niriPlacement?.window, expectedWindowState)
-
-        let placements = controller.workspaceManager.withBatchedLayoutBuild {
-            controller.niriLayoutHandler.layoutWithNiriEngine(activeWorkspaces: [targetWorkspaceId])
-        }.first?.niriRestorePlacements ?? [:]
-        controller.workspaceManager.setNiriRestorePlacements(placements)
-        XCTAssertNil(controller.workspaceManager.restoreIntent(for: token)?.detachedNiriContainerSizingState)
-    }
-
-    func testNiriColumnMoveCommitsEveryLivePlacementWithoutDetachedMarkers() throws {
-        let controller = Self.controller()
-        let sourceWorkspaceId = try XCTUnwrap(
-            controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
-        )
-        let targetWorkspaceId = try XCTUnwrap(
-            controller.workspaceManager.workspaceId(for: "2", createIfMissing: true)
-        )
-        controller.niriLayoutHandler.enableNiriLayout()
-
-        let firstToken = controller.workspaceManager.addWindow(
-            AXWindowRef(element: AXUIElementCreateApplication(811), windowId: 102),
-            pid: 811,
-            windowId: 102,
-            to: sourceWorkspaceId
-        )
-        let secondToken = controller.workspaceManager.addWindow(
-            AXWindowRef(element: AXUIElementCreateApplication(811), windowId: 103),
-            pid: 811,
-            windowId: 103,
-            to: sourceWorkspaceId
-        )
-        let engine = try XCTUnwrap(controller.niriEngine)
-        let firstWindowState = PersistedNiriWindowState(
-            sizingMode: .normal,
-            height: .fixed(580),
-            savedHeight: .auto(weight: 1.2),
-            windowWidth: .fixed(350)
-        )
-        let secondWindowState = PersistedNiriWindowState(
-            sizingMode: .normal,
-            height: .fixed(620),
-            savedHeight: .auto(weight: 1.8),
-            windowWidth: .fixed(510)
-        )
-        let expectedContainerHeight = ProportionalSize.proportion(0.69)
-        var movedColumn: NiriContainer?
-        controller.workspaceManager.withEngineMutationScope {
-            let first = engine.addWindow(token: firstToken, to: sourceWorkspaceId, afterSelection: nil)
-            let second = engine.addWindow(
-                token: secondToken,
-                to: sourceWorkspaceId,
-                afterSelection: first.id
-            )
-            var state = ViewportState()
-            state.selectedNodeId = first.id
-            guard let firstColumn = engine.column(of: first) else {
-                XCTFail("Expected source Niri container")
-                return
-            }
-            XCTAssertTrue(
-                engine.consumeWindow(
-                    second,
-                    into: firstColumn,
-                    enteringFrom: .down,
-                    context: .init(
-                        workspaceId: sourceWorkspaceId,
-                        motion: .disabled,
-                        workingFrame: CGRect(x: 0, y: 0, width: 1200, height: 1600),
-                        gaps: 0,
-                        orientation: .vertical
-                    ),
-                    state: &state
-                )
-            )
-            firstColumn.height = expectedContainerHeight
-            first.sizingMode = firstWindowState.sizingMode
-            first.height = firstWindowState.height
-            first.savedHeight = firstWindowState.savedHeight
-            first.windowWidth = firstWindowState.windowWidth
-            second.sizingMode = secondWindowState.sizingMode
-            second.height = secondWindowState.height
-            second.savedHeight = secondWindowState.savedHeight
-            second.windowWidth = secondWindowState.windowWidth
-            movedColumn = firstColumn
-        }
-        let column = try XCTUnwrap(movedColumn)
-
-        let result = controller.workspaceManager.withBatchedWorkspaceMove(
-            sourceWorkspaceId: sourceWorkspaceId,
-            targetWorkspaceId: targetWorkspaceId
-        ) { sourceState, targetState in
-            guard let moveResult = engine.moveColumnToWorkspace(
-                column,
-                from: sourceWorkspaceId,
-                to: NiriWorkspaceDestination(workspaceId: targetWorkspaceId, orientation: .vertical),
-                sourceState: &sourceState,
-                targetState: &targetState
-            ) else {
-                return nil
-            }
-            return (moveResult, [firstToken, secondToken])
-        }
-
-        XCTAssertNotNil(result)
-        XCTAssertEqual(controller.workspaceManager.workspace(for: firstToken), targetWorkspaceId)
-        XCTAssertEqual(controller.workspaceManager.workspace(for: secondToken), targetWorkspaceId)
-        XCTAssertNil(
-            controller.workspaceManager.restoreIntent(for: firstToken)?.detachedNiriContainerSizingState
-        )
-        XCTAssertNil(
-            controller.workspaceManager.restoreIntent(for: secondToken)?.detachedNiriContainerSizingState
-        )
-        XCTAssertEqual(
-            controller.workspaceManager.restoreIntent(for: firstToken)?.niriPlacement?.column.height,
-            expectedContainerHeight
-        )
-        XCTAssertEqual(
-            controller.workspaceManager.restoreIntent(for: secondToken)?.niriPlacement?.column.height,
-            expectedContainerHeight
-        )
-        XCTAssertEqual(
-            controller.workspaceManager.restoreIntent(for: firstToken)?.niriPlacement?.window,
-            firstWindowState
-        )
-        XCTAssertEqual(
-            controller.workspaceManager.restoreIntent(for: secondToken)?.niriPlacement?.window,
-            secondWindowState
-        )
-    }
-
-    func testNiriToDwindleMoveCapturesLiveSizingBeforeDirectRemoval() throws {
-        let controller = Self.controller()
-        let sourceWorkspaceId = try XCTUnwrap(
-            controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
-        )
-        let targetWorkspaceId = try XCTUnwrap(
-            controller.workspaceManager.workspaceId(for: "2", createIfMissing: true)
-        )
-        var configurations = controller.settings.workspaces.configurations
-        let targetIndex = try XCTUnwrap(configurations.firstIndex { $0.name == "2" })
-        configurations[targetIndex] = configurations[targetIndex].with(layoutType: .dwindle)
-        controller.settings.workspaces.configurations = configurations
-        controller.niriLayoutHandler.enableNiriLayout()
-        controller.dwindleLayoutHandler.enableDwindleLayout()
-
-        let token = controller.workspaceManager.addWindow(
-            AXWindowRef(element: AXUIElementCreateApplication(806), windowId: 96),
-            pid: 806,
-            windowId: 96,
-            to: sourceWorkspaceId,
-            admissionHints: ManagedWindowAdmissionHints(initialNiriContainerPrimarySpan: 0.4)
-        )
-        let expected = NiriContainerSizingState(
-            width: .fixed(680),
-            presetWidthIndex: nil,
-            isFullWidth: false,
-            savedWidth: .proportion(0.7),
-            hasManualSingleWindowWidthOverride: true,
-            height: .fixed(740),
-            isFullHeight: true,
-            savedHeight: .proportion(0.65),
-            hasManualSingleWindowHeightOverride: true
-        )
-        let expectedWindowState = PersistedNiriWindowState(
-            sizingMode: .normal,
-            height: .fixed(600),
-            savedHeight: .auto(weight: 1.6),
-            windowWidth: .fixed(460)
-        )
-        let engine = try XCTUnwrap(controller.niriEngine)
-        controller.workspaceManager.withEngineMutationScope {
-            let node = engine.addWindow(token: token, to: sourceWorkspaceId, afterSelection: nil)
-            guard let column = engine.column(of: node) else {
-                XCTFail("Expected Niri column")
-                return
-            }
-            Self.apply(expected, to: column)
-            node.sizingMode = expectedWindowState.sizingMode
-            node.height = expectedWindowState.height
-            node.savedHeight = expectedWindowState.savedHeight
-            node.windowWidth = expectedWindowState.windowWidth
-        }
-
-        XCTAssertTrue(
-            controller.workspaceNavigationHandler.moveWindow(
-                handle: WindowHandle(id: token),
-                toWorkspaceId: targetWorkspaceId
-            ).didMutate
-        )
-
-        XCTAssertNil(engine.findNode(for: token, in: sourceWorkspaceId))
-        XCTAssertEqual(controller.workspaceManager.workspace(for: token), targetWorkspaceId)
-        XCTAssertEqual(
-            controller.workspaceManager.restoreIntent(for: token)?.detachedNiriContainerSizingState,
-            expected
-        )
-        XCTAssertEqual(
-            controller.workspaceManager.restoreIntent(for: token)?.niriPlacement?.window,
-            expectedWindowState
-        )
-    }
-
     private static func controller(settings: SettingsStore? = nil) -> WMController {
         if let settings {
             return configuredController(settings: settings)
         }
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("OmniWMTests-\(UUID().uuidString)", isDirectory: true)
-        let settings = SettingsStore(
-            persistence: SettingsFilePersistence(
-                directory: root.appendingPathComponent("config", isDirectory: true),
-                startWatching: false,
-                deferSaves: false
-            ),
-            runtimeState: RuntimeStateStore(
+        let settings = SettingsStore(runtimeState: RuntimeStateStore(
                 directory: root.appendingPathComponent("state", isDirectory: true),
                 deferSaves: false
-            ),
-            autosaveEnabled: false
-        )
+            ))
         return configuredController(settings: settings)
     }
 

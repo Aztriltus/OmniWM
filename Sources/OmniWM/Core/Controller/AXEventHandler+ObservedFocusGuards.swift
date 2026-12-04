@@ -7,12 +7,7 @@ import Foundation
 extension AXEventHandler {
     private func isTiledInActiveLayout(_ entry: WindowState) -> Bool {
         guard let controller, entry.mode == .tiling else { return false }
-        switch controller.workspaceManager.activeLayoutKind(for: entry.workspaceId) {
-        case .niri:
-            return controller.niriEngine?.findNode(for: entry.token, in: entry.workspaceId) != nil
-        case .dwindle:
-            return controller.dwindleEngine?.containsWindow(entry.token, in: entry.workspaceId) == true
-        }
+        return controller.niriEngine?.findNode(for: entry.token, in: entry.workspaceId) != nil
     }
 
     private func shouldDeferSameAppActivationForCloseProbe(

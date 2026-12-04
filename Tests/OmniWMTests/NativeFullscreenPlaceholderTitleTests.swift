@@ -34,12 +34,12 @@ final class NativeFullscreenPlaceholderTitleTests: XCTestCase {
         let view = NativeFullscreenPlaceholderView(windowTitle: "  ", appName: "Editor", icon: nil)
         view.setFrameSize(CGSize(width: 600, height: 400))
         XCTAssertEqual(view.titleText, "Editor")
-        XCTAssertEqual(view.accessibilityLabel(), "Editor, in macOS Full Screen")
+        XCTAssertEqual(view.accessibilityLabel(), "Editor, fullscreen")
         var activations = 0
         view.onActivate = { activations += 1 }
         view.setWindowTitle("Document One")
         XCTAssertEqual(view.titleText, "Document One")
-        XCTAssertEqual(view.accessibilityLabel(), "Document One, in macOS Full Screen")
+        XCTAssertEqual(view.accessibilityLabel(), "Document One, fullscreen")
         XCTAssertTrue(view.accessibilityPerformPress())
         XCTAssertEqual(activations, 1)
         view.setWindowTitle("")

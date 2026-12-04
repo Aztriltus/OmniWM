@@ -8,70 +8,6 @@ import XCTest
 
 @MainActor
 final class OverviewDragCaptureIntegrationTests: XCTestCase {
-    func testDragSeedsCachedFrameAndSharesUpdatesWithoutStartingAnotherCapture() async throws {
-        let fixture = try makeFixture()
-        defer { fixture.overview.dismiss(animated: false) }
-        fixture.overview.open()
-        try await fixture.driver.waitForStarts(1)
-        fixture.driver.completeAllStarts()
-        let handle = try XCTUnwrap(fixture.overview.selectedWindowHandle)
-        let first = try makeOverviewPreviewFrame()
-        try await publish(first, in: fixture)
-
-        fixture.overview.drag.beginDrag(on: fixture.monitorId, handle: handle, startPoint: CGPoint(x: 50, y: 50))
-        let ghost = try XCTUnwrap(fixture.registry.visibleWindows(kind: .dragGhost).first as? OverviewDragGhost)
-
-        XCTAssertTrue(ghost.preview === first)
-        XCTAssertEqual(fixture.driver.streams.count, 1)
-        XCTAssertEqual(fixture.captureStarts.count, 1)
-        XCTAssertEqual(fixture.driver.streams[0].stopCount, 0)
-
-        let replacement = try makeOverviewPreviewFrame(width: 120, height: 80)
-        try await publish(replacement, in: fixture)
-
-        XCTAssertTrue(ghost.preview === replacement)
-        XCTAssertTrue(fixture.capture.preview(for: handle) === replacement)
-        XCTAssertEqual(fixture.captureStarts.count, 1)
-
-        fixture.overview.drag.cancelDrag()
-
-        XCTAssertFalse(fixture.overview.hasActiveDragSession)
-        XCTAssertNil(ghost.preview)
-        XCTAssertTrue(fixture.registry.visibleWindows(kind: .dragGhost).isEmpty)
-        XCTAssertEqual(fixture.driver.streams[0].stopCount, 0)
-        XCTAssertEqual(fixture.captureStarts.count, 1)
-        fixture.overview.dismiss(animated: false)
-        try await fixture.driver.waitForStops(1)
-    }
-
-    func testAuthoritativeRemovalCancelsDragAndRejectsLateSourceFrames() async throws {
-        let fixture = try makeFixture()
-        defer { fixture.overview.dismiss(animated: false) }
-        fixture.overview.open()
-        try await fixture.driver.waitForStarts(1)
-        fixture.driver.completeAllStarts()
-        let handle = try XCTUnwrap(fixture.overview.selectedWindowHandle)
-        try await publish(makeOverviewPreviewFrame(), in: fixture)
-        fixture.overview.drag.beginDrag(on: fixture.monitorId, handle: handle, startPoint: CGPoint(x: 50, y: 50))
-        let ghost = try XCTUnwrap(fixture.registry.visibleWindows(kind: .dragGhost).first as? OverviewDragGhost)
-        fixture.controller.workspaceManager.onWindowRemoved = { [weak overview = fixture.overview] entry in
-            overview?.handleManagedWindowRemoved(entry)
-        }
-
-        _ = fixture.controller.workspaceManager.removeWindow(pid: handle.pid, windowId: handle.windowId)
-        try await fixture.driver.waitForStops(1)
-
-        XCTAssertFalse(fixture.overview.hasActiveDragSession)
-        XCTAssertNil(ghost.preview)
-        XCTAssertFalse(ghost.isVisible)
-        XCTAssertTrue(fixture.registry.visibleWindows(kind: .dragGhost).isEmpty)
-        XCTAssertNil(fixture.capture.preview(for: handle))
-        fixture.driver.streams[0].output.offer(try makeOverviewPreviewFrame())
-        XCTAssertNil(fixture.driver.streams[0].output.take())
-        XCTAssertNil(ghost.preview)
-        XCTAssertEqual(fixture.captureStarts.count, 1)
-    }
-
     func testReopenSeedsCardsFromPreviousSessionFramesUntilLiveFramesArrive() async throws {
         let fixture = try makeFixture()
         defer { fixture.overview.dismiss(animated: false) }
@@ -148,13 +84,7 @@ final class OverviewDragCaptureIntegrationTests: XCTestCase {
     private func makeFixture() throws -> Fixture {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("OmniWMOverviewDragCaptureTests-\(UUID().uuidString)", isDirectory: true)
-        let settings = SettingsStore(
-            persistence: SettingsFilePersistence(
-                directory: directory.appendingPathComponent("config"), startWatching: false, deferSaves: false
-            ),
-            runtimeState: RuntimeStateStore(directory: directory.appendingPathComponent("state"), deferSaves: false),
-            autosaveEnabled: false
-        )
+        let settings = SettingsStore(runtimeState: RuntimeStateStore(directory: directory.appendingPathComponent("state"), deferSaves: false))
         let controller = WMController(
             settings: settings,
             windowFocusOperations: WindowFocusOperations(
@@ -169,7 +99,6 @@ final class OverviewDragCaptureIntegrationTests: XCTestCase {
         )
         controller.workspaceManager.applyMonitorConfigurationChange([monitor])
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
-        controller.workspaceManager.assignWorkspaceToMonitor(workspaceId, monitorId: monitor.id)
         XCTAssertTrue(controller.workspaceManager.setActiveWorkspace(workspaceId, on: monitor.id))
         _ = controller.workspaceManager.addWindow(
             AXWindowRef(element: AXUIElementCreateApplication(91_131), windowId: 91_231),
@@ -180,7 +109,7 @@ final class OverviewDragCaptureIntegrationTests: XCTestCase {
         environment.windowTitle = { _ in "Shared preview" }
         environment.windowFrame = { _ in CGRect(x: 10, y: 10, width: 600, height: 400) }
         environment.frontmostApplicationPID = { nil }
-        environment.activateOmniWM = {}
+        environment.willTakeKeyboardFocus = {}
         environment.activateApplication = { _ in }
         environment.addLocalEventMonitor = { _, _ in NSObject() }
         environment.removeEventMonitor = { _ in }

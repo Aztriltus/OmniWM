@@ -18,14 +18,14 @@ extension OverviewController {
     }
 
     func commitOpen() {
-        activateForInteraction()
         animator?.startOpenAnimation(displayIds: windowSession.displayIds)
+        takeKeyboardFocus(at: .swipeCommittedOpen)
     }
 
     func reverseClosingTransition() {
         guard case .closing = state else { return }
         resumeOpening()
-        activateForInteraction()
+        takeKeyboardFocus(at: .closeReversed)
         if motionPolicy.animationsEnabled {
             animator?.startOpenAnimation(displayIds: windowSession.displayIds)
         } else {
@@ -65,6 +65,8 @@ extension OverviewController {
             resumeOpening()
             focusSession.pendingDismissReason = dismissal.reason
             focusSession.pendingFocusTargetWindow = dismissal.targetWindow
+            // The fingers are zooming back towards full size.
+            prepareZoomBack()
         case .closing:
             let reason = focusSession.pendingDismissReason
             let targetWindow = focusSession.pendingFocusTargetWindow
@@ -74,7 +76,6 @@ extension OverviewController {
         case .opening:
             break
         }
-        input.beginGestureScrollSuppression()
         animator.beginTracking()
         return true
     }
@@ -98,6 +99,7 @@ extension OverviewController {
             return
         }
         if target == 1 {
+            endZoomBack()
             windowSession.updateWindowDisplays(state: state)
             commitOpen()
         } else {

@@ -9,7 +9,6 @@ extension NiriLayoutHandler {
     func selectedWindowHandleInActiveWorkspace() -> WindowHandle? {
         guard let controller,
               let workspaceId = controller.activeWorkspace()?.id,
-              controller.workspaceManager.activeLayoutKind(for: workspaceId) == .niri,
               let engine = controller.niriEngine,
               let window = engine.projectedSelectedWindow(
                   state: controller.workspaceManager.niriViewportState(for: workspaceId),
@@ -97,7 +96,6 @@ extension NiriLayoutHandler {
               let entry = controller.workspaceManager.entry(for: handle.id),
               controller.workspaceManager.handle(for: handle.id) === handle,
               !controller.workspaceManager.isWindowSuppressedByMacOS(entry.token),
-              controller.workspaceManager.activeLayoutKind(for: entry.workspaceId) == .niri,
               let engine = controller.niriEngine,
               !engine.isExcludedFromProjection(handle.id, in: entry.workspaceId),
               let windowNode = engine.findNode(for: handle, in: entry.workspaceId),
@@ -144,8 +142,7 @@ extension NiriLayoutHandler {
                 node: windowNode,
                 context: context.interactionContext(motion: context.motion),
                 state: &state,
-                animationConfig: nil,
-                fromContainerIndex: nil
+                animationConfig: nil
             )
         }
     }

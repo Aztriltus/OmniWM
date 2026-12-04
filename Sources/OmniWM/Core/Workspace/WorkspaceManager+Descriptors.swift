@@ -26,23 +26,4 @@ extension WorkspaceManager {
     func workspaceId(named name: String) -> WorkspaceDescriptor.ID? {
         workspaceCatalog.workspaceId(named: name)
     }
-
-    func createDynamicWorkspace(
-        named name: String,
-        on monitorId: Monitor.ID
-    ) -> WorkspaceDescriptor? {
-        if let existingId = workspaceCatalog.workspaceId(named: name) {
-            return descriptor(for: existingId)
-        }
-        guard let monitor = monitor(byId: monitorId),
-              let workspaceId = createWorkspace(
-                  named: name,
-                  assignedMonitorPoint: monitor.workspaceAnchorPoint,
-                  requiresConfiguration: false
-              )
-        else {
-            return nil
-        }
-        return descriptor(for: workspaceId)
-    }
 }

@@ -21,7 +21,6 @@ class TabRailWindow: NSPanel {
     private var accessibilityDisplayObserver: NSObjectProtocol?
 
     var onSelect: ((TabRailInfo, Int, WindowToken?) -> Void)?
-    var ringOrderedAbove: (@MainActor (UInt32) -> UInt32?)?
     var onDrag: ((TabRailDrag) -> Void)?
     var acceptsDrags: (TabRailInfo) -> Bool = { _ in false }
 
@@ -225,7 +224,7 @@ class TabRailWindow: NSPanel {
             orderInWindowServer(above: target)
             isOrderedOutInWindowServer = false
         }
-        if let target { orderDirectly(above: ringOrderedAbove?(target) ?? target) }
+        if let target { orderDirectly(above: target) }
     }
 
     private func orderOutOfWindowServer() {

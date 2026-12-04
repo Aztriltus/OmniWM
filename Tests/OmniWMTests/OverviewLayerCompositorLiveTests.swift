@@ -110,12 +110,7 @@ import XCTest
             let handle = WindowHandle(id: WindowToken(pid: getpid(), windowId: 1))
             let cardFrame = CGRect(x: 80, y: 60, width: 320, height: 240)
             let layout = makeLayout(handle: handle, cardFrame: cardFrame)
-            let palette = OverviewRenderPalette(
-                backdropColor: SettingsColor(red: 0, green: 0, blue: 0, alpha: 0),
-                normalBorderColor: SettingsColor(red: 1, green: 1, blue: 1, alpha: 1),
-                hoveredBorderColor: SettingsColor(red: 1, green: 1, blue: 1, alpha: 1),
-                selectedBorderColor: SettingsColor(red: 1, green: 1, blue: 1, alpha: 1)
-            )
+            let palette = OverviewRenderPalette(backdropColor: SettingsColor(red: 0, green: 0, blue: 0, alpha: 0))
             view.updateLayout(
                 layout, state: .open, searchQuery: "", selectedWindowHandle: nil,
                 palette: palette, animationsEnabled: false
@@ -199,18 +194,10 @@ import XCTest
             let view = OverviewView(frame: CGRect(x: 0, y: 0, width: 480, height: 360))
             panel.contentView = view
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-            let settings = SettingsStore(
-                persistence: SettingsFilePersistence(
-                    directory: directory.appendingPathComponent("config"),
-                    startWatching: false,
-                    deferSaves: false
-                ),
-                runtimeState: RuntimeStateStore(
+            let settings = SettingsStore(runtimeState: RuntimeStateStore(
                     directory: directory.appendingPathComponent("state"),
                     deferSaves: false
-                ),
-                autosaveEnabled: false
-            )
+                ))
             let controller = WMController(settings: settings)
             let overview = OverviewController(wmController: controller, motionPolicy: controller.motionPolicy)
             let animator = OverviewAnimator(controller: overview)
@@ -225,13 +212,7 @@ import XCTest
             let destination = CGRect(x: 130, y: 100, width: 160, height: 120)
             let layout = makeLayout(handle: handle, cardFrame: destination, originalFrame: original)
             let clear = SettingsColor(red: 0, green: 0, blue: 0, alpha: 0)
-            let white = SettingsColor(red: 1, green: 1, blue: 1, alpha: 1)
-            let palette = OverviewRenderPalette(
-                backdropColor: clear,
-                normalBorderColor: white,
-                hoveredBorderColor: white,
-                selectedBorderColor: white
-            )
+            let palette = OverviewRenderPalette(backdropColor: clear)
             view.updateLayout(layout, state: .opening, searchQuery: "", selectedWindowHandle: nil, palette: palette)
             view.updatePreview(try makeQuadrantPreview(), for: handle)
             view.updateLayer()
