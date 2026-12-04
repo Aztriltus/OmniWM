@@ -105,6 +105,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         didFinishBootstrap = true
 
         let storagePaths = OmniWMStoragePaths.live
+        // The desktop tile frame's resize cursor is set while another app is active.
+        SkyLight.shared.allowCursorChangesInBackground()
 
         let settings = SettingsStore(
             fileStore: SettingsFileStore(directory: storagePaths.configDirectory),
