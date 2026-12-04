@@ -21,6 +21,8 @@ extension MouseEventHandler {
         guard !members.isEmpty else { return }
         // A window wider than the tile at its minimum overhangs it; a press on the overhang is still on the window.
         let pressed = members.contains { $0.renderedFrame?.contains(location) == true }
+        // A press on one of the tile's windows takes the selection off the tile itself.
+        if pressed { controller.niriLayoutHandler.noteDesktopTileSelection(.windowFocused) }
         guard pressed || tileRect.contains(location) else { return }
         state.desktopTilePress = DesktopTilePress(workspaceId: workspaceId, tokens: members.map(\.token))
     }

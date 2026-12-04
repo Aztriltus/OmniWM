@@ -26,6 +26,27 @@ enum OverviewSelection: Equatable {
     }
 }
 
+extension OverviewSelection {
+    /// Overview opens on the strip's selection: the desktop tile when it is selected there, else the focused window.
+    static func opening(
+        selectedDesktopTile workspaceId: WorkspaceDescriptor.ID?,
+        focusedWindow: WindowHandle?
+    ) -> OverviewSelection? {
+        if let workspaceId { return .desktopTile(workspaceId) }
+        return focusedWindow.map(OverviewSelection.window)
+    }
+
+    /// What closing Overview on this selection does to the strip's desktop tile selection
+    /// (`DesktopTileSelection`): picking the tile selects it there, picking a window takes the selection off it.
+    var stripSelectionEvent: DesktopTileSelection.Event? {
+        switch self {
+        case .window: .windowFocused
+        case let .desktopTile(workspaceId): .tileSelected(workspaceId)
+        case .workspace: nil
+        }
+    }
+}
+
 extension OverviewLayout {
     func desktopTileFrame(in workspaceId: WorkspaceDescriptor.ID) -> CGRect? {
         niriColumnsByWorkspace[workspaceId]?.first(where: \.isDesktopTile)?.frame

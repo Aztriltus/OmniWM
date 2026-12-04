@@ -637,10 +637,13 @@ extension OverviewController {
         profiler.measure(.snapshot) { overviewSnapshot.build() }
 
         let manager = wmController.workspaceManager
-        if let focusedHandle = manager.selectedManagedToken.flatMap({ manager.handle(for: $0) }),
-           overviewSnapshot.windows[focusedHandle] != nil
-        {
-            projection.selectedWindowHandle = focusedHandle
+        let focusedHandle = manager.selectedManagedToken.flatMap { manager.handle(for: $0) }
+            .flatMap { overviewSnapshot.windows[$0] != nil ? $0 : nil }
+        if let selection = OverviewSelection.opening(
+            selectedDesktopTile: wmController.niriLayoutHandler.selectedDesktopTileWorkspaceId(),
+            focusedWindow: focusedHandle
+        ) {
+            projection.selection = selection
         }
 
         profiler.measure(.layoutSolve) { projection.rebuildProjectedLayouts() }
@@ -692,6 +695,9 @@ extension OverviewController {
         }
 
         let resolvedTargetWindow = reason == .selection ? targetWindow : nil
+        if reason == .selection {
+            pickOnStrip(resolvedTargetWindow.map(OverviewSelection.window) ?? projection.selection)
+        }
         if let resolvedTargetWindow {
             prepareActivation(resolvedTargetWindow)
         }

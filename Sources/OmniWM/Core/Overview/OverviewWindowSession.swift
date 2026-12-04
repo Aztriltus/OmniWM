@@ -71,6 +71,10 @@ final class OverviewWindowSession {
                 self?.projection.activeInteractionMonitorId = monitorId
                 controller?.activateWorkspace(workspaceId)
             }
+            window.onDesktopTilePicked = { [weak controller, weak self] monitorId, workspaceId in
+                self?.projection.activeInteractionMonitorId = monitorId
+                controller?.input.pickDesktopTile(workspaceId)
+            }
             window.onDismiss = { [weak controller, weak self] monitorId in
                 self?.projection.activeInteractionMonitorId = monitorId
                 controller?.input.dismissToSelection(animated: true)

@@ -77,7 +77,7 @@ Status: **Built**, not yet tried with a real screen switch
 
 ## Overview
 
-Status: **Built**. Everything in view, icon cards and between-column drops landed on 2026-12-04 and are not yet tried by the owner; smoothness has no trustworthy measurement yet
+Status: **Built**. Fixes for the measured stalls, darkened cards and the reserved drop slot landed on 2026-12-04; none has been measured or tried by the owner since
 
 Overview is the main way to reorganise windows, not a side feature.
 

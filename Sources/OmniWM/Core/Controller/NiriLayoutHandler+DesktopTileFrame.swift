@@ -57,7 +57,11 @@ extension NiriLayoutHandler {
             isTiledDisplay: controller.workspaceManager.monitor(for: workspaceId)?.id == monitorId
         )
         return DesiredDesktopTileFrame(
-            monitorId: monitorId, frame: frame, displayFrame: displayFrame, isVisible: visibility.isVisible
+            monitorId: monitorId,
+            frame: frame,
+            displayFrame: displayFrame,
+            isVisible: visibility.isVisible,
+            isSelected: isDesktopTileSelected(in: workspaceId)
         )
     }
 }

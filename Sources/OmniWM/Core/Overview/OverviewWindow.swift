@@ -21,6 +21,7 @@ final class OverviewWindow: NSPanel {
     var onWindowClosed: ((Monitor.ID, WindowHandle) -> Void)?
     var onTabSelected: ((Monitor.ID, WindowHandle) -> Void)?
     var onWorkspaceSelected: ((Monitor.ID, WorkspaceDescriptor.ID) -> Void)?
+    var onDesktopTilePicked: ((Monitor.ID, WorkspaceDescriptor.ID) -> Void)?
     var onDismiss: ((Monitor.ID) -> Void)?
     var onDragBegin: ((Monitor.ID, WindowHandle, CGPoint) -> Void)?
     var onDragUpdate: ((Monitor.ID, CGPoint) -> Void)?
@@ -100,6 +101,10 @@ final class OverviewWindow: NSPanel {
         overlayView.onWorkspaceSelected = { [weak self] workspaceId in
             guard let self else { return }
             self.onWorkspaceSelected?(self.monitor.id, workspaceId)
+        }
+        overlayView.onDesktopTilePicked = { [weak self] workspaceId in
+            guard let self else { return }
+            self.onDesktopTilePicked?(self.monitor.id, workspaceId)
         }
         overlayView.onDismiss = { [weak self] in
             guard let self else { return }

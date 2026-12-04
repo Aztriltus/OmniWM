@@ -53,6 +53,8 @@ enum StructuralMutationOutcome: Equatable {
     var isOverflowCheckScheduled = false
     var unshownOverflowMessage: UnshownOverflowMessage?
     var screenArrangements = ScreenArrangementMemory()
+    /// Whether the desktop tile itself is selected (`NiriLayoutHandler+DesktopTileSelection.swift`).
+    var desktopTileSelection = DesktopTileSelection()
 
     struct NiriLayoutPass {
         let motion: MotionSnapshot

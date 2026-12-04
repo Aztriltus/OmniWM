@@ -36,6 +36,13 @@ enum DesktopTileFrameGeometry {
         frame.insetBy(dx: -outerLineWidth, dy: -outerLineWidth)
     }
 
+    /// Whether a press at `point` lands on the tile and selects it. The panel sits below every app window, so a press
+    /// that reaches it is on the tile's empty area: inside the frame or on its line it is caught (it never reaches
+    /// the wallpaper, so macOS does not sweep the windows aside to show the desktop); anywhere else it is not.
+    static func catchesClick(at point: CGPoint, frame: CGRect) -> Bool {
+        isUsable(frame) && panelRect(frame: frame).contains(point)
+    }
+
     private static func isUsable(_ rect: CGRect) -> Bool {
         !rect.isNull && !rect.isInfinite && rect.width.isFinite && rect.height.isFinite
             && rect.width > 0 && rect.height > 0
@@ -61,15 +68,38 @@ struct DesktopTileFrameVisibility: Equatable {
     }
 }
 
-/// How strongly the frame's two lines are drawn, as opacities of white (the frame's line) and black (the line just
-/// outside it). Stronger under Increase Contrast, and a little stronger under Reduce Transparency.
+/// How the frame's two lines are drawn: the frame's own line (white, or the system accent colour while the tile is
+/// selected) and a black line just outside it, as opacities. Stronger under Increase Contrast, and a little stronger
+/// under Reduce Transparency. Selected, the frame's line is the accent colour at full strength and 2 pt; nothing else
+/// changes.
 struct DesktopTileFrameStyle: Equatable {
+    enum LineColor: Equatable {
+        case white
+        case accent
+    }
+
     let lineOpacity: CGFloat
     let outerLineOpacity: CGFloat
+    var lineColor: LineColor = .white
+    var lineWidth: CGFloat = DesktopTileFrameGeometry.borderWidth
 
-    static func resolved(reduceTransparency: Bool, increaseContrast: Bool) -> DesktopTileFrameStyle {
-        if increaseContrast { return DesktopTileFrameStyle(lineOpacity: 0.8, outerLineOpacity: 0.6) }
-        if reduceTransparency { return DesktopTileFrameStyle(lineOpacity: 0.5, outerLineOpacity: 0.35) }
-        return DesktopTileFrameStyle(lineOpacity: 0.28, outerLineOpacity: 0.2)
+    /// The selected frame's line width, in points.
+    static let selectedLineWidth: CGFloat = 2
+    /// How long the switch between the two looks takes, in seconds.
+    static let selectionTransition: CFTimeInterval = 0.15
+
+    static func resolved(
+        reduceTransparency: Bool,
+        increaseContrast: Bool,
+        isSelected: Bool = false
+    ) -> DesktopTileFrameStyle {
+        let outerLineOpacity: CGFloat = increaseContrast ? 0.6 : reduceTransparency ? 0.35 : 0.2
+        if isSelected {
+            return DesktopTileFrameStyle(
+                lineOpacity: 1, outerLineOpacity: outerLineOpacity, lineColor: .accent, lineWidth: selectedLineWidth
+            )
+        }
+        let lineOpacity: CGFloat = increaseContrast ? 0.8 : reduceTransparency ? 0.5 : 0.28
+        return DesktopTileFrameStyle(lineOpacity: lineOpacity, outerLineOpacity: outerLineOpacity)
     }
 }

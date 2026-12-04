@@ -48,12 +48,14 @@ struct ParkingEdgeNavigation: Equatable {
 }
 
 /// The frame drawn around the desktop tile on one display. `frame` is the rectangle the frame's line sits on
-/// (`DesktopTileFrameGeometry.frameRect`), `displayFrame` where it is clipped to, and `isVisible` whether it is shown.
+/// (`DesktopTileFrameGeometry.frameRect`), `displayFrame` where it is clipped to, `isVisible` whether it is shown, and
+/// `isSelected` whether the tile itself is the strip's selection (`DesktopTileSelection`).
 struct DesiredDesktopTileFrame: Equatable {
     let monitorId: Monitor.ID
     var frame: CGRect
     var displayFrame: CGRect
     var isVisible: Bool
+    var isSelected = false
 }
 
 struct DesiredSurfaceScene: Equatable {

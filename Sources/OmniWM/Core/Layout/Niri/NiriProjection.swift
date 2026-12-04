@@ -232,7 +232,10 @@ extension NiriLayoutEngine {
               let durableIndex = columnIndex(of: selectedColumn, in: workspaceId)
         else {
             state.selectedNodeId = nil
-            state.activeColumnIndex = 0
+            // A strip resting on the empty desktop tile (selected, or swiped to) stays there.
+            if !isDesktopTileActive(state: state, in: workspaceId) {
+                state.activeColumnIndex = 0
+            }
             return nil
         }
 

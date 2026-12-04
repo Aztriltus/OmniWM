@@ -224,6 +224,8 @@ extension AXEventHandler {
     }
 
     func noteMouseFocusIntent(token: WindowToken) {
+        // Pressing a window takes the selection off the desktop tile, even when that window already had focus.
+        controller?.niriLayoutHandler.noteDesktopTileSelection(.windowFocused)
         recentMouseFocusIntent = RecentMouseFocusIntent(
             token: token,
             expiresAt: Date().addingTimeInterval(Self.mouseFocusIntentDuration)

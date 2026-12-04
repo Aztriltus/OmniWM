@@ -309,11 +309,21 @@ extension OverviewInputHandler {
         switch selection {
         case let .window(handle): selectAndActivateWindow(handle)
         case let .workspace(id): controller?.activateWorkspace(id)
-        case .desktopTile: break
+        case .desktopTile: dismissToSelection(animated: true)
         }
     }
 
+    /// A click on the desktop tile's empty region: Overview closes with the tile selected on the strip.
+    func pickDesktopTile(_ workspaceId: WorkspaceDescriptor.ID) {
+        guard case .open = state, controller?.hasActiveDragSession == false else { return }
+        projection.selection = .desktopTile(workspaceId)
+        dismissToSelection(animated: true)
+    }
+
+    /// Closing picks what is selected: a window is focused, the desktop tile is selected on the strip (`dismiss` reads
+    /// it from the projection, as it has no window).
     func selectionDismissal() -> (reason: OverviewController.OverviewDismissReason, targetWindow: WindowHandle?) {
+        if case .desktopTile = projection.selection { return (.selection, nil) }
         guard let selectedWindowHandle = projection.selectedWindowHandle,
               overviewSnapshot.windows[selectedWindowHandle] != nil
         else { return (.cancel, nil) }

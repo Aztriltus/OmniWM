@@ -212,6 +212,14 @@ extension MouseEventHandler {
         focus shouldFocusSelection: Bool
     ) {
         guard let controller else { return }
+        controller.niriLayoutHandler.noteDesktopTileSelection(
+            .stripSettled(
+                wsId,
+                onDesktopTile: engine.isDesktopTileActive(
+                    state: controller.workspaceManager.niriViewportState(for: wsId), in: wsId
+                )
+            )
+        )
         if let selectedWindow {
             rememberViewportFocusAnchor(selectedWindow, engine: engine, wsId: wsId)
             if shouldFocusSelection {

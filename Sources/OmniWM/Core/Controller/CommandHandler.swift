@@ -57,6 +57,14 @@ final class CommandHandler {
             }
         }
         let niri = controller.niriLayoutHandler
+        // While the desktop tile is selected the width, move and undo keys act on it, empty or not.
+        if let workspaceId = niri.selectedDesktopTileWorkspaceId() {
+            let route = DesktopTileShortcutRoute.route(action)
+            if route != .unchanged {
+                niri.performDesktopTileShortcut(route, in: workspaceId)
+                return .executed
+            }
+        }
         switch action {
         case .moveLeft: niri.moveWindow(direction: .left)
         case .moveRight: niri.moveWindow(direction: .right)

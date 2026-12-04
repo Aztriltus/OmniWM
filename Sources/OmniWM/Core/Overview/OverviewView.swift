@@ -22,6 +22,8 @@ final class OverviewView: NSView {
     var onWindowClosed: ((WindowHandle) -> Void)?
     var onTabSelected: ((WindowHandle) -> Void)?
     var onWorkspaceSelected: ((WorkspaceDescriptor.ID) -> Void)?
+    /// A click (no drag) on the desktop tile's empty region picks the tile.
+    var onDesktopTilePicked: ((WorkspaceDescriptor.ID) -> Void)?
     var onDismiss: (() -> Void)?
     var onDragBegin: ((WindowHandle, CGPoint) -> Void)?
     var onDragUpdate: ((CGPoint) -> Void)?
@@ -314,7 +316,7 @@ final class OverviewView: NSView {
             if dragged {
                 onTileDragEnd?(convert(event.locationInWindow, from: nil))
             } else {
-                onWorkspaceSelected?(workspaceId)
+                onDesktopTilePicked?(workspaceId)
             }
             return
         }

@@ -174,6 +174,7 @@ extension AXEventHandler {
             requestId: confirmationRequestId
         )
         confirmedRequest = confirmManagedActivationRequest(observation, controller: controller)
+        controller.niriLayoutHandler.noteDesktopTileSelection(.windowFocused)
         recordNiriCreateFocusTrace(
             .init(kind: .focusConfirmed(
                 token: entry.token,

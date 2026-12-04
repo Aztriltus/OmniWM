@@ -49,6 +49,12 @@ final class SurfaceReconciler {
         self.applyTabRails = applyTabRails
         self.applyNativeFullscreenPlaceholders = applyNativeFullscreenPlaceholders
         configureParkingEdgeCallbacks(parkingEdgeMaskManager)
+        desktopTileFrameManager.onTileClicked = { [weak self] monitorId in
+            guard let controller = self?.controller, controller.isEnabled, !controller.isOverviewOpen(),
+                  !controller.mouseEventHandler.isInputSuppressed
+            else { return }
+            controller.niriLayoutHandler.selectDesktopTile(onMonitor: monitorId)
+        }
     }
 
     func noteRestackOccurred() {

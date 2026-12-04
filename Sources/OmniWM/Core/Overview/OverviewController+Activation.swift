@@ -27,6 +27,23 @@ extension OverviewController {
         dismiss(reason: .workspaceActivation, animated: true)
     }
 
+    /// Closing Overview on a selection picks it on the strip too: a window takes the selection off the desktop tile;
+    /// the tile is selected there, scrolled into view before the zoom back so the cards land where the strip will be.
+    func pickOnStrip(_ selection: OverviewSelection?) {
+        guard let wmController, let event = selection?.stripSelectionEvent else { return }
+        let handler = wmController.niriLayoutHandler
+        guard case let .tileSelected(workspaceId) = event else {
+            handler.noteDesktopTileSelection(event)
+            return
+        }
+        handler.selectDesktopTile(in: workspaceId)
+        refreshCachedOverviewProjection(
+            affectedWorkspaceIds: [workspaceId],
+            settledNiriFrames: true,
+            revealingSelection: false
+        )
+    }
+
     func prepareActivation(_ handle: WindowHandle) {
         guard let wmController, let workspaceId = activationWorkspaceId(for: handle) else { return }
         let workspaceManager = wmController.workspaceManager

@@ -83,6 +83,9 @@ extension NiriLayoutHandler {
         guard let controller else { return }
 
         let focusedToken = (node as? NiriWindow)?.token
+        if focusedToken != nil {
+            noteDesktopTileSelection(.windowFocused)
+        }
         _ = controller.workspaceManager.commitWorkspaceSelection(
             nodeId: node.id,
             focusedToken: focusedToken,
