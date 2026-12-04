@@ -175,11 +175,15 @@ final class OverviewLayoutCalculatorTests: XCTestCase {
         XCTAssertTrue(tile.isDesktopTile)
         XCTAssertTrue(tile.windowHandles.isEmpty)
         XCTAssertEqual(tile.frame.width / 300, columns[0].frame.width / 500, accuracy: 0.0001)
-        let scene = try XCTUnwrap(layout.dropScene(for: workspaceId))
+        let scene = try XCTUnwrap(layout.dropScene(for: workspaceId, dragging: .window(handle)))
         XCTAssertEqual(
-            OverviewDropResolver.zone(at: CGPoint(x: tile.frame.midX, y: tile.frame.midY), in: scene),
-            .desktopTile(column: 1)
+            OverviewDropResolver.placement(at: CGPoint(x: tile.frame.midX, y: tile.frame.midY), in: scene),
+            .desktopTile
         )
+        // The window was alone in the first column: without it the tile is the only column, and its slot is its card.
+        XCTAssertEqual(scene.columns.count, 1)
+        XCTAssertEqual(scene.shown, .column(0))
+        XCTAssertEqual(scene.slot, layout.window(for: handle)?.overviewFrame)
     }
 
     func testMixedProjectionPreservesHandleIdentitySearchAndContentBounds() {

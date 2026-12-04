@@ -11,8 +11,8 @@ final class OverviewViewportProjection {
     private weak var wmController: WMController?
     private let overviewSnapshot: OverviewSnapshot
     private(set) var layoutsByMonitor: [Monitor.ID: OverviewLayout] = [:]
-    /// While a window is dragged: where every window would be if it were dropped now. Hit-testing keeps using
-    /// `layoutsByMonitor`, so the target never chases the windows it moves.
+    /// While a window is dragged: where every window would be if it were dropped now. Drop targets are found in that
+    /// arrangement (`OverviewDragSession`), the one on screen.
     var dragArrangement: OverviewDragArrangement?
     var searchQuery = ""
     var scale: CGFloat = 1.0
@@ -43,25 +43,20 @@ final class OverviewViewportProjection {
         return layout.applying(dragArrangement)
     }
 
-    /// Overview frames, in this monitor's layout, for the strip as `outcome` describes it: fitted by the same rule as
-    /// the strip itself, so the others part (and lines re-wrap) to make room exactly as the committed drop will.
-    func outcomeFrames(
+    /// This monitor's layout with the strip as `outcome` describes it: fitted by the same rule as the strip itself, so
+    /// the others part (and lines re-wrap) to make room exactly as the committed drop will.
+    func outcomeLayout(
         on monitorId: Monitor.ID,
         workspaceId: WorkspaceDescriptor.ID,
         outcome: NiriOverviewWorkspaceSnapshot
-    ) -> [WindowHandle: CGRect]? {
+    ) -> OverviewLayout? {
         guard let wmController,
               let monitor = wmController.workspaceManager.monitor(byId: monitorId),
               layoutsByMonitor[monitorId] != nil
         else { return nil }
         var snapshots = overviewSnapshot.niriSnapshotsByWorkspace
         snapshots[workspaceId] = outcome
-        let layout = projectedLayout(for: monitor, niriSnapshotsByWorkspace: snapshots)
-        var frames: [WindowHandle: CGRect] = [:]
-        for window in layout.allWindows {
-            frames[window.handle] = window.overviewFrame
-        }
-        return frames
+        return projectedLayout(for: monitor, niriSnapshotsByWorkspace: snapshots)
     }
 
     struct SelectedViewportAnchor {

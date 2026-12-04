@@ -5,7 +5,8 @@ import CoreGraphics
 @testable import OmniWM
 import XCTest
 
-/// The drop resolver against a fitted strip on two lines, in layout coordinates (y up), inside a 1000 x 600 screen:
+/// Drop zones in the arrangement drawn now, without the dragged window, in layout coordinates (y up), inside a
+/// 1000 x 600 screen:
 ///
 ///     line 0 (y 300...500):   A (a1 over a2)   B (b1)   T (tabbed, t1 shown, t2 hidden)
 ///     line 1 (y 60...260):    desktop tile (f1)   C (c1)
@@ -22,6 +23,8 @@ final class OverviewDropResolutionTests: XCTestCase {
     private lazy var t2 = handle(5)
     private lazy var f1 = handle(6)
     private lazy var c1 = handle(7)
+    /// Dragged from somewhere else; not in the scene.
+    private lazy var d1 = handle(8)
 
     private lazy var scene = OverviewDropScene(
         bounds: CGRect(x: 0, y: 0, width: 1_000, height: 600),
@@ -71,74 +74,93 @@ final class OverviewDropResolutionTests: XCTestCase {
         OverviewDraggedWindow(handle: handle, tileSize: tileSize, grab: CGPoint(x: 0.5, y: 0.5))
     }
 
-    private func resolve(
-        _ point: CGPoint,
-        dragging handle: WindowHandle,
-        previous: OverviewDropZone? = nil
+    private func placement(_ point: CGPoint, tile: Bool = false) -> OverviewDropPlacement? {
+        OverviewDropResolver.placement(at: point, in: scene, draggingTile: tile)
+    }
+
+    private func drop(
+        _ placement: OverviewDropPlacement,
+        at point: CGPoint = .zero,
+        origin: OverviewDropPlacement? = nil
     ) -> NiriOverviewDrop? {
-        OverviewDropResolver.resolve(at: point, dragging: dragging(handle), in: scene, previous: previous)?.drop
+        OverviewDropResolver.drop(for: placement, at: point, dragging: dragging(d1), in: scene, origin: origin)
     }
 
-    private func zone(_ point: CGPoint, previous: OverviewDropZone? = nil) -> OverviewDropZone? {
-        OverviewDropResolver.zone(at: point, in: scene, previous: previous)
+    // MARK: Zones
+
+    func testTheLeftAndRightHalvesOfAColumnMakeANewColumnOnThatSide() {
+        // Outside the stacking bands, the halves decide.
+        XCTAssertEqual(placement(CGPoint(x: 190, y: 450)), .column(0))
+        XCTAssertEqual(placement(CGPoint(x: 210, y: 450)), .column(1))
+        XCTAssertEqual(placement(CGPoint(x: 420, y: 400)), .column(1))
+        XCTAssertEqual(placement(CGPoint(x: 430, y: 400)), .column(2))
+        // The halves reach up and down the whole line, not only the card.
+        XCTAssertEqual(placement(CGPoint(x: 130, y: 590)), .column(0))
+        XCTAssertEqual(placement(CGPoint(x: 600, y: 290)), .column(2))
     }
 
-    func testTheSidesOfAColumnMakeANewColumnOnThatSide() {
-        XCTAssertEqual(resolve(CGPoint(x: 130, y: 400), dragging: c1), .newColumn(before: a1.token))
-        XCTAssertEqual(resolve(CGPoint(x: 270, y: 400), dragging: c1), .newColumn(before: b1.token))
-        XCTAssertEqual(resolve(CGPoint(x: 560, y: 400), dragging: c1), .newColumn(before: t1.token))
-        // Right of the tabbed column, at the end of its line: before the next column in strip order.
-        XCTAssertEqual(resolve(CGPoint(x: 740, y: 400), dragging: c1), .newColumn(before: f1.token))
-        // Right of the last column of the strip: the end.
-        XCTAssertEqual(resolve(CGPoint(x: 700, y: 150), dragging: a1), .newColumn(before: nil))
-        // The sides reach up and down the whole line, not only the card.
-        XCTAssertEqual(resolve(CGPoint(x: 130, y: 590), dragging: c1), .newColumn(before: a1.token))
+    /// "After A", the gap between A and B, and "before B" are one place with one name, so the target cannot blink
+    /// between two descriptions of it.
+    func testEveryNameForOnePlaceIsTheSameTarget() {
+        let afterA = placement(CGPoint(x: 280, y: 450))
+        XCTAssertEqual(afterA, .column(1))
+        XCTAssertEqual(placement(CGPoint(x: 312, y: 450)), afterA)
+        XCTAssertEqual(placement(CGPoint(x: 340, y: 400)), afterA)
+        // Below a1 and above a2 are one row.
+        XCTAssertEqual(placement(CGPoint(x: 200, y: 410)), .row(column: 0, row: 1))
+        XCTAssertEqual(placement(CGPoint(x: 200, y: 390)), .row(column: 0, row: 1))
+        XCTAssertEqual(drop(.row(column: 0, row: 1)), .beside(target: a2.token, position: .after))
     }
 
-    /// 30% of the width is the side; just past it is the middle.
-    func testTheSideZoneIsThirtyPercentOfTheColumn() {
-        XCTAssertEqual(zone(CGPoint(x: 100 + 200 * 0.29, y: 420)), .columnSide(column: 0, after: false))
-        XCTAssertEqual(zone(CGPoint(x: 100 + 200 * 0.31, y: 420)), .row(column: 0, window: a1, above: false))
-        XCTAssertEqual(zone(CGPoint(x: 100 + 200 * 0.69, y: 420)), .row(column: 0, window: a1, above: false))
-        XCTAssertEqual(zone(CGPoint(x: 100 + 200 * 0.71, y: 420)), .columnSide(column: 0, after: true))
+    func testStackingNeedsTheTopOrBottomBandOfACard() {
+        XCTAssertEqual(placement(CGPoint(x: 200, y: 495)), .row(column: 0, row: 0))
+        XCTAssertEqual(placement(CGPoint(x: 200, y: 305)), .row(column: 0, row: 2))
+        // B's card is 200 high: its bands are 44 points (22%).
+        XCTAssertEqual(placement(CGPoint(x: 420, y: 500 - 43)), .row(column: 1, row: 0))
+        XCTAssertEqual(placement(CGPoint(x: 420, y: 500 - 45)), .column(1))
+        XCTAssertEqual(placement(CGPoint(x: 420, y: 300 + 43)), .row(column: 1, row: 1))
+        XCTAssertEqual(placement(CGPoint(x: 420, y: 300 + 45)), .column(1))
     }
 
-    func testTheMiddleStacksAboveOrBelowTheWindowUnderThePointer() {
-        // Upper half of a1 is above it on screen: niri `.after` in this strip's order; lower half is `.before`.
-        XCTAssertEqual(resolve(CGPoint(x: 200, y: 480), dragging: c1), .beside(target: a1.token, position: .after))
-        XCTAssertEqual(resolve(CGPoint(x: 200, y: 420), dragging: c1), .beside(target: a1.token, position: .before))
-        XCTAssertEqual(resolve(CGPoint(x: 200, y: 380), dragging: c1), .beside(target: a2.token, position: .after))
-        XCTAssertEqual(resolve(CGPoint(x: 200, y: 310), dragging: c1), .beside(target: a2.token, position: .before))
-        // Above and below the card, inside its line, the nearest row takes it.
-        XCTAssertEqual(resolve(CGPoint(x: 200, y: 560), dragging: c1), .beside(target: a1.token, position: .after))
-        XCTAssertEqual(resolve(CGPoint(x: 200, y: 290), dragging: c1), .beside(target: a2.token, position: .before))
+    /// Only the middle 60% of a card's width stacks; its outer fifths are its halves.
+    func testStackingNeedsTheMiddleOfTheCardsWidth() {
+        XCTAssertEqual(placement(CGPoint(x: 324 + 200 * 0.19, y: 490)), .column(1))
+        XCTAssertEqual(placement(CGPoint(x: 324 + 200 * 0.21, y: 490)), .row(column: 1, row: 0))
+        XCTAssertEqual(placement(CGPoint(x: 324 + 200 * 0.79, y: 490)), .row(column: 1, row: 0))
+        XCTAssertEqual(placement(CGPoint(x: 324 + 200 * 0.81, y: 490)), .column(2))
     }
 
-    func testTheMiddleOfATabbedColumnTakesTheWindowAsATab() {
-        XCTAssertEqual(resolve(CGPoint(x: 648, y: 400), dragging: a1), .beside(target: t1.token, position: .after))
-        XCTAssertNil(resolve(CGPoint(x: 648, y: 400), dragging: t2))
+    func testTheTopBandOfATabbedColumnTakesTheWindowAsATab() {
+        XCTAssertEqual(placement(CGPoint(x: 648, y: 490)), .tab(column: 2))
+        XCTAssertEqual(drop(.tab(column: 2)), .beside(target: t1.token, position: .after))
+        // Its bottom band does not stack: tabs are not rows.
+        XCTAssertEqual(placement(CGPoint(x: 640, y: 310)), .column(2))
     }
 
-    func testGapsAndLineEndsMakeANewColumnThere() {
-        XCTAssertEqual(resolve(CGPoint(x: 312, y: 400), dragging: c1), .newColumn(before: b1.token))
-        XCTAssertEqual(resolve(CGPoint(x: 50, y: 400), dragging: c1), .newColumn(before: a1.token))
+    func testGapsLineStartsAndLineEndsMakeANewColumnThere() {
+        XCTAssertEqual(placement(CGPoint(x: 50, y: 400)), .column(0))
         // The empty end of the first line and the start of the second are the same place in the strip.
-        XCTAssertEqual(resolve(CGPoint(x: 900, y: 400), dragging: c1), .newColumn(before: f1.token))
-        XCTAssertEqual(resolve(CGPoint(x: 100, y: 150), dragging: c1), .newColumn(before: f1.token))
-        XCTAssertEqual(resolve(CGPoint(x: 900, y: 150), dragging: a1), .newColumn(before: nil))
+        XCTAssertEqual(placement(CGPoint(x: 900, y: 400)), .column(3))
+        XCTAssertEqual(placement(CGPoint(x: 100, y: 150)), .column(3))
+        XCTAssertEqual(placement(CGPoint(x: 900, y: 150)), .column(5))
         // Between the lines, each line owns half the space.
-        XCTAssertEqual(zone(CGPoint(x: 900, y: 285)), .between(line: 0, insertBefore: 3))
-        XCTAssertEqual(zone(CGPoint(x: 900, y: 275)), .between(line: 1, insertBefore: 5))
+        XCTAssertEqual(placement(CGPoint(x: 900, y: 285)), .column(3))
+        XCTAssertEqual(placement(CGPoint(x: 900, y: 275)), .column(5))
     }
 
     func testBelowTheLastLineIsTheEndOfTheStrip() {
-        XCTAssertEqual(zone(CGPoint(x: 500, y: 20)), .end)
-        XCTAssertEqual(resolve(CGPoint(x: 500, y: 20), dragging: a1), .newColumn(before: nil))
-        XCTAssertEqual(resolve(CGPoint(x: 150, y: 5), dragging: b1), .newColumn(before: nil))
+        XCTAssertEqual(placement(CGPoint(x: 500, y: 20)), .column(5))
+        XCTAssertEqual(drop(.column(5)), .newColumn(before: nil))
+    }
+
+    func testOutsideTheScreenIsNoTarget() {
+        XCTAssertNil(placement(CGPoint(x: -5, y: 300)))
+        XCTAssertNil(placement(CGPoint(x: 500, y: 650)))
     }
 
     func testTheDesktopTileFloatsTheWindowWhereItIsHeld() throws {
-        guard case let .desktopTile(relative) = resolve(CGPoint(x: 350, y: 160), dragging: a1) else {
+        XCTAssertEqual(placement(CGPoint(x: 350, y: 160)), .desktopTile)
+        guard case let .desktopTile(relative) = drop(.desktopTile, at: CGPoint(x: 350, y: 160)) else {
             return XCTFail("expected a desktop tile drop")
         }
         XCTAssertEqual(relative.minX, 100.0 / 300, accuracy: 0.0001)
@@ -147,71 +169,49 @@ final class OverviewDropResolutionTests: XCTestCase {
         XCTAssertEqual(relative.height, 0.5, accuracy: 0.0001)
     }
 
-    func testTheDesktopTileKeepsTheWindowInsideIt() throws {
-        let drop = OverviewDropResolver.resolve(
+    func testTheDesktopTileKeepsTheWindowInsideIt() {
+        let drop = OverviewDropResolver.drop(
+            for: .desktopTile,
             at: CGPoint(x: 495, y: 255),
-            dragging: dragging(b1, tileSize: CGSize(width: 200, height: 160)),
-            in: scene
-        )?.drop
+            dragging: dragging(d1, tileSize: CGSize(width: 200, height: 160)),
+            in: scene,
+            origin: nil
+        )
         guard case let .desktopTile(relative) = drop else { return XCTFail("expected a desktop tile drop") }
         XCTAssertEqual(relative.maxX, 1, accuracy: 0.0001)
         XCTAssertEqual(relative.maxY, 1, accuracy: 0.0001)
         XCTAssertEqual(relative.width, 200.0 / 300, accuracy: 0.0001)
     }
 
-    func testAFloatingWindowLeavesTheTileByTheSameRules() {
-        XCTAssertEqual(resolve(CGPoint(x: 424, y: 450), dragging: f1), .beside(target: b1.token, position: .after))
-        XCTAssertEqual(resolve(CGPoint(x: 336, y: 400), dragging: f1), .newColumn(before: b1.token))
-        XCTAssertEqual(resolve(CGPoint(x: 540, y: 150), dragging: f1), .newColumn(before: c1.token))
-        guard case .desktopTile = resolve(CGPoint(x: 450, y: 200), dragging: f1) else {
+    /// The desktop tile itself reads every column by halves: it cannot stack.
+    func testTheDraggedDesktopTileReadsColumnsByHalves() {
+        XCTAssertEqual(placement(CGPoint(x: 190, y: 495), tile: true), .column(0))
+        XCTAssertEqual(placement(CGPoint(x: 648, y: 490), tile: true), .column(3))
+    }
+
+    // MARK: Drops
+
+    func testANewColumnIsNamedByTheColumnItGoesBefore() {
+        XCTAssertEqual(drop(.column(0)), .newColumn(before: a1.token))
+        XCTAssertEqual(drop(.column(1)), .newColumn(before: b1.token))
+        XCTAssertEqual(drop(.column(3)), .newColumn(before: f1.token))
+        XCTAssertEqual(drop(.column(4)), .newColumn(before: c1.token))
+    }
+
+    func testRowsStackAboveTheWindowBelowThemOrUnderTheLast() {
+        // Niri order runs bottom to top in this strip: `.after` is above the target on screen.
+        XCTAssertEqual(drop(.row(column: 0, row: 0)), .beside(target: a1.token, position: .after))
+        XCTAssertEqual(drop(.row(column: 0, row: 2)), .beside(target: a2.token, position: .before))
+        XCTAssertEqual(drop(.row(column: 1, row: 1)), .beside(target: b1.token, position: .before))
+    }
+
+    func testBackWhereItCameFromChangesNothingExceptInsideTheTile() {
+        XCTAssertNil(drop(.column(1), origin: .column(1)))
+        XCTAssertNil(drop(.row(column: 0, row: 1), origin: .row(column: 0, row: 1)))
+        XCTAssertNil(drop(.tab(column: 2), origin: .tab(column: 2)))
+        XCTAssertNotNil(drop(.column(2), origin: .column(1)))
+        guard case .desktopTile = drop(.desktopTile, at: CGPoint(x: 350, y: 160), origin: .desktopTile) else {
             return XCTFail("moving inside the tile places it again")
-        }
-    }
-
-    func testBackWhereItCameFromChangesNothing() {
-        // B is alone in its column: its own card, its sides and the gaps either side of it are where it is.
-        XCTAssertNil(resolve(CGPoint(x: 424, y: 400), dragging: b1))
-        XCTAssertNil(resolve(CGPoint(x: 330, y: 400), dragging: b1))
-        XCTAssertNil(resolve(CGPoint(x: 510, y: 400), dragging: b1))
-        XCTAssertNil(resolve(CGPoint(x: 312, y: 400), dragging: b1))
-        XCTAssertNil(resolve(CGPoint(x: 536, y: 400), dragging: b1))
-        // C is the last column: the end of its line and below the strip are where it is.
-        XCTAssertNil(resolve(CGPoint(x: 900, y: 150), dragging: c1))
-        XCTAssertNil(resolve(CGPoint(x: 500, y: 20), dragging: c1))
-        // Its own row of a shared column changes nothing; its column's side does.
-        XCTAssertNil(resolve(CGPoint(x: 200, y: 480), dragging: a1))
-        XCTAssertEqual(resolve(CGPoint(x: 130, y: 400), dragging: a1), .newColumn(before: a1.token))
-    }
-
-    func testOutsideTheScreenIsNoDrop() {
-        XCTAssertNil(resolve(CGPoint(x: -5, y: 300), dragging: a1))
-        XCTAssertNil(resolve(CGPoint(x: 500, y: 650), dragging: a1))
-    }
-
-    /// The target holds until the pointer is a few points inside the next zone, so it never flickers on a boundary.
-    func testTheTargetOnlyMovesOnOnceThePointerIsClearlyInTheNextZone() {
-        let side = OverviewDropZone.columnSide(column: 0, after: false)
-        let row = OverviewDropZone.row(column: 0, window: a1, above: false)
-        let boundary: CGFloat = 160
-        XCTAssertEqual(zone(CGPoint(x: boundary + 3, y: 420)), row)
-        XCTAssertEqual(zone(CGPoint(x: boundary + 3, y: 420), previous: side), side)
-        XCTAssertEqual(zone(CGPoint(x: boundary + OverviewDropResolver.hysteresis - 0.5, y: 420), previous: side), side)
-        XCTAssertEqual(zone(CGPoint(x: boundary + OverviewDropResolver.hysteresis + 0.5, y: 420), previous: side), row)
-        // And back: leaving the row for the side needs the same margin.
-        XCTAssertEqual(zone(CGPoint(x: boundary - 3, y: 420), previous: row), row)
-        XCTAssertEqual(zone(CGPoint(x: boundary - OverviewDropResolver.hysteresis - 0.5, y: 420), previous: row), side)
-        // A zone the scene no longer has holds nothing.
-        XCTAssertEqual(zone(CGPoint(x: 130, y: 400), previous: .tab(column: 9)), side)
-    }
-
-    /// Every point of the screen is in exactly one zone.
-    func testTheZonesTileTheScreen() {
-        let regions = OverviewDropResolver.regions(in: scene)
-        for x in stride(from: CGFloat(0.5), to: 1_000, by: 7) {
-            for y in stride(from: CGFloat(0.5), to: 600, by: 7) {
-                let point = CGPoint(x: x, y: y)
-                XCTAssertEqual(regions.count { $0.rect.contains(point) }, 1, "\(point)")
-            }
         }
     }
 
@@ -234,46 +234,113 @@ final class OverviewDropResolutionTests: XCTestCase {
         lineFrames: [CGRect(x: 0, y: 200, width: 1_000, height: 200)]
     )
 
-    func testAnEmptyDesktopTileIsADropTargetAndAPlaceInTheStrip() {
-        func drop(_ point: CGPoint, _ handle: WindowHandle) -> NiriOverviewDrop? {
-            OverviewDropResolver.resolve(at: point, dragging: dragging(handle), in: emptyTileScene)?.drop
-        }
-        guard case .desktopTile = drop(CGPoint(x: 470, y: 300), c1) else {
-            return XCTFail("dropping on an empty tile floats the window there")
-        }
-        XCTAssertEqual(drop(CGPoint(x: 312, y: 300), c1), .newColumnBeforeDesktopTile)
-        XCTAssertEqual(drop(CGPoint(x: 270, y: 300), c1), .newColumnBeforeDesktopTile)
-        XCTAssertEqual(drop(CGPoint(x: 636, y: 300), b1), .newColumn(before: c1.token))
-        // b1 is alone right before the tile: that gap is where it already is.
-        XCTAssertNil(drop(CGPoint(x: 312, y: 300), b1))
+    func testAnEmptyDesktopTileIsATargetAndAPlaceInTheStrip() {
+        XCTAssertEqual(OverviewDropResolver.placement(at: CGPoint(x: 470, y: 300), in: emptyTileScene), .desktopTile)
+        XCTAssertEqual(OverviewDropResolver.placement(at: CGPoint(x: 312, y: 300), in: emptyTileScene), .column(1))
+        XCTAssertEqual(
+            OverviewDropResolver.drop(for: .column(1), at: .zero, dragging: dragging(d1), in: emptyTileScene, origin: nil),
+            .newColumnBeforeDesktopTile
+        )
+        // The tile's only member, dragged out to just before it, names the tile by itself.
+        var holding = emptyTileScene
+        holding = OverviewDropScene(
+            bounds: holding.bounds,
+            columns: holding.columns.enumerated().map { index, column in
+                var column = column
+                if index == 1 { column.holdsDragged = true }
+                return column
+            },
+            lineFrames: holding.lineFrames
+        )
+        XCTAssertEqual(
+            OverviewDropResolver.drop(for: .column(1), at: .zero, dragging: dragging(d1), in: holding, origin: nil),
+            .newColumn(before: d1.token)
+        )
     }
 
     func testTheDesktopTileItselfMovesLikeAColumn() {
-        func move(_ point: CGPoint) -> NiriOverviewDrop? {
-            OverviewDropResolver.resolveTileMove(at: point, in: emptyTileScene)?.drop
+        // The tile is dragged: the scene without it is B | C, and it was between them (`.column(1)`).
+        let scene = OverviewDropScene(
+            bounds: emptyTileScene.bounds,
+            columns: [emptyTileScene.columns[0], emptyTileScene.columns[2]],
+            lineFrames: emptyTileScene.lineFrames
+        )
+        func move(_ placement: OverviewDropPlacement) -> NiriOverviewDrop? {
+            OverviewDropResolver.tileMove(for: placement, in: scene, origin: .column(1))
         }
-        XCTAssertEqual(move(CGPoint(x: 120, y: 300)), .moveDesktopTile(before: b1.token))
-        XCTAssertEqual(move(CGPoint(x: 50, y: 300)), .moveDesktopTile(before: b1.token))
-        XCTAssertEqual(move(CGPoint(x: 830, y: 300)), .moveDesktopTile(before: nil))
-        XCTAssertEqual(move(CGPoint(x: 950, y: 300)), .moveDesktopTile(before: nil))
-        XCTAssertEqual(move(CGPoint(x: 500, y: 50)), .moveDesktopTile(before: nil))
-        // Over itself, or either side of where it is, it stays.
-        XCTAssertNil(move(CGPoint(x: 470, y: 300)))
-        XCTAssertNil(move(CGPoint(x: 270, y: 300)))
-        XCTAssertNil(move(CGPoint(x: 660, y: 300)))
-        // The middle of another column goes to its nearer side.
-        XCTAssertEqual(move(CGPoint(x: 190, y: 300)), .moveDesktopTile(before: b1.token))
-        XCTAssertEqual(move(CGPoint(x: 760, y: 300)), .moveDesktopTile(before: nil))
+        XCTAssertEqual(move(.column(0)), .moveDesktopTile(before: b1.token))
+        XCTAssertEqual(move(.column(2)), .moveDesktopTile(before: nil))
+        XCTAssertNil(move(.column(1)))
+        XCTAssertNil(move(.desktopTile))
     }
 
-    func testMovingInsideTheTileNeedsNoNewSolve() {
-        let first = NiriOverviewDrop.desktopTile(relativeFrame: CGRect(x: 0.1, y: 0.1, width: 0.2, height: 0.2))
-        let second = NiriOverviewDrop.desktopTile(relativeFrame: CGRect(x: 0.5, y: 0.4, width: 0.2, height: 0.2))
-        XCTAssertEqual(OverviewDragSession.solveKey(first), OverviewDragSession.solveKey(second))
-        XCTAssertNotEqual(
-            OverviewDragSession.solveKey(first),
-            OverviewDragSession.solveKey(.newColumn(before: nil))
+    // MARK: The scene drawn now
+
+    /// A strip laid out as `scene` describes it, with every window, to read scenes back from.
+    private func layout(draggedTabShown: Bool = true) -> OverviewLayout {
+        let workspaceId = WorkspaceDescriptor.ID()
+        var frames: [(WindowHandle, CGRect, Bool)] = []
+        for column in scene.columns {
+            for window in column.windows { frames.append((window.handle, window.frame, true)) }
+        }
+        frames.append((t2, scene.columns[2].frame, false))
+        let items = frames.map { handle, frame, displayed in
+            var item = OverviewWindowItem(
+                handle: handle, windowId: handle.id.windowId, workspaceId: workspaceId, title: "W", appName: "A",
+                appIcon: nil, originalFrame: frame, overviewFrame: frame, matchesSearch: true
+            )
+            item.isDisplayed = displayed
+            return item
+        }
+        var section = OverviewWorkspaceSection(
+            workspaceId: workspaceId, name: "Strip", windows: items, sectionFrame: scene.bounds, labelFrame: .zero,
+            gridFrame: scene.bounds, isActive: true, visibleFrame: scene.bounds, ribbonFrame: scene.bounds,
+            orientation: .horizontal
         )
-        XCTAssertNil(OverviewDragSession.solveKey(nil))
+        section.lineFrames = scene.lineFrames
+        var layout = OverviewLayout()
+        layout.replaceWorkspaceSections([section])
+        layout.niriColumnsByWorkspace[workspaceId] = scene.columns.enumerated().map { index, column in
+            OverviewNiriColumn(
+                workspaceId: workspaceId, columnIndex: index, frame: column.frame, windowHandles: column.members,
+                isTabbed: column.isTabbed, isDesktopTile: column.isDesktopTile, line: column.line
+            )
+        }
+        return layout
+    }
+
+    private func readScene(dragging item: OverviewDragItem) throws -> OverviewDropScene {
+        let layout = layout()
+        let workspaceId = try XCTUnwrap(layout.workspaceSections.first?.workspaceId)
+        return try XCTUnwrap(layout.dropScene(for: workspaceId, dragging: item))
+    }
+
+    func testTheSceneLeavesTheDraggedWindowOutAndNamesWhereItIsDrawn() throws {
+        // Alone in its column: the column goes, and the slot is its card.
+        let lone = try readScene(dragging: .window(b1))
+        XCTAssertEqual(lone.columns.map(\.members), [[a1, a2], [t1, t2], [f1], [c1]])
+        XCTAssertEqual(lone.shown, .column(1))
+        XCTAssertEqual(lone.slot, scene.columns[1].frame)
+        // A row of a shared column: the column stays with the other row.
+        let row = try readScene(dragging: .window(a2))
+        XCTAssertEqual(row.columns[0].members, [a1])
+        XCTAssertTrue(row.columns[0].holdsDragged)
+        XCTAssertEqual(row.shown, .row(column: 0, row: 1))
+        XCTAssertEqual(row.slot, CGRect(x: 100, y: 300, width: 200, height: 95))
+        // A hidden tab: the tabbed column stays.
+        let tab = try readScene(dragging: .window(t2))
+        XCTAssertEqual(tab.columns[2].members, [t1])
+        XCTAssertEqual(tab.shown, .tab(column: 2))
+        // A window in the desktop tile: no slot, the dragged card shows where it lands.
+        let floating = try readScene(dragging: .window(f1))
+        XCTAssertEqual(floating.shown, .desktopTile)
+        XCTAssertNil(floating.slot)
+        XCTAssertEqual(floating.columns[3].members, [])
+        XCTAssertTrue(floating.columns[3].holdsDragged)
+        // The desktop tile itself.
+        let tile = try readScene(dragging: .desktopTile)
+        XCTAssertEqual(tile.columns.count, 4)
+        XCTAssertEqual(tile.shown, .column(3))
+        XCTAssertEqual(tile.slot, scene.columns[3].frame)
     }
 }

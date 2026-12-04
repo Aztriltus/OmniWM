@@ -28,6 +28,21 @@ private final class OverviewPostCloseHandoffScheduler {
     }
 }
 
+/// A keyboard open waits, at most `OverviewController.stillsWaitLimit`, for the opening pictures before its zoom
+/// starts (so it never zooms from a blurry picture). This waits for that start.
+@MainActor
+private func awaitZoomStart(
+    _ started: () -> Bool,
+    file: StaticString = #filePath,
+    line: UInt = #line
+) async {
+    let deadline = ContinuousClock.now + .seconds(2)
+    while !started(), ContinuousClock.now < deadline {
+        try? await Task.sleep(for: .milliseconds(5))
+    }
+    XCTAssertTrue(started(), "the keyboard open never started its zoom", file: file, line: line)
+}
+
 @MainActor
 final class OverviewBehaviorTests: XCTestCase {
     private let screenFrame = CGRect(x: 0, y: 0, width: 1000, height: 800)
@@ -600,7 +615,7 @@ final class OverviewBehaviorTests: XCTestCase {
         XCTAssertEqual(wasOpenAtActivation, false)
     }
 
-    func testRepeatedSelectionDismissalClosesOpeningAndOpenOverviewOnce() throws {
+    func testRepeatedSelectionDismissalClosesOpeningAndOpenOverviewOnce() async throws {
         for dismissDuringOpening in [true, false] {
             let fixture = try makeRuntimeOverviewFixture(windowCount: 1)
             fixture.controller.motionPolicy.animationsEnabled = true
@@ -620,6 +635,7 @@ final class OverviewBehaviorTests: XCTestCase {
                 animationMediaTimeProvider: { clock.time }
             )
             overview.open()
+            await awaitZoomStart { !animationCompletions.isEmpty }
             if dismissDuringOpening {
                 clock.time = 0.03
             } else {
@@ -1385,6 +1401,32 @@ final class OverviewBehaviorTests: XCTestCase {
         func completeLastTransition() throws {
             try XCTUnwrap(completions.last).complete()
         }
+
+        /// The keyboard open, up to the start of its zoom (see `awaitZoomStart`).
+        func open() async {
+            let before = installed.count
+            overview.open()
+            await awaitZoomStart { installed.count > before }
+        }
+    }
+
+    /// The keyboard open does not zoom from blurry pictures: while the opening pictures are on their way it stays
+    /// opening without a zoom, then starts the zoom within `stillsWaitLimit` (or as soon as they land).
+    func testKeyboardOpenWaitsBrieflyForOpeningPicturesBeforeZooming() async throws {
+        let harness = try InteractiveOverviewHarness(fixture: makeRuntimeOverviewFixture(windowCount: 1))
+        let overview = harness.overview
+        let started = ContinuousClock.now
+        overview.open()
+        guard case .opening = overview.state else { return XCTFail("Expected the open to begin at once") }
+        XCTAssertTrue(harness.installed.isEmpty)
+        XCTAssertEqual(harness.activations, 1)
+
+        await awaitZoomStart { !harness.installed.isEmpty }
+        XCTAssertEqual(harness.installed.count, 1)
+        XCTAssertLessThan(ContinuousClock.now - started, OverviewController.stillsWaitLimit + .seconds(1))
+        try harness.completeLastTransition()
+        guard case .open = overview.state else { return XCTFail("Expected the zoom to open") }
+        overview.completeCloseTransition(targetWindow: nil)
     }
 
     func testInteractiveOpenTracksFingerAndCommitsWithVelocity() throws {
@@ -1426,15 +1468,14 @@ final class OverviewBehaviorTests: XCTestCase {
         overview.completeCloseTransition(targetWindow: nil)
     }
 
-    func testReflowCloseGestureReturningOpenRestoresCanonicalEndpointBeforeCompletion() throws {
+    func testReflowCloseGestureReturningOpenRestoresCanonicalEndpointBeforeCompletion() async throws {
         let harness = try InteractiveOverviewHarness(fixture: makeRuntimeOverviewFixture(windowCount: 1))
         let overview = harness.overview
-        overview.open()
+        await harness.open()
         defer { overview.completeCloseTransition(targetWindow: nil) }
         harness.clock.time = 10
         try harness.completeLastTransition()
-        let panel = try XCTUnwrap(overview.windowSession.primaryOverviewWindow())
-        let view = try XCTUnwrap(panel.contentView?.subviews.compactMap { $0 as? OverviewView }.first)
+        let view = try primaryOverviewView(overview)
         let handle = try XCTUnwrap(overview.selectedWindowHandle)
         let canonical = view.layout
         let target = try XCTUnwrap(canonical.window(for: handle)).overviewFrame
@@ -1499,10 +1540,10 @@ final class OverviewBehaviorTests: XCTestCase {
         XCTAssertEqual(harness.activatedPIDs, [91_900])
     }
 
-    func testInteractiveCloseFromOpenTracksInOpeningAndKeepsSelectionHandoff() throws {
+    func testInteractiveCloseFromOpenTracksInOpeningAndKeepsSelectionHandoff() async throws {
         let harness = try InteractiveOverviewHarness(fixture: makeRuntimeOverviewFixture(windowCount: 1))
         let overview = harness.overview
-        overview.open()
+        await harness.open()
         XCTAssertEqual(harness.activations, 1)
         harness.clock.time = 10
         try harness.completeLastTransition()
@@ -1537,10 +1578,10 @@ final class OverviewBehaviorTests: XCTestCase {
         XCTAssertEqual(activatedHandles, [selectedHandle])
     }
 
-    func testUpwardFlickDuringCloseTrackReopens() throws {
+    func testUpwardFlickDuringCloseTrackReopens() async throws {
         let harness = try InteractiveOverviewHarness(fixture: makeRuntimeOverviewFixture(windowCount: 1))
         let overview = harness.overview
-        overview.open()
+        await harness.open()
         harness.clock.time = 10
         try harness.completeLastTransition()
 
@@ -1565,10 +1606,10 @@ final class OverviewBehaviorTests: XCTestCase {
         overview.completeCloseTransition(targetWindow: nil)
     }
 
-    func testTouchDownDuringFlightFreezesAtAnalyticProgressAndReanchors() throws {
+    func testTouchDownDuringFlightFreezesAtAnalyticProgressAndReanchors() async throws {
         let harness = try InteractiveOverviewHarness(fixture: makeRuntimeOverviewFixture(windowCount: 1))
         let overview = harness.overview
-        overview.open()
+        await harness.open()
         XCTAssertEqual(harness.installed.count, 1)
         let flight = try XCTUnwrap(harness.installed.first)
         harness.clock.time = 0.05
@@ -1607,16 +1648,22 @@ final class OverviewBehaviorTests: XCTestCase {
         overview.completeCloseTransition(targetWindow: nil)
     }
 
-    func testTapDuringFlightThenLiftResolvesByPosition() throws {
+    func testTapDuringFlightThenLiftResolvesByPosition() async throws {
         for late in [false, true] {
             let harness = try InteractiveOverviewHarness(
                 fixture: makeRuntimeOverviewFixture(windowCount: 1),
                 previousApplicationPID: 91_900
             )
             let overview = harness.overview
-            overview.open()
-            harness.clock.time = late ? 0.3 : 0.05
+            await harness.open()
+            // An opening release commits past a third (`commitFraction`), so "early" is before the flight gets there.
+            harness.clock.time = late ? 0.3 : 0.03
             let caught = try XCTUnwrap(harness.installed.first).value(at: harness.clock.time)
+            if late {
+                XCTAssertGreaterThan(caught, OverviewNativeTransition.commitFraction)
+            } else {
+                XCTAssertLessThan(caught, OverviewNativeTransition.commitFraction)
+            }
 
             XCTAssertTrue(overview.beginInteractiveTransition())
             XCTAssertEqual(harness.installed.count, 1)
@@ -1679,12 +1726,12 @@ final class OverviewBehaviorTests: XCTestCase {
         XCTAssertTrue(activatedHandles.isEmpty)
     }
 
-    func testCaughtExternalDeactivationCloseKeepsFocusWithTheForegroundApp() throws {
+    func testCaughtExternalDeactivationCloseKeepsFocusWithTheForegroundApp() async throws {
         let harness = try InteractiveOverviewHarness(fixture: makeRuntimeOverviewFixture(windowCount: 1))
         let overview = harness.overview
         var activatedHandles: [WindowHandle] = []
         overview.onActivateWindow = { handle, _ in activatedHandles.append(handle) }
-        overview.open()
+        await harness.open()
         harness.clock.time = 10
         try harness.completeLastTransition()
         overview.dismiss(reason: .externalDeactivation, animated: true)
@@ -1841,11 +1888,11 @@ final class OverviewBehaviorTests: XCTestCase {
         overview.completeCloseTransition(targetWindow: nil)
     }
 
-    func testImmediateSelectionDismissDoesNotRecloseReversedOverview() throws {
+    func testImmediateSelectionDismissDoesNotRecloseReversedOverview() async throws {
         let fixture = try makeRuntimeOverviewFixture(windowCount: 1)
         let harness = InteractiveOverviewHarness(fixture: fixture)
         let overview = harness.overview
-        overview.open()
+        await harness.open()
         harness.clock.time = 10
         try harness.completeLastTransition()
         let selectedHandle = try XCTUnwrap(overview.selectedWindowHandle)
@@ -1868,16 +1915,15 @@ final class OverviewBehaviorTests: XCTestCase {
         overview.completeCloseTransition(targetWindow: nil)
     }
 
-    func testImmediateSelectionDismissKeepsPressedHandle() throws {
+    func testImmediateSelectionDismissKeepsPressedHandle() async throws {
         let fixture = try makeRuntimeOverviewFixture(windowCount: 2)
         let harness = InteractiveOverviewHarness(fixture: fixture)
         let overview = harness.overview
-        overview.open()
+        await harness.open()
         harness.clock.time = 10
         try harness.completeLastTransition()
         let originalSelection = try XCTUnwrap(overview.selectedWindowHandle)
-        let view = try XCTUnwrap(overview.windowSession.primaryOverviewWindow()?.contentView?.subviews
-            .compactMap { $0 as? OverviewView }.first)
+        let view = try primaryOverviewView(overview)
         let pressedHandle = try XCTUnwrap(view.layout.allWindows.first { $0.handle !== originalSelection }?.handle)
         var activatedHandles: [WindowHandle] = []
         overview.onActivateWindow = { handle, _ in activatedHandles.append(handle) }
@@ -1896,11 +1942,13 @@ final class OverviewBehaviorTests: XCTestCase {
         XCTAssertEqual(activatedHandles, [pressedHandle])
     }
 
-    func testInactiveWorkspaceSelectionPreparesBeforeCloseAndPreservesHandoff() async throws {
+    /// Picking a window prepares its activation before the close starts; the relayout that preparation asks for
+    /// neither focuses it early nor ends the close, and the hand-off still focuses it once Overview has closed.
+    /// (Replaces the inactive-workspace version: there is one strip and no workspace to switch to.)
+    func testSelectionPreparesBeforeCloseAndPreservesHandoffThroughRelayout() async throws {
         for reducedMotion in [false, true] {
-            let fixture = try makeRuntimeOverviewFixture(windowCount: 1, secondWorkspaceWindowCount: 1)
+            let fixture = try makeRuntimeOverviewFixture(windowCount: 2, withNiriEngine: true)
             let manager = fixture.controller.workspaceManager
-            let destination = try XCTUnwrap(fixture.secondWorkspaceId)
             let monitor = try XCTUnwrap(manager.monitors.first)
             let harness = InteractiveOverviewHarness(fixture: fixture)
             fixture.controller.motionPolicy.systemReducesMotion = reducedMotion
@@ -1916,28 +1964,32 @@ final class OverviewBehaviorTests: XCTestCase {
                 )
             }
             overview.onActivateWindow = { handle, _ in activatedHandles.append(handle) }
-            overview.open()
-            if !reducedMotion {
+            if reducedMotion {
+                overview.open()
+            } else {
+                await harness.open()
                 harness.clock.time = 10
                 try harness.completeLastTransition()
             }
-            let view = try XCTUnwrap(overview.windowSession.primaryOverviewWindow()?.contentView?.subviews
-                .compactMap { $0 as? OverviewView }.first)
-            let target = try XCTUnwrap(view.layout.allWindows.first { $0.workspaceId == destination }?.handle)
+            let view = try primaryOverviewView(overview)
+            let selected = overview.selectedWindowHandle
+            let target = try XCTUnwrap(view.layout.allWindows.first { $0.handle !== selected }?.handle)
             let watermark = fixture.controller.intentLedger.newestFocusIntentId()
 
             overview.input.selectAndActivateWindow(target)
 
             XCTAssertEqual(preparedHandles, [target])
-            XCTAssertEqual(manager.activeWorkspace(on: monitor.id)?.id, destination)
+            XCTAssertEqual(manager.activeWorkspace(on: monitor.id)?.id, fixture.workspaceId)
             XCTAssertEqual(fixture.controller.intentLedger.newestFocusIntentId(), watermark)
             XCTAssertTrue(activatedHandles.isEmpty)
             if reducedMotion {
                 guard case .closed = overview.state else { return XCTFail("Expected discrete close") }
                 XCTAssertTrue(harness.installed.isEmpty)
             } else {
-                guard case .closing = overview.state else { return XCTFail("Expected synchronous close") }
-                XCTAssertEqual(view.layout.anchorWorkspaceId, destination)
+                guard case let .closing(closingTarget) = overview.state else {
+                    return XCTFail("Expected synchronous close")
+                }
+                XCTAssertTrue(closingTarget === target)
             }
             let refresh = fixture.controller.layoutRefreshController
             while let task = refresh.layoutState.activeRefreshTask {
@@ -1954,70 +2006,6 @@ final class OverviewBehaviorTests: XCTestCase {
             harness.handoffScheduler.runNext()
             XCTAssertEqual(activatedHandles, [target])
         }
-    }
-
-    func testCrossWorkspaceCloseReversalKeepsPreparedWorkspaceActive() async throws {
-        let fixture = try makeRuntimeOverviewFixture(windowCount: 1, secondWorkspaceWindowCount: 1)
-        let harness = InteractiveOverviewHarness(fixture: fixture)
-        let overview = harness.overview
-        let manager = fixture.controller.workspaceManager
-        let monitor = try XCTUnwrap(manager.monitors.first)
-        let destination = try XCTUnwrap(fixture.secondWorkspaceId)
-        overview.onPrepareActivation = fixture.controller.windowActionHandler.prepareOverviewSelection
-        overview.open()
-        harness.clock.time = 10
-        try harness.completeLastTransition()
-        let view = try XCTUnwrap(overview.windowSession.primaryOverviewWindow()?.contentView?.subviews
-            .compactMap { $0 as? OverviewView }.first)
-        let target = try XCTUnwrap(view.layout.allWindows.first { $0.workspaceId == destination }?.handle)
-
-        overview.input.selectAndActivateWindow(target)
-        harness.clock.time = 10.03
-        overview.toggle()
-
-        guard case .opening = overview.state else { return XCTFail("Expected close reversal") }
-        XCTAssertEqual(manager.activeWorkspace(on: monitor.id)?.id, destination)
-        XCTAssertEqual(view.layout.anchorWorkspaceId, destination)
-        XCTAssertEqual(overview.selectedWindowHandle, target)
-        XCTAssertEqual(harness.handoffScheduler.count, 0)
-        while let task = fixture.controller.layoutRefreshController.layoutState.activeRefreshTask { await task.value }
-        try harness.completeLastTransition()
-        overview.completeCloseTransition(targetWindow: nil)
-    }
-
-    func testCrossWorkspaceGesturePreparesOnlyWhenCloseCommits() async throws {
-        let fixture = try makeRuntimeOverviewFixture(windowCount: 1, secondWorkspaceWindowCount: 1)
-        let harness = InteractiveOverviewHarness(fixture: fixture)
-        let overview = harness.overview
-        let manager = fixture.controller.workspaceManager
-        let monitor = try XCTUnwrap(manager.monitors.first)
-        let destination = try XCTUnwrap(fixture.secondWorkspaceId)
-        overview.onPrepareActivation = fixture.controller.windowActionHandler.prepareOverviewSelection
-        overview.open()
-        harness.clock.time = 10
-        try harness.completeLastTransition()
-        let view = try XCTUnwrap(overview.windowSession.primaryOverviewWindow()?.contentView?.subviews
-            .compactMap { $0 as? OverviewView }.first)
-        let target = try XCTUnwrap(view.layout.allWindows.first { $0.workspaceId == destination }?.handle)
-        if overview.selectedWindowHandle !== target { overview.input.cycleSelection(forward: true) }
-        XCTAssertEqual(overview.selectedWindowHandle, target)
-        XCTAssertTrue(overview.beginInteractiveTransition())
-        overview.updateInteractiveTransition(cumulativeUnits: 0, timestamp: 10)
-        overview.updateInteractiveTransition(cumulativeUnits: -240, timestamp: 10.1)
-        XCTAssertEqual(manager.activeWorkspace(on: monitor.id)?.id, fixture.workspaceId)
-        XCTAssertEqual(view.layout.anchorWorkspaceId, fixture.workspaceId)
-
-        harness.clock.time = 10.6
-        overview.endInteractiveTransition(timestamp: 10.6)
-
-        guard case let .closing(selected) = overview.state else { return XCTFail("Expected committed gesture close") }
-        XCTAssertEqual(selected, target)
-        XCTAssertEqual(manager.activeWorkspace(on: monitor.id)?.id, destination)
-        XCTAssertEqual(view.layout.anchorWorkspaceId, destination)
-        XCTAssertEqual(harness.installed.last?.from ?? -1, 1 + TrackpadGestureIntent.overviewProgress(units: -240))
-        XCTAssertEqual(harness.installed.last?.target, 0)
-        while let task = fixture.controller.layoutRefreshController.layoutState.activeRefreshTask { await task.value }
-        try harness.completeLastTransition()
     }
 
     func testAnimatorExcludesUnavailableDisplaysWhileInstalledAnimationsCompleteNormally() throws {
@@ -2074,16 +2062,16 @@ final class OverviewBehaviorTests: XCTestCase {
         }
     }
 
-    func testScreenParametersNotificationClosesOpeningOverviewSynchronously() throws {
-        try assertScreenParametersNotificationClosesOverview(during: .opening)
+    func testScreenParametersNotificationClosesOpeningOverviewSynchronously() async throws {
+        try await assertScreenParametersNotificationClosesOverview(during: .opening)
     }
 
-    func testScreenParametersNotificationClosesOpenOverviewSynchronously() throws {
-        try assertScreenParametersNotificationClosesOverview(during: .open)
+    func testScreenParametersNotificationClosesOpenOverviewSynchronously() async throws {
+        try await assertScreenParametersNotificationClosesOverview(during: .open)
     }
 
-    func testScreenParametersNotificationClosesClosingOverviewSynchronously() throws {
-        try assertScreenParametersNotificationClosesOverview(during: .closing)
+    func testScreenParametersNotificationClosesClosingOverviewSynchronously() async throws {
+        try await assertScreenParametersNotificationClosesOverview(during: .closing)
     }
 
     func testCloseSelectionWaitsForAuthoritativeRemovalBeforeAdvancing() throws {
@@ -2339,7 +2327,6 @@ final class OverviewBehaviorTests: XCTestCase {
         let controller: WMController
         let workspaceId: WorkspaceDescriptor.ID
         let handles: [WindowHandle]
-        let secondWorkspaceId: WorkspaceDescriptor.ID?
         var environment: OverviewEnvironment
     }
 
@@ -2351,7 +2338,7 @@ final class OverviewBehaviorTests: XCTestCase {
 
     private func assertScreenParametersNotificationClosesOverview(
         during phase: ScreenParametersOverviewPhase
-    ) throws {
+    ) async throws {
         let fixture = try makeRuntimeOverviewFixture(windowCount: 1)
         fixture.controller.motionPolicy.animationsEnabled = true
         let notificationCenter = NotificationCenter()
@@ -2375,6 +2362,7 @@ final class OverviewBehaviorTests: XCTestCase {
         )
 
         overview.open()
+        await awaitZoomStart { !animationCompletions.isEmpty }
         let animator = try XCTUnwrap(animationCompletions.last?.animator)
         let openingGeneration = animator.generation
 
@@ -2419,7 +2407,7 @@ final class OverviewBehaviorTests: XCTestCase {
 
     private func makeRuntimeOverviewFixture(
         windowCount: Int,
-        secondWorkspaceWindowCount: Int = 0
+        withNiriEngine: Bool = false
     ) throws -> RuntimeOverviewFixture {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("OmniWMOverviewBehaviorTests-\(UUID().uuidString)", isDirectory: true)
@@ -2450,24 +2438,21 @@ final class OverviewBehaviorTests: XCTestCase {
         )
         XCTAssertTrue(controller.workspaceManager.setActiveWorkspace(workspaceId, on: monitor.id))
 
-        let secondWorkspaceId = secondWorkspaceWindowCount > 0
-            ? controller.workspaceManager.workspaceId(for: "2", createIfMissing: true)
-            : nil
-        if secondWorkspaceId != nil {
+        if withNiriEngine {
             controller.niriEngine = NiriLayoutEngine()
             controller.niriLayoutHandler.syncMonitorsToNiriEngine()
         }
-        let handles = (0 ..< windowCount + secondWorkspaceWindowCount).map { index in
+        let handles = (0 ..< windowCount).map { index in
             let pid = pid_t(91_100 + index)
             let windowId = 91_200 + index
-            let destination = index < windowCount ? workspaceId : (secondWorkspaceId ?? workspaceId)
+            let destination = workspaceId
             let token = controller.workspaceManager.addWindow(
                 AXWindowRef(element: AXUIElementCreateApplication(pid), windowId: windowId),
                 pid: pid,
                 windowId: windowId,
                 to: destination
             )
-            if secondWorkspaceId != nil {
+            if withNiriEngine {
                 controller.workspaceManager.withEngineMutationScope {
                     _ = controller.niriEngine?.addWindow(
                         token: token,
@@ -2485,9 +2470,13 @@ final class OverviewBehaviorTests: XCTestCase {
             controller: controller,
             workspaceId: workspaceId,
             handles: handles,
-            secondWorkspaceId: secondWorkspaceId,
             environment: environment
         )
+    }
+
+    /// The panel's overlay is its content view (since c8f68c31 there is no blur view around it).
+    private func primaryOverviewView(_ overview: OverviewController) throws -> OverviewView {
+        try XCTUnwrap(overview.windowSession.primaryOverviewWindow()?.contentView as? OverviewView)
     }
 
     private func completeAnimator(

@@ -135,6 +135,8 @@ struct OverviewLayout {
     var scrollOffset: CGFloat
     var scale: CGFloat
     var niriColumnsByWorkspace: [WorkspaceDescriptor.ID: [OverviewNiriColumn]]
+    /// While a drag is under way: the empty slot where the dragged item will land.
+    var dragSlot: OverviewDragSlot?
     private var windowPositionByHandle: [WindowHandle: WindowPosition]
 
     init() {
@@ -269,6 +271,18 @@ struct OverviewDragArrangement {
     /// While the desktop tile is dragged: where it is drawn now, and its windows with it.
     var tileFrame: CGRect?
     var tileMembers: [WindowHandle: CGRect] = [:]
+    /// The strip being rearranged.
+    var workspaceId: WorkspaceDescriptor.ID?
+    /// Where the desktop tile's region is in the outcome, so it makes room like the windows do.
+    var tileRegion: CGRect?
+    /// The reserved slot: the frame the dragged item will take.
+    var slot: CGRect?
+}
+
+/// The empty slot drawn where a dragged item will land.
+struct OverviewDragSlot: Equatable {
+    let workspaceId: WorkspaceDescriptor.ID
+    let frame: CGRect
 }
 
 extension OverviewLayout {
@@ -287,14 +301,19 @@ extension OverviewLayout {
             }
             return section
         })
-        if let tileFrame = arrangement.tileFrame {
-            for (workspaceId, columns) in layout.niriColumnsByWorkspace {
+        if let tileFrame = arrangement.tileFrame ?? arrangement.tileRegion {
+            for (workspaceId, columns) in layout.niriColumnsByWorkspace
+                where arrangement.workspaceId == nil || arrangement.workspaceId == workspaceId
+            {
                 layout.niriColumnsByWorkspace[workspaceId] = columns.map {
                     var column = $0
                     if column.isDesktopTile { column.frame = tileFrame }
                     return column
                 }
             }
+        }
+        if let workspaceId = arrangement.workspaceId, let slot = arrangement.slot {
+            layout.dragSlot = OverviewDragSlot(workspaceId: workspaceId, frame: slot)
         }
         return layout
     }

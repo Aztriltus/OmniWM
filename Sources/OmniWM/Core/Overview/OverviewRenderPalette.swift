@@ -38,7 +38,7 @@ struct OverviewRenderPalette {
     }
 
     /// The system accent colour, so the selection ring matches the rest of macOS.
-    private static func accentColor() -> CGColor {
+    static func accentColor() -> CGColor {
         NSColor.controlAccentColor.usingColorSpace(.sRGB)?.cgColor ?? NSColor.controlAccentColor.cgColor
     }
 

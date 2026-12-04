@@ -65,6 +65,7 @@ extension OverviewLayerRenderer {
     func workspaceChromeNeedsUpdate(_ layout: OverviewLayout) -> Bool {
         guard let previous = chromeLayout,
               previous.niriColumnsByWorkspace == layout.niriColumnsByWorkspace,
+              previous.dragSlot == layout.dragSlot,
               previous.workspaceSections.count == layout.workspaceSections.count
         else { return true }
         return zip(previous.workspaceSections, layout.workspaceSections).contains { previous, next in

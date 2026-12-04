@@ -9,12 +9,14 @@ import XCTest
 @MainActor
 final class NiriSingleWindowRemovalTests: XCTestCase {
 
+    /// Every strip holds the desktop tile as its first column (every layout sync makes sure of it), so the window
+    /// left behind is never alone on the strip: it gets no single-window fit and keeps its column. Removing the
+    /// column being viewed then keeps the viewport where it was until the layout animates it to the survivor.
     func testColumnWidthRemovalRestartsPendingViewportAnimation() throws {
         let controller = makeController()
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
         _ = controller.workspaceManager.focusWorkspace(named: "1")
         controller.niriLayoutHandler.enableNiriLayout()
-        controller.updateNiriConfig(singleWindowFit: SingleWindowFit(mode: .containerPrimarySpan))
 
         let firstToken = addWindow(pid: 891_011, windowId: 891_111, to: workspaceId, controller: controller)
         let closingToken = addWindow(pid: 891_012, windowId: 891_112, to: workspaceId, controller: controller)
@@ -26,6 +28,10 @@ final class NiriSingleWindowRemovalTests: XCTestCase {
             afterSelection: firstNode.id,
             focusedToken: firstToken
         )
+        // As a layout sync would: the tile is column 0, the windows columns 1 and 2.
+        let tile = controller.workspaceManager.withEngineMutationScope { engine.ensureDesktopTile(in: workspaceId) }
+        XCTAssertEqual(engine.columns(in: workspaceId).first.map { $0 === tile }, true)
+        XCTAssertEqual(engine.columns(in: workspaceId).count, 3)
 
         let monitor = try XCTUnwrap(controller.workspaceManager.monitor(for: workspaceId))
         let workingFrame = controller.insetWorkingFrame(for: monitor)
@@ -49,9 +55,9 @@ final class NiriSingleWindowRemovalTests: XCTestCase {
 
         var state = controller.workspaceManager.niriViewportState(for: workspaceId)
         state.selectedNodeId = closingNode.id
-        state.activeColumnIndex = 1
+        state.activeColumnIndex = 2
         state.viewOffset = -halfWidth
-        state.activatePrevColumnOnRemoval = 0
+        state.activatePrevColumnOnRemoval = 1
         _ = controller.workspaceManager.applySessionPatch(
             .init(
                 workspaceId: workspaceId,
@@ -62,6 +68,8 @@ final class NiriSingleWindowRemovalTests: XCTestCase {
         )
         _ = controller.workspaceManager.removeWindow(pid: closingToken.pid, windowId: closingToken.windowId)
 
+        // Beside the tile, the survivor gets no single-window fit, so activating it keeps the viewport anchor.
+        XCTAssertNil(engine.singleWindowLayoutContext(in: workspaceId))
         var preLayoutFocusState = state
         controller.niriLayoutHandler.activateNode(
             firstNode,
@@ -76,7 +84,7 @@ final class NiriSingleWindowRemovalTests: XCTestCase {
                 startAnimation: false
             )
         )
-        XCTAssertEqual(preLayoutFocusState.activeColumnIndex, 1)
+        XCTAssertEqual(preLayoutFocusState.activeColumnIndex, 2)
         XCTAssertEqual(preLayoutFocusState.viewOffset, -halfWidth)
 
         let plan = try XCTUnwrap(

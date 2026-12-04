@@ -221,14 +221,17 @@ final class OverviewStructuralMotionTests: XCTestCase {
         XCTAssertNil(card.thumbnail.animation(forKey: "overview.previewReveal"))
     }
 
+    /// Nothing scrolls and the strip ribbon no longer clips: a card outside the old ribbon but on screen is drawn, and
+    /// a viewport update slides it to its new place without the fade a structural arrival gets.
     @MainActor
-    func testViewportEntrySlidesAnExistingCardWithoutStructuralArrivalFade() throws {
+    func testViewportUpdateSlidesAnOnScreenCardWithoutStructuralArrivalFade() throws {
         let fixture = Fixture()
         let initial = fixture.layout(x: 650)
         fixture.renderer.updateLayout(initial, state: fixture.state, caretAnimated: false, update: .immediate)
         fixture.renderer.updatePresentation(initial, state: fixture.state)
         let card = try XCTUnwrap(fixture.renderer.windowLayers[fixture.handle])
-        XCTAssertTrue(card.root.isHidden)
+        XCTAssertFalse(fixture.ribbon.contains(card.root.frame))
+        XCTAssertFalse(card.root.isHidden)
         fixture.renderer.updateLayout(
             fixture.layout(x: 150), state: fixture.state, caretAnimated: false, update: .viewport
         )
