@@ -77,7 +77,7 @@ Status: **Built**, not yet tried with a real screen switch
 
 ## Overview
 
-Status: **Changing**. Built with a panning strip; fitting everything in view and the icon cards are planned, and opening is not yet sharp or smooth
+Status: **Built**. Everything in view, icon cards and between-column drops landed on 2026-12-04 and are not yet tried by the owner; smoothness has no trustworthy measurement yet
 
 Overview is the main way to reorganise windows, not a side feature.
 
@@ -174,6 +174,5 @@ Status: **Built**. All removed on 2026-12-03.
 
 ## Known issues
 
-- In Overview, dragging a window over another only offers stacking above or below; placing it between two columns is nearly impossible to hit. Reported by the owner; the cause (a between-columns target only a few points wide) is confirmed in code.
-- Overview's opening zoom is not yet sharp or smooth: measured on the MacBook display with 10 windows, full-resolution pictures arrive about 300 ms after the swipe starts and about one frame in ten misses the 120 Hz budget. Confirmed by the app's own log.
+- Overview's opening zoom was neither sharp nor smooth on the build of 2026-12-03: with 10 windows on the MacBook display, full-resolution pictures arrived about 300 ms after the swipe began and about one frame in ten missed the 120 Hz budget. Changes since then have not been measured in real use.
 - The owner tried the build on 2026-12-04 and reported problems without detail yet; treat features marked "not yet tried" as unverified.
