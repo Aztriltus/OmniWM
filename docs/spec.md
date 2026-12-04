@@ -143,7 +143,7 @@ Everything else is decided by the product: gap size, animation, trackpad gesture
 
 ## Menu-bar menu
 
-Status: **Changing**. Width toggles work; the accent selected state, rows control and Re-tile all are planned
+Status: **Built**. The accent selected state, reflowing width choices, rows and Re-tile all landed on 2026-12-04 and are not yet tried by the owner
 
 - The menu names the kind of screen in use and lets the user change that screen's options on the spot: how it divides, the opening width, and rows. Selected options are shown in the accent colour.
 - Re-tile all rearranges every tiled window to those options at once: one column per window at the opening width, stacked to the chosen rows, keeping the current order. Floating windows are left alone. It is one undo step.

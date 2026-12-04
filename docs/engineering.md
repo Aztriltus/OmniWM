@@ -95,6 +95,8 @@ Settings: one window, one page, five rows (start at login, shortcut modifier, ha
 | Settings | `Core/Config/SettingsFile.swift`, `SettingsStore.swift`, `ShortcutModifier.swift`; fixed values in `Core/Config/FixedSettings.swift`. File: `settings.json` in the config folder |
 | Shortcuts | `Core/Input/ShortcutTable.swift` (the 13, used by registration and the settings list), `Core/Input/Hotkeys.swift`, `NiriLayoutEngine+ShortcutMoves.swift` |
 | Menu and settings window | `UI/StatusBarController.swift`, `UI/SettingsWindowController.swift`, `UI/ScreenOptionsViews.swift` |
+| Re-tile all | `ScreenArrangement.retiled` in `Core/Layout/ScreenArrangementMemory.swift`, `NiriLayoutHandler.retileAll`. One undo step; replaces the screen's saved arrangement |
+| Option chips | `OptionChip`, `OpeningWidthChips`, `RowsChips` in `UI/ScreenOptionsViews.swift`. Selected chips draw their own accent fill because a menu's window is never key, so system controls look inactive there |
 
 ## What the app leans on in macOS
 
