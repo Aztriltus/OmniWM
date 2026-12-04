@@ -226,7 +226,7 @@ final class NiriScreenArrangementEngineTests: XCTestCase {
     func testSameScreenWithANewModeKeepsTheArrangementAndOnlyFixesWidths() {
         buildLargeStrip()
         var settings = engine.globalResolvedSettings()
-        settings.screenProfile = ScreenProfile(kind: .desktop, divisions: .normalized([4]))
+        settings.screenProfile = ScreenProfile(kind: .external, divisions: .normalized([4]))
         engine.updateMonitorSettings(settings, for: large.monitor.id)
 
         let change = switchScreen(to: large)

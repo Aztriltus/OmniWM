@@ -15,13 +15,13 @@ struct SettingsFile: Equatable, Sendable {
 
     struct Screens: Equatable, Sendable {
         var laptop: ScreenProfile
-        var desktop: ScreenProfile
+        var external: ScreenProfile
         var large: ScreenProfile
 
         static func defaults() -> Self {
             Self(
                 laptop: .defaults(for: .laptop),
-                desktop: .defaults(for: .desktop),
+                external: .defaults(for: .external),
                 large: .defaults(for: .large)
             )
         }
@@ -29,7 +29,7 @@ struct SettingsFile: Equatable, Sendable {
         func profile(for kind: ScreenKind) -> ScreenProfile {
             switch kind {
             case .laptop: laptop
-            case .desktop: desktop
+            case .external: external
             case .large: large
             }
         }
@@ -37,7 +37,7 @@ struct SettingsFile: Equatable, Sendable {
         mutating func setProfile(_ profile: ScreenProfile) {
             switch profile.kind {
             case .laptop: laptop = profile
-            case .desktop: desktop = profile
+            case .external: external = profile
             case .large: large = profile
             }
         }
@@ -90,7 +90,7 @@ extension SettingsFile: Codable {
 
 extension SettingsFile.Screens: Codable {
     private enum CodingKeys: String, CodingKey {
-        case laptop, desktop, large
+        case laptop, external, large
     }
 
     private struct Screen: Codable {
@@ -112,13 +112,13 @@ extension SettingsFile.Screens: Codable {
             )
         }
         laptop = profile(.laptop, .laptop)
-        desktop = profile(.desktop, .desktop)
+        external = profile(.external, .external)
         large = profile(.large, .large)
     }
 
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        for (key, profile) in [(CodingKeys.laptop, laptop), (.desktop, desktop), (.large, large)] {
+        for (key, profile) in [(CodingKeys.laptop, laptop), (.external, external), (.large, large)] {
             try container.encode(
                 Screen(divisions: profile.divisions.values, openingWidth: profile.openingWidth.description),
                 forKey: key

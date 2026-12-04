@@ -163,7 +163,7 @@ final class ScreenArrangementMemoryTests: XCTestCase {
     }
 
     func testRevalidatingMovesOnlyWidthsThatAreNotTheScreensWidths() {
-        let quarters = ScreenProfile(kind: .desktop, divisions: .normalized([2, 4]))
+        let quarters = ScreenProfile(kind: .external, divisions: .normalized([2, 4]))
         let saved = arrangement([[1], [2], [3], [4]], widths: [1.0 / 3.0, 0.5, 2.0 / 3.0, 0.75])
 
         XCTAssertTrue(ScreenArrangement.needsWidthRevalidation(saved, for: quarters))

@@ -4,20 +4,20 @@
 import SwiftUI
 
 extension ScreenKind {
-    /// "Laptop", "Desktop" or "Large".
+    /// "Laptop", "External" or "Large".
     var title: String {
         switch self {
         case .laptop: String(localized: "Laptop")
-        case .desktop: String(localized: "Desktop")
+        case .external: String(localized: "External")
         case .large: String(localized: "Large")
         }
     }
 
-    /// "Laptop screen", "Desktop screen" or "Large screen".
+    /// "Laptop screen", "External screen" or "Large screen".
     var screenTitle: String {
         switch self {
         case .laptop: String(localized: "Laptop screen")
-        case .desktop: String(localized: "Desktop screen")
+        case .external: String(localized: "External screen")
         case .large: String(localized: "Large screen")
         }
     }

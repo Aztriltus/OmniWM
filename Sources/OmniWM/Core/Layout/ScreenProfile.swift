@@ -56,7 +56,7 @@ struct ScreenFraction: Hashable, Comparable, Sendable, CustomStringConvertible {
 
 enum ScreenKind: String, CaseIterable, Sendable {
     case laptop
-    case desktop
+    case external
     case large
 
     /// An external display whose usable width in points reaches this is Large.
@@ -64,7 +64,7 @@ enum ScreenKind: String, CaseIterable, Sendable {
 
     static func classify(isBuiltIn: Bool, widthInPoints: Double) -> ScreenKind {
         if isBuiltIn { return .laptop }
-        return widthInPoints >= largeWidthInPoints ? .large : .desktop
+        return widthInPoints >= largeWidthInPoints ? .large : .external
     }
 
     var rows: Int {
@@ -74,7 +74,7 @@ enum ScreenKind: String, CaseIterable, Sendable {
     var defaultOpeningWidth: ScreenFraction {
         switch self {
         case .laptop: .whole
-        case .desktop: ScreenFraction(1, 2)
+        case .external: ScreenFraction(1, 2)
         case .large: ScreenFraction(1, 3)
         }
     }

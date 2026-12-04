@@ -343,7 +343,7 @@ final class NiriScreenProfileEngineTests: XCTestCase {
     }
 
     func testOneRowScreensNeverStackANewWindow() {
-        for kind in [ScreenKind.laptop, .desktop] {
+        for kind in [ScreenKind.laptop, .external] {
             var fixture = makeFixture(profile: ScreenProfile(kind: kind))
             _ = open(&fixture, windowId: 2)
             _ = open(&fixture, windowId: 3)

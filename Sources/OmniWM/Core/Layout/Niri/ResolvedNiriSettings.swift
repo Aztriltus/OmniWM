@@ -12,7 +12,7 @@ struct ResolvedNiriSettings: Equatable {
     var edgeOverscroll: NiriEdgeOverscroll = .disabled
     var edgePeekShare: CGFloat?
     /// The profile of the screen this strip is on.
-    var screenProfile = ScreenProfile.defaults(for: .desktop)
+    var screenProfile = ScreenProfile.defaults(for: .external)
 
     /// The fixed behaviour with the given screen's profile.
     static func fixed(profile: ScreenProfile) -> ResolvedNiriSettings {

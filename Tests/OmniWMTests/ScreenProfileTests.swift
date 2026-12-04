@@ -10,7 +10,7 @@ final class ScreenProfileTests: XCTestCase {
     }
 
     private func profile(_ divisions: [Int], opening: ScreenFraction? = nil) -> ScreenProfile {
-        ScreenProfile(kind: .desktop, divisions: ScreenDivisions.normalized(divisions), openingWidth: opening)
+        ScreenProfile(kind: .external, divisions: ScreenDivisions.normalized(divisions), openingWidth: opening)
     }
 
     // MARK: Classification
@@ -21,15 +21,15 @@ final class ScreenProfileTests: XCTestCase {
     }
 
     func testExternalDisplayIsLargeFromThreeThousandPoints() {
-        XCTAssertEqual(ScreenKind.classify(isBuiltIn: false, widthInPoints: 2999.5), .desktop)
+        XCTAssertEqual(ScreenKind.classify(isBuiltIn: false, widthInPoints: 2999.5), .external)
         XCTAssertEqual(ScreenKind.classify(isBuiltIn: false, widthInPoints: 3000), .large)
         XCTAssertEqual(ScreenKind.classify(isBuiltIn: false, widthInPoints: 3840), .large)
-        XCTAssertEqual(ScreenKind.classify(isBuiltIn: false, widthInPoints: 1920), .desktop)
+        XCTAssertEqual(ScreenKind.classify(isBuiltIn: false, widthInPoints: 1920), .external)
     }
 
     func testOnlyLargeHasTwoRows() {
         XCTAssertEqual(ScreenProfile.defaults(for: .laptop).rows, 1)
-        XCTAssertEqual(ScreenProfile.defaults(for: .desktop).rows, 1)
+        XCTAssertEqual(ScreenProfile.defaults(for: .external).rows, 1)
         XCTAssertEqual(ScreenProfile.defaults(for: .large).rows, 2)
     }
 
@@ -83,7 +83,7 @@ final class ScreenProfileTests: XCTestCase {
             XCTAssertEqual(ScreenProfile.defaults(for: kind).divisions.values, [2, 3])
         }
         XCTAssertEqual(ScreenProfile.defaults(for: .laptop).openingWidth, .whole)
-        XCTAssertEqual(ScreenProfile.defaults(for: .desktop).openingWidth, f(1, 2))
+        XCTAssertEqual(ScreenProfile.defaults(for: .external).openingWidth, f(1, 2))
         XCTAssertEqual(ScreenProfile.defaults(for: .large).openingWidth, f(1, 3))
     }
 
@@ -172,7 +172,7 @@ final class ScreenProfileTests: XCTestCase {
 
     func testVisibleColumnCountFollowsOpeningWidth() {
         XCTAssertEqual(ScreenProfile.defaults(for: .laptop).visibleColumnCount, 1)
-        XCTAssertEqual(ScreenProfile.defaults(for: .desktop).visibleColumnCount, 2)
+        XCTAssertEqual(ScreenProfile.defaults(for: .external).visibleColumnCount, 2)
         XCTAssertEqual(ScreenProfile.defaults(for: .large).visibleColumnCount, 3)
         XCTAssertEqual(profile([2, 3], opening: f(2, 3)).visibleColumnCount, 2)
     }

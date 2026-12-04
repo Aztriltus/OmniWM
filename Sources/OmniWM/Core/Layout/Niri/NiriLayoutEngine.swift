@@ -118,7 +118,7 @@ final class NiriLayoutEngine {
     }
 
     /// The profile used for a strip that is not on a known screen.
-    var screenProfile = ScreenProfile.defaults(for: .desktop) {
+    var screenProfile = ScreenProfile.defaults(for: .external) {
         didSet {
             if oldValue.widths != screenProfile.widths { resetAllPresetWidthIndices() }
         }

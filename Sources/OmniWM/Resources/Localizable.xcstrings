@@ -1384,14 +1384,14 @@
         }
       }
     },
-    "Desktop" : {},
+    "External" : {},
     "Pause tiling" : {},
     "Resume tiling" : {},
     "Quit ZmniWM" : {},
     "Laptop" : {},
     "Large" : {},
     "Laptop screen" : {},
-    "Desktop screen" : {},
+    "External screen" : {},
     "Large screen" : {},
     "Halves" : {},
     "Thirds" : {},

@@ -46,12 +46,12 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 
 ## Screens
 
-**Where it stands:** One screen is tiled at a time. The product recognises Laptop, Desktop and Large screens and gives each two settings: how the screen divides (any of halves, thirds, quarters), and the width a new window opens at. Rows are fixed: 2 on Large, 1 elsewhere. Each screen remembers its own arrangement while the product runs.
+**Where it stands:** One screen is tiled at a time. The product recognises Laptop, External and Large screens and gives each two settings: how the screen divides (any of halves, thirds, quarters), and the width a new window opens at. Rows are fixed: 2 on Large, 1 elsewhere. Each screen remembers its own arrangement while the product runs.
 
 **Replaced:** profiles described by width percentages → by columns across (2026-12-03) → columns plus opening width, with steps derived from columns (2026-12-03) → halves / thirds / quarters checkboxes plus opening width (2026-12-03)
 
 <details>
-<summary>11 decisions</summary>
+<summary>12 decisions</summary>
 
 | Date | Decision | Why | Turned down |
 | --- | --- | --- | --- |
@@ -66,6 +66,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 | 2026-12-03 | **Superseded 2026-12-03 for how widths are chosen; opening width stands.** Each kind of screen has two settings: columns and opening width. Columns sets the width steps as whole multiples of one column (3 columns: 33 / 66 / 100). Opening width is one of those steps. | Owner: "I expect laptops choosing up to 3 columns to mean 2 settings: Open new windows in X%; Able to cycle 33, 66, 100". Claude had read "columns" as the opening width (1 column = 100%), which was wrong. Defaults Laptop 3 / 100, Desktop 2 / 50, Large 3 / 33 are Claude's. | One number that sets both; fixed step lists per profile. |
 | 2026-12-03 | **Widths are chosen with checkboxes for halves, thirds and quarters, combinable, each with an icon.** The widths available are every stop from the ones ticked. Defaults: halves and thirds on every screen. | A single columns number cannot give both thirds and halves; owner asked "how would we show this in a UI to keep both columns 2 and 3 and 4 options without resorting to picking only one of them?" and, shown mock-ups: "checkmark for halves, thirds, quarters seem clear. Just use icons too". | One columns number; a ruler with clickable stops; a list of width bars with a live screen preview (both mocked up, owner preferred the plain checkboxes). |
 | 2026-12-03 | **If two screens are active, tile only the main one.** *(default)* | The owner never extends the display, so this only needs to be safe, not good. | Tiling both. |
+| 2026-12-04 | **The middle kind of screen is called External, not Desktop.** Kinds are Laptop, External and Large. | "Desktop" also named the tile for floating windows. Owner chose the rename. Earlier rows that say Desktop mean this kind. | Keeping Desktop for both. |
 
 </details>
 

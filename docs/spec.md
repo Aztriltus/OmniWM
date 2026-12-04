@@ -56,7 +56,7 @@ The product recognises which kind of screen is in use. For each kind, the user d
 | Profile | Recognised as | Divides into (default) | Widths | Opening width (default) | Rows |
 | --- | --- | --- | --- | --- | --- |
 | Laptop | The MacBook's own display | Halves, thirds | 33 / 50 / 66 / 100 | 100 | 1 |
-| Desktop | An external display of ordinary width | Halves, thirds | 33 / 50 / 66 / 100 | 50 | 1 |
+| External | An external display of ordinary width | Halves, thirds | 33 / 50 / 66 / 100 | 50 | 1 |
 | Large | An external display with a very wide working area, such as a 4K screen at its smallest scaling | Halves, thirds | 33 / 50 / 66 / 100 | 33 | 2 |
 
 The user does not choose a profile. Rows cannot be changed.
@@ -131,7 +131,7 @@ Status: **Built**, not yet tried by the owner
 | Start at login | on / off | off |
 | Shortcut modifier | any combination of Control, Option and Command | Control+Command |
 | How the screen divides, for each kind of screen | any of halves, thirds, quarters | halves and thirds |
-| Opening width, for each kind of screen | any of that screen's widths | Laptop 100, Desktop 50, Large 33 |
+| Opening width, for each kind of screen | any of that screen's widths | Laptop 100, External 50, Large 33 |
 | Apps that float | list of apps | empty |
 
 Everything else is decided by the product: gap size, animation, rows per screen, trackpad gestures, and shortcut keys.

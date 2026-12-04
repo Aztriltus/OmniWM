@@ -80,7 +80,7 @@ There are no focus shortcuts; plain Mod + arrow is left unbound so apps keep it.
 
 Gestures: three-finger sideways swipe scrolls the strip; three-finger swipe up opens Overview, swipe down closes it.
 
-Settings: one window, one page, five rows (start at login, shortcut modifier, halves / thirds / quarters checkboxes with icons for Laptop / Desktop / Large, opening width for each, apps that float). Fixed values: gap 6, animations on.
+Settings: one window, one page, five rows (start at login, shortcut modifier, halves / thirds / quarters checkboxes with icons for Laptop / External / Large, opening width for each, apps that float). Fixed values: gap 6, animations on.
 
 ## Where the new pieces live
 

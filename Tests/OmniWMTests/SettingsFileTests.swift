@@ -40,14 +40,14 @@ final class SettingsFileTests: XCTestCase {
         XCTAssertEqual(settings.floatingApps, [])
         XCTAssertEqual(settings.screens.laptop.divisions.values, [2, 3])
         XCTAssertEqual(settings.screens.laptop.openingWidth, .whole)
-        XCTAssertEqual(settings.screens.desktop.openingWidth, ScreenFraction(1, 2))
+        XCTAssertEqual(settings.screens.external.openingWidth, ScreenFraction(1, 2))
         XCTAssertEqual(settings.screens.large.openingWidth, ScreenFraction(1, 3))
     }
 
     func testRoundTripKeepsEveryValue() throws {
         var settings = SettingsFile()
         settings.shortcutModifier = try XCTUnwrap(ShortcutModifier(validating: [.option, .command]))
-        settings.screens.setProfile(ScreenProfile(kind: .desktop, divisions: .normalized([4]), openingWidth: ScreenFraction(3, 4)))
+        settings.screens.setProfile(ScreenProfile(kind: .external, divisions: .normalized([4]), openingWidth: ScreenFraction(3, 4)))
         settings.screens.setProfile(ScreenProfile(kind: .large, divisions: .normalized([2, 3, 4]), openingWidth: ScreenFraction(1, 4)))
         settings.floatingApps = ["com.apple.calculator", "com.apple.Preview"]
 
@@ -125,7 +125,7 @@ final class SettingsFileTests: XCTestCase {
           "shortcutModifier": ["control", "shift"],
           "screens": {
             "laptop": { "divisions": [5, 7], "openingWidth": "1/2" },
-            "desktop": { "divisions": [4], "openingWidth": "2/3" },
+            "external": { "divisions": [4], "openingWidth": "2/3" },
             "large": "wide"
           },
           "floatingApps": ["  com.apple.calculator ", "", "com.apple.calculator"]
@@ -136,8 +136,8 @@ final class SettingsFileTests: XCTestCase {
         XCTAssertEqual(values.shortcutModifier, .default, "A modifier holding Shift falls back to the default")
         XCTAssertEqual(values.screens.laptop.divisions, .default, "No allowed divisions left")
         XCTAssertEqual(values.screens.laptop.openingWidth, ScreenFraction(1, 2))
-        XCTAssertEqual(values.screens.desktop.divisions.values, [4])
-        XCTAssertEqual(values.screens.desktop.openingWidth, ScreenFraction(3, 4), "Nearest quarter, wider on a tie")
+        XCTAssertEqual(values.screens.external.divisions.values, [4])
+        XCTAssertEqual(values.screens.external.openingWidth, ScreenFraction(3, 4), "Nearest quarter, wider on a tie")
         XCTAssertEqual(values.screens.large, .defaults(for: .large))
         XCTAssertEqual(values.floatingApps, ["com.apple.calculator"])
     }
@@ -168,7 +168,7 @@ final class SettingsFileTests: XCTestCase {
 
         store.floatingApps = ["com.apple.calculator"]
         store.floatingApps = ["com.apple.calculator"]
-        store.setProfile(store.profile(for: .desktop).opening(at: ScreenFraction(1, 3)))
+        store.setProfile(store.profile(for: .external).opening(at: ScreenFraction(1, 3)))
 
         XCTAssertEqual(changes, [.floatingApps, .screens])
     }
@@ -177,7 +177,7 @@ final class SettingsFileTests: XCTestCase {
 /// Turning a division on or off for one kind of screen.
 final class ScreenDivisionToggleTests: XCTestCase {
     func testTheLastDivisionCannotBeTurnedOff() {
-        let halves = ScreenProfile(kind: .desktop, divisions: .normalized([2]))
+        let halves = ScreenProfile(kind: .external, divisions: .normalized([2]))
         XCTAssertEqual(halves.toggling(2), halves)
     }
 
@@ -189,7 +189,7 @@ final class ScreenDivisionToggleTests: XCTestCase {
     }
 
     func testAddingQuartersKeepsTheOpeningWidth() {
-        let profile = ScreenProfile(kind: .desktop, divisions: .normalized([2, 3]), openingWidth: ScreenFraction(2, 3))
+        let profile = ScreenProfile(kind: .external, divisions: .normalized([2, 3]), openingWidth: ScreenFraction(2, 3))
         let withQuarters = profile.toggling(4)
         XCTAssertEqual(withQuarters.widths.map(\.percentLabel), ["25%", "33%", "50%", "66%", "75%", "100%"])
         XCTAssertEqual(withQuarters.openingWidth, ScreenFraction(2, 3))

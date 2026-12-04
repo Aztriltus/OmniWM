@@ -6,7 +6,7 @@
 extension ScreenProfile {
     /// A screen that divides into `divisions`, opening new columns at `opening` (or the nearest width).
     static func testing(_ divisions: [Int], opening: ScreenFraction? = nil) -> ScreenProfile {
-        ScreenProfile(kind: .desktop, divisions: .normalized(divisions), openingWidth: opening)
+        ScreenProfile(kind: .external, divisions: .normalized(divisions), openingWidth: opening)
     }
 
     /// The old engine default of 1 / `count` opening widths.
