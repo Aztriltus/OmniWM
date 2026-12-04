@@ -87,6 +87,7 @@ Overview is the main way to reorganise windows, not a side feature.
 - Each window is shown as a faded picture with its app icon large in the centre. The window under the pointer shows at full strength with its title.
 - Dragging a window shows the outcome, not a marker. As the window is dragged, the other windows move to exactly where they would end up if it were dropped there, and the dragged window takes the size it would get. Dropping commits what is shown. Dragging back or cancelling returns everything to where it was.
 - A drag can: reorder columns, put a window into a column as a new row, pull a window out into its own column, and move a window into or out of the desktop tile.
+- Where the pointer is over another window decides the result: towards its left or right side, the dragged window becomes a new column on that side and the others move aside; over its middle, it stacks above or below.
 - Motion keeps up with the fingers at the screen's refresh rate, with no visible stutter when many windows are open.
 - The user can also type to filter windows by name and pick one to focus.
 
@@ -173,5 +174,6 @@ Status: **Built**. All removed on 2026-12-03.
 
 ## Known issues
 
+- In Overview, dragging a window over another only offers stacking above or below; placing it between two columns is nearly impossible to hit. Reported by the owner; the cause (a between-columns target only a few points wide) is confirmed in code.
 - Overview's opening zoom is not yet sharp or smooth: measured on the MacBook display with 10 windows, full-resolution pictures arrive about 300 ms after the swipe starts and about one frame in ten misses the 120 Hz budget. Confirmed by the app's own log.
 - The owner tried the build on 2026-12-04 and reported problems without detail yet; treat features marked "not yet tried" as unverified.

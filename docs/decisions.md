@@ -117,7 +117,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 **Replaced:** panning strip → everything fitted in view (2026-12-04)
 
 <details>
-<summary>8 decisions</summary>
+<summary>9 decisions</summary>
 
 | Date | Decision | Why | Turned down |
 | --- | --- | --- | --- |
@@ -129,6 +129,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 | 2026-12-04 | **Overview shows every window at once with no scrolling.** The strip is fitted to the screen, wrapping onto more lines when there are many columns, in order. | Owner: "It should not be horizontal scrolling. Everything has to fit there somehow... Since everything is in view, moving the screens around will be simpler". | A zoomed strip that pans sideways (the first rebuild), including its rubber-banding. |
 | 2026-12-04 | **Each card shows a large app icon centred over a faded picture of the window,** in the manner of macOS. | Owner: "overlay the app icon in big in the center of the cards with the faded screenshot of each window (try to mimic macOS look)". | Full-strength pictures with the title and icon only on hover. |
 | 2026-12-04 | **Measured, not yet good enough:** on the MacBook display at 120 Hz with 10 windows the opening zoom had a median frame of 8.3 ms but a 95th percentile of 16.7 ms and stalls up to 75 ms, and sharp pictures arrived after about 300 ms. One display capture shared by all cards, and no main-thread work during the zoom, are the fix. | First readings from the app's own log during the owner's use. | Per-window full-resolution stills on open. |
+| 2026-12-04 | **Dragging a window over another in Overview must offer "put it between" as readily as "stack it".** The side parts of a card mean a new column on that side, with the others moving out of the way; the middle means stacking above or below. | Owner: "Currently it only offers to put under or over in a 2 row kind of grid, not move the tiles out of the way to put them in-between". The only between-columns target was the thin gap, which is a few points wide at Overview scale. | Gap-only targets for a new column. |
 
 </details>
 
