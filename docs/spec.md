@@ -117,7 +117,7 @@ Status: **Built**
 
 ## Floating windows and the desktop tile
 
-Status: **Built.** Confirmed by the owner on 2026-12-04: windows keep their place and travel with the tile, clicking selects the tile, dragging its edge resizes it, it keeps its width in use and after a restart. Open: the pointer does not change to a resize cursor over the edges; screen switches not yet tried
+Status: **Built.** Confirmed by the owner on 2026-12-04: windows keep their place and travel with the tile, clicking selects the tile, dragging its edge resizes it and keeps its left edge in place, the resize cursor shows over the edges, it keeps its width in use and after a restart. Open: screen switches not yet tried
 
 - Every floating window that stands on its own lives in one tile on the strip, the desktop tile, however it came to float. Inside it the user moves and resizes each floating window freely.
 - The desktop tile behaves like any other column: it has a width from the same presets, can be resized by dragging, reordered and scrolled to. No tiled window ever covers it, so a floating window cannot end up behind tiled windows.
@@ -193,6 +193,5 @@ Status: **Built**. All removed on 2026-12-03.
 
 ## Known issues
 
-- Dragging the desktop tile's edge appeared to do nothing and left the tile full width (owner, 2026-12-04). Most likely cause: the left edge of a tile at the screen's left was grabbed, and the tile grew off screen. Fixed so that such a drag grows the tile to the right; not yet confirmed in use. The resize cursor on the edges is confirmed.
 - Overview drops about one frame per session. Measured in the owner's real use on 2026-12-04 at 14:46 (three sessions, MacBook display at 120 Hz, 8 windows): one frame of 20.8 ms in each, against a target of none over 16.7 ms. In most of them the app's main thread was idle, so the delay is outside the app; two single samples were in the app's own work at the start of a close (moving windows, and laying out the desktop tile's frame).
 - The owner tried the build on 2026-12-04 and reported problems without detail yet; treat features marked "not yet tried" as unverified.
