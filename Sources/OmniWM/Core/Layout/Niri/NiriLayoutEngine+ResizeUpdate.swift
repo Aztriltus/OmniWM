@@ -160,8 +160,14 @@ extension NiriLayoutEngine {
         beginManualPrimarySpanResize(column, in: resize.workspaceId, geometry: geometry)
         applyPrimarySpanResize(span, to: column, geometry: geometry)
         if leadingEdge, let originalOffset = resize.originalViewOffset {
+            // The trailing edge stays where it is on screen. The desktop tile's left edge never leaves the screen
+            // while it is dragged: past the screen's left edge it grows to the right instead
+            // (`DesktopTileResizeViewport`).
+            let offset = column.isDesktopTile
+                ? DesktopTileResizeViewport.leadingEdgeOffset(original: originalOffset, growth: span - originalSpan)
+                : originalOffset + span - originalSpan
             viewportState { state in
-                state.jumpOffset(to: originalOffset + span - originalSpan)
+                state.jumpOffset(to: offset)
             }
         }
         return true

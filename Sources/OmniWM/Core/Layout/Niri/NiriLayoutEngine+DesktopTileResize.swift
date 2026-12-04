@@ -81,12 +81,36 @@ extension NiriLayoutEngine {
         else { return false }
         interactiveResize = nil
         guard let tile = desktopTile(in: context.workspaceId) else { return true }
+        // A left-edge drag settles keeping the right edge still, as it moved, unless the left edge was held at the
+        // screen's left (`DesktopTileResizeViewport.leadingEdgeOffset`): then the left edge stays and the right moves.
+        let keptTrailingEdge = resize.originalViewOffset.map { original in
+            let followed = original + tile.cachedWidth - (resize.originalContainerSpan ?? tile.cachedWidth)
+            return abs(state.viewOffset - followed) < 0.5
+        } ?? false
         settleColumnOnScreenWidth(
             tile,
-            keepingTrailingEdge: resize.originalViewOffset != nil,
+            keepingTrailingEdge: keptTrailingEdge,
             context: context,
             state: &state
         )
+        // The strip comes to rest with the whole tile on screen when it fits, whichever edge was dragged.
+        if let index = columns(in: context.workspaceId).firstIndex(where: { $0 === tile }),
+           state.activeColumnIndex == index
+        {
+            let shown = DesktopTileResizeViewport.settledOffset(
+                state.viewOffset,
+                span: tile.targetWidth ?? tile.cachedWidth,
+                viewSpan: context.workingFrame.width
+            )
+            if abs(shown - state.viewOffset) > 0.5 {
+                state.animateToOffset(
+                    shown,
+                    motion: context.motion,
+                    config: windowMovementAnimationConfig,
+                    scale: displayScale(in: context.workspaceId)
+                )
+            }
+        }
         tile.desktopTileValidatedSize = nil
         if let before = start.before {
             recordLayoutChange(in: context.workspaceId, since: before)
@@ -131,5 +155,32 @@ extension NiriLayoutEngine {
         }
         NiriLayoutTrace.record(.resize, workspaceId: context.workspaceId, "cancel desktop-tile")
         return true
+    }
+}
+
+/// Where the strip stands while the desktop tile's edge is dragged and once it settles. Pure. Offsets are the
+/// strip's `viewOffset` with the tile as the active column, so the tile's left edge is at `-offset` from the left of
+/// the working area.
+///
+/// - Right edge: the offset does not change, so the tile's left edge stays exactly where it is on screen and only the
+///   right edge (and the columns after it) moves.
+/// - Left edge: the offset follows the width change, so the right edge stays where it is and the left edge moves,
+///   until the left edge reaches the left of the working area. A tile whose left edge is already there (the first
+///   column at the start of the strip) would otherwise grow off screen with nothing visible changing; from there it
+///   grows to the right instead.
+enum DesktopTileResizeViewport {
+    /// The offset for a left-edge drag that has changed the tile's width by `growth` points since the press.
+    static func leadingEdgeOffset(original: CGFloat, growth: CGFloat) -> CGFloat {
+        min(original + growth, max(original, 0))
+    }
+
+    /// The offset the strip rests at after the drag: unchanged when the whole tile (`span` wide) is on screen or
+    /// cannot fit; otherwise the least scroll that brings it fully on screen.
+    static func settledOffset(_ offset: CGFloat, span: CGFloat, viewSpan: CGFloat) -> CGFloat {
+        guard span > 0, span <= viewSpan else { return offset }
+        let left = -offset
+        if left < 0 { return 0 }
+        if left + span > viewSpan { return span - viewSpan }
+        return offset
     }
 }

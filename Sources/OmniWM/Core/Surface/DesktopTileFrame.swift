@@ -304,7 +304,6 @@ enum DesktopTileFrameEdgeDrag: Equatable {
     case cancelled
 }
 
-
 /// The frame panel's only view. It takes presses on the tile and the gap beside it
 /// (`DesktopTileFrameGeometry.hitZone`) and passes nothing on: no menu, no activation. A press inside selects the
 /// tile; a press on the left or right edge zone starts a drag that resizes it. While the pointer is over an edge zone
@@ -329,7 +328,11 @@ final class DesktopTileFrameClickView: NSView {
     /// The edge to draw highlighted, or nil.
     var onHighlightChange: (@MainActor (DesktopTileFrameEdge?) -> Void)?
     private var edgeTrackingAreas: [NSTrackingArea] = []
-    private var draggingEdge: DesktopTileFrameEdge?
+    /// The drag on an edge, if one is on: its edge and press point, fixed at the press (`DesktopTileEdgeDragSession`).
+    private var dragSession = DesktopTileEdgeDragSession()
+    private var draggingEdge: DesktopTileFrameEdge? {
+        dragSession.edge
+    }
     private var escapeMonitors: [Any] = []
     private var pointerMonitors: [Any] = []
     private var cursorOwnership = DesktopTileResizeCursorOwnership()
@@ -369,28 +372,31 @@ final class DesktopTileFrameClickView: NSView {
         false
     }
 
+    // The edge is decided here, once, from the frame in screen coordinates (the same test the hover uses), and every
+    // position reported during the drag is the event's own screen location: the panel moves and resizes with the tile
+    // while the edge is dragged, so nothing about the drag may be measured against it.
     override func mouseDown(with event: NSEvent) {
-        let local = convert(event.locationInWindow, from: nil)
-        guard let edge = DesktopTileFrameGeometry.hitZone(at: local, frame: tileFrame).edge else {
+        guard let began = dragSession.press(atScreenPoint: screenPoint(event), screenFrame: screenTileFrame),
+              case let .began(edge, _) = began
+        else {
             onClick?()
             return
         }
-        draggingEdge = edge
         applyHover(edge: edge, frameUnderPointer: true)
         watchEscape()
-        onEdgeDrag?(.began(edge, screenPoint(event)))
+        onEdgeDrag?(began)
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard draggingEdge != nil else { return }
+        guard let step = dragSession.sample(atScreenPoint: screenPoint(event), buttonDown: true) else { return }
         // The active app resets a background app's cursor whenever it sets its own: assert again on every move.
         applyHover(edge: draggingEdge, frameUnderPointer: true)
-        onEdgeDrag?(.moved(screenPoint(event)))
+        onEdgeDrag?(step)
     }
 
     override func mouseUp(with event: NSEvent) {
-        guard draggingEdge != nil else { return }
-        onEdgeDrag?(.moved(screenPoint(event)))
+        guard let step = dragSession.sample(atScreenPoint: screenPoint(event), buttonDown: true) else { return }
+        onEdgeDrag?(step)
         endEdgeDrag(cancelled: false)
     }
 
@@ -400,11 +406,22 @@ final class DesktopTileFrameClickView: NSView {
 
     /// Ends a drag on an edge, if one is on: released, or cancelled (Escape, the frame hidden or removed).
     func endEdgeDrag(cancelled: Bool) {
-        guard draggingEdge != nil else { return }
-        draggingEdge = nil
+        guard let end = dragSession.end(cancelled: cancelled) else { return }
+        finishEdgeDrag(end)
+    }
+
+    /// A pointer sample that arrived with the left button up while a drag is on: the mouse-up never reached the
+    /// panel, so the drag ends as a release there.
+    private func endEdgeDragIfButtonReleased(at point: CGPoint) {
+        let buttonDown = NSEvent.pressedMouseButtons & 1 != 0
+        guard !buttonDown, let end = dragSession.sample(atScreenPoint: point, buttonDown: false) else { return }
+        finishEdgeDrag(end)
+    }
+
+    private func finishEdgeDrag(_ end: DesktopTileFrameEdgeDrag) {
         stopWatchingEscape()
         reevaluatePointer()
-        onEdgeDrag?(cancelled ? .cancelled : .ended)
+        onEdgeDrag?(end)
     }
 
     // MARK: Pointer, cursor and highlight
@@ -433,8 +450,12 @@ final class DesktopTileFrameClickView: NSView {
 
     private func pointerMoved(toScreenPoint point: CGPoint, reportedWindow: Int?) {
         if draggingEdge != nil {
-            applyHover(edge: draggingEdge, frameUnderPointer: true)
-            return
+            // Plain moves arrive only with no button down: a drag still on here lost its mouse-up.
+            endEdgeDragIfButtonReleased(at: point)
+            if draggingEdge != nil {
+                applyHover(edge: draggingEdge, frameUnderPointer: true)
+                return
+            }
         }
         let hover = hover(atScreenPoint: point, reportedWindow: reportedWindow)
         // Nothing to do far from the edges unless this app owns the cursor or draws a highlight: most moves anywhere
@@ -514,6 +535,7 @@ final class DesktopTileFrameClickView: NSView {
     /// it is still over an edge with the frame under it, or still dragging with the button down.
     private func safetyTick() {
         let now = Self.now()
+        if draggingEdge != nil { endEdgeDragIfButtonReleased(at: NSEvent.mouseLocation) }
         guard cursorOwnership.ownsCursor else { return stopSafetyTimer() }
         guard cursorOwnership.isSafetyCheckDue(at: now) else { return }
         let stillDragging = draggingEdge != nil && NSEvent.pressedMouseButtons & 1 != 0
@@ -552,14 +574,7 @@ final class DesktopTileFrameClickView: NSView {
 
     private func monitoredMove(_ event: NSEvent) {
         guard isShown else { return }
-        let point: CGPoint = if let cgEvent = event.cgEvent, let primary = NSScreen.screens.first {
-            DesktopTileFrameGeometry.appKitPoint(
-                fromWindowServer: cgEvent.location, primaryScreenHeight: primary.frame.height
-            )
-        } else {
-            NSEvent.mouseLocation
-        }
-        pointerMoved(toScreenPoint: point, reportedWindow: Self.reportedWindow(event))
+        pointerMoved(toScreenPoint: screenPoint(event), reportedWindow: Self.reportedWindow(event))
     }
 
     private static func reportedWindow(_ event: NSEvent) -> Int? {
@@ -616,7 +631,14 @@ final class DesktopTileFrameClickView: NSView {
         escapeMonitors.removeAll()
     }
 
+    /// The event's pointer in screen coordinates (AppKit, y up), from its own global location; never measured
+    /// against this panel, which moves during a drag (`DesktopTileEdgeDragPointer`).
     private func screenPoint(_ event: NSEvent) -> CGPoint {
-        window?.convertPoint(toScreen: event.locationInWindow) ?? event.locationInWindow
+        DesktopTileEdgeDragPointer.screenPoint(
+            windowServerLocation: event.cgEvent?.location,
+            primaryScreenHeight: NSScreen.screens.first?.frame.height,
+            locationInPanel: event.locationInWindow,
+            panelOrigin: event.window?.frame.origin ?? window?.frame.origin ?? .zero
+        )
     }
 }
