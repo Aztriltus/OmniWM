@@ -284,10 +284,6 @@ def validate_locale_completeness(catalog_dir, languages):
         raise ValueError("locale completeness failed:\n" + "\n".join(problems))
 
 
-def swiftly_bin():
-    return Path(os.environ.get("SWIFTLY_HOME_DIR") or Path.home() / ".swiftly") / "bin"
-
-
 def decode_task_store(data):
     sized = {0xC4: (1, False), 0xC5: (2, False), 0xC6: (4, False), 0xD9: (1, True), 0xDA: (2, True), 0xDB: (4, True)}
     containers = {0xDC: (2, False), 0xDD: (4, False), 0xDE: (2, True), 0xDF: (4, True)}
@@ -345,8 +341,12 @@ def driver_arguments(scratch, module):
     if not stores:
         raise ValueError(f"no Swift Build task store in {scratch}")
     matches = []
-    _, _, tasks = decode_task_store(stores[-1].read_bytes())
+    tasks = decode_task_store(stores[-1].read_bytes())
+    if not isinstance(tasks, list):
+        raise ValueError(f"unexpected Swift Build task store layout in {stores[-1]}")
     for task in tasks:
+        if not isinstance(task, list):
+            raise ValueError(f"unexpected Swift Build task entry in {stores[-1]}")
         if len(task) != 25 or not isinstance(task[4], list) or task[4][:1] != ["SwiftDriver Compilation"]:
             continue
         arguments = [value.decode() if isinstance(value, bytes) else value for _, value in task[6]]

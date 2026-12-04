@@ -247,6 +247,8 @@ OMNIWM_SIGNING_IDENTITY="Apple Development: Zachery Ng (873NX9656J)" nice -n 19 
 
 Dev settings live in `~/.config/zmniwm-dev`, release settings in `~/.config/zmniwm`. There is no formatter or linter step; the Makefile has only build, install and localization targets.
 
+`Scripts/localization.py` reads Swift Build's `task-store.msgpack` to get the compiler command. Under Xcode's Swift the store is a flat list of tasks (the pinned nightly nested them in a three-item list), and the script now expects that. Run `python3 -m unittest discover -s Tests/DevToolingTests` after changing any script in `Scripts/`.
+
 ## Code-level issues
 
 

@@ -43,7 +43,7 @@ def task(rule, arguments, directory="/work"):
 def write_store(scratch, tasks, name="current"):
     store = scratch / f"out/Intermediates.noindex/XCBuildData/{name}.xcbuilddata/task-store.msgpack"
     store.parent.mkdir(parents=True)
-    store.write_bytes(pack([[0, []], [0, []], tasks]))
+    store.write_bytes(pack(tasks))
     return store
 
 
@@ -373,14 +373,6 @@ class CompilerMetadataTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unsupported localization initializer"):
                 localization.localized_strings(dump)
 
-    def test_swiftly_bin_follows_swiftly_home(self):
-        default = Path.home() / ".swiftly/bin"
-        for home, expected in ((None, default), ("", default), ("/custom swiftly", Path("/custom swiftly/bin"))):
-            with self.subTest(home=home), patch.dict("os.environ", {"SWIFTLY_HOME_DIR": home or ""}):
-                if home is None:
-                    os.environ.pop("SWIFTLY_HOME_DIR")
-                self.assertEqual(localization.swiftly_bin(), expected)
-
     def extraction(self, root, localized):
         scratch = root / ".build/localization"
         source = root / "Sources/OmniWM/Sample.swift"
@@ -409,16 +401,16 @@ class CompilerMetadataTests(unittest.TestCase):
             return subprocess.CompletedProcess(arguments, 0)
 
         with patch.object(localization, "ROOT", root), \
-                patch.dict("os.environ", {"LIBRARY_PATH": "/existing/libraries", "SWIFTLY_HOME_DIR": "/custom swiftly"}), \
+                patch.dict("os.environ", {"LIBRARY_PATH": "/existing/libraries"}), \
                 patch.object(localization.subprocess, "run", side_effect=run):
             return localization.compiler_stringsdata(), calls, source
 
-    def test_extraction_builds_with_swiftly_then_dumps_each_module(self):
+    def test_extraction_builds_then_dumps_each_module(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
             found, calls, source = self.extraction(root, localized=True)
             self.assertEqual(calls[0], [
-                "/custom swiftly/bin/swift", "build", "--build-system", "swiftbuild", "--arch", "arm64",
+                "swift", "build", "--build-system", "swiftbuild", "--arch", "arm64",
                 "--configuration", "debug", "--product", "OmniWM", "--scratch-path", str(root / ".build/localization"),
             ])
             self.assertEqual([call[0] for call in calls[1:]], ["/toolchain/usr/bin/swiftc"] * 2)
