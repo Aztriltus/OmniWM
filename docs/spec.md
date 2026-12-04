@@ -113,6 +113,7 @@ Status: **Built**. The owner confirmed on 2026-12-04 that a floating window keep
 - A floating window stays inside the desktop tile. When the tile is resized or the screen changes, its windows keep their relative positions and are pulled back inside if they would fall outside.
 - Focusing a floating window scrolls the strip to the desktop tile.
 - The desktop tile is always on the strip, even when it holds no windows.
+- Clicking the empty part of the tile selects the tile. The frame shows the selection, and the width and move shortcuts then act on the tile. A click there never hides the other windows.
 - On the desktop the tile is marked by a thin rounded frame with the wallpaper showing through it and nothing else. Floating windows rest inside the frame; one released outside it is pulled back in.
 - The user can switch a window between floating and tiled, and list apps whose windows always float.
 - Only windows attached to another window stay out of the tile and over their parent: sheets, and dialogs and panels that belong to a parent window.
