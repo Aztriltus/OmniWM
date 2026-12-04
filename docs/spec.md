@@ -29,7 +29,7 @@ Status: **Built**
 
 ## Scrolling the strip
 
-Status: **Built** on 2026-12-04, not yet tried by the owner
+Status: **Built.** Confirmed by the owner on 2026-12-04: flick and slow drag both work well
 
 - A fast three-finger flick sideways moves the strip by exactly one column in that direction, however hard the flick, and rests that column against the left edge.
 - A slow three-finger drag moves the strip with the fingers for as long as they stay down, across any number of columns. On release the strip settles on the nearest resting place.

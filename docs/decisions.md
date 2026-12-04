@@ -192,7 +192,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 **Replaced:** none
 
 <details>
-<summary>6 decisions</summary>
+<summary>7 decisions</summary>
 
 | Date | Decision | Why | Turned down |
 | --- | --- | --- | --- |
@@ -202,6 +202,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 | 2026-12-04 | **Switching to an app, or picking a window in Overview, centres that window's column** when it is narrower than the screen. **Clicking a window does not**: the strip moves only as far as needed to show it. | Owner, asked about each: switching apps or picking in Overview "yes"; clicking "no". | Centring on every focus change; never centring on focus. |
 | 2026-12-04 | **The first and last columns may rest centred,** with desktop showing beside them; dragging further rubber-bands back. *(default)* | Needed for a centred resting place to exist for the end columns. | Clamping the strip so its ends never leave the screen edges. |
 | 2026-12-04 | **How many columns a flick moves is not a setting.** | Owner, on making it customisable: "ok ignore for now". | A setting for columns per flick. |
+| 2026-12-04 | **Accepted by the owner: a fast flick moves one column and lands it against the left edge; a slow drag follows the fingers and settles on the nearest resting place.** The switch between the MacBook screen and the TV is left for a later session. | Owner: "works well"; on the screen switch, "lets wait for next time". | n/a |
 
 </details>
 
