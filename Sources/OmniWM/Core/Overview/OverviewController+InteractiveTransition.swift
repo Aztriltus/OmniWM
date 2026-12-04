@@ -18,14 +18,14 @@ extension OverviewController {
     }
 
     func commitOpen() {
-        activateForInteraction()
         animator?.startOpenAnimation(displayIds: windowSession.displayIds)
+        takeKeyboardFocus(at: .swipeCommittedOpen)
     }
 
     func reverseClosingTransition() {
         guard case .closing = state else { return }
         resumeOpening()
-        activateForInteraction()
+        takeKeyboardFocus(at: .closeReversed)
         if motionPolicy.animationsEnabled {
             animator?.startOpenAnimation(displayIds: windowSession.displayIds)
         } else {

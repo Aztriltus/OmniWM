@@ -17,7 +17,11 @@ enum OverviewHotkeyDisposition: Equatable {
 struct OverviewEnvironment {
     var frontmostApplicationPID: () -> pid_t? = { NSWorkspace.shared.frontmostApplication?.processIdentifier }
     var currentProcessID: () -> pid_t = { getpid() }
-    var activateOmniWM: () -> Void = { NSApp.activate(ignoringOtherApps: true) }
+    /// Overview is about to take keyboard input (its panel becomes key on the next turn of the run loop). The app is
+    /// never activated for it: the panel is non-activating.
+    var willTakeKeyboardFocus: () -> Void = {}
+    /// Whether this app is the active one; only then does a cancelled Overview hand activation back.
+    var omniWMIsActive: () -> Bool = { NSRunningApplication.current.isActive }
     var activateApplication: (pid_t) -> Void = { pid in
         NSRunningApplication(processIdentifier: pid)?.activate(options: [])
     }

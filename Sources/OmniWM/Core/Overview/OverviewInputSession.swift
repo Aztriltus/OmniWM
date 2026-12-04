@@ -10,6 +10,7 @@ final class OverviewInputSession {
     private weak var wmController: WMController?
     private var localEventMonitor: Any?
     private var applicationDidResignObserver: NSObjectProtocol?
+    private var panelDidResignKeyObserver: NSObjectProtocol?
     private var screenParametersObserver: NSObjectProtocol?
     private var inputHandler: OverviewInputHandler?
     private var onResignActive: (() -> Void)?
@@ -75,12 +76,35 @@ final class OverviewInputSession {
                 self?.onResignActive?()
             }
         }
+        // The app is never activated for Overview (its panel is non-activating), so another app taking over shows as
+        // the panel losing key status rather than this app resigning active. Key moving to another Overview panel
+        // (a click on another display) is not a dismissal.
+        panelDidResignKeyObserver = environment.notificationCenter.addObserver(
+            forName: NSWindow.didResignKeyNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            let isOverviewPanel = notification.object is OverviewWindow
+            MainActor.assumeIsolated {
+                guard isOverviewPanel else { return }
+                DispatchQueue.main.async { [weak self] in
+                    MainActor.assumeIsolated {
+                        guard let self, self.onResignActive != nil, !(NSApp.keyWindow is OverviewWindow) else { return }
+                        self.onResignActive?()
+                    }
+                }
+            }
+        }
     }
 
     private func removeApplicationDidResignObserver() {
         if let applicationDidResignObserver {
             environment.notificationCenter.removeObserver(applicationDidResignObserver)
             self.applicationDidResignObserver = nil
+        }
+        if let panelDidResignKeyObserver {
+            environment.notificationCenter.removeObserver(panelDidResignKeyObserver)
+            self.panelDidResignKeyObserver = nil
         }
     }
 

@@ -52,6 +52,7 @@ final class AXEventHandler {
     var lastSuccessfulWindowSubscriptionIds: [UInt32] = []
     var lastSuccessfulWindowSubscriptionRevision: UInt64?
     var lastWindowSubscriptionFailureRevision: UInt64?
+    var windowSubscriptionGate = WindowSubscriptionRefreshGate()
     var managedWindowIdentityRebindAcknowledgementProvider:
         ((AXManagedWindowIdentity, AXManagedWindowIdentity) async -> Bool)?
     var rebindMinimizationProvider: ((AXWindowRef) async -> WindowMinimizationObservation?)?
@@ -108,6 +109,7 @@ final class AXEventHandler {
         ruleReevaluation.reset()
         preparedWindowSubscriptionRetainCounts.removeAll()
         windowSubscriptionIdentityRevision &+= 1
+        windowSubscriptionGate.reset()
         CGSEventObserver.shared.stop()
     }
 }

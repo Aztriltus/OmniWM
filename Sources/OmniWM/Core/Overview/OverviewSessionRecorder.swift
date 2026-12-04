@@ -138,6 +138,9 @@ struct OverviewSessionStats {
     var lateness = OverviewSampleBuffer(capacity: 4_096)
     /// Main-thread stacks sampled by the stall watchdog.
     var stallSamples = 0
+    /// Event-intake events held back during the transitions, and window-subscription refreshes that waited for them.
+    var heldEvents = 0
+    var heldSubscriptions = 0
 
     mutating func reset(windowCount: Int, displaySize: CGSize, refreshRate: Int) {
         frames.removeAll()
@@ -156,6 +159,8 @@ struct OverviewSessionStats {
         mainMilliseconds = 0
         lateness.removeAll()
         stallSamples = 0
+        heldEvents = 0
+        heldSubscriptions = 0
         self.windowCount = windowCount
         self.displaySize = displaySize
         self.refreshRate = max(1, refreshRate)
@@ -201,11 +206,19 @@ final class OverviewSessionRecorder {
     private final class FrameClock: NSObject {
         weak var recorder: OverviewSessionRecorder?
         var link: CADisplayLink?
+        /// The display the kept link belongs to and the rate it asks for.
+        var displayId: CGDirectDisplayID?
+        var rate: Float = 0
 
         @objc func tick(_ link: CADisplayLink) {
             recorder?.frame(at: link.timestamp, callbackAt: CACurrentMediaTime())
+            recorder?.onFrame?()
         }
     }
+
+    /// Runs on every tick of the frame clock, after it is measured: work that belongs inside the tracked frame (a
+    /// display picture that has just arrived).
+    var onFrame: (@MainActor () -> Void)?
 
     typealias Sink = @MainActor (String) -> Void
 
@@ -235,6 +248,10 @@ final class OverviewSessionRecorder {
         self.sink = sink
         self.profiler = profiler
         self.watchdog = watchdog
+    }
+
+    isolated deinit {
+        clock.link?.invalidate()
     }
 
     func begin(windowCount: Int, displaySize: CGSize, refreshRate: Int, at time: CFTimeInterval = CACurrentMediaTime()) {
@@ -272,20 +289,43 @@ final class OverviewSessionRecorder {
     /// Times every display refresh of `screen` while it runs. A late callback means the main thread missed the frame.
     /// The link asks for the display's full rate: left to itself, a ProMotion display may tick an idle app's link at
     /// 60 Hz and every frame would read as a missed one.
+    ///
+    /// The link is made once per display and kept, paused, between transitions: a transition only unpauses it, so
+    /// no display link is created (and registered with the window server) on the first frame of an open.
     func startFrameClock(on screen: NSScreen?) {
-        guard clock.link == nil, let screen else { return }
+        guard let screen else { return }
+        let rate = Float(max(60, screen.maximumFramesPerSecond))
+        if let link = clock.link, clock.displayId == screen.displayId, clock.rate == rate {
+            guard link.isPaused else { return }
+            lastFrameTime = nil
+            link.isPaused = false
+            return
+        }
+        clock.link?.invalidate()
         clock.recorder = self
         let link = screen.displayLink(target: clock, selector: #selector(FrameClock.tick(_:)))
-        let rate = Float(max(60, screen.maximumFramesPerSecond))
         link.preferredFrameRateRange = CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
         link.add(to: .main, forMode: .common)
         clock.link = link
+        clock.displayId = screen.displayId
+        clock.rate = rate
+        lastFrameTime = nil
     }
 
+    /// Pauses the kept link; it costs nothing while paused.
     func stopFrameClock() {
-        clock.link?.invalidate()
-        clock.link = nil
+        clock.link?.isPaused = true
         lastFrameTime = nil
+    }
+
+    var isFrameClockRunning: Bool {
+        clock.link.map { !$0.isPaused } ?? false
+    }
+
+    /// Prepares the link for `screen` ahead of the first open (at prewarm), paused.
+    func prepareFrameClock(on screen: NSScreen?) {
+        startFrameClock(on: screen)
+        stopFrameClock()
     }
 
     /// One display refresh, from the link's `timestamp`; `callbackAt` is when the callback ran. Counted only inside
@@ -352,6 +392,13 @@ final class OverviewSessionRecorder {
         if stats.cropSkip == nil { stats.cropSkip = reason }
     }
 
+    /// What the transition quiet period held back while a transition ran (`IntakeQuietPeriod`,
+    /// `WindowSubscriptionRefreshGate`).
+    func heldDuringTransitions(events: Int, subscriptions: Int) {
+        stats.heldEvents += max(0, events)
+        stats.heldSubscriptions += max(0, subscriptions)
+    }
+
     func streamStarted(duringTransition: Bool) {
         if duringTransition {
             stats.streamsDuringTransition += 1
@@ -382,7 +429,8 @@ final class OverviewSessionRecorder {
     /// `overview windows=10 display=3456x2234@120 frames=82 p50=8.3ms p95=8.4ms max=12.5ms over=1 budget=8.3ms
     /// open_p95=8.4ms open_max=9.1ms close_p95=8.4ms close_max=12.5ms stalls=0 stall_ms=0ms first_sharp=38ms
     /// crops=3 crop_skip=- stills=61ms streams_during=0 streams_after=10 solves=0 solve_p50=- solve_max=-
-    /// stall_top=- main_ms=14ms unattributed_ms=0ms late_p95=0.4ms late_max=1.1ms stall_samples=0`
+    /// stall_top=- main_ms=14ms unattributed_ms=0ms late_p95=0.4ms late_max=1.1ms stall_samples=0 held_events=0
+    /// held_subscriptions=0`
     static func line(_ stats: inout OverviewSessionStats) -> String {
         let budget = stats.budgetMilliseconds
         // A frame is over budget when it took longer than one refresh plus a quarter, so timer jitter is not counted.
@@ -416,6 +464,8 @@ final class OverviewSessionRecorder {
             + " late_p95=\(milliseconds(stats.lateness.percentile(95)))"
             + " late_max=\(milliseconds(stats.lateness.maximum))"
             + " stall_samples=\(stats.stallSamples)"
+            + " held_events=\(stats.heldEvents)"
+            + " held_subscriptions=\(stats.heldSubscriptions)"
     }
 
     private static func milliseconds(_ value: Double?) -> String {

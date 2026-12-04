@@ -114,7 +114,7 @@ final class OverviewWindowSession {
         let primaryWindow = primaryOverviewWindow()
 
         if let primaryWindow {
-            primaryWindow.show(asKeyWindow: true)
+            primaryWindow.show()
             ownedWindowRegistry.register(
                 primaryWindow,
                 surfaceId: "overview-\(String(describing: primaryWindow.monitorId))",
@@ -128,7 +128,7 @@ final class OverviewWindowSession {
         }
 
         for window in windows where primaryWindow == nil || window !== primaryWindow {
-            window.show(asKeyWindow: false)
+            window.show()
             ownedWindowRegistry.register(
                 window,
                 surfaceId: "overview-\(String(describing: window.monitorId))",
@@ -140,6 +140,13 @@ final class OverviewWindowSession {
                 )
             )
         }
+    }
+
+    /// Orders the kept panel of `displayId` in, transparent and click-through, ahead of a likely open. Only a panel
+    /// that already exists and still matches its monitor: nothing is built at touch-down.
+    func orderInTransparent(on monitor: Monitor, lifetime: Duration) {
+        guard let window = windows.first(where: { $0.matches(monitor) }) else { return }
+        window.orderInTransparent(lifetime: lifetime)
     }
 
     func primaryOverviewWindow() -> OverviewWindow? {

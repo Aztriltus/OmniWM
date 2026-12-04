@@ -109,7 +109,7 @@ final class OverviewDragCaptureIntegrationTests: XCTestCase {
         environment.windowTitle = { _ in "Shared preview" }
         environment.windowFrame = { _ in CGRect(x: 10, y: 10, width: 600, height: 400) }
         environment.frontmostApplicationPID = { nil }
-        environment.activateOmniWM = {}
+        environment.willTakeKeyboardFocus = {}
         environment.activateApplication = { _ in }
         environment.addLocalEventMonitor = { _, _ in NSObject() }
         environment.removeEventMonitor = { _ in }

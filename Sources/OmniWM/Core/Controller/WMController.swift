@@ -43,6 +43,11 @@ final class WMController {
     let appInfoCache = AppInfoCache()
 
     let eventIntake = EventIntake()
+    /// An Overview transition is running: the intake and the window subscription hold their non-urgent work.
+    @ObservationIgnored
+    var isTransitionQuiet = false
+    @ObservationIgnored
+    var transitionQuietGeneration: UInt64 = 0
     let factResolver = FactResolver()
     let intentLedger = IntentLedger()
     let deadlineWheel = DeadlineWheel()

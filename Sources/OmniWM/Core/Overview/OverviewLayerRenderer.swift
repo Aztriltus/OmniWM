@@ -46,6 +46,8 @@ final class OverviewLayerRenderer {
     var columnLayers: [WorkspaceDescriptor.ID: [Int: CALayer]] = [:]
     private var previewAnimationsEnabled = true
     var contentsScale: CGFloat = 1
+    /// The wallpaper is looked up once per session, at its first frame.
+    private var backdropNeedsRefresh = true
 
     init(displayId: CGDirectDisplayID = CGMainDisplayID()) {
         self.displayId = displayId
@@ -192,11 +194,15 @@ final class OverviewLayerRenderer {
             }
             if root.opacity != 1 { root.opacity = 1 }
             if backdrop.backgroundColor != state.palette.backdrop { backdrop.backgroundColor = state.palette.backdrop }
-            if backdrop.contents == nil, !root.bounds.isEmpty {
+            if backdropNeedsRefresh, !root.bounds.isEmpty {
+                backdropNeedsRefresh = false
                 let pixels = OverviewWallpaperCache.bucketedPixelSize(root.bounds.width * contentsScale)
-                backdrop.contents = OverviewMainThreadProfiler.shared.measure(.wallpaper) {
+                let image = OverviewMainThreadProfiler.shared.measure(.wallpaper) {
                     wallpaperForDisplay?(displayId, pixels)
                 }
+                // The same picture as last session stays in place: no new contents for the render server to take in
+                // on the first frame. A different one (the wallpaper changed) replaces it.
+                if (backdrop.contents as AnyObject?) !== image { backdrop.contents = image }
             }
             let opacity = Float(state.progress)
             backdropGroup.opacity = opacity
@@ -263,7 +269,8 @@ final class OverviewLayerRenderer {
 
     func clearPreviews() {
         caret.removeAnimation(forKey: "blink")
-        backdrop.contents = nil
+        // The wallpaper stays in the layer between sessions; it is looked up again (cached) at the next open.
+        backdropNeedsRefresh = true
         for layers in windowLayers.values { layers.updatePreview(nil) }
     }
 

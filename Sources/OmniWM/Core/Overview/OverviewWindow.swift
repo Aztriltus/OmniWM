@@ -48,7 +48,9 @@ final class OverviewWindow: NSPanel {
 
         super.init(
             contentRect: monitor.frame,
-            styleMask: [.borderless],
+            // Non-activating: the panel takes keyboard input as the key window without the app becoming active,
+            // so opening and closing Overview make no app-activation round trip to the window server.
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
@@ -60,6 +62,10 @@ final class OverviewWindow: NSPanel {
     private func configurePanel() {
         title = String(localized: "Overview")
         isFloatingPanel = true
+        becomesKeyOnlyIfNeeded = false
+        // The overlay sets the pointer itself (drags); no cursor rects means becoming key looks up no window under the
+        // pointer to set a cursor for.
+        disableCursorRects()
         isOpaque = false
         backgroundColor = .clear
         level = .screenSaver
@@ -166,20 +172,59 @@ final class OverviewWindow: NSPanel {
         false
     }
 
-    func show(asKeyWindow: Bool) {
+    /// Set while the panel sits ordered in, transparent and click-through, waiting for an open that a touch-down
+    /// suggested (`orderInTransparent`).
+    private(set) var isStandingBy = false
+    private var standbyGeneration: UInt64 = 0
+
+    /// Shows the panel for a session. It never becomes key here: that waits until the zoom no longer needs the main
+    /// thread (`makeKeyWithoutActivating`). When the panel was ordered in at touch-down this is a change of alpha only.
+    func show() {
+        isStandingBy = false
         alphaValue = 1
         ignoresMouseEvents = false
-        setFrame(monitor.frame, display: false)
-        overlayView.frame = CGRect(origin: .zero, size: monitor.frame.size)
-        if asKeyWindow {
-            makeKeyAndOrderFront(nil)
-            makeFirstResponder(overlayView)
-        } else {
-            orderFrontRegardless()
+        if frame != monitor.frame { setFrame(monitor.frame, display: false) }
+        let bounds = CGRect(origin: .zero, size: monitor.frame.size)
+        if overlayView.frame != bounds { overlayView.frame = bounds }
+        if !isVisible { orderFrontRegardless() }
+    }
+
+    /// Takes keyboard input without activating the app (a non-activating panel): Escape, arrows, typing to filter and
+    /// the shortcuts reach Overview while the app the user was in stays active.
+    func makeKeyWithoutActivating() {
+        guard isVisible, !isKeyWindow else { return }
+        makeKey()
+        makeFirstResponder(overlayView)
+    }
+
+    /// Orders the panel in fully transparent and click-through, ahead of an open the fingers suggest, so the open
+    /// itself only changes its alpha. Out again after `lifetime` unless a session took it. The app is left out of
+    /// every capture it makes, and a transparent click-through panel draws nothing and takes no input.
+    func orderInTransparent(lifetime: Duration) {
+        guard !isVisible else { return }
+        isStandingBy = true
+        standbyGeneration &+= 1
+        let generation = standbyGeneration
+        alphaValue = 0
+        ignoresMouseEvents = true
+        if frame != monitor.frame { setFrame(monitor.frame, display: false) }
+        orderFrontRegardless()
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: lifetime)
+            guard let self, isStandingBy, standbyGeneration == generation else { return }
+            endStandby()
         }
     }
 
+    private func endStandby() {
+        isStandingBy = false
+        orderOut(nil)
+        alphaValue = 1
+        ignoresMouseEvents = false
+    }
+
     func hide() {
+        isStandingBy = false
         orderOut(nil)
         overlayView.cancelAnimation()
         overlayView.clearPreviews()

@@ -15,7 +15,10 @@ final class OverviewController {
             OverviewScreenCaptureGate.noteOverviewState(state)
             if state.isOpen != oldValue.isOpen { visibilityChanged() }
             if case .open = state, visibilityChangePending { visibilityChanged() }
-            if state.isAnimating != oldValue.isAnimating { updateFrameClock() }
+            if state.isAnimating != oldValue.isAnimating {
+                updateFrameClock()
+                updateTransitionQuietPeriod()
+            }
             recorder.transitionChanged(active: state.isAnimating, closing: isZoomingBack || state.isClosing)
         }
     }
@@ -64,6 +67,8 @@ final class OverviewController {
     /// (surface updates) stays out of the transition.
     private var visibilityChangePending = false
     private var earlyPicture: EarlyPicture?
+    /// Held-event and deferred-subscription totals when the running transition began.
+    private var quietBaseline: (events: Int, subscriptions: Int) = (0, 0)
     private let profiler = OverviewMainThreadProfiler.shared
     /// The fingers or the close are carrying the zoom back towards the windows.
     private(set) var isZoomingBack = false {
@@ -120,6 +125,7 @@ final class OverviewController {
         )
         stills = OverviewStillCapture()
         recorder = OverviewSessionRecorder(watchdog: .shared)
+        recorder.onFrame = { OverviewCaptureDelivery.drainArrived() }
         input = OverviewInputHandler(
             projection: projection,
             windowSession: windowSession,
@@ -208,7 +214,7 @@ extension OverviewController {
 
     func open() {
         guard beginOpening() else { return }
-        activateForInteraction()
+        takeKeyboardFocus(at: .keyboardOpen)
         guard motionPolicy.animationsEnabled else { return }
         // The zoom starts at full size, so it waits (briefly) for the display picture rather than upscaling.
         let generation = openGeneration
@@ -331,8 +337,17 @@ extension OverviewController {
         else { return }
         let now = CACurrentMediaTime()
         if let earlyPicture, now - earlyPicture.requestedAt < Self.earlyPictureLifetime { return }
-        guard let monitor = wmController.monitorForInteraction() ?? wmController.workspaceManager.monitors.first,
-              wmController.layoutRefreshController.layoutState.displayLinksByDisplay[monitor.displayId] == nil
+        guard let monitor = wmController.monitorForInteraction() ?? wmController.workspaceManager.monitors.first
+        else { return }
+        // The kept panel goes in now, transparent and click-through, so the open that may follow only changes its
+        // alpha instead of ordering a full-screen window in on its first frame.
+        profiler.measure(.panelOrderIn) {
+            windowSession.orderInTransparent(
+                on: monitor,
+                lifetime: .milliseconds(Int(Self.earlyPictureLifetime * 1000))
+            )
+        }
+        guard wmController.layoutRefreshController.layoutState.displayLinksByDisplay[monitor.displayId] == nil
         else { return }
         let scale = NSScreen.screens.first { $0.displayId == monitor.displayId }?.backingScaleFactor ?? 2
         let early = EarlyPicture(displayId: monitor.displayId, requestedAt: now)
@@ -351,6 +366,9 @@ extension OverviewController {
             waiting?(picture)
         }
         earlyPicture = skip == nil ? early : nil
+        // First touch-down since launch (or since the displays changed): ScreenCaptureKit's display and app list is
+        // fetched now, off the main thread, so the open this touch leads to can ask for its picture.
+        if skip == .noCaptureTarget { OverviewDisplayCapture.prepareCaptureTarget() }
     }
 
     /// The touch-down picture, when it is recent, of this display, and no window moved since it was asked for.
@@ -866,11 +884,36 @@ extension OverviewController {
         focusSession.pendingPostCloseHandoffValidity = nil
     }
 
-    func activateForInteraction() {
-        profiler.measure(.activate) {
-            environment.activateOmniWM()
-            guard let window = windowSession.primaryOverviewWindow() else { return }
-            window.show(asKeyWindow: true)
+    /// Overview takes keyboard input: its panel becomes key without activating the app, on the next turn of the run
+    /// loop so the moment that asked (a swipe's release, a keyboard open) commits its frame first
+    /// (`OverviewKeyboardFocusPolicy`).
+    func takeKeyboardFocus(at moment: OverviewKeyboardFocusPolicy.Moment) {
+        guard OverviewKeyboardFocusPolicy.makesPanelKey(at: moment) else { return }
+        environment.willTakeKeyboardFocus()
+        let generation = openGeneration
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, generation == self.openGeneration, !self.state.isClosing, self.state.isOpen else { return }
+                self.profiler.measure(.panelKey) { self.windowSession.primaryOverviewWindow()?.makeKeyWithoutActivating() }
+            }
+        }
+    }
+
+    /// While the open or close transition runs, the event intake and the window-server subscription hold their
+    /// non-urgent work (`WMController.beginTransitionQuietPeriod`).
+    private func updateTransitionQuietPeriod() {
+        guard let wmController else { return }
+        if state.isAnimating {
+            quietBaseline = (wmController.eventIntake.quietPeriodHeldTotal,
+                             wmController.axEventHandler.windowSubscriptionGate.deferredDuringTransitions)
+            wmController.beginTransitionQuietPeriod()
+        } else {
+            wmController.endTransitionQuietPeriod()
+            recorder.heldDuringTransitions(
+                events: wmController.eventIntake.quietPeriodHeldTotal - quietBaseline.events,
+                subscriptions: wmController.axEventHandler.windowSubscriptionGate.deferredDuringTransitions
+                    - quietBaseline.subscriptions
+            )
         }
     }
 
@@ -916,6 +959,9 @@ extension OverviewController {
             monitors: wmController.workspaceManager.monitors,
             palette: presentation.renderPalette
         )
+        // The measuring display link is made now, paused, so the first open only unpauses it.
+        let displayId = (wmController.monitorForInteraction() ?? wmController.workspaceManager.monitors.first)?.displayId
+        recorder.prepareFrameClock(on: NSScreen.screens.first { $0.displayId == displayId } ?? NSScreen.main)
     }
 
     private func endOwnedSession() {

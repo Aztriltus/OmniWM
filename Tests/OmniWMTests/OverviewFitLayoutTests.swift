@@ -167,13 +167,15 @@ final class OverviewCardEmphasisTests: XCTestCase {
         XCTAssertEqual(OverviewCardEmphasis.of(card, hovered: nil, selected: nil, dragged: nil), .resting)
     }
 
-    func testARestingCardFadesItsPictureUnderALargeIcon() {
+    func testARestingCardDarkensItsPictureUnderALargeIcon() {
         let rest = OverviewCardEmphasis.resting.appearance(progress: 1)
-        XCTAssertEqual(rest.pictureOpacity, OverviewCardEmphasis.restingPictureOpacity)
+        XCTAssertEqual(rest.scrimOpacity, OverviewCardEmphasis.restingScrimOpacity)
+        XCTAssertGreaterThan(rest.scrimOpacity, 0.3)
+        XCTAssertLessThan(rest.scrimOpacity, 0.6)
         XCTAssertEqual(rest.iconOpacity, 1)
         XCTAssertEqual(rest.titleOpacity, 0)
         let active = OverviewCardEmphasis.active.appearance(progress: 1)
-        XCTAssertEqual(active.pictureOpacity, 1)
+        XCTAssertEqual(active.scrimOpacity, 0)
         XCTAssertEqual(active.iconOpacity, 0)
         XCTAssertEqual(active.titleOpacity, 1)
         XCTAssertLessThan(active.iconScale, 1)
@@ -182,10 +184,10 @@ final class OverviewCardEmphasisTests: XCTestCase {
     /// On the window (zoom progress 0) a card looks like the window itself: nothing pops as the zoom starts.
     func testOnTheWindowNothingIsFadedOrBadged() {
         let start = OverviewCardEmphasis.resting.appearance(progress: 0)
-        XCTAssertEqual(start.pictureOpacity, 1)
+        XCTAssertEqual(start.scrimOpacity, 0)
         XCTAssertEqual(start.iconOpacity, 0)
         let halfway = OverviewCardEmphasis.resting.appearance(progress: 0.5)
-        XCTAssertEqual(halfway.pictureOpacity, 0.8, accuracy: 0.0001)
+        XCTAssertEqual(halfway.scrimOpacity, OverviewCardEmphasis.restingScrimOpacity / 2, accuracy: 0.0001)
         XCTAssertEqual(OverviewCardEmphasis.active.appearance(progress: 0).titleOpacity, 0)
     }
 

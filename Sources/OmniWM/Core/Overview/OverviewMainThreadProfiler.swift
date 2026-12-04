@@ -70,6 +70,14 @@ enum OverviewSection: Int, CaseIterable {
     case overviewInput
     /// The zoom's completion arriving from Core Animation and the state change it makes.
     case animationComplete
+    /// Delivering the events the intake held back during a transition (normally just after it ends).
+    case eventIntakeFlush
+    /// The synchronous window-server call that replaces the set of windows the app hears about.
+    case windowSubscription
+    /// Making the Overview panel key (without activating the app), once the zoom has settled or the swipe committed.
+    case panelKey
+    /// Ordering the Overview panel in, transparent, at touch-down, before the swipe is recognised.
+    case panelOrderIn
 
     var name: String {
         switch self {
@@ -105,6 +113,10 @@ enum OverviewSection: Int, CaseIterable {
         case .permissionPoll: "permission_poll"
         case .overviewInput: "overview_input"
         case .animationComplete: "animation_complete"
+        case .eventIntakeFlush: "event_intake_flush"
+        case .windowSubscription: "window_subscription"
+        case .panelKey: "panel_key"
+        case .panelOrderIn: "panel_order_in"
         }
     }
 }

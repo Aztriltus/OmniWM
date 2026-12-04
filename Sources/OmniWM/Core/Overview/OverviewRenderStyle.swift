@@ -23,8 +23,11 @@ enum OverviewRenderStyle {
         static let desktopTileFill = CGColor(gray: 1, alpha: 0.05)
         static let desktopTileBorder = CGColor(gray: 1, alpha: 0.22)
         static let tabStripBackground = CGColor(gray: 0.05, alpha: 0.72)
-        /// Behind a faded picture: dark and a little translucent, so the wallpaper reads through at the edges.
-        static let cardBackground = CGColor(red: 0.1, green: 0.1, blue: 0.12, alpha: 0.55)
+        /// Behind the picture (its letterbox, or the whole card before a picture arrives): opaque, so the wallpaper
+        /// never shows through a card.
+        static let cardBackground = CGColor(red: 0.1, green: 0.1, blue: 0.12, alpha: 1)
+        /// The scrim over a resting card's picture, under its app icon; its strength is `OverviewCardEmphasis`'s.
+        static let cardScrim = CGColor(gray: 0, alpha: 1)
     }
 
     enum Metrics {

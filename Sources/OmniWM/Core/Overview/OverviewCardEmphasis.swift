@@ -5,15 +5,16 @@ import CoreGraphics
 
 /// How a card shows its window. Pure, so the states are testable.
 ///
-/// At rest a card is its window's picture, faded over the dimmed wallpaper, with the app's icon large in the middle,
-/// as in Mission Control. The card under the pointer, the selected one and the one being dragged show the picture at
-/// full strength, the icon shrinks away, and the title appears under the card.
+/// At rest a card is its window's picture, fully opaque, darkened by a black scrim so the app's icon, large in the
+/// middle, reads over bright and dark windows alike. The card under the pointer, the selected one and the one being
+/// dragged lose the scrim (the picture at full brightness), the icon shrinks away, and the title appears under it.
 enum OverviewCardEmphasis: Equatable {
     case resting
     case active
 
-    /// The picture's strength at rest, over the card's dark backing.
-    static let restingPictureOpacity: Float = 0.6
+    /// The black scrim's opacity over a resting card's picture. 0.45 keeps a white page recognisable while a large
+    /// icon still stands out from it; over a dark window the icon's own shadow carries it.
+    static let restingScrimOpacity: Float = 0.45
     /// The icon's side as a share of the card's shorter side, and its bounds in points.
     static let iconShare: CGFloat = 0.35
     static let iconSideRange: ClosedRange<CGFloat> = 32 ... 128
@@ -32,7 +33,8 @@ enum OverviewCardEmphasis: Equatable {
     }
 
     struct Appearance: Equatable {
-        let pictureOpacity: Float
+        /// The black scrim over the picture (the picture itself is always opaque).
+        let scrimOpacity: Float
         let iconOpacity: Float
         let iconScale: CGFloat
         let titleOpacity: Float
@@ -45,13 +47,13 @@ enum OverviewCardEmphasis: Equatable {
         switch self {
         case .resting:
             return Appearance(
-                pictureOpacity: 1 - (1 - Self.restingPictureOpacity) * progress,
+                scrimOpacity: Self.restingScrimOpacity * progress,
                 iconOpacity: progress,
                 iconScale: 1,
                 titleOpacity: 0
             )
         case .active:
-            return Appearance(pictureOpacity: 1, iconOpacity: 0, iconScale: Self.activeIconScale, titleOpacity: progress)
+            return Appearance(scrimOpacity: 0, iconOpacity: 0, iconScale: Self.activeIconScale, titleOpacity: progress)
         }
     }
 

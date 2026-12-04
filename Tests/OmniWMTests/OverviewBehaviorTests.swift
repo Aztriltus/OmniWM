@@ -741,7 +741,7 @@ final class OverviewBehaviorTests: XCTestCase {
         fixture.controller.motionPolicy.systemReducesMotion = true
         var environment = fixture.environment
         environment.frontmostApplicationPID = { nil }
-        environment.activateOmniWM = {}
+        environment.willTakeKeyboardFocus = {}
         var installs = 0
         let overview = OverviewController(
             wmController: fixture.controller,
@@ -970,6 +970,7 @@ final class OverviewBehaviorTests: XCTestCase {
         environment.frontmostApplicationPID = { 91_300 }
         environment.currentProcessID = { 91_301 }
         environment.activateApplication = { activatedPIDs.append($0) }
+        environment.omniWMIsActive = { true }
         environment.schedulePostCloseHandoff = handoffScheduler.schedule
         let overview = OverviewController(
             wmController: fixture.controller,
@@ -1011,6 +1012,7 @@ final class OverviewBehaviorTests: XCTestCase {
         environment.frontmostApplicationPID = { 91_300 }
         environment.currentProcessID = { 91_301 }
         environment.activateApplication = { activatedPIDs.append($0) }
+        environment.omniWMIsActive = { true }
         environment.schedulePostCloseHandoff = handoffScheduler.schedule
         let overview = OverviewController(
             wmController: fixture.controller,
@@ -1378,8 +1380,9 @@ final class OverviewBehaviorTests: XCTestCase {
             let handoffScheduler = OverviewPostCloseHandoffScheduler()
             var environment = fixture.environment
             environment.frontmostApplicationPID = { previousApplicationPID }
-            environment.activateOmniWM = { storage.activations += 1 }
+            environment.willTakeKeyboardFocus = { storage.activations += 1 }
             environment.activateApplication = { storage.activatedPIDs.append($0) }
+            environment.omniWMIsActive = { true }
             environment.schedulePostCloseHandoff = handoffScheduler.schedule
             overview = OverviewController(
                 wmController: fixture.controller,
@@ -1817,7 +1820,7 @@ final class OverviewBehaviorTests: XCTestCase {
         let fixture = try makeRuntimeOverviewFixture(windowCount: 1)
         var activations = 0
         var environment = fixture.environment
-        environment.activateOmniWM = { activations += 1 }
+        environment.willTakeKeyboardFocus = { activations += 1 }
         let overview = OverviewController(
             wmController: fixture.controller,
             motionPolicy: fixture.controller.motionPolicy,
@@ -2346,7 +2349,7 @@ final class OverviewBehaviorTests: XCTestCase {
         var removedEventMonitorCount = 0
         var environment = fixture.environment
         environment.frontmostApplicationPID = { nil }
-        environment.activateOmniWM = {}
+        environment.willTakeKeyboardFocus = {}
         environment.notificationCenter = notificationCenter
         environment.addLocalEventMonitor = { _, _ in NSObject() }
         environment.removeEventMonitor = { _ in removedEventMonitorCount += 1 }

@@ -3,6 +3,7 @@
 
 import CoreMedia
 import Foundation
+import os
 import QuartzCore
 import ScreenCaptureKit
 
@@ -41,18 +42,83 @@ enum OverviewDisplayCapture {
         config.captureDynamicRange = .SDR
         config.showsCursor = false
         config.ignoreShadowsDisplay = true
+        let delivery = OverviewCaptureDelivery { frame, failure in
+            if frame == nil {
+                FallbackFiringRecorder.shared.note(.capture, "overviewDisplayPictureFailed")
+                Log.overview.error("overviewDisplayPictureFailed error=\(failure ?? "no picture in the sample")")
+                if failure != nil { coordinator.scheduleContentRefresh() }
+            }
+            completion(frame)
+        }
+        OverviewCaptureDelivery.track(delivery)
         SCScreenshotManager.captureSampleBuffer(contentFilter: filter, configuration: config) { buffer, error in
             let frame = buffer?.imageBuffer.flatMap { OverviewPreviewFrame(pixelBuffer: $0) }
-            let failure = error.map { String(describing: $0) }
-            Task { @MainActor in
-                if frame == nil {
-                    FallbackFiringRecorder.shared.note(.capture, "overviewDisplayPictureFailed")
-                    Log.overview.error("overviewDisplayPictureFailed error=\(failure ?? "no picture in the sample")")
-                    if failure != nil { coordinator.scheduleContentRefresh() }
-                }
-                completion(frame)
+            delivery.deposit(frame, failure: error.map { String(describing: $0) })
+            // Whichever comes first applies it: the next tracked frame (`drainArrived`, from the frame clock), or this
+            // hop to the main queue, for an open that is not finger-tracked.
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { delivery.deliverIfArrived() }
             }
         }
         return nil
+    }
+
+    /// Asks ScreenCaptureKit for the display and app list now (off the main thread), when the picture could not be
+    /// asked for because the display or this app was not listed yet, so the open that follows the touch-down can.
+    static func prepareCaptureTarget(coordinator: PreviewCaptureCoordinator = .shared) {
+        Task { @MainActor in _ = await coordinator.refreshContent() }
+    }
+}
+
+/// A display picture on its way from ScreenCaptureKit's thread to the cards. The picture is left here as it arrives;
+/// the frame clock's next tick (on the main thread, inside the tracked frame) takes it, so it does not wait in the main
+/// queue behind other work. The main-queue hop that follows is the fallback when no frame is being tracked.
+final class OverviewCaptureDelivery: @unchecked Sendable {
+    typealias Completion = @MainActor (OverviewPreviewFrame?, String?) -> Void
+
+    private enum State {
+        case waiting
+        case arrived(OverviewPreviewFrame?, String?)
+        case delivered
+    }
+
+    private let state = OSAllocatedUnfairLock<State>(initialState: .waiting)
+    private let completion: Completion
+
+    @MainActor private static var pending: [OverviewCaptureDelivery] = []
+
+    init(completion: @escaping Completion) {
+        self.completion = completion
+    }
+
+    @MainActor
+    static func track(_ delivery: OverviewCaptureDelivery) {
+        pending.append(delivery)
+    }
+
+    /// Applies every picture that has arrived. Called from each tick of the frame clock; does nothing (and allocates
+    /// nothing) when no picture is on its way.
+    @MainActor
+    static func drainArrived() {
+        guard !pending.isEmpty else { return }
+        for delivery in pending { delivery.deliverIfArrived() }
+    }
+
+    func deposit(_ frame: OverviewPreviewFrame?, failure: String?) {
+        state.withLock { state in
+            if case .waiting = state { state = .arrived(frame, failure) }
+        }
+    }
+
+    @MainActor
+    func deliverIfArrived() {
+        let arrived = state.withLock { state -> (OverviewPreviewFrame?, String?)? in
+            guard case let .arrived(frame, failure) = state else { return nil }
+            state = .delivered
+            return (frame, failure)
+        }
+        guard let arrived else { return }
+        Self.pending.removeAll { $0 === self }
+        completion(arrived.0, arrived.1)
     }
 }

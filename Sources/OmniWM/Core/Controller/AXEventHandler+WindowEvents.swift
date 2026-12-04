@@ -10,21 +10,26 @@ extension AXEventHandler {
 
         switch event {
         case let .created(windowId, spaceId):
-            beginWindowSubscriptionIdentityTransition()
+            // This app's own panels (Overview, tab rails, the desktop tile's frame) are never admitted: no Space
+            // query, no placement context, no admission and no re-subscription for them.
+            guard !isOwnAppKitWindow(windowId) else { return }
+            let concernsSubscription = windowEventConcernsSubscription(windowId)
+            if concernsSubscription { beginWindowSubscriptionIdentityTransition() }
             WindowAdmissionTrace.record(
                 .init(action: .cgsCreated, windowId: Int(windowId))
             )
             handleCGSWindowCreated(windowId: windowId, spaceId: spaceId)
             controller.spaceTracker.noteWindowSpace(windowId: Int(windowId), spaceId: spaceId)
-            refreshWindowSubscriptions()
+            if concernsSubscription { requestWindowSubscriptionRefresh() }
 
         case let .destroyed(windowId, _):
-            beginWindowSubscriptionIdentityTransition()
+            let concernsSubscription = windowEventConcernsSubscription(windowId)
+            if concernsSubscription { beginWindowSubscriptionIdentityTransition() }
             WindowAdmissionTrace.record(
                 .init(action: .cgsDestroyed, windowId: Int(windowId), reason: "destroyed")
             )
             enqueueLifecycleQuery(windowId: windowId, kind: .spaceDestroyed)
-            refreshWindowSubscriptions()
+            if concernsSubscription { requestWindowSubscriptionRefresh() }
 
         case let .closed(windowId):
             handleCGSWindowClosed(windowId: windowId)
@@ -93,12 +98,13 @@ extension AXEventHandler {
         {
             refresh.retireSteamUpdaterWindow()
         }
-        beginWindowSubscriptionIdentityTransition()
+        let concernsSubscription = windowEventConcernsSubscription(windowId)
+        if concernsSubscription { beginWindowSubscriptionIdentityTransition() }
         WindowAdmissionTrace.record(.init(action: .cgsDestroyed, windowId: Int(windowId), reason: "closed"))
         cancelQueuedWindowCreation(windowId: windowId)
         cancelCGSWindowAdmission(windowId: windowId)
         enqueueLifecycleQuery(windowId: windowId, kind: .closed)
-        refreshWindowSubscriptions()
+        if concernsSubscription { requestWindowSubscriptionRefresh() }
     }
 
     private func handleWindowOrderChanged(windowId: UInt32) {

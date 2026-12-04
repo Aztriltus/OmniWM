@@ -60,9 +60,15 @@ final class OverviewFocusSession {
             wmController?.workspaceManager.handle(for: handle.id) === handle ? handle : nil
         }
         let handoff: PostCloseHandoff?
-        if dismissReason.shouldRestorePreviousApplication
-            || dismissReason == .selection && resolvedTargetWindow == nil,
-           let previousFrontmostApplicationPID
+        // Overview never activates this app, so the app the user was in is still active and gets its key window back
+        // when the panel orders out: handing activation back is needed only if this app became active meanwhile.
+        if let previousFrontmostApplicationPID,
+           OverviewKeyboardFocusPolicy.restoresPreviousApplication(
+               wantsRestore: dismissReason.shouldRestorePreviousApplication
+                   || dismissReason == .selection && resolvedTargetWindow == nil,
+               previousApplicationKnown: true,
+               thisAppIsActive: environment.omniWMIsActive()
+           )
         {
             handoff = .activateApplication(previousFrontmostApplicationPID)
         } else if dismissReason == .selection,

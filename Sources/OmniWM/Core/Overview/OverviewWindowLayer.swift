@@ -5,7 +5,7 @@ import AppKit
 import IOSurface
 import QuartzCore
 
-/// One window's card: its picture, faded at rest under a large app icon, at full strength with its title when under
+/// One window's card: its picture, darkened at rest by a scrim under a large app icon, at full strength with its title when under
 /// the pointer, selected or dragged (`OverviewCardEmphasis`).
 @MainActor
 final class OverviewWindowLayer {
@@ -15,6 +15,8 @@ final class OverviewWindowLayer {
     let root = CALayer()
     let thumbnail = CALayer()
     private let thumbnailClip = CALayer()
+    /// Black over the picture at rest, inside the card's rounded corners, so the icon reads over any window.
+    private let scrim = CALayer()
     private let dimming = CALayer()
     let border = CALayer()
     private var contentsScale: CGFloat = 1
@@ -45,6 +47,9 @@ final class OverviewWindowLayer {
         // Pictures are captured near the size they are drawn; whatever shrinking remains is filtered, never sampled.
         thumbnail.minificationFilter = .trilinear
         thumbnail.magnificationFilter = .linear
+        thumbnailClip.addSublayer(scrim)
+        scrim.backgroundColor = Colors.cardScrim
+        scrim.opacity = 0
         root.addSublayer(dimming)
         dimming.backgroundColor = Colors.windowDimmed
         dimming.cornerRadius = Metrics.windowCornerRadius
@@ -114,6 +119,9 @@ final class OverviewWindowLayer {
         // animated bounds, so the shadow waits until the card has landed. While the fingers carry the zoom there is
         // no shadow either: a shadow pass the render server must redraw every frame for every card.
         Self.set(&root.shadowOpacity, transition == nil && !zooming && state.progress >= 1 ? 0.32 : 0)
+        // The title's text shadow has no path (its shape is the glyphs), so it costs an offscreen pass per frame while
+        // it fades in during the zoom; it is drawn only once the card is at rest.
+        Self.set(&title.shadowOpacity, zooming || transition != nil ? 0 : 0.9)
         updateEmphasis(window, state: state)
         if let transition {
             for snapshot in motion { snapshot.apply(transition, at: time, replacing: replacing) }
@@ -128,6 +136,7 @@ final class OverviewWindowLayer {
         guard root.bounds != bounds else { return }
         root.bounds = bounds
         thumbnailClip.frame = bounds.insetBy(dx: Metrics.thumbnailInset, dy: Metrics.thumbnailInset)
+        scrim.frame = thumbnailClip.bounds
         updateThumbnailGeometry()
         dimming.frame = bounds
         border.frame = bounds
@@ -163,7 +172,7 @@ final class OverviewWindowLayer {
             dragged: state.draggedWindowHandle
         )
         let springs = animated && next != emphasis && activeTransition == nil && state.progress >= 1
-            ? [thumbnailClip, icon, title].map { OverviewLayerMotion($0, response: OverviewCardEmphasis.response) }
+            ? [scrim, icon, title].map { OverviewLayerMotion($0, response: OverviewCardEmphasis.response) }
             : []
         emphasis = next
         applyAppearance(next.appearance(progress: state.progress))
@@ -187,7 +196,7 @@ final class OverviewWindowLayer {
     private var iconLayout: (bounds: CGRect, scale: CGFloat)?
 
     private func applyAppearance(_ appearance: OverviewCardEmphasis.Appearance) {
-        Self.set(&thumbnailClip.opacity, appearance.pictureOpacity)
+        Self.set(&scrim.opacity, appearance.scrimOpacity)
         let bounds = root.bounds
         if iconLayout?.bounds != bounds || iconLayout?.scale != appearance.iconScale {
             iconLayout = (bounds, appearance.iconScale)
@@ -266,7 +275,7 @@ final class OverviewWindowLayer {
     }
 
     private var motionLayers: [CALayer] {
-        [root, thumbnailClip, thumbnail, dimming, border, icon, title, closeButton]
+        [root, thumbnailClip, thumbnail, scrim, dimming, border, icon, title, closeButton]
     }
 
     func cancelAnimation() {

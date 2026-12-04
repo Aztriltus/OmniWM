@@ -306,6 +306,6 @@ final class OverviewStallWatchdogTests: XCTestCase {
         let line = recorder.lastLine ?? ""
         XCTAssertTrue(line.contains(" stalls=0 "), line)
         XCTAssertTrue(line.contains(" late_p95=1.0ms late_max=20.0ms "), line)
-        XCTAssertTrue(line.hasSuffix(" late_max=20.0ms stall_samples=0"), line)
+        XCTAssertTrue(line.hasSuffix(" late_max=20.0ms stall_samples=0 held_events=0 held_subscriptions=0"), line)
     }
 }

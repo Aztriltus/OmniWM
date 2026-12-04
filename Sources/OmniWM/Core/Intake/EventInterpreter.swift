@@ -70,6 +70,18 @@ final class EventInterpreter: EventIntakeSink {
         }
     }
 
+    func intakeBatchWillBegin() {
+        controller?.axEventHandler.beginWindowSubscriptionBatch()
+    }
+
+    func intakeBatchDidEnd() {
+        controller?.axEventHandler.endWindowSubscriptionBatch()
+    }
+
+    func intakeQuietPeriodExpired() {
+        controller?.endTransitionQuietPeriod()
+    }
+
     private func handleMouseIntakeEvent(_ event: IntakeEvent, handler: MouseEventHandler) {
         switch event {
         case let .leftMouseDown(press):
