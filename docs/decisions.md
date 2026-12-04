@@ -210,7 +210,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 **Replaced:** none
 
 <details>
-<summary>6 decisions</summary>
+<summary>7 decisions</summary>
 
 | Date | Decision | Why | Turned down |
 | --- | --- | --- | --- |
@@ -220,6 +220,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 | 2026-12-03 | **Builds run at lowest priority on 4 cores, one at a time.** | The owner killed Xcode because compiling on all cores lagged the machine. | Unthrottled builds. |
 | 2026-12-03 | **Build on Xcode's released Swift, not upstream's nightly snapshot.** *(default)* | The snapshot is not installed; a released compiler fits the stability goal. Cost six small source tweaks. | Installing the snapshot toolchain. |
 | 2026-12-03 | **Remove the updater first and give the fork its own name and bundle id.** *(default)* | The updater installs upstream releases, which would overwrite the fork. A separate identity lets it sit beside the installed OmniWM. | Leaving the update check on. |
+| 2026-12-04 | **Accepted by the owner in real use:** Overview (feel, pictures filling cards, typing to filter), the menu, new windows opening at the opening width, the desktop tile (place, click to select, edge resize, width kept in use and after restart), and no screen recording while Overview is closed. Not yet tried: switching between the MacBook screen and the TV. Still wrong: no resize cursor on the tile's edges. | Owner's replies item by item: "works", "others work", "yes", "will try later", "no resize cursor but still resizable". | n/a |
 
 </details>
 
