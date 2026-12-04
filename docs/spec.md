@@ -164,9 +164,10 @@ Status: **Built**. All removed on 2026-12-03.
 
 - The project's own test suite passes after every stage of the strip-down.
 - A screen switch restores the arrangement with no window left off screen.
-- Overview keeps up with the screen's refresh rate while zooming and dragging. It logs its frame times on every close; no numbers have been read yet.
+- Overview keeps up with the screen's refresh rate while zooming and dragging. First readings on 2026-12-04: median 8.3 ms per frame at 120 Hz, p95 16.7 ms, worst 75 ms. Target: p95 at or under 8.3 ms and no frame over 16.7 ms.
 - No baseline numbers yet. The first full test run on the fork has not been done.
 
 ## Known issues
 
-- None confirmed. Nothing built on 2026-12-03 has been tried by the owner yet, so treat every feature marked "not yet tried" as unverified.
+- Overview's opening zoom is not yet sharp or smooth: measured on the MacBook display with 10 windows, full-resolution pictures arrive about 300 ms after the swipe starts and about one frame in ten misses the 120 Hz budget. Confirmed by the app's own log.
+- The owner tried the build on 2026-12-04 and reported problems without detail yet; treat features marked "not yet tried" as unverified.
