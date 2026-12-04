@@ -60,6 +60,13 @@ final class NiriLayoutEngine {
         }
     }
 
+    /// How the desktop tile started on each kind of screen the last time the user shaped it; read once at launch.
+    var desktopTileMemory = DesktopTileMemory()
+    /// Called with the whole memory when the tile's width or end of the strip changes in a way that should stick.
+    var onDesktopTileMemoryChange: ((DesktopTileMemory) -> Void)?
+    /// What `observeDesktopTile` saw last, per strip.
+    var observedDesktopTiles: [WorkspaceDescriptor.ID: DesktopTileObservation] = [:]
+
     var isMutationSanctioned = true
 
     func assertSanctionedMutation(_ operation: StaticString = #function) {

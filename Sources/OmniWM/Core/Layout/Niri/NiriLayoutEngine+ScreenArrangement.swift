@@ -76,7 +76,8 @@ struct ScreenArrangementMemory {
                 ScreenArrangement.derived(
                     from: current,
                     for: profile,
-                    savedTile: store.arrangement(for: incoming)?.columns.first(where: \.isDesktopTile)
+                    savedTile: store.arrangement(for: incoming)?.columns.first(where: \.isDesktopTile),
+                    rememberedTile: engine.desktopTileMemory[profile.kind]
                 )
             }
             engine.restoreLayoutSnapshot(target, in: workspaceId)

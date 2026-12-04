@@ -128,16 +128,23 @@ enum ScreenArrangement {
     /// First use of a screen: column order kept, every column at the opening width, and stacked columns
     /// split into single rows, top to bottom becoming left to right, when the screen allows only 1 row.
     /// Tabbed columns stay tabbed. The desktop tile stays whole and in its place, its windows at the same places in
-    /// it; it keeps its width when that is one of the screen's widths and takes the narrowest otherwise.
+    /// it; it keeps its width when that is one of the screen's widths and takes the narrowest otherwise. A screen
+    /// kind the user has shaped the tile on before (`rememberedTile`, from the runtime state) starts its tile
+    /// that way instead, unless this run already holds an arrangement of the screen (`savedTile`).
     static func derived(
         from current: NiriLayoutSnapshot,
         for profile: ScreenProfile,
-        savedTile: NiriLayoutSnapshot.Column? = nil
+        savedTile: NiriLayoutSnapshot.Column? = nil,
+        rememberedTile: DesktopTileMemory.Entry? = nil
     ) -> NiriLayoutSnapshot {
         var columns: [NiriLayoutSnapshot.Column] = []
         for column in current.columns {
             let sizing = column.isDesktopTile
-                ? tileSizing(from: (savedTile ?? column).sizing.sizing, profile: profile)
+                ? tileSizing(
+                    from: (savedTile ?? column).sizing.sizing,
+                    profile: profile,
+                    remembered: savedTile == nil ? rememberedTile : nil
+                )
                 : openingSizing(from: column.sizing.sizing, profile: profile)
             if profile.rows == 1, column.displayMode == .normal, !column.isDesktopTile, column.windows.count > 1 {
                 // Index 0 is the bottom of a column, so the top window comes last in `windows`.
@@ -429,8 +436,26 @@ enum ScreenArrangement {
     /// otherwise the screen's narrowest width. Full width is kept.
     private static func tileSizing(
         from base: NiriContainerSizingState,
-        profile: ScreenProfile
+        profile: ScreenProfile,
+        remembered: DesktopTileMemory.Entry? = nil
     ) -> NiriContainerSizingState {
+        if let remembered {
+            var memory = DesktopTileMemory()
+            memory[profile.kind] = remembered
+            let start = memory.start(for: profile)
+            let share = ProportionalSize.proportion(CGFloat(start.width.value))
+            return NiriContainerSizingState(
+                width: share,
+                presetWidthIndex: start.isFullWidth ? nil : profile.index(of: start.width.value),
+                isFullWidth: start.isFullWidth,
+                savedWidth: start.isFullWidth ? share : nil,
+                hasManualSingleWindowWidthOverride: start.isFullWidth,
+                height: base.height,
+                isFullHeight: base.isFullHeight,
+                savedHeight: base.savedHeight,
+                hasManualSingleWindowHeightOverride: base.hasManualSingleWindowHeightOverride
+            )
+        }
         let width: ProportionalSize = if case let .proportion(share) = base.width, profile.index(of: Double(share)) != nil {
             base.width
         } else {

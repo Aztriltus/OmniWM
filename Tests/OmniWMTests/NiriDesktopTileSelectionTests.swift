@@ -11,7 +11,13 @@ final class NiriDesktopTileSelectionTests: XCTestCase {
     private let workspaceId = WorkspaceDescriptor.ID()
     private let workingFrame = CGRect(x: 0, y: 0, width: 3_000, height: 1_000)
     private let gap: CGFloat = 12
-    private lazy var engine = NiriLayoutEngine()
+    /// These tests step the tile up from the screen's narrowest width, so the engine starts it there, as a tile the
+    /// user left at 1/3 would be.
+    private lazy var engine: NiriLayoutEngine = {
+        let engine = NiriLayoutEngine()
+        engine.desktopTileMemory[.external] = DesktopTileMemory.Entry(width: ScreenFraction(1, 3))
+        return engine
+    }()
 
     private func token(_ id: Int) -> WindowToken {
         WindowToken(pid: 7, windowId: id)

@@ -16,6 +16,9 @@ extension NiriLayoutHandler {
         engine.alwaysCenterSingleColumn = alwaysCenterSingleColumn
         engine.renderStyle.tabIndicatorWidth = controller.tabRailStyle.reservedWidth
         engine.animationClock = controller.animationClock
+        let settings = controller.settings
+        engine.desktopTileMemory = settings.desktopTileMemory
+        engine.onDesktopTileMemoryChange = { settings.desktopTileMemory = $0 }
         controller.niriEngine = engine
 
         syncMonitorsToNiriEngine()

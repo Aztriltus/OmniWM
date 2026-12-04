@@ -306,8 +306,10 @@ extension NiriLayoutEngine {
         desktopTile(in: workspaceId)?.desktopTileValidatedSize = nil
     }
 
-    /// The strip's desktop tile, made when there is none: the first column, at the screen's narrowest width. It is
-    /// never removed after that; it keeps whatever place and width it is given.
+    /// The strip's desktop tile, made when there is none. It starts the way the user last left the tile on this kind
+    /// of screen (`desktopTileMemory`: its width moved onto one the screen offers, full width, which end of the strip),
+    /// and with nothing remembered at the screen's opening width, first. It is never removed after that; it keeps
+    /// whatever place and width it is given.
     @discardableResult
     func ensureDesktopTile(in workspaceId: WorkspaceDescriptor.ID) -> NiriContainer {
         if let tile = desktopTile(in: workspaceId) { return tile }
@@ -315,14 +317,14 @@ extension NiriLayoutEngine {
         let tile = NiriContainer()
         tile.isDesktopTile = true
         let profile = screenProfile(in: workspaceId)
-        let narrowest = profile.widths.first ?? profile.openingWidth
-        applyContainerSizingState(initialContainerSizingState(for: CGFloat(narrowest.value)), to: tile)
-        tile.presetWidthIdx = profile.index(of: narrowest.value)
-        if monitorContaining(workspace: workspaceId) == nil { tile.desktopTileInitialShare = CGFloat(narrowest.value) }
-        if let first = root.columns.first {
+        let start = desktopTileMemory.start(for: profile)
+        applyDesktopTileStart(start, profile: profile, to: tile)
+        if monitorContaining(workspace: workspaceId) == nil { tile.desktopTileInitialShare = CGFloat(start.width.value) }
+        if start.position == .first, let first = root.columns.first {
             root.insertBefore(tile, reference: first)
         } else {
             root.appendChild(tile)
+            tile.desktopTileBelongsLast = start.position == .last && root.columns.count == 1
         }
         for column in root.columns {
             column.cachedWidth = 0
@@ -330,14 +332,52 @@ extension NiriLayoutEngine {
         return tile
     }
 
+    /// A tile made on an empty strip that is remembered at the end of it goes there as soon as the strip has another
+    /// column, once; after that the user's own moves decide.
+    func moveDesktopTileToRememberedEnd(in workspaceId: WorkspaceDescriptor.ID) {
+        guard let tile = desktopTile(in: workspaceId), tile.desktopTileBelongsLast,
+              let root = root(for: workspaceId)
+        else { return }
+        let strip = root.columns
+        guard strip.count > 1 else { return }
+        tile.desktopTileBelongsLast = false
+        guard strip.first === tile else { return }
+        root.appendChild(tile)
+        for column in root.columns {
+            column.cachedWidth = 0
+        }
+    }
+
+    private func applyDesktopTileStart(
+        _ start: DesktopTileMemory.Start,
+        profile: ScreenProfile,
+        to tile: NiriContainer
+    ) {
+        let share = CGFloat(start.width.value)
+        let sizing = initialContainerSizingState(for: share)
+        applyContainerSizingState(
+            NiriContainerSizingState(
+                width: sizing.width,
+                presetWidthIndex: start.isFullWidth ? nil : profile.index(of: start.width.value),
+                isFullWidth: start.isFullWidth,
+                savedWidth: start.isFullWidth ? sizing.width : nil,
+                hasManualSingleWindowWidthOverride: start.isFullWidth,
+                height: sizing.height,
+                isFullHeight: false,
+                savedHeight: nil,
+                hasManualSingleWindowHeightOverride: false
+            ),
+            to: tile
+        )
+    }
+
     /// The tile made before its screen was known (first launch: the workspace-to-monitor map did not exist yet) took
-    /// the narrowest width of a profile that was not the screen's. Once the screen is known, a tile still at that
-    /// width takes the narrowest width of the screen's own profile. A tile the user or an arrangement has since
-    /// given another width is left alone.
+    /// its start width from a profile that may not have been the screen's. Once the screen is known, a tile still at
+    /// that width takes the start width of the screen's own profile: the width remembered for its kind of screen, or
+    /// its opening width. A tile the user or an arrangement has since given another width is left alone.
     ///
-    /// This happens once: the mark is dropped the first time the screen is known, whatever the tile's width then.
-    /// It used to be kept, set to the screen's narrowest width, so every later settings refresh (every menu change and
-    /// display event) could still pull a tile that happened to sit on that width to a new narrowest one.
+    /// This happens once: the mark is dropped the first time the screen is known, whatever the tile's width then,
+    /// so a later settings refresh (every menu change and display event) cannot pull the tile to another width.
     func alignInitialDesktopTileWidth(in workspaceId: WorkspaceDescriptor.ID) {
         assertSanctionedMutation()
         guard monitorContaining(workspace: workspaceId) != nil,
@@ -345,20 +385,63 @@ extension NiriLayoutEngine {
               let initial = tile.desktopTileInitialShare
         else { return }
         tile.desktopTileInitialShare = nil
-        guard case let .proportion(share) = tile.width, abs(share - initial) < 0.0005, !tile.isFullWidth
-        else { return }
+        guard case let .proportion(share) = tile.width, abs(share - initial) < 0.0005 else { return }
         let profile = screenProfile(in: workspaceId)
-        let narrowest = profile.widths.first ?? profile.openingWidth
-        guard abs(CGFloat(narrowest.value) - initial) >= 0.0005 else {
-            tile.presetWidthIdx = profile.index(of: narrowest.value)
+        let start = desktopTileMemory.start(for: profile)
+        guard abs(CGFloat(start.width.value) - initial) >= 0.0005 || tile.isFullWidth != start.isFullWidth else {
+            if !tile.isFullWidth { tile.presetWidthIdx = profile.index(of: start.width.value) }
             return
         }
-        applyContainerSizingState(initialContainerSizingState(for: CGFloat(narrowest.value)), to: tile)
-        tile.presetWidthIdx = profile.index(of: narrowest.value)
+        applyDesktopTileStart(start, profile: profile, to: tile)
         tile.desktopTileValidatedSize = nil
         for column in columns(in: workspaceId) {
             column.cachedWidth = 0
         }
+    }
+
+    /// Tells `onDesktopTileMemoryChange` when the tile's width, full width or end of the strip changed since the
+    /// last look, on a screen that was already known and whose widths did not change in between. Run at the end of
+    /// every engine mutation scope; it reads only. Not while the user is dragging a column edge or carrying a
+    /// column, since the numbers then are mid-gesture; the first look after lets go sees the settled tile. A tile
+    /// newly seen, or seen on another kind of screen, or under another set of widths (a settings change, a screen
+    /// switch), only sets what later changes are measured against: the remembered shape is the one the user shaped.
+    func observeDesktopTile() {
+        guard onDesktopTileMemoryChange != nil, interactiveResize == nil, interactiveMove == nil,
+              liveColumnMove == nil
+        else { return }
+        for workspaceId in states.keys {
+            guard monitorContaining(workspace: workspaceId) != nil, let tile = desktopTile(in: workspaceId) else {
+                observedDesktopTiles.removeValue(forKey: workspaceId)
+                continue
+            }
+            let profile = screenProfile(in: workspaceId)
+            let now = DesktopTileObservation(
+                kind: profile.kind,
+                widths: profile.widths,
+                entry: desktopTileEntry(tile, profile: profile, in: workspaceId)
+            )
+            let previous = observedDesktopTiles.updateValue(now, forKey: workspaceId)
+            guard let previous, previous.kind == now.kind, previous.widths == now.widths,
+                  let entry = now.entry, entry != previous.entry, desktopTileMemory[now.kind] != entry
+            else { continue }
+            desktopTileMemory[now.kind] = entry
+            onDesktopTileMemoryChange?(desktopTileMemory)
+        }
+    }
+
+    /// The tile as it would be remembered, or nil while its width is not one the screen offers.
+    func desktopTileEntry(
+        _ tile: NiriContainer,
+        profile: ScreenProfile,
+        in workspaceId: WorkspaceDescriptor.ID
+    ) -> DesktopTileMemory.Entry? {
+        let base = tile.isFullWidth ? (tile.savedWidth ?? tile.width) : tile.width
+        guard case let .proportion(share) = base, let index = profile.index(of: Double(share)) else { return nil }
+        let strip = columns(in: workspaceId)
+        let isLast = strip.count > 1 && strip.last === tile
+        return DesktopTileMemory.Entry(
+            width: profile.widths[index], isFullWidth: tile.isFullWidth, position: isLast ? .last : .first
+        )
     }
 
     /// Removes a column that `window` left when it holds nothing more; the desktop tile is never removed.
@@ -384,4 +467,11 @@ extension NiriLayoutEngine {
         guard let point, point.x.isFinite, point.y.isFinite else { return nil }
         return point
     }
+}
+
+/// What `NiriLayoutEngine.observeDesktopTile` saw of a strip's desktop tile.
+struct DesktopTileObservation: Equatable {
+    var kind: ScreenKind
+    var widths: [ScreenFraction]
+    var entry: DesktopTileMemory.Entry?
 }

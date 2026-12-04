@@ -8,6 +8,7 @@ import Foundation
 struct RuntimeState: Codable, Equatable, Sendable {
     var windowRestoreCatalog: PersistedWindowRestoreCatalog?
     var screenRecordingPromptDeclined: Bool?
+    var desktopTile: DesktopTileMemory?
 }
 
 @MainActor
@@ -29,22 +30,30 @@ final class RuntimeStateStore {
     private var pendingSave: PendingSave?
     private var saveRevision: UInt64 = 0
     private var saveTask: Task<Void, Never>?
+    private let desktopTileSaveDelay: Duration
+    private var desktopTileSaveTask: Task<Void, Never>?
 
     init(
         directory: URL = RuntimeStateStore.defaultDirectoryURL,
         deferSaves: Bool = true,
+        desktopTileSaveDelay: Duration = .milliseconds(500),
         writeState: @escaping @Sendable (RuntimeState, URL) throws -> Void = RuntimeStateStore.writeState
     ) {
         directoryURL = directory
         fileURL = directory.appendingPathComponent(Self.fileName, isDirectory: false)
         self.deferSaves = deferSaves
+        self.desktopTileSaveDelay = desktopTileSaveDelay
         self.writeState = writeState
         state = Self.readState(from: directory.appendingPathComponent(Self.fileName, isDirectory: false))
     }
 
-    func scheduleSave() {
+    private func stagePendingSave() {
         saveRevision &+= 1
         pendingSave = PendingSave(revision: saveRevision, state: state)
+    }
+
+    func scheduleSave() {
+        stagePendingSave()
         if !deferSaves {
             flushNow()
             return
@@ -69,6 +78,11 @@ final class RuntimeStateStore {
     }
 
     func flushNow() {
+        if desktopTileSaveTask != nil {
+            desktopTileSaveTask?.cancel()
+            desktopTileSaveTask = nil
+            stagePendingSave()
+        }
         guard let pendingSave else { return }
         let write = writeState
         let url = fileURL
@@ -95,6 +109,24 @@ final class RuntimeStateStore {
             guard state.windowRestoreCatalog != newValue else { return }
             state.windowRestoreCatalog = newValue
             scheduleSave()
+        }
+    }
+
+    /// The desktop tile's remembered shape. It changes in bursts (a drag, a run of shortcuts), so the file is written
+    /// once, about half a second after the last change, off the main thread, and at quit.
+    var desktopTileMemory: DesktopTileMemory {
+        get { state.desktopTile ?? DesktopTileMemory() }
+        set {
+            guard newValue != desktopTileMemory else { return }
+            state.desktopTile = newValue.isEmpty ? nil : newValue
+            desktopTileSaveTask?.cancel()
+            let delay = desktopTileSaveDelay
+            desktopTileSaveTask = Task { [weak self] in
+                try? await Task.sleep(for: delay)
+                guard !Task.isCancelled, let self else { return }
+                desktopTileSaveTask = nil
+                scheduleSave()
+            }
         }
     }
 

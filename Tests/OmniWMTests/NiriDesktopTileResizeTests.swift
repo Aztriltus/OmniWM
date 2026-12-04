@@ -16,6 +16,8 @@ final class NiriDesktopTileResizeTests: XCTestCase {
     private lazy var engine: NiriLayoutEngine = {
         let engine = NiriLayoutEngine()
         engine.screenProfile = ScreenProfile(kind: .laptop, divisions: .normalized([2, 3]), openingWidth: ScreenFraction(1, 2))
+        // These tests drag the tile up from the screen's narrowest width, where a tile the user left at 1/3 starts.
+        engine.desktopTileMemory[.laptop] = DesktopTileMemory.Entry(width: ScreenFraction(1, 3))
         return engine
     }()
 

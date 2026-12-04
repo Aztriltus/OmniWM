@@ -53,8 +53,9 @@ final class NiriDesktopTileTests: XCTestCase {
         )
     }
 
-    private var narrowest: CGFloat {
-        CGFloat(engine.screenProfile(in: workspaceId).widths.first!.value)
+    /// The width a tile starts at when nothing is remembered: the screen's opening width, not its narrowest.
+    private var opening: CGFloat {
+        CGFloat(engine.screenProfile(in: workspaceId).openingWidth.value)
     }
 
     /// A frame somewhere off the strip, for a window whose only arrival fact that matters is its size.
@@ -98,25 +99,25 @@ final class NiriDesktopTileTests: XCTestCase {
 
     // MARK: Lifecycle
 
-    func testAFreshStripHasTheTileFirstAtTheNarrowestWidth() {
+    func testAFreshStripHasTheTileFirstAtTheOpeningWidth() {
         sync([])
 
         XCTAssertEqual(order(), [[-1]])
-        XCTAssertEqual(tile?.width, .proportion(narrowest))
-        XCTAssertEqual(tile?.presetWidthIdx, 0)
+        XCTAssertEqual(tile?.width, .proportion(opening))
+        XCTAssertEqual(tile?.presetWidthIdx, engine.screenProfile(in: workspaceId).widths.firstIndex(of: engine.screenProfile(in: workspaceId).openingWidth))
 
         sync([1, 2])
 
         XCTAssertEqual(order(), [[-1], [1], [2]])
     }
 
-    func testATileMadeForAStripThatHasColumnsStartsItAtTheNarrowestWidth() {
+    func testATileMadeForAStripThatHasColumnsStartsItAtTheOpeningWidth() {
         open(1 ... 3)
 
         float(10)
 
         XCTAssertEqual(order(), [[-1, 10], [1], [2], [3]])
-        XCTAssertEqual(tile?.width, .proportion(narrowest))
+        XCTAssertEqual(tile?.width, .proportion(opening))
         float(11)
         XCTAssertEqual(order(), [[-1, 10, 11], [1], [2], [3]])
     }
@@ -327,7 +328,7 @@ final class NiriDesktopTileTests: XCTestCase {
         let column = tile!
 
         XCTAssertTrue(engine.stepContainerPrimarySpan(column, wider: true, context: context, state: &state))
-        XCTAssertEqual(column.width, .proportion(0.5))
+        XCTAssertEqual(column.width, .proportion(2.0 / 3.0))
         engine.toggleContainerFullPrimarySpan(column, context: context, state: &state)
         XCTAssertTrue(column.isFullWidth)
         XCTAssertTrue(engine.moveColumn(column, direction: .right, context: context, state: &state))
@@ -344,8 +345,7 @@ final class NiriDesktopTileTests: XCTestCase {
             for: token(11), constraints: .fixed(size: CGSize(width: 400, height: 300)), in: workspaceId,
             motion: .disabled
         )
-        var state = ViewportState()
-        XCTAssertTrue(engine.stepContainerPrimarySpan(tile!, wider: true, context: context, state: &state))
+        let state = ViewportState()
         let half = (workingFrame.width - gap) * 0.5 - gap
         _ = layout(state)
         XCTAssertEqual(try XCTUnwrap(tile?.frame?.width), half, accuracy: 0.5)
@@ -583,13 +583,13 @@ final class NiriDesktopTileTests: XCTestCase {
         XCTAssertNotNil(engine.stepLayoutHistory(.undo, in: workspaceId, focused: nil))
 
         XCTAssertEqual(order(), [[-1, 10], [1], [2]])
-        XCTAssertEqual(tile?.width, .proportion(narrowest))
+        XCTAssertEqual(tile?.width, .proportion(opening))
         XCTAssertEqual(window(10).tileFrame, moved)
 
         XCTAssertNotNil(engine.stepLayoutHistory(.redo, in: workspaceId, focused: nil))
 
         XCTAssertEqual(order(), [[1], [-1, 10], [2]])
-        XCTAssertEqual(tile?.width, .proportion(0.5))
+        XCTAssertEqual(tile?.width, .proportion(2.0 / 3.0))
     }
 
     func testUndoAndRedoKeepTheEmptyTileAndItsPlaceAndWidth() {
@@ -606,13 +606,13 @@ final class NiriDesktopTileTests: XCTestCase {
         XCTAssertNotNil(engine.stepLayoutHistory(.undo, in: workspaceId, focused: nil))
 
         XCTAssertEqual(order(), [[-1], [1], [2]])
-        XCTAssertEqual(tile?.width, .proportion(narrowest))
+        XCTAssertEqual(tile?.width, .proportion(opening))
         XCTAssertTrue(tile === emptyTile)
 
         XCTAssertNotNil(engine.stepLayoutHistory(.redo, in: workspaceId, focused: nil))
 
         XCTAssertEqual(order(), [[1], [-1], [2]])
-        XCTAssertEqual(tile?.width, .proportion(0.5))
+        XCTAssertEqual(tile?.width, .proportion(2.0 / 3.0))
         XCTAssertTrue(tile === emptyTile)
     }
 

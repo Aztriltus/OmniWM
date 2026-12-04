@@ -99,35 +99,40 @@ final class NiriDesktopTileArrangementTests: XCTestCase {
         _ = memory.arrive(departure, on: screen.identity, engine: engine)
     }
 
-    func testATileMadeBeforeItsScreenWasKnownTakesTheNarrowestWidthOfThatScreensProfile() {
+    func testATileMadeBeforeItsScreenWasKnownTakesTheOpeningWidthOfThatScreensProfile() {
+        let opensAtAQuarter = ScreenProfile(
+            kind: .external, divisions: .normalized([2, 3, 4]), openingWidth: ScreenFraction(1, 4)
+        )
         engine.isMutationSanctioned = true
         _ = engine.ensureMonitor(for: quartered.monitor.id, monitor: quartered.monitor, orientation: .horizontal)
         var settings = engine.globalResolvedSettings()
-        settings.screenProfile = quartered.profile
+        settings.screenProfile = opensAtAQuarter
         engine.updateMonitorSettings(settings, for: quartered.monitor.id)
 
         // First launch: the tile is made before the workspace-to-monitor map exists, so from the global profile.
         engine.ensureDesktopTile(in: workspaceId)
-        XCTAssertEqual(tile?.width, .proportion(CGFloat(ScreenFraction(1, 3).value)))
+        XCTAssertEqual(tile?.width, .proportion(CGFloat(ScreenFraction(1, 2).value)))
 
         assign(to: quartered)
 
-        XCTAssertEqual(tile?.width, .proportion(0.25), "the quartered screen's narrowest width")
-        XCTAssertEqual(tile?.presetWidthIdx, quartered.profile.index(of: 0.25))
+        XCTAssertEqual(tile?.width, .proportion(0.25), "the screen's opening width")
+        XCTAssertEqual(tile?.presetWidthIdx, opensAtAQuarter.index(of: 0.25))
     }
 
     func testATileTheUserAlreadyResizedKeepsItsWidthWhenTheScreenBecomesKnown() {
         engine.isMutationSanctioned = true
         _ = engine.ensureMonitor(for: quartered.monitor.id, monitor: quartered.monitor, orientation: .horizontal)
         var settings = engine.globalResolvedSettings()
-        settings.screenProfile = quartered.profile
+        settings.screenProfile = ScreenProfile(
+            kind: .external, divisions: .normalized([2, 3, 4]), openingWidth: ScreenFraction(1, 3)
+        )
         engine.updateMonitorSettings(settings, for: quartered.monitor.id)
         engine.ensureDesktopTile(in: workspaceId)
-        tile?.width = .proportion(0.5)
+        tile?.width = .proportion(0.25)
 
         assign(to: quartered)
 
-        XCTAssertEqual(tile?.width, .proportion(0.5))
+        XCTAssertEqual(tile?.width, .proportion(0.25))
     }
 
     func testTheTileIsAlignedOnceAndALaterSettingsRefreshLeavesItsWidthAlone() {
@@ -136,17 +141,18 @@ final class NiriDesktopTileArrangementTests: XCTestCase {
         var settings = engine.globalResolvedSettings()
         settings.screenProfile = laptop.profile
         engine.updateMonitorSettings(settings, for: laptop.monitor.id)
-        // Made before the screen was known, at the fallback's narrowest width (1/3, the laptop's too).
+        // Made before the screen was known, at the fallback's opening width (1/2); the laptop opens at the full width.
         engine.ensureDesktopTile(in: workspaceId)
+        XCTAssertEqual(tile?.width, .proportion(CGFloat(ScreenFraction(1, 2).value)))
         assign(to: laptop)
-        XCTAssertEqual(tile?.width, .proportion(CGFloat(ScreenFraction(1, 3).value)))
+        XCTAssertEqual(tile?.width, .proportion(1))
         XCTAssertNil(tile?.desktopTileInitialShare, "aligned once, then forgotten")
 
-        // Quarters are switched on: every menu change refreshes the screen's settings. 1/3 is still offered.
+        // Quarters are switched on: every menu change refreshes the screen's settings. The full width is still offered.
         settings.screenProfile = ScreenProfile(kind: .laptop, divisions: .normalized([2, 3, 4]))
         engine.updateMonitorSettings(settings, for: laptop.monitor.id)
 
-        XCTAssertEqual(tile?.width, .proportion(CGFloat(ScreenFraction(1, 3).value)), "not pulled to the new narrowest")
+        XCTAssertEqual(tile?.width, .proportion(1), "not pulled to another width")
     }
 
     func testADisplayEventThatOnlyRenamesTheScreenKeepsTheTilesWidth() {

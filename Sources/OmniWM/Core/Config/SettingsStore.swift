@@ -117,6 +117,12 @@ extension SettingsStore {
     func savePersistedWindowRestoreCatalog(_ catalog: PersistedWindowRestoreCatalog) {
         runtimeState.windowRestoreCatalog = catalog.entries.isEmpty ? nil : catalog
     }
+
+    /// The desktop tile's remembered width and place per kind of screen: app state, not a setting.
+    var desktopTileMemory: DesktopTileMemory {
+        get { runtimeState.desktopTileMemory }
+        set { runtimeState.desktopTileMemory = newValue }
+    }
 }
 
 extension Monitor {

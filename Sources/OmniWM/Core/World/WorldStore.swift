@@ -85,6 +85,7 @@ final class WorldStore {
         let previousCommitEvent = currentCommitEvent
         currentCommitEvent = event
         defer {
+            if commitDepth == 1 { niriEngine?.observeDesktopTile() }
             commitDepth -= 1
             pushEngineSanction()
             currentCommitEvent = previousCommitEvent

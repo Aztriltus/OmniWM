@@ -303,6 +303,7 @@ extension NiriLayoutEngine {
                 token, target: target, sizing: containerSizingStates?[token], restore: unpositionedPlacements?[token]
             )
         }
+        if desktopTileMembers != nil { moveDesktopTileToRememberedEnd(in: workspaceId) }
         return removedHandles
     }
 

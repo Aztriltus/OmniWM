@@ -15,6 +15,9 @@ class NiriContainer: NiriNode {
     /// The width (share) the desktop tile was made with, while it is still that: the screen it belongs to may not
     /// have been known then (first launch), so its width is set again from the screen's profile once it is.
     var desktopTileInitialShare: CGFloat?
+    /// The tile was made first on an empty strip but is remembered at the end of it: it moves there once the strip
+    /// holds another column.
+    var desktopTileBelongsLast = false
 
     private(set) var activeTileIdx: Int = 0
 
