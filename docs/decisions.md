@@ -145,7 +145,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 **Replaced:** tile appears and disappears → always present (2026-12-04) · only user-floated windows join → every standalone floating window joins (2026-12-04)
 
 <details>
-<summary>12 decisions</summary>
+<summary>13 decisions</summary>
 
 | Date | Decision | Why | Turned down |
 | --- | --- | --- | --- |
@@ -161,6 +161,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 | 2026-12-04 | **The app never changes macOS's own "Click wallpaper to reveal desktop" setting.** Clicks on bare wallpaper outside the tile keep the system behaviour. | Owner, offered the change: "Leave macOS alone". | Switching the system setting off on the owner's behalf. |
 | 2026-12-04 | **The desktop tile can be resized by dragging the left or right edge of its frame,** settling on one of the screen's widths like any column. | Owner: "the desktop tile should also be resizable". Until now its width could only be changed with the shortcuts or from Overview. | Shortcut-only resizing. |
 | 2026-12-04 | **The desktop tile's width is kept across quitting the app, per kind of screen, and a new tile starts at the screen's opening width.** | Owner: "desktop tile still defaults to a weird size. I always have to resize to 50% (its what I set). It only happens when you install the new build". Arrangements are otherwise still forgotten on quit; this one value is small and was being redone by hand at every launch. | A tile that starts at the narrowest width every launch. |
+| 2026-12-04 | **Dragging the tile's left edge when it is already at the screen's left grows the tile to the right.** *(default)* | Otherwise the tile grows off screen and nothing visible changes, which is what the owner hit: "it resizes in-place... the desktop tile showed that its 100% width". | Growing off the left edge of the screen. |
 
 </details>
 

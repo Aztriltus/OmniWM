@@ -193,6 +193,6 @@ Status: **Built**. All removed on 2026-12-03.
 
 ## Known issues
 
-- Dragging the desktop tile's edge no longer resizes it visibly: nothing appears to move during the drag, and afterwards the tile turns out to be full width, grown off the left edge of the screen. Reported by the owner on 2026-12-04 after the resize-cursor fix, which now works; before that fix the drag worked. A fix is in progress.
+- Dragging the desktop tile's edge appeared to do nothing and left the tile full width (owner, 2026-12-04). Most likely cause: the left edge of a tile at the screen's left was grabbed, and the tile grew off screen. Fixed so that such a drag grows the tile to the right; not yet confirmed in use. The resize cursor on the edges is confirmed.
 - Overview drops about one frame per session. Measured in the owner's real use on 2026-12-04 at 14:46 (three sessions, MacBook display at 120 Hz, 8 windows): one frame of 20.8 ms in each, against a target of none over 16.7 ms. In most of them the app's main thread was idle, so the delay is outside the app; two single samples were in the app's own work at the start of a close (moving windows, and laying out the desktop tile's frame).
 - The owner tried the build on 2026-12-04 and reported problems without detail yet; treat features marked "not yet tried" as unverified.
