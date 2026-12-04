@@ -117,7 +117,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 **Replaced:** panning strip → everything fitted in view (2026-12-04)
 
 <details>
-<summary>13 decisions</summary>
+<summary>14 decisions</summary>
 
 | Date | Decision | Why | Turned down |
 | --- | --- | --- | --- |
@@ -134,6 +134,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 | 2026-12-04 | **Superseded 2026-12-04 by the next row.** Overview opens from a kept, low-rate picture of the screen (one ScreenCaptureKit stream of the display, at most 4 frames a second, only while tiling is on and Low Power Mode is off), with the one-off display picture as fallback, now asked for when three fingers touch down. Cards move by transform only during the zoom, the panel and cards are kept between sessions, and every stall is named in the log. | Owner's brief for the second performance pass: sharp from the first frame (target under 40 ms; real readings 77 to 269 ms, and the shared picture never used), zero stalls, and a warm cache if the single capture could not be made dependable. The one-off capture's own latency (tens of ms) cannot meet 40 ms however early it is asked for. Costs about 95 MB resident and a screen copy up to 4 times a second while the screen changes; the screen-recording indicator stays on. *(default; the agent's pick under the owner's brief)* | Only fixing the one-off capture's timing; capturing the warm picture at point resolution (half the memory and a blurry first frame). |
 | 2026-12-04 | **The screen is captured only while Overview is opening, open or closing. Nothing captures in the background.** The always-ready picture stream and continuous edge pictures are removed. | Owner: "is it expected that zmniwm is always recording the screen endlessly? I see it in my menubar always on". Claude had added an always-on low-rate stream for an instantly sharp Overview and asked about the indicator twice without an answer; the owner's reaction settles it. Cost: the first frames of Overview depend on a capture taken at touch-down. | An always-on low-rate display stream; live edge pictures between sessions. |
 | 2026-12-04 | **Resting cards are darkened, not made see-through.** The picture stays opaque under a dark tint so the large app icon stands out; the tint lifts under the pointer. | Owner: "lets not opacity the windows on the overview. I mean like darken so the app icon has better contrast over them". | A picture at 60% opacity with the wallpaper showing through (the first icon cards). |
+| 2026-12-04 | **Accepted by the owner:** Overview "feels good now" after the stall, capture and picture-fit fixes. | Owner, on the build of 14:46, alongside measurements of 8.3 ms at the 95th percentile and a sharp picture within 3 to 10 ms. | n/a |
 
 </details>
 
@@ -144,7 +145,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 **Replaced:** tile appears and disappears → always present (2026-12-04) · only user-floated windows join → every standalone floating window joins (2026-12-04)
 
 <details>
-<summary>11 decisions</summary>
+<summary>12 decisions</summary>
 
 | Date | Decision | Why | Turned down |
 | --- | --- | --- | --- |
@@ -159,6 +160,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 | 2026-12-04 | **Clicking the desktop tile selects it.** The click must not fall through to the wallpaper, where macOS answers it by hiding every window. A selected tile shows it and takes the width and move shortcuts. | Owner: "It feels weird that I can't select the desktop tile by clicking it. It just hides everything instead of focusing on that window. I think we can remove that show desktop by hiding everything functionality". Cost: desktop icons lying under the tile cannot be clicked through it. | A click-through frame that leaves clicks to the wallpaper (the first frame). |
 | 2026-12-04 | **The app never changes macOS's own "Click wallpaper to reveal desktop" setting.** Clicks on bare wallpaper outside the tile keep the system behaviour. | Owner, offered the change: "Leave macOS alone". | Switching the system setting off on the owner's behalf. |
 | 2026-12-04 | **The desktop tile can be resized by dragging the left or right edge of its frame,** settling on one of the screen's widths like any column. | Owner: "the desktop tile should also be resizable". Until now its width could only be changed with the shortcuts or from Overview. | Shortcut-only resizing. |
+| 2026-12-04 | **The desktop tile's width is kept across quitting the app, per kind of screen, and a new tile starts at the screen's opening width.** | Owner: "desktop tile still defaults to a weird size. I always have to resize to 50% (its what I set). It only happens when you install the new build". Arrangements are otherwise still forgotten on quit; this one value is small and was being redone by hand at every launch. | A tile that starts at the narrowest width every launch. |
 
 </details>
 

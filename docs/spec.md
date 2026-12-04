@@ -72,12 +72,12 @@ Status: **Built**, not yet tried with a real screen switch
 - When the screen in use changes, every window that is still open returns to the place it had on that screen.
 - A window opened since that screen was last used is placed with that screen's defaults. A window closed since then is dropped.
 - The first time a screen is used, the arrangement is derived from the other screen's: column order is kept, widths become that profile's opening width, and columns are split into single rows when the profile allows only 1 row.
-- Arrangements are remembered while the product is running. They are not kept across quitting it.
+- Arrangements are remembered while the product is running. They are not kept across quitting it. The one exception is the desktop tile's width.
 - Only one screen is tiled at a time. If two are active, the main one is tiled.
 
 ## Overview
 
-Status: **Built**. Speed and the sharp first frame are confirmed by the app's own measurements in real use. The layout, icon cards, drag slot and keyboard handling are not yet confirmed by the owner
+Status: **Built**. The owner said on 2026-12-04 that Overview "feels good now"; speed and the sharp first frame are also confirmed by the app's own measurements. Typing to filter and dragging on the newest build are not separately confirmed
 
 Overview is the main way to reorganise windows, not a side feature.
 
@@ -119,7 +119,7 @@ Status: **Built**. Confirmed by the owner on 2026-12-04: a floating window keeps
 - On the desktop the tile is marked by a thin rounded frame with the wallpaper showing through it and nothing else. Floating windows rest inside the frame; one released outside it is pulled back in.
 - The user can switch a window between floating and tiled, and list apps whose windows always float.
 - Only windows attached to another window stay out of the tile and over their parent: sheets, and dialogs and panels that belong to a parent window.
-- A new strip starts with the desktop tile as its first column at the screen's narrowest width. While it is empty, it can be moved and resized from Overview.
+- A new strip starts with the desktop tile as its first column at the screen's opening width. The tile's width is remembered for each kind of screen, including across quitting the app. While it is empty, it can be moved and resized from Overview.
 - Known apps have a minimum tiled size so they are never squeezed below what they can draw.
 
 
@@ -184,5 +184,6 @@ Status: **Built**. All removed on 2026-12-03.
 
 - The desktop tile got narrower by itself (owner, 2026-12-04). Four ways it could happen were found and fixed, the likeliest being that hiding or minimising an app with a window in the tile shrank the tile to the remaining windows. Not yet confirmed gone in use.
 - A new window could open narrower than the opening width (owner, 2026-12-04). Cause found and fixed: a window still launching was read as fixed-size and its column kept that narrow width. Not yet confirmed gone in use. A window that really cannot be made wider still gets a column its own width.
+- After the app restarts, the desktop tile comes back at a different width from the one the owner set (one half), and windows visibly rearrange. Reported by the owner on 2026-12-04. The width is being made to persist; the rearranging is expected, since arrangements are not kept across quitting.
 - Overview drops about one frame per session. Measured in the owner's real use on 2026-12-04 at 14:46 (three sessions, MacBook display at 120 Hz, 8 windows): one frame of 20.8 ms in each, against a target of none over 16.7 ms. In most of them the app's main thread was idle, so the delay is outside the app; two single samples were in the app's own work at the start of a close (moving windows, and laying out the desktop tile's frame).
 - The owner tried the build on 2026-12-04 and reported problems without detail yet; treat features marked "not yet tried" as unverified.
