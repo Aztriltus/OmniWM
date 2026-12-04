@@ -154,6 +154,28 @@ enum DesktopTileGeometry {
         absolute(relative, in: renderedTile).roundedToPhysicalPixels(scale: scale)
     }
 
+    /// Where a window in the tile goes this pass. Its frame is derived from the tile's rectangle as drawn (never a
+    /// tucked or parked stand-in for it) and written while any of it lies across `screen`'s horizontal span, so it
+    /// slides with the tile exactly as a tiled window slides with its column. Once the derived frame has left that
+    /// span it is parked like a tiled window in an off-screen column: on the side it left by, with the same sliver
+    /// inside the edge, at its own size and height. The switch happens the moment the derived frame clears the edge,
+    /// so the parked frame is at most the sliver away from the last derived one and the window never jumps.
+    /// `screen` is the rectangle parking measures its edges against (the display's visible frame).
+    static func placement(
+        _ relative: CGRect,
+        in renderedTile: CGRect,
+        screen: CGRect,
+        scale: CGFloat
+    ) -> DesktopTileMemberPlacement {
+        let frame = derived(relative, in: renderedTile, scale: scale)
+        if frame.maxX > screen.minX, frame.minX < screen.maxX { return .onScreen(frame) }
+        let sliver = HiddenWindowPlacementResolver.edgeSliver
+        if frame.maxX <= screen.minX {
+            return .parked(frame.offsetBy(dx: screen.minX + sliver - frame.maxX, dy: 0), side: .left)
+        }
+        return .parked(frame.offsetBy(dx: screen.maxX - sliver - frame.minX, dy: 0), side: .right)
+    }
+
     /// The pixel width of a column that takes `share` of a working area `workingSpan` wide, as the strip lays it out.
     static func columnSpan(share: CGFloat, workingSpan: CGFloat, gap: CGFloat) -> CGFloat {
         (workingSpan - gap) * share - gap
@@ -175,6 +197,29 @@ enum DesktopTileGeometry {
         let wider = widths.sorted().filter { $0 > currentShare + 0.0001 }
         return wider.first { columnSpan(share: $0, workingSpan: workingSpan, gap: gap) + 0.5 >= minimumWidth }
             ?? wider.last
+    }
+}
+
+/// Where a window in the desktop tile goes in one layout pass (`DesktopTileGeometry.placement`).
+enum DesktopTileMemberPlacement: Equatable {
+    /// Some of its derived frame is on screen: write that frame.
+    case onScreen(CGRect)
+    /// Its derived frame is wholly past `side`: park it there, as a tiled window in an off-screen column is parked.
+    /// The frame is where that parking puts it on a single display.
+    case parked(CGRect, side: HideSide)
+
+    /// The frame the window is left at this pass.
+    var frame: CGRect {
+        switch self {
+        case let .onScreen(frame), let .parked(frame, _): frame
+        }
+    }
+
+    var parkedSide: HideSide? {
+        switch self {
+        case .onScreen: nil
+        case let .parked(_, side): side
+        }
     }
 }
 

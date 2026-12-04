@@ -135,15 +135,21 @@ struct OptionChip<Label: View>: View {
     let accessibilityLabel: String
     /// The chip switches something on and off, rather than choosing one of several.
     var isToggle = false
-    /// The chip does nothing now, and does not look clickable.
-    var isDisabled = false
+    /// The chip does nothing now. It keeps its look (a selected chip stays fully selected) and simply does not respond.
+    var isInert = false
     let action: () -> Void
     @ViewBuilder let label: () -> Label
 
     var body: some View {
-        Button(action: action, label: label)
-            .buttonStyle(OptionChipStyle(isSelected: isSelected))
-            .disabled(isDisabled)
+        Button(
+            action: {
+                guard !isInert else { return }
+                action()
+            },
+            label: label
+        )
+        .buttonStyle(OptionChipStyle(isSelected: isSelected))
+        .allowsHitTesting(!isInert)
             .accessibilityLabel(Text(accessibilityLabel))
             .accessibilityAddTraits(isSelected ? .isSelected : [])
             .accessibilityAddTraits(isToggle ? .isToggle : [])
@@ -228,8 +234,8 @@ struct DivisionToggles: View {
                     isSelected: profile.divisions.values.contains(option.parts),
                     accessibilityLabel: option.title,
                     isToggle: true,
-                    // The last division on stays on, so its chip is not offered as something to click.
-                    isDisabled: profile.divisions.values == [option.parts],
+                    // The last division on stays on: its chip keeps the selected look and ignores clicks.
+                    isInert: profile.divisions.values == [option.parts],
                     action: {
                         withAnimation(ScreenOptionMotion.animation(reduceMotion: reduceMotion)) {
                             onChange(profile.toggling(option.parts))

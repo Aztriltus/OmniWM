@@ -135,6 +135,26 @@ extension NiriLayoutEngine {
                 column.column.isParked = false
             }
         }
+        if column.column.isDesktopTile {
+            // The tile is laid out where it really is, never tucked or parked: its windows each decide whether they
+            // are on screen, so they slide off and back with it and park only once wholly off screen.
+            var hiddenSide: HideSide?
+            if case let .hidden(edge) = visibility.state { hiddenSide = edge.encodedHideSide }
+            layoutDesktopTile(
+                column.column,
+                windows: column.windows,
+                placement: NiriContainerPlacement(
+                    canonicalRect: visibility.canonicalRect,
+                    renderedRect: visibility.visibleRect,
+                    secondarySpanOverride: nil
+                ),
+                scale: pass.context.area.scale,
+                screen: pass.context.hiddenPlacementMonitor?.visibleFrame ?? pass.context.area.viewFrame,
+                tileHiddenSide: hiddenSide,
+                result: &result
+            )
+            return
+        }
         let renderedRect = renderedColumnFrame(column, at: index, visibility: visibility, pass: pass, result: &result)
         layoutContainer(
             container: column.column,

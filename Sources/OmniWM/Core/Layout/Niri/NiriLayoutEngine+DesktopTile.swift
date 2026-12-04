@@ -228,16 +228,28 @@ extension NiriLayoutEngine {
     /// on animation ticks. Windows that have just joined are placed first: where they already are on screen when
     /// that lies inside the tile, otherwise centred at their own size and stepped past any window already exactly
     /// there.
+    ///
+    /// `placement.renderedRect` is the tile's true rectangle this pass, never tucked to the screen edge or parked:
+    /// each window decides for itself whether it is on `screen` (`DesktopTileGeometry.placement`). One wholly off
+    /// screen is parked through `hiddenHandles` on the side it left by, like a tiled window in an off-screen column;
+    /// `tileHiddenSide` parks every window when the strip parks the whole tile. `frames` always carries the derived
+    /// frame.
     func layoutDesktopTile(
         _ tile: NiriContainer,
         windows: [NiriWindow],
         placement: NiriContainerPlacement,
         scale: CGFloat,
-        result: inout [WindowToken: CGRect]
+        screen: CGRect,
+        tileHiddenSide: HideSide?,
+        result: inout LayoutResult
     ) {
         let canonical = placement.canonicalRect
         let rendered = placement.renderedRect
-        guard canonical.width > 1, canonical.height > 1, rendered.width > 1, rendered.height > 1 else { return }
+        tile.frame = canonical
+        tile.renderedFrame = rendered
+        guard !windows.isEmpty,
+              canonical.width > 1, canonical.height > 1, rendered.width > 1, rendered.height > 1
+        else { return }
         if tile.desktopTileValidatedSize != canonical.size {
             for window in windows {
                 guard let relative = window.tileFrame else { continue }
@@ -273,7 +285,11 @@ extension NiriLayoutEngine {
             window.frame = DesktopTileGeometry.derived(relative, in: canonical, scale: scale)
             window.renderedFrame = renderedFrame
             window.isHiddenInTabbedMode = false
-            result[window.token] = renderedFrame
+            result.frames[window.token] = renderedFrame
+            let placed = DesktopTileGeometry.placement(relative, in: rendered, screen: screen, scale: scale)
+            if let side = placed.parkedSide ?? tileHiddenSide {
+                result.hiddenHandles[window.token] = side
+            }
         }
     }
 

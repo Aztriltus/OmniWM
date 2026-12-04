@@ -55,15 +55,17 @@ final class DesktopTileMemberFrameTests: XCTestCase {
 
     /// One frame of a tile whose drawn rectangle is `rendered` while its settled rectangle is `canonical`.
     private func tick(canonical: CGRect, rendered: CGRect) -> [WindowToken: CGRect] {
-        var result: [WindowToken: CGRect] = [:]
+        var result = LayoutResult(frames: [:], hiddenHandles: [:])
         engine.layoutDesktopTile(
             tile,
             windows: tile.windowNodes,
             placement: NiriContainerPlacement(canonicalRect: canonical, renderedRect: rendered, secondarySpanOverride: nil),
             scale: 2,
+            screen: workingFrame,
+            tileHiddenSide: nil,
             result: &result
         )
-        return result
+        return result.frames
     }
 
     // MARK: Derived frames
@@ -274,6 +276,77 @@ final class DesktopTileMemberFrameTests: XCTestCase {
             XCTAssertEqual(window(10).tileFrame, relative)
         }
         XCTAssertEqual(tick(canonical: canonical, rendered: canonical)[token(10)], before)
+    }
+
+    // MARK: Leaving and re-entering the screen
+
+    private func visibility(viewOffset: CGFloat) -> LayoutResult {
+        var state = ViewportState()
+        state.viewOffset = viewOffset
+        return engine.calculateLayoutWithVisibility(
+            state: state,
+            workspaceId: workspaceId,
+            monitorFrame: workingFrame,
+            gaps: (horizontal: gap, vertical: gap),
+            scale: 2,
+            orientation: .horizontal
+        )
+    }
+
+    func testAWindowWhollyOffScreenIsParkedWhileItsTileIsStillPartlyOnScreen() throws {
+        open(1 ... 3)
+        float(10)
+        _ = layout()
+        let rect = try XCTUnwrap(tile.renderedFrame)
+        // Near the tile's left edge, so it leaves the screen long before the tile does.
+        let placed = CGRect(x: rect.minX + 20, y: rect.minY + 50, width: 300, height: 200)
+        engine.settleDesktopTilePointerMove(placed, for: token(10), in: workspaceId)
+        let relative = try XCTUnwrap(window(10).tileFrame)
+
+        // Its right edge 10 points past the screen's left edge.
+        let gone = visibility(viewOffset: placed.maxX - workingFrame.minX + 10)
+        let goneTile = try XCTUnwrap(tile.renderedFrame)
+        XCTAssertGreaterThan(goneTile.maxX, workingFrame.minX, "the tile is still partly on screen")
+        XCTAssertNil(gone.hiddenHandles[token(1)], "and so is the first tiled column")
+        XCTAssertEqual(gone.hiddenHandles[token(10)], .left)
+        XCTAssertEqual(gone.frames[token(10)], DesktopTileGeometry.derived(relative, in: goneTile, scale: 2))
+
+        // 10 points on screen: shown where the tile puts it.
+        let back = visibility(viewOffset: placed.maxX - workingFrame.minX - 10)
+        let backTile = try XCTUnwrap(tile.renderedFrame)
+        XCTAssertNil(back.hiddenHandles[token(10)])
+        XCTAssertEqual(back.frames[token(10)], DesktopTileGeometry.derived(relative, in: backTile, scale: 2))
+        XCTAssertEqual(back.frames[token(10)]?.maxX, workingFrame.minX + 10)
+        XCTAssertEqual(window(10).tileFrame, relative)
+    }
+
+    func testAScrollAwayAndBackMovesTheWindowWithTheTileAndParksItOnlyWhenWhollyOffScreen() throws {
+        open(1 ... 3)
+        float(10)
+        _ = layout()
+        let relative = try XCTUnwrap(window(10).tileFrame)
+        let offsets = Array(stride(from: CGFloat(0), through: 4_000, by: 23.5))
+        var previous: (frame: CGRect, tile: CGRect)?
+        for offset in offsets + offsets.reversed() {
+            let result = visibility(viewOffset: offset)
+            let rect = try XCTUnwrap(tile.renderedFrame)
+            // The tile is laid out where it really is, never tucked to the edge or parked.
+            XCTAssertEqual(rect.minX, workingFrame.minX - offset, accuracy: 0.5)
+            let derived = DesktopTileGeometry.derived(relative, in: rect, scale: 2)
+            let onScreen = derived.maxX > workingFrame.minX && derived.minX < workingFrame.maxX
+            let expected = DesktopTileGeometry.placement(relative, in: rect, screen: workingFrame, scale: 2)
+            XCTAssertEqual(result.hiddenHandles[token(10)], onScreen ? nil : .left, "at \(offset)")
+            XCTAssertEqual(expected.parkedSide, result.hiddenHandles[token(10)], "at \(offset)")
+            let written = expected.frame
+            if onScreen { XCTAssertEqual(result.frames[token(10)], written, "at \(offset)") }
+            if let previous {
+                XCTAssertLessThanOrEqual(
+                    abs(written.minX - previous.frame.minX), abs(rect.minX - previous.tile.minX) + 0.5, "at \(offset)"
+                )
+            }
+            previous = (written, rect)
+            XCTAssertEqual(window(10).tileFrame, relative)
+        }
     }
 
     // MARK: Geometry
