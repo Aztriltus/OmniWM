@@ -142,7 +142,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 **Replaced:** tile appears and disappears → always present (2026-12-04) · only user-floated windows join → every standalone floating window joins (2026-12-04)
 
 <details>
-<summary>6 decisions</summary>
+<summary>7 decisions</summary>
 
 | Date | Decision | Why | Turned down |
 | --- | --- | --- | --- |
@@ -152,6 +152,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 | 2026-12-03 | **Superseded 2026-12-04.** A window joins the desktop tile only when the user floated it (the float shortcut) or its app is in the floating list and the window would otherwise have tiled.** Everything that floats on its own stays free. *(default)* | Keeps dialogs, panels and utility windows where apps put them. Side effect: a listed app's windows that have no fullscreen button do not join the tile. | Putting every floating window in the tile. |
 | 2026-12-04 | **The desktop tile is always on the strip, even when empty.** | Owner: "the desktop tile should be always visible too, I don't see it when I have no floating windows". | A tile that appears and disappears with its windows. |
 | 2026-12-04 | **Every floating window that stands on its own goes in the desktop tile,** however it came to float. Only windows attached to another window stay with it: sheets, and dialogs and panels that belong to a parent window. | Owner: "why are some stuff still floating over?... The main point is so we can find all floating windows in the desktop tile". Attached windows are left because a sheet cannot be moved off its window and a save dialog that jumped elsewhere on the strip would be worse. | Only user-floated windows in the tile (the first build); forcing attached dialogs into the tile too. |
+| 2026-12-04 | **The desktop tile shows a visible frame on the real desktop:** a thin rounded border with the wallpaper showing through, and floating windows kept inside it. | Owner: "Can we have the desktop tile show a visible container? Maybe like a window of sorts that's just transparent border with the original desktop bg showing from behind it, with the floating windows clipped in it?" Other apps' windows cannot be clipped, so they are held inside the frame and pulled back in when released outside it. | An invisible tile showing only the wallpaper (the first build). |
 
 </details>
 

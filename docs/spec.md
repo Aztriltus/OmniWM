@@ -112,6 +112,7 @@ Status: **Built**. The permanent tile holding every standalone floating window l
 - A floating window stays inside the desktop tile. When the tile is resized or the screen changes, its windows keep their relative positions and are pulled back inside if they would fall outside.
 - Focusing a floating window scrolls the strip to the desktop tile.
 - The desktop tile is always on the strip, even when it holds no windows.
+- On the desktop the tile is marked by a thin rounded frame with the wallpaper showing through it and nothing else. Floating windows rest inside the frame; one released outside it is pulled back in.
 - The user can switch a window between floating and tiled, and list apps whose windows always float.
 - Only windows attached to another window stay out of the tile and over their parent: sheets, and dialogs and panels that belong to a parent window.
 - A new strip starts with the desktop tile as its first column at the screen's narrowest width. While it is empty, it can be moved and resized from Overview.
