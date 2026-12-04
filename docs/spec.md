@@ -175,5 +175,5 @@ Status: **Built**. All removed on 2026-12-03.
 
 ## Known issues
 
-- Overview's opening zoom was neither sharp nor smooth on the build of 2026-12-03: with 10 windows on the MacBook display, full-resolution pictures arrived about 300 ms after the swipe began and about one frame in ten missed the 120 Hz budget. Changes since then have not been measured in real use.
+- Overview's opening and closing are not yet smooth or sharp from the first frame. Five real sessions on 2026-12-04 (MacBook display at 120 Hz, 9 windows, after the first performance change): sharp pictures arrived 77 to 269 ms after the swipe began, every session had 3 to 6 stalls of two or more frames, and the 95th percentile frame was 16.7 to 27 ms against a budget of 8.3 ms. The single shared display picture was never used in any of them. Confirmed by the app's own log; a second fix is in progress.
 - The owner tried the build on 2026-12-04 and reported problems without detail yet; treat features marked "not yet tried" as unverified.
