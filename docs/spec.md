@@ -87,7 +87,8 @@ Overview is the main way to reorganise windows, not a side feature.
 - Each window is shown as a faded picture with its app icon large in the centre. The window under the pointer shows at full strength with its title.
 - Dragging a window shows the outcome, not a marker. As the window is dragged, the other windows move to exactly where they would end up if it were dropped there, and the dragged window takes the size it would get. Dropping commits what is shown. Dragging back or cancelling returns everything to where it was.
 - A drag can: reorder columns, put a window into a column as a new row, pull a window out into its own column, and move a window into or out of the desktop tile.
-- Where the pointer is over another window decides the result: towards its left or right side, the dragged window becomes a new column on that side and the others move aside; over its middle, it stacks above or below.
+- While dragging, an empty slot the size the window will take marks where it will land, and the other windows make room for it. The slot stays where it is until the pointer clearly moves onto another window or gap, so the arrangement never flips back and forth under a still pointer.
+- Moving over the left or right part of another window puts the slot beside it as a new column. Stacking above or below takes the pointer onto the top or bottom band of that window.
 - Motion keeps up with the fingers at the screen's refresh rate, with no visible stutter when many windows are open.
 - The user can also type to filter windows by name and pick one to focus.
 
@@ -175,5 +176,7 @@ Status: **Built**. All removed on 2026-12-03.
 
 ## Known issues
 
+- Dragging a window between two others in Overview is unstable: the arrangement keeps flipping between the wanted place, stacking, and no change. Reported by the owner on 2026-12-04; the cause (targets judged against the pre-drag layout while the cards move) is confirmed in code.
+- App icons on Overview cards look blurry. Reported by the owner; they are drawn from a small image.
 - Overview's opening and closing are not yet smooth or sharp from the first frame. Five real sessions on 2026-12-04 (MacBook display at 120 Hz, 9 windows, after the first performance change): sharp pictures arrived 77 to 269 ms after the swipe began, every session had 3 to 6 stalls of two or more frames, and the 95th percentile frame was 16.7 to 27 ms against a budget of 8.3 ms. The single shared display picture was never used in any of them. Confirmed by the app's own log; a second fix is in progress.
 - The owner tried the build on 2026-12-04 and reported problems without detail yet; treat features marked "not yet tried" as unverified.

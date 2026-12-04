@@ -117,7 +117,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 **Replaced:** panning strip → everything fitted in view (2026-12-04)
 
 <details>
-<summary>9 decisions</summary>
+<summary>10 decisions</summary>
 
 | Date | Decision | Why | Turned down |
 | --- | --- | --- | --- |
@@ -130,6 +130,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 | 2026-12-04 | **Each card shows a large app icon centred over a faded picture of the window,** in the manner of macOS. | Owner: "overlay the app icon in big in the center of the cards with the faded screenshot of each window (try to mimic macOS look)". | Full-strength pictures with the title and icon only on hover. |
 | 2026-12-04 | **Measured, not yet good enough:** on the MacBook display at 120 Hz with 10 windows the opening zoom had a median frame of 8.3 ms but a 95th percentile of 16.7 ms and stalls up to 75 ms, and sharp pictures arrived after about 300 ms. One display capture shared by all cards, and no main-thread work during the zoom, are the fix. | First readings from the app's own log during the owner's use. | Per-window full-resolution stills on open. |
 | 2026-12-04 | **Dragging a window over another in Overview must offer "put it between" as readily as "stack it".** The side parts of a card mean a new column on that side, with the others moving out of the way; the middle means stacking above or below. | Owner: "Currently it only offers to put under or over in a 2 row kind of grid, not move the tiles out of the way to put them in-between". The only between-columns target was the thin gap, which is a few points wide at Overview scale. | Gap-only targets for a new column. |
+| 2026-12-04 | **A drag in Overview reserves a visible empty slot where the window will land, and that slot stays put until the pointer clearly moves onto something else.** Targets are judged against what is on screen now, not the arrangement from before the drag. Putting a window between two others is the main gesture; stacking needs the pointer on the top or bottom band of a card. | Owner, on the first zones: "a little finnicky for dragging a window in between 2... it keeps re-arranging and cycling between correct position, vs top/bottom of another window, vs not putting it in-between. We need to reserve the space somehow?" Cause: zones were fixed to the pre-drag layout while the cards moved, so the pointer kept landing in a different zone from the one shown. | Zones fixed to the pre-drag layout with 30 / 40 / 30 splits and 6 pt hysteresis. |
 
 </details>
 
