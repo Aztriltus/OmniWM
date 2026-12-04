@@ -249,6 +249,8 @@ Dev settings live in `~/.config/zmniwm-dev`, release settings in `~/.config/zmni
 
 `Scripts/localization.py` reads Swift Build's `task-store.msgpack` to get the compiler command. Under Xcode's Swift the store is a flat list of tasks (the pinned nightly nested them in a three-item list), and the script now expects that. Run `python3 -m unittest discover -s Tests/DevToolingTests` after changing any script in `Scripts/`.
 
+The live-check build (`OMNIWM_LIVE_CHECKS=1`, compiled by CI but never run there) had stale tests: the corner-sampling live test (borders) is deleted, and the overview live tests no longer build a window-switcher tile or per-state border colours.
+
 ## Code-level issues
 
 
