@@ -46,12 +46,12 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 
 ## Screens
 
-**Where it stands:** One screen is tiled at a time. The product recognises Laptop, External and Large screens and gives each two settings: how the screen divides (any of halves, thirds, quarters), and the width a new window opens at. Rows are fixed: 2 on Large, 1 elsewhere. Each screen remembers its own arrangement while the product runs.
+**Where it stands:** One screen is tiled at a time. The product recognises Laptop, External and Large screens and gives each three settings: how it divides (any of halves, thirds, quarters), the width a new window opens at, and rows per column (1 or 2).
 
-**Replaced:** profiles described by width percentages → by columns across (2026-12-03) → columns plus opening width, with steps derived from columns (2026-12-03) → halves / thirds / quarters checkboxes plus opening width (2026-12-03)
+**Replaced:** profiles described by width percentages → by columns across (2026-12-03) → columns plus opening width, with steps derived from columns (2026-12-03) → halves / thirds / quarters checkboxes plus opening width (2026-12-03) · rows fixed per kind → rows a setting (2026-12-04)
 
 <details>
-<summary>12 decisions</summary>
+<summary>13 decisions</summary>
 
 | Date | Decision | Why | Turned down |
 | --- | --- | --- | --- |
@@ -67,6 +67,7 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 | 2026-12-03 | **Widths are chosen with checkboxes for halves, thirds and quarters, combinable, each with an icon.** The widths available are every stop from the ones ticked. Defaults: halves and thirds on every screen. | A single columns number cannot give both thirds and halves; owner asked "how would we show this in a UI to keep both columns 2 and 3 and 4 options without resorting to picking only one of them?" and, shown mock-ups: "checkmark for halves, thirds, quarters seem clear. Just use icons too". | One columns number; a ruler with clickable stops; a list of width bars with a live screen preview (both mocked up, owner preferred the plain checkboxes). |
 | 2026-12-03 | **If two screens are active, tile only the main one.** *(default)* | The owner never extends the display, so this only needs to be safe, not good. | Tiling both. |
 | 2026-12-04 | **The middle kind of screen is called External, not Desktop.** Kinds are Laptop, External and Large. | "Desktop" also named the tile for floating windows. Owner chose the rename. Earlier rows that say Desktop mean this kind. | Keeping Desktop for both. |
+| 2026-12-04 | **Rows per column is a setting for each kind of screen (1 or 2), not fixed.** | Owner, after trying the build: "If I do for my 4K screen, I should expect somewhere to see that I can also have 2 rows, so I would do halves only, with 2 rows, then retile all. And it'll form a grid correctly". | Rows fixed at 2 on Large and 1 elsewhere. |
 
 </details>
 
@@ -111,12 +112,12 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 
 ## Overview
 
-**Where it stands:** Overview is a first-class feature and the main way to reorganise. It opens with a three-finger swipe up, stays sharp, and a drag shows the resulting arrangement before the drop.
+**Where it stands:** Overview is a first-class feature and the main way to reorganise. It opens with a three-finger swipe up, shows every window at once without scrolling, marks each with a large app icon over a faded picture, and a drag shows the resulting arrangement before the drop.
 
-**Replaced:** none
+**Replaced:** panning strip → everything fitted in view (2026-12-04)
 
 <details>
-<summary>5 decisions</summary>
+<summary>8 decisions</summary>
 
 | Date | Decision | Why | Turned down |
 | --- | --- | --- | --- |
@@ -125,6 +126,9 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 | 2026-12-03 | **Overview must be sharp, smooth and built as close to the window system as possible.** | Owner: today's is "blurry, not optimised for trackpad, not intuitive enough to quickly organise"; it "needs to look impressive, smooth, performant, as low level to window manager as possible so it feels native". | Keeping today's small, slow window pictures. |
 | 2026-12-03 | **Choose how Overview is built by a measured trial** of two candidates (sharper pictures in a layer above the screen; shrinking the real windows), with 20 windows on the 4K screen. | Owner: "Sounds good". Upstream found the second unstable, so it needs numbers, not opinion. | Picking either without measuring. |
 | 2026-12-03 | **Overview keeps the layer-above-the-screen design, built on public capture and animation APIs; shrinking the real windows is not built.** Frame times are logged on every close so real use gives the numbers. | Supersedes the plan to prototype both. The owner asked for stability and primitives close to macOS; upstream had already measured shrinking real windows and found flicker and misdirected clicks, and a subagent cannot run the trial on the owner's screen. Revisit only if the logged numbers miss the screen's refresh rate. *(default; narrows the agreed trial)* | Building both candidates and comparing. |
+| 2026-12-04 | **Overview shows every window at once with no scrolling.** The strip is fitted to the screen, wrapping onto more lines when there are many columns, in order. | Owner: "It should not be horizontal scrolling. Everything has to fit there somehow... Since everything is in view, moving the screens around will be simpler". | A zoomed strip that pans sideways (the first rebuild), including its rubber-banding. |
+| 2026-12-04 | **Each card shows a large app icon centred over a faded picture of the window,** in the manner of macOS. | Owner: "overlay the app icon in big in the center of the cards with the faded screenshot of each window (try to mimic macOS look)". | Full-strength pictures with the title and icon only on hover. |
+| 2026-12-04 | **Measured, not yet good enough:** on the MacBook display at 120 Hz with 10 windows the opening zoom had a median frame of 8.3 ms but a 95th percentile of 16.7 ms and stalls up to 75 ms, and sharp pictures arrived after about 300 ms. One display capture shared by all cards, and no main-thread work during the zoom, are the fix. | First readings from the app's own log during the owner's use. | Per-window full-resolution stills on open. |
 
 </details>
 
@@ -168,18 +172,20 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 
 ## Menu-bar menu
 
-**Where it stands:** The menu shows the app name, the kind of screen in use, that screen's width toggles and opening width, then Pause tiling, Settings and Quit. Nothing else.
+**Where it stands:** The menu shows the app name, the kind of screen in use, that screen's width toggles, opening width and rows, then Re-tile all, Pause tiling, Settings and Quit.
 
 **Replaced:** none
 
 <details>
-<summary>3 decisions</summary>
+<summary>5 decisions</summary>
 
 | Date | Decision | Why | Turned down |
 | --- | --- | --- | --- |
 | 2026-12-03 | **The menu holds the width options for the screen in use; everything explanatory goes.** No version number, controls grid, help card, App Rules, Advanced or Help entries. | Owner, on upstream's menu: "We need fix tooltip/instructions in the menubar too, and maybe put the columns options here", then approved the mock-up: "Yes, build it". The settings window keeps the same options for all three kinds of screen. | Keeping the controls grid with rewritten help text; options only in the settings window. |
 | 2026-12-03 | **Focus-follows-mouse and move-mouse-to-focused-window are removed as features.** | They were only reachable from the menu tiles being removed, and the owner focuses by click, scroll or Overview. Approved with the menu. | Keeping the tiles. |
 | 2026-12-03 | **Pause tiling uses the tiler's own off switch:** windows stay where they are, shortcuts and gestures stop, and resuming re-tiles. Not remembered across launches. *(default)* | It already existed and is what quitting uses. | Pausing shortcuts only. |
+| 2026-12-04 | **The menu gains a rows control and a "Re-tile all" action** that rearranges every tiled window to the current screen's settings: one column per window at the opening width, stacked to the chosen rows, in the current order. | Owner: on first use of a screen "maybe some stuff are not remembered yet. Maybe we need to have a button to Re-organise now... I click Re-tile all now, and all the screens will be in halves". | Relying only on the automatic first-use arrangement. |
+| 2026-12-04 | **Selected toggles use the accent colour, as in the settings window, and the opening-width choices reflow smoothly when a toggle changes.** | Owner: "Unable to see active state clearly. Should look like the settings with blue for active" and "The percentages glitches around when toggling... redo that logic or rendering so its not like hardcoded and just reflows naturally". | The first build's faint selected state and fixed-size segments. |
 
 </details>
 
