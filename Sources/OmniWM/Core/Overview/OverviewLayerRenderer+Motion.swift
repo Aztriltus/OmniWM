@@ -109,6 +109,8 @@ extension OverviewLayerRenderer {
         visible: CGRect,
         pass: (replacing: Bool, time: CFTimeInterval)
     ) {
+        // The open and close zoom, finger-tracked or springing, moves cards by transform alone.
+        let zooming = activeTransition != nil || state.progress != 1
         for window in section.windows {
             let frame = window.interpolatedFrame(progress: state.progress)
             guard let layers = windowLayers[window.handle] else { continue }
@@ -118,13 +120,15 @@ extension OverviewLayerRenderer {
                 layers.root.opacity = 0
             }
             let isDragged = window.handle == state.draggedWindowHandle
-            layers.root.zPosition = isDragged ? 1 : 0
-            layers.root.isHidden = !isDragged && (!window.isDisplayed || !OverviewRenderGeometry.shouldRender(
+            let zPosition: CGFloat = isDragged ? 1 : 0
+            if layers.root.zPosition != zPosition { layers.root.zPosition = zPosition }
+            let hidden = !isDragged && (!window.isDisplayed || !OverviewRenderGeometry.shouldRender(
                 frame: activeTransition != nil
                     ? (window.restFrame ?? window.originalFrame).union(window.overviewFrame)
                     : (reflowTransition == nil ? frame : layers.displayedFrame.union(frame)),
                 visibleContentRect: visible
             ))
+            if layers.root.isHidden != hidden { layers.root.isHidden = hidden }
             layers.updateGeometry(
                 window,
                 frame: frame,
@@ -132,7 +136,8 @@ extension OverviewLayerRenderer {
                 transition: transition,
                 replacing: pass.replacing,
                 time: pass.time,
-                anchored: anchored
+                anchored: anchored,
+                zooming: zooming
             )
         }
     }

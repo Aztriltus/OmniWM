@@ -55,6 +55,8 @@ extension LayoutRefreshController {
         detectRefreshRates()
         controller?.syncMonitorsToNiriEngine()
         controller?.surfaceReconciler.noteWorldChanged()
+        OverviewGeometryClock.noteChange()
+        controller?.windowActionHandlerStorage?.updateOverviewWarmCapture()
         screenParametersHandledForTests?()
     }
 
@@ -112,7 +114,11 @@ extension LayoutRefreshController {
         let previousTickTimestamp = layoutState.lastTickTimestampByDisplay
             .updateValue(displayLink.timestamp, forKey: displayId)
         let intervalMs = previousTickTimestamp.map { (displayLink.timestamp - $0) * 1000 } ?? 0
-        let phaseTiming = applyDisplayAnimationTick(displayLink, displayId: displayId, traceActive: traceActive)
+        // The strip is moving windows: a kept picture of the display is out of date until it stops.
+        OverviewGeometryClock.noteChange(at: entryTime)
+        let phaseTiming = OverviewMainThreadProfiler.shared.measure(.stripTick) {
+            applyDisplayAnimationTick(displayLink, displayId: displayId, traceActive: traceActive)
+        }
         let animationApplyEndTime = traceActive ? CACurrentMediaTime() : 0
         stopDisplayLinkIfIdle(for: displayId)
         let idleStopEndTime = traceActive ? CACurrentMediaTime() : 0

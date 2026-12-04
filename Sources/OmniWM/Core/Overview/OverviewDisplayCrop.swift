@@ -15,6 +15,9 @@ enum OverviewDisplayCrop {
         /// The window's frame on screen in AppKit global coordinates (origin bottom-left, y up).
         let frame: CGRect
         var isNativeFullscreen = false
+        /// Drawn as a card. An inactive tab is not: it hides behind its column's shown tab with the column's frame,
+        /// so it can neither be cut out nor cover the shown tab.
+        var isDrawn = true
     }
 
     enum Source: Equatable {
@@ -30,9 +33,11 @@ enum OverviewDisplayCrop {
     /// one-pixel strip on screen, and neighbouring tiles may share an edge.
     static let tolerance: CGFloat = 2
 
-    /// The source of each window's opening picture, in the order given.
+    /// The source of each window's opening picture, in the order given. Tiles separated by the strip's gaps never
+    /// overlap; a window parked at the screen edge shows less than `tolerance` and is off the display; this app's
+    /// own panels (tab rails, edge pictures, Overview) are not windows here and are left out of the picture.
     static func sources(for windows: [Window], displayFrame: CGRect) -> [Source] {
-        let onDisplay = windows.map { isOnDisplay($0.frame, displayFrame: displayFrame) }
+        let onDisplay = windows.map { $0.isDrawn && isOnDisplay($0.frame, displayFrame: displayFrame) }
         return windows.indices.map { index in
             guard onDisplay[index] else { return .offDisplay }
             let window = windows[index]

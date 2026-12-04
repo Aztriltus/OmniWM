@@ -163,6 +163,9 @@ extension MouseEventHandler {
         tapInputs.gesturePhase = .armed
         if context.overviewAction == .resume {
             _ = controller?.windowActionHandler.beginOverviewGesture()
+        } else if context.overviewAction == .open {
+            // The earliest moment a swipe up could open Overview: its picture of the display can be on its way.
+            controller?.windowActionHandler.prepareOverviewGesture()
         }
     }
 

@@ -107,13 +107,15 @@ final class OverviewView: NSView {
         if let palette {
             self.palette = palette
         }
-        layerRenderer.updateLayout(
-            layout,
-            state: renderState,
-            caretAnimated: !state.isAnimating && state.isOpen && animationsEnabled,
-            update: update,
-            animationsEnabled: animationsEnabled
-        )
+        OverviewMainThreadProfiler.shared.measure(.layerUpdate) {
+            layerRenderer.updateLayout(
+                layout,
+                state: renderState,
+                caretAnimated: !state.isAnimating && state.isOpen && animationsEnabled,
+                update: update,
+                animationsEnabled: animationsEnabled
+            )
+        }
         needsDisplay = true
     }
 
@@ -127,7 +129,9 @@ final class OverviewView: NSView {
             updateLayer()
             return false
         }
-        layerRenderer.installAnimation(transition, layout: layout, state: renderState, completion: completion)
+        OverviewMainThreadProfiler.shared.measure(.animationInstall) {
+            layerRenderer.installAnimation(transition, layout: layout, state: renderState, completion: completion)
+        }
         return true
     }
 
@@ -147,11 +151,27 @@ final class OverviewView: NSView {
     }
 
     func updatePreview(_ frame: OverviewPreviewFrame?, for handle: WindowHandle, animated: Bool = true) {
-        layerRenderer.updatePreview(frame, for: handle, animated: animated)
+        OverviewMainThreadProfiler.shared.measure(.picture) {
+            layerRenderer.updatePreview(frame, for: handle, animated: animated)
+        }
     }
 
     func clearPreviews() {
         layerRenderer.clearPreviews()
+    }
+
+    func prewarmCards() {
+        layerRenderer.prewarmCards()
+    }
+
+    /// Forgets the pointer's state at the end of a session; the panel is kept for the next one.
+    func resetInteraction() {
+        hoveredWindowHandle = nil
+        closeButtonHovered = false
+        dragCandidateHandle = nil
+        tileCandidate = nil
+        isDragging = false
+        camera.reset()
     }
 
     override var wantsUpdateLayer: Bool {
@@ -309,7 +329,9 @@ final class OverviewView: NSView {
     override func updateLayer() {
         let traceActive = OverviewFrameTrace.shared.isActive
         let start = traceActive ? CACurrentMediaTime() : 0
-        layerRenderer.updatePresentation(layout, state: renderState)
+        OverviewMainThreadProfiler.shared.measure(.frameUpdate) {
+            layerRenderer.updatePresentation(layout, state: renderState)
+        }
         if traceActive {
             let end = CACurrentMediaTime()
             OverviewFrameTrace.shared.record(OverviewFrameTrace.Record(

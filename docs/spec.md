@@ -163,7 +163,7 @@ Status: **Built**. All removed on 2026-12-03.
 
 ## Privacy and data
 
-- Needs Accessibility and Input Monitoring permission to move windows and read shortcuts. Overview needs Screen Recording permission to show windows.
+- Needs Accessibility and Input Monitoring permission to move windows and read shortcuts. Overview needs Screen Recording permission to show windows. While tiling is on (and Low Power Mode is off), a low-rate picture of the screen is kept so Overview opens sharp, so the menu bar's screen-recording indicator stays on.
 - Settings stay on the Mac. Nothing about windows or apps leaves it.
 - The product makes no network requests.
 
@@ -178,5 +178,5 @@ Status: **Built**. All removed on 2026-12-03.
 
 - Dragging a window between two others in Overview is unstable: the arrangement keeps flipping between the wanted place, stacking, and no change. Reported by the owner on 2026-12-04; the cause (targets judged against the pre-drag layout while the cards move) is confirmed in code.
 - App icons on Overview cards look blurry. Reported by the owner; they are drawn from a small image.
-- Overview's opening and closing are not yet smooth or sharp from the first frame. Five real sessions on 2026-12-04 (MacBook display at 120 Hz, 9 windows, after the first performance change): sharp pictures arrived 77 to 269 ms after the swipe began, every session had 3 to 6 stalls of two or more frames, and the 95th percentile frame was 16.7 to 27 ms against a budget of 8.3 ms. The single shared display picture was never used in any of them. Confirmed by the app's own log; a second fix is in progress.
+- Overview's opening and closing are not yet smooth or sharp from the first frame. Five real sessions on 2026-12-04 (MacBook display at 120 Hz, 9 windows, after the first performance change): sharp pictures arrived 77 to 269 ms after the swipe began, every session had 3 to 6 stalls of two or more frames, and the 95th percentile frame was 16.7 to 27 ms against a budget of 8.3 ms. The single shared display picture was never used in any of them. Confirmed by the app's own log. A second fix (a kept picture of the screen, cards that move by transform only, Overview kept built between sessions, and stalls named in the log) is built and not yet measured.
 - The owner tried the build on 2026-12-04 and reported problems without detail yet; treat features marked "not yet tried" as unverified.

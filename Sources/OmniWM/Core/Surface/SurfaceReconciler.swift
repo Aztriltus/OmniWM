@@ -59,7 +59,7 @@ final class SurfaceReconciler {
         let forceOrdering = forceOrderingOnNextReconcile
         reconcileScheduled = false
         forceOrderingOnNextReconcile = false
-        runFullReconcile(forceOrdering: forceOrdering)
+        OverviewMainThreadProfiler.shared.measure(.surfaces) { runFullReconcile(forceOrdering: forceOrdering) }
     }
 
     func applyAcceptedNativeFullscreenSlots(

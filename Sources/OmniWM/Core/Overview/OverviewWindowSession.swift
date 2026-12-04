@@ -43,10 +43,17 @@ final class OverviewWindowSession {
         for window in windows { window.updatePalette(palette) }
     }
 
+    /// Makes sure there is one panel per monitor. Panels are kept between sessions (hidden, pictures released), so
+    /// opening Overview reuses the panel, its layer tree and its pooled cards instead of building them; only a
+    /// panel whose monitor is gone or changed is replaced.
     func createWindows(controller: OverviewController, monitors: [Monitor], palette: OverviewRenderPalette) {
-        closeWindows()
+        let kept = windows.filter { window in monitors.contains { window.matches($0) } }
+        for window in windows where !kept.contains(where: { $0 === window }) { discard(window) }
+        windows = kept
+        windowsByDisplayId = Dictionary(windows.map { ($0.displayId, $0) }, uniquingKeysWith: { first, _ in first })
+        for window in windows { window.updatePalette(palette) }
 
-        for monitor in monitors {
+        for monitor in monitors where !windows.contains(where: { $0.matches(monitor) }) {
             let window = OverviewWindow(monitor: monitor, palette: palette)
             window.previewForHandle = previewForHandle
             window.wallpaperForDisplay = wallpaperForDisplay
@@ -158,16 +165,35 @@ final class OverviewWindowSession {
         return true
     }
 
-    func closeWindows() {
+    /// Hides the panels at the end of a session and keeps them for the next one.
+    func hideWindows() {
         hoveredHandle = nil
         magnificationWindow = nil
         for window in windows {
             ownedWindowRegistry.unregister(surfaceId: "overview-\(String(describing: window.monitorId))")
             window.hide()
-            window.close()
         }
+    }
+
+    /// Closes and forgets every panel.
+    func closeWindows() {
+        hideWindows()
+        for window in windows { window.close() }
         windows.removeAll()
         windowsByDisplayId.removeAll(keepingCapacity: true)
+    }
+
+    private func discard(_ window: OverviewWindow) {
+        ownedWindowRegistry.unregister(surfaceId: "overview-\(String(describing: window.monitorId))")
+        window.hide()
+        window.close()
+    }
+
+    /// Builds the panels and a pool of cards once, off the critical path, and draws them once unseen, so the first
+    /// open after launch pays no window, layer or first-use drawing cost.
+    func prewarm(controller: OverviewController, monitors: [Monitor], palette: OverviewRenderPalette) {
+        createWindows(controller: controller, monitors: monitors, palette: palette)
+        for window in windows { window.prewarm() }
     }
 
     func updateWindowDisplays(

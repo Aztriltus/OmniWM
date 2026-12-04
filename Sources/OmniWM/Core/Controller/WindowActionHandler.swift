@@ -33,6 +33,7 @@ final class WindowActionHandler {
             self?.activateWindowFromOverview(handle: handle, workspaceId: workspaceId)
         }
         oc.onActivateWorkspace = { _ in true }
+        oc.onSessionEnded = { [weak self] in self?.updateOverviewWarmCapture() }
         oc.onCloseWindow = { [weak self] handle in
             self?.closeWindow(handle: handle) ?? false
         }
@@ -88,6 +89,32 @@ final class WindowActionHandler {
         overviewController.toggle()
     }
 
+    /// Delay after services start before Overview's panels and cards are built, off the critical path.
+    static let overviewPrewarmDelay: Duration = .seconds(3)
+
+    /// Builds Overview's panels and spare cards once, shortly after launch, so the first open builds nothing.
+    func scheduleOverviewPrewarm() {
+        guard FixedSettings.overviewEnabled else { return }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: Self.overviewPrewarmDelay)
+            guard let self, controller?.isEnabled == true else { return }
+            overviewController.prewarm()
+        }
+    }
+
+    /// Keeps the low-rate display picture running on the screen Overview opens on, while tiling is on.
+    func updateOverviewWarmCapture() {
+        guard let controller else { return }
+        let wanted = FixedSettings.overviewEnabled && controller.isEnabled && controller.hasStartedServices
+            && controller.motionPolicy.animationsEnabled
+        let monitor = controller.monitorForInteraction() ?? controller.workspaceManager.monitors.first
+        let scale = NSScreen.screens.first { $0.displayId == monitor?.displayId }?.backingScaleFactor ?? 2
+        let size = monitor.map {
+            (width: Int(($0.frame.width * scale).rounded()), height: Int(($0.frame.height * scale).rounded()))
+        } ?? (width: 0, height: 0)
+        OverviewWarmDisplayCapture.shared.update(wanted: wanted, displayId: monitor?.displayId, pixelSize: size)
+    }
+
     func openOverview() {
         guard FixedSettings.overviewEnabled == true else { return }
         overviewController.open()
@@ -107,6 +134,11 @@ final class WindowActionHandler {
 
     var overviewTransitionProgress: Double {
         overviewControllerStorage?.transitionProgress ?? 0
+    }
+
+    func prepareOverviewGesture() {
+        guard FixedSettings.overviewEnabled else { return }
+        overviewController.prepareOpeningPicture()
     }
 
     func beginOverviewGesture() -> Bool {

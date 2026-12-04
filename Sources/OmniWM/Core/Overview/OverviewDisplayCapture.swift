@@ -29,15 +29,10 @@ enum OverviewDisplayCapture {
         completion: @escaping Completion
     ) -> OverviewCropSkip? {
         guard ScreenCapturePermissionMonitor.shared.isGranted else { return .noPermission }
-        guard pixelWidth > 0, pixelHeight > 0, let target = coordinator.displayPictureTarget(for: displayId) else {
+        guard pixelWidth > 0, pixelHeight > 0, let filter = coordinator.displayFilter(for: displayId) else {
             coordinator.scheduleContentRefresh()
             return .noCaptureTarget
         }
-        let filter = SCContentFilter(
-            display: target.display,
-            excludingApplications: [target.ownApplication],
-            exceptingWindows: []
-        )
         let config = SCStreamConfiguration()
         config.width = pixelWidth
         config.height = pixelHeight

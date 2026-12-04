@@ -151,6 +151,8 @@ final class ServiceLifecycleManager {
         startLockScreenObserver()
         performStartupRefresh()
         startSecureInputMonitor()
+        controller.windowActionHandler.updateOverviewWarmCapture()
+        controller.windowActionHandler.scheduleOverviewPrewarm()
     }
 
     private func disconnectAXCallbacks(_ controller: WMController) {

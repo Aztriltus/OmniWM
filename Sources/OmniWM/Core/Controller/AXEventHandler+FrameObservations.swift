@@ -120,6 +120,8 @@ extension AXEventHandler {
         identity: WindowServerIdentityResolution,
         controller: WMController
     ) {
+        // A window moved or resized itself (or was moved by the user).
+        OverviewGeometryClock.noteChange()
         guard case let .exact(windowServerToken, windowInfo) = identity,
               !retryAdmissionForFrameChange(windowId: windowId, windowServerToken: windowServerToken),
               let entry = controller.workspaceManager.entry(for: windowServerToken)

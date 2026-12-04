@@ -14,11 +14,15 @@ extension AXManager {
     ) {
         let writable = framesAllowedToWrite(frames)
         guard !writable.isEmpty else { return }
-        applyWritableFramesParallel(
-            writable,
-            terminalObserver: terminalObserver,
-            verify: verify
-        )
+        // Windows are about to move: a kept picture of the display no longer shows them where they will be.
+        OverviewGeometryClock.noteChange()
+        OverviewMainThreadProfiler.shared.measure(.axFrameWrite) {
+            applyWritableFramesParallel(
+                writable,
+                terminalObserver: terminalObserver,
+                verify: verify
+            )
+        }
     }
 
     func applyWritableFramesParallel(

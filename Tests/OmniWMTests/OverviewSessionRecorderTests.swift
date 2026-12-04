@@ -61,7 +61,7 @@ final class OverviewSessionRecorderTests: XCTestCase {
             "overview windows=12 display=3840x2160@120 frames=4 p50=8.5ms p95=25.0ms max=25.0ms over=1"
                 + " budget=8.3ms open_p95=9.0ms open_max=9.0ms close_p95=25.0ms close_max=25.0ms"
                 + " stalls=1 stall_ms=25ms first_sharp=38ms crops=3 crop_skip=- stills=41ms streams_during=1 streams_after=9"
-                + " solves=2 solve_p50=0.4ms solve_max=1.2ms"
+                + " solves=2 solve_p50=0.4ms solve_max=1.2ms stall_top=- main_ms=0ms unattributed_ms=0ms"
         )
     }
 
@@ -74,6 +74,7 @@ final class OverviewSessionRecorderTests: XCTestCase {
             "overview windows=0 display=0x0@60 frames=0 p50=- p95=- max=- over=0 budget=16.7ms"
                 + " open_p95=- open_max=- close_p95=- close_max=- stalls=0 stall_ms=0ms first_sharp=- crops=0"
                 + " crop_skip=- stills=- streams_during=0 streams_after=0 solves=0 solve_p50=- solve_max=-"
+                + " stall_top=- main_ms=0ms unattributed_ms=0ms"
         )
     }
 
@@ -171,6 +172,37 @@ final class OverviewSessionRecorderTests: XCTestCase {
         XCTAssertEqual(logged.count, 1)
     }
 
+    /// A stalled frame is put down to the sections that ran inside it; the line names the worst three, the total
+    /// section time inside the transition, and the part of the stall beyond its own frame that no section covers.
+    @MainActor
+    func testStalledFramesAreAttributedToTheSectionsInsideThem() {
+        let clock = OverviewTestClock(now: 100)
+        let profiler = OverviewMainThreadProfiler { clock.now }
+        profiler.begin(observesCommits: false)
+        let recorder = OverviewSessionRecorder(sink: { _ in }, profiler: profiler)
+        recorder.begin(windowCount: 4, displaySize: .zero, refreshRate: 120, at: 100)
+        recorder.transitionChanged(active: true, closing: false)
+        recorder.frame(at: 100.0)
+        recorder.frame(at: 100.0083)
+        // 25 ms of frame updates, then a 2 ms picture, inside one 50 ms gap.
+        profiler.record(.frameUpdate, start: 100.010, end: 100.035)
+        profiler.record(.picture, start: 100.036, end: 100.038)
+        // A section that ended before the gap began is not part of it.
+        profiler.record(.snapshot, start: 99.990, end: 99.999)
+        recorder.frame(at: 100.0583)
+        recorder.frame(at: 100.0666)
+        clock.now = 100.07
+        recorder.end()
+        let line = recorder.lastLine ?? ""
+        XCTAssertTrue(line.contains(" stalls=1 stall_ms=50ms "), line)
+        XCTAssertTrue(line.contains(" stall_top=frame_update:25ms,picture:2ms main_ms="), line)
+        // Recorded inside the transition: 25 + 2 + 9 (the earlier snapshot), and the recorder's own ticks.
+        XCTAssertTrue(line.contains(" main_ms=36ms "), line)
+        // 50 ms gap - 8.3 ms frame - 27 ms covered = 14.7 ms nobody's.
+        XCTAssertTrue(line.hasSuffix(" unattributed_ms=15ms"), line)
+        XCTAssertFalse(profiler.isActive)
+    }
+
     @MainActor
     func testTheFirstReasonCropsWereSkippedIsLoggedAndAnyCropClearsIt() {
         let recorder = OverviewSessionRecorder { _ in }
@@ -183,5 +215,15 @@ final class OverviewSessionRecorderTests: XCTestCase {
         recorder.displayCrops(3)
         recorder.end()
         XCTAssertTrue(recorder.lastLine?.contains(" crops=3 crop_skip=- ") == true)
+    }
+}
+
+/// A clock the test moves by hand.
+@MainActor
+final class OverviewTestClock {
+    var now: Double
+
+    init(now: Double) {
+        self.now = now
     }
 }

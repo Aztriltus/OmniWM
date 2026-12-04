@@ -128,6 +128,10 @@ struct OverviewSessionStats {
     var stillsMilliseconds: Double?
     var streamsDuringTransition = 0
     var streamsAfterTransition = 0
+    /// Where the stalled frames' time went, by main-thread section.
+    var attribution = OverviewStallAttribution()
+    /// Outermost main-thread section time measured during the transitions.
+    var mainMilliseconds = 0.0
 
     mutating func reset(windowCount: Int, displaySize: CGSize, refreshRate: Int) {
         frames.removeAll()
@@ -142,6 +146,8 @@ struct OverviewSessionStats {
         stillsMilliseconds = nil
         streamsDuringTransition = 0
         streamsAfterTransition = 0
+        attribution.reset()
+        mainMilliseconds = 0
         self.windowCount = windowCount
         self.displaySize = displaySize
         self.refreshRate = max(1, refreshRate)
@@ -151,14 +157,20 @@ struct OverviewSessionStats {
         OverviewSessionRecorder.frameBudgetMilliseconds(refreshRate: refreshRate)
     }
 
-    /// One frame gap of the open or close transition. Allocation-free.
-    mutating func record(gap: Double, closing: Bool) {
+    /// One frame gap of the open or close transition. Allocation-free. Returns whether it was a stall.
+    @discardableResult
+    mutating func record(gap: Double, closing: Bool) -> Bool {
         frames.append(gap)
         if closing { closeFrames.append(gap) } else { openFrames.append(gap) }
-        if gap > budgetMilliseconds * 2 {
-            stallCount += 1
-            stallMilliseconds += gap
-        }
+        guard Self.isStall(gap: gap, budget: budgetMilliseconds) else { return false }
+        stallCount += 1
+        stallMilliseconds += gap
+        return true
+    }
+
+    /// A frame that took more than two budgets.
+    static func isStall(gap: Double, budget: Double) -> Bool {
+        gap > budget * 2
     }
 }
 
@@ -184,6 +196,7 @@ final class OverviewSessionRecorder {
 
     private let clock = FrameClock()
     private let sink: Sink
+    let profiler: OverviewMainThreadProfiler
     private var stats = OverviewSessionStats()
     private var lastFrameTime: CFTimeInterval?
     private var beganAt: CFTimeInterval = 0
@@ -193,12 +206,15 @@ final class OverviewSessionRecorder {
     private(set) var isClosing = false
     private(set) var lastLine: String?
 
-    init(sink: @escaping Sink = { Log.overview.notice($0) }) {
+    init(sink: @escaping Sink = { Log.overview.notice($0) }, profiler: OverviewMainThreadProfiler = .shared) {
         self.sink = sink
+        self.profiler = profiler
     }
 
     func begin(windowCount: Int, displaySize: CGSize, refreshRate: Int, at time: CFTimeInterval = CACurrentMediaTime()) {
         stats.reset(windowCount: windowCount, displaySize: displaySize, refreshRate: refreshRate)
+        // The profiler may already be running: the session starts it before the snapshot, so that is timed too.
+        if !profiler.isActive { profiler.begin() }
         lastFrameTime = nil
         beganAt = time
         openInterval = OverviewSignposts.beginOpen()
@@ -210,6 +226,7 @@ final class OverviewSessionRecorder {
         if active != isInTransition || closing != isClosing { lastFrameTime = nil }
         isInTransition = active
         isClosing = closing
+        profiler.isInTransition = active
         if !active, let openInterval {
             OverviewSignposts.end(openInterval)
             self.openInterval = nil
@@ -238,13 +255,23 @@ final class OverviewSessionRecorder {
     /// One presented frame. Counted only inside a transition.
     func frame(at time: CFTimeInterval) {
         guard isInTransition else { return }
-        OverviewSignposts.trackedFrame()
-        if let lastFrameTime, time > lastFrameTime {
-            let gap = (time - lastFrameTime) * 1000
-            // A pause longer than half a second is the fingers resting, not a dropped frame.
-            if gap < 500 { stats.record(gap: gap, closing: isClosing) }
+        profiler.measure(.recorder) {
+            OverviewSignposts.trackedFrame()
+            if let lastFrameTime, time > lastFrameTime {
+                let gap = (time - lastFrameTime) * 1000
+                // A pause longer than half a second is the fingers resting, not a dropped frame.
+                if gap < 500, stats.record(gap: gap, closing: isClosing) {
+                    // Attributed now, while the sections that overlapped it are still in the ring.
+                    stats.attribution.attribute(
+                        start: lastFrameTime,
+                        end: time,
+                        budget: stats.budgetMilliseconds / 1000,
+                        log: profiler.log
+                    )
+                }
+            }
+            lastFrameTime = time
         }
-        lastFrameTime = time
     }
 
     func solve(milliseconds: Double) {
@@ -283,6 +310,8 @@ final class OverviewSessionRecorder {
     func end() {
         stopFrameClock()
         transitionChanged(active: false, closing: false)
+        stats.mainMilliseconds = profiler.transitionMilliseconds
+        profiler.end()
         let line = Self.line(&stats)
         lastLine = line
         sink(line)
@@ -294,7 +323,8 @@ final class OverviewSessionRecorder {
 
     /// `overview windows=10 display=3456x2234@120 frames=82 p50=8.3ms p95=8.4ms max=12.5ms over=1 budget=8.3ms
     /// open_p95=8.4ms open_max=9.1ms close_p95=8.4ms close_max=12.5ms stalls=0 stall_ms=0ms first_sharp=38ms
-    /// crops=3 crop_skip=- stills=61ms streams_during=0 streams_after=10 solves=0 solve_p50=- solve_max=-`
+    /// crops=3 crop_skip=- stills=61ms streams_during=0 streams_after=10 solves=0 solve_p50=- solve_max=-
+    /// stall_top=- main_ms=14ms unattributed_ms=0ms`
     static func line(_ stats: inout OverviewSessionStats) -> String {
         let budget = stats.budgetMilliseconds
         // A frame is over budget when it took longer than one refresh plus a quarter, so timer jitter is not counted.
@@ -322,6 +352,9 @@ final class OverviewSessionRecorder {
             + " solves=\(stats.solves.count)"
             + " solve_p50=\(milliseconds(stats.solves.percentile(50)))"
             + " solve_max=\(milliseconds(stats.solves.maximum))"
+            + " stall_top=\(stats.attribution.topField())"
+            + " main_ms=\(Int(stats.mainMilliseconds.rounded()))ms"
+            + " unattributed_ms=\(Int(stats.attribution.unattributedMilliseconds.rounded()))ms"
     }
 
     private static func milliseconds(_ value: Double?) -> String {

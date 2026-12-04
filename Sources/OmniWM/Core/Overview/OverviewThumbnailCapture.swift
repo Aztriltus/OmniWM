@@ -332,7 +332,9 @@ extension OverviewThumbnailCapture {
         let sourceId = source.id
         let output = OverviewPreviewStream(
             onReady: { [weak self] in
-                Task { @MainActor [weak self] in self?.publish(key: key, sourceId: sourceId) }
+                Task { @MainActor [weak self] in
+                    OverviewMainThreadProfiler.shared.measure(.streamFrame) { self?.publish(key: key, sourceId: sourceId) }
+                }
             },
             onFailure: { [weak self] in
                 Task { @MainActor [weak self] in self?.streamFailed(key: key, sourceId: sourceId) }

@@ -31,6 +31,12 @@ final class OverviewLayerRenderer {
     let searchText = OverviewRenderer.textLayer(size: 16, color: Colors.textDimmed, alignment: .center)
     let caret = CALayer()
     private(set) var windowLayers: [WindowHandle: OverviewWindowLayer] = [:]
+    /// Cards no window uses right now, kept for the next session (`OverviewReusePool`).
+    private var spareCards = OverviewReusePool<OverviewWindowLayer>(capacity: OverviewLayerRenderer.spareCardCapacity)
+    /// Enough for a full strip; more than this is let go.
+    static let spareCardCapacity = 32
+    /// Cards built ahead of the first open.
+    static let prewarmedCardCount = 12
     var previewForHandle: ((WindowHandle) -> OverviewPreviewFrame?)?
     var wallpaperForDisplay: ((CGDirectDisplayID, Int) -> CGImage?)?
     private let displayId: CGDirectDisplayID
@@ -178,22 +184,28 @@ final class OverviewLayerRenderer {
             ?? (reflowTransition == nil ? [] : [OverviewLayerMotion(content)])
         let visible = visibleContentRect(for: layout, state: state)
         OverviewRenderer.withoutAnimation {
-            root.frame = state.bounds
-            root.opacity = 1
-            backdropGroup.frame = root.bounds
-            backdrop.frame = root.bounds
-            backdropDim.frame = root.bounds
-            backdrop.backgroundColor = state.palette.backdrop
+            if root.frame != state.bounds {
+                root.frame = state.bounds
+                backdropGroup.frame = root.bounds
+                backdrop.frame = root.bounds
+                backdropDim.frame = root.bounds
+            }
+            if root.opacity != 1 { root.opacity = 1 }
+            if backdrop.backgroundColor != state.palette.backdrop { backdrop.backgroundColor = state.palette.backdrop }
             if backdrop.contents == nil, !root.bounds.isEmpty {
                 let pixels = OverviewWallpaperCache.bucketedPixelSize(root.bounds.width * contentsScale)
-                backdrop.contents = wallpaperForDisplay?(displayId, pixels)
+                backdrop.contents = OverviewMainThreadProfiler.shared.measure(.wallpaper) {
+                    wallpaperForDisplay?(displayId, pixels)
+                }
             }
-            backdropGroup.opacity = Float(state.progress)
-            content.frame = root.bounds.offsetBy(dx: 0, dy: -layout.scrollOffset * CGFloat(state.progress))
-            workspaceChrome.opacity = Float(state.progress)
-            selectionOutline.opacity = Float(state.progress)
-            search.opacity = Float(state.progress)
-            for control in tabStripLayers.values { control.opacity = Float(state.progress) }
+            let opacity = Float(state.progress)
+            backdropGroup.opacity = opacity
+            let contentFrame = root.bounds.offsetBy(dx: 0, dy: -layout.scrollOffset * CGFloat(state.progress))
+            if content.frame != contentFrame { content.frame = contentFrame }
+            workspaceChrome.opacity = opacity
+            selectionOutline.opacity = opacity
+            search.opacity = opacity
+            for control in tabStripLayers.values { control.opacity = opacity }
             if state.progress < 1 { caret.removeAnimation(forKey: "blink") }
             for section in layout.workspaceSections {
                 chromeSections[section.workspaceId]?.isHidden = activeTransition == nil && !OverviewRenderGeometry
@@ -266,12 +278,26 @@ final class OverviewLayerRenderer {
         for sublayer in layer.sublayers ?? [] { updateScale(in: sublayer) }
     }
 
+    /// Builds spare cards ahead of the first open, at the panel's scale, so the first session takes them from the
+    /// pool instead of building its layer trees while the fingers move.
+    func prewarmCards() {
+        OverviewRenderer.withoutAnimation {
+            for _ in 0 ..< spareCards.shortfall(for: Self.prewarmedCardCount) {
+                let card = OverviewWindowLayer()
+                updateScale(in: card.root)
+                spareCards.put(card)
+            }
+        }
+    }
+
     private func reconcileWindows(_ layout: OverviewLayout) {
         let handles = Set(layout.workspaceSections.flatMap { $0.windows.map(\.handle) })
         for handle in windowLayers.keys where !handles.contains(handle) {
             if let removed = windowLayers.removeValue(forKey: handle) {
                 removed.updatePreview(nil)
                 removed.root.removeFromSuperlayer()
+                removed.prepareForReuse()
+                spareCards.put(removed)
             }
         }
         var order: [CALayer] = []
@@ -282,7 +308,7 @@ final class OverviewLayerRenderer {
                 if let existing = windowLayers[window.handle] {
                     layers = existing
                 } else {
-                    layers = OverviewWindowLayer()
+                    layers = spareCards.take() ?? OverviewWindowLayer()
                     windowLayers[window.handle] = layers
                     cards.addSublayer(layers.root)
                     layers.updatePreview(previewForHandle?(window.handle))

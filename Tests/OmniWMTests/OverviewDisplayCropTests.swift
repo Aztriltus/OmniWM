@@ -159,6 +159,80 @@ final class OverviewDisplayCropTests: XCTestCase {
         XCTAssertEqual(sources, [.offDisplay, .offDisplay, .displayPicture, .offDisplay])
     }
 
+    /// The strip as it is on screen: tiles 6 pt apart, the shown tab of a tabbed column with its hidden tab sharing
+    /// the column's frame, a neighbour parked at each edge with half a point showing, a float in the desktop tile
+    /// overlapping nothing, and one hanging over a tile. Every tile but the one under the float is cut from the
+    /// picture.
+    func testTiledWindowsSixPointsApartWithTabsAndParkedNeighboursComeFromThePicture() {
+        let screen = CGRect(x: 0, y: 0, width: 1_728, height: 1_117)
+        let top: CGFloat = 1_117 - 38
+        func tile(_ x: CGFloat, _ width: CGFloat) -> CGRect {
+            CGRect(x: x, y: 6, width: width, height: top - 6)
+        }
+        let first = tile(6, 560)
+        let tabbed = tile(first.maxX + 6, 560)
+        let third = tile(tabbed.maxX + 6, 584)
+        let sources = OverviewDisplayCrop.sources(for: [
+            .init(frame: first),
+            .init(frame: tabbed),
+            .init(frame: tabbed, isDrawn: false),
+            .init(frame: third),
+            .init(frame: CGRect(x: -899.5, y: 6, width: 900, height: top - 6)),
+            .init(frame: CGRect(x: 1_727.5, y: 6, width: 900, height: top - 6)),
+            .init(frame: CGRect(x: 300, y: 300, width: 200, height: 150)),
+            .init(frame: CGRect(x: third.minX + 50, y: 200, width: 300, height: 200))
+        ], displayFrame: screen)
+        XCTAssertEqual(sources, [
+            .ownStill, .displayPicture, .offDisplay, .ownStill, .offDisplay, .offDisplay, .ownStill, .ownStill
+        ])
+    }
+
+    func testTilesSixPointsApartNeverCountAsOverlapping() {
+        let sources = OverviewDisplayCrop.sources(for: [
+            .init(frame: CGRect(x: 6, y: 6, width: 491, height: 788)),
+            .init(frame: CGRect(x: 503, y: 6, width: 491, height: 788))
+        ], displayFrame: display)
+        XCTAssertEqual(sources, [.displayPicture, .displayPicture])
+    }
+
+    /// The hidden tab of a tabbed column is not drawn: it neither blocks its shown tab nor gets cut itself.
+    func testAHiddenTabNeitherBlocksTheShownTabNorIsCut() {
+        let column = CGRect(x: 100, y: 0, width: 600, height: 800)
+        let sources = OverviewDisplayCrop.sources(
+            for: [.init(frame: column), .init(frame: column, isDrawn: false)],
+            displayFrame: display
+        )
+        XCTAssertEqual(sources, [.displayPicture, .offDisplay])
+    }
+
+    // MARK: The kept display picture
+
+    func testTheKeptPictureServesOnlyWhenTakenAfterWindowsLastMoved() {
+        let size = (width: 3_456, height: 2_234)
+        XCTAssertTrue(OverviewWarmFrameRule.isUsable(
+            capturedAt: 10.06, lastGeometryChange: 10.0, pictureSize: size, expectedSize: size
+        ))
+        // Taken on the heels of a move: the window server may not have drawn it yet.
+        XCTAssertFalse(OverviewWarmFrameRule.isUsable(
+            capturedAt: 10.03, lastGeometryChange: 10.0, pictureSize: size, expectedSize: size
+        ))
+        XCTAssertFalse(OverviewWarmFrameRule.isUsable(
+            capturedAt: 9.0, lastGeometryChange: 10.0, pictureSize: size, expectedSize: size
+        ))
+    }
+
+    func testTheKeptPictureMustBeTheDisplaysSize() {
+        XCTAssertTrue(OverviewWarmFrameRule.isUsable(
+            capturedAt: 20, lastGeometryChange: 0, pictureSize: (3_456, 2_234), expectedSize: (3_457, 2_234)
+        ))
+        XCTAssertFalse(OverviewWarmFrameRule.isUsable(
+            capturedAt: 20, lastGeometryChange: 0, pictureSize: (3_024, 1_964), expectedSize: (3_456, 2_234)
+        ))
+        XCTAssertFalse(OverviewWarmFrameRule.isUsable(
+            capturedAt: 20, lastGeometryChange: 0, pictureSize: (0, 0), expectedSize: (0, 0)
+        ))
+    }
+
     // MARK: The crop on a layer
 
     /// Renders a layer through Core Animation's software renderer: a picture whose top half is red and bottom half

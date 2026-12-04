@@ -160,7 +160,7 @@ struct OverviewLayoutGeometry {
             workspaceId: workspaceId,
             title: windowData.title,
             appName: windowData.appName,
-            appIcon: windowData.appIcon?.cgImage(forProposedRect: nil, context: nil, hints: nil),
+            appIcon: OverviewAppIcon.image(pid: windowData.token.pid, icon: windowData.appIcon),
             originalFrame: windowData.frame,
             overviewFrame: overviewFrame,
             matchesSearch: matchesSearch

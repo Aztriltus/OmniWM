@@ -191,6 +191,7 @@ extension WMController {
             hotkeys.stop()
         }
         refreshHotkeyPresentation()
+        windowActionHandlerStorage?.updateOverviewWarmCapture()
     }
 
     func handleRuntimeInvalidation(

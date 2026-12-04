@@ -162,6 +162,7 @@ final class PreviewCaptureCoordinator {
     private var windowsByToken: [WindowToken: SCWindow] = [:]
     private var displaysById: [CGDirectDisplayID: SCDisplay] = [:]
     private var ownApplication: SCRunningApplication?
+    private var ownWindows: [SCWindow] = []
     private var discoveryTask: Task<Int?, Never>?
     private var refreshTask: Task<Void, Never>?
     private var clock: UInt64 = 0
@@ -262,6 +263,17 @@ final class PreviewCaptureCoordinator {
         return (display, ownApplication)
     }
 
+    /// A filter for the whole display without this app. When ScreenCaptureKit did not list this app among its
+    /// applications (it lists an app only with a window it knows), this app's known windows are left out one by
+    /// one instead. Nil until a query has listed the display.
+    func displayFilter(for displayId: CGDirectDisplayID) -> SCContentFilter? {
+        guard let display = displaysById[displayId] else { return nil }
+        if let ownApplication {
+            return SCContentFilter(display: display, excludingApplications: [ownApplication], exceptingWindows: [])
+        }
+        return SCContentFilter(display: display, excludingWindows: ownWindows)
+    }
+
     /// Keeps the window and display list warm so opening Overview never waits on a query: called when windows
     /// appear, coalesced, and run off the main thread by ScreenCaptureKit.
     func scheduleContentRefresh() {
@@ -289,20 +301,7 @@ final class PreviewCaptureCoordinator {
                     FallbackFiringRecorder.shared.note(.capture, "overviewContentTimeout")
                     return nil
                 }
-                windowsByToken = Dictionary(content.windows.compactMap { window in
-                    guard let app = window.owningApplication,
-                          ownedWindowRegistry.isCaptureEligible(windowNumber: Int(window.windowID))
-                    else { return nil }
-                    return (WindowToken(pid: app.processID, windowId: Int(window.windowID)), window)
-                }, uniquingKeysWith: { first, _ in first })
-                if !content.displays.isEmpty {
-                    displaysById = Dictionary(
-                        content.displays.map { ($0.displayID, $0) }, uniquingKeysWith: { first, _ in first }
-                    )
-                }
-                let pid = getpid()
-                if let own = content.applications.first(where: { $0.processID == pid }) { ownApplication = own }
-                return windowsByToken.count
+                return OverviewMainThreadProfiler.shared.measure(.shareableContent) { adopt(content) }
             } catch {
                 ScreenCapturePermissionMonitor.shared.noteCaptureFailure(error)
                 FallbackFiringRecorder.shared.note(.capture, "overviewContentException")
@@ -313,6 +312,24 @@ final class PreviewCaptureCoordinator {
         let discoveredCount = await task.value
         discoveryTask = nil
         return discoveredCount
+    }
+
+    private func adopt(_ content: Content) -> Int {
+        windowsByToken = Dictionary(content.windows.compactMap { window in
+            guard let app = window.owningApplication,
+                  ownedWindowRegistry.isCaptureEligible(windowNumber: Int(window.windowID))
+            else { return nil }
+            return (WindowToken(pid: app.processID, windowId: Int(window.windowID)), window)
+        }, uniquingKeysWith: { first, _ in first })
+        if !content.displays.isEmpty {
+            displaysById = Dictionary(
+                content.displays.map { ($0.displayID, $0) }, uniquingKeysWith: { first, _ in first }
+            )
+        }
+        let pid = getpid()
+        if let own = content.applications.first(where: { $0.processID == pid }) { ownApplication = own }
+        ownWindows = content.windows.filter { $0.owningApplication?.processID == pid }
+        return windowsByToken.count
     }
 
     private func discoverContentWithinTimeout() async throws -> Content? {

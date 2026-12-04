@@ -132,6 +132,32 @@ final class OverviewWindow: NSPanel {
         }
     }
 
+    /// Whether this panel was made for `monitor` as it is now.
+    func matches(_ monitor: Monitor) -> Bool {
+        self.monitor.id == monitor.id && self.monitor.displayId == monitor.displayId && self.monitor.frame == monitor.frame
+    }
+
+    /// Orders the panel in once, fully transparent and click-through, so its backing store and layer tree exist,
+    /// then out again on the next turn of the run loop.
+    func prewarm() {
+        guard !isVisible else { return }
+        overlayView.prewarmCards()
+        alphaValue = 0
+        ignoresMouseEvents = true
+        setFrame(monitor.frame, display: false)
+        orderFrontRegardless()
+        overlayView.displayIfNeeded()
+        Task { @MainActor [weak self] in
+            await Task.yield()
+            guard let self else { return }
+            // A session may have started meanwhile: it owns the panel from here.
+            guard alphaValue == 0 else { return }
+            orderOut(nil)
+            alphaValue = 1
+            ignoresMouseEvents = false
+        }
+    }
+
     override var canBecomeKey: Bool {
         true
     }
@@ -141,6 +167,8 @@ final class OverviewWindow: NSPanel {
     }
 
     func show(asKeyWindow: Bool) {
+        alphaValue = 1
+        ignoresMouseEvents = false
         setFrame(monitor.frame, display: false)
         overlayView.frame = CGRect(origin: .zero, size: monitor.frame.size)
         if asKeyWindow {
@@ -155,6 +183,7 @@ final class OverviewWindow: NSPanel {
         orderOut(nil)
         overlayView.cancelAnimation()
         overlayView.clearPreviews()
+        overlayView.resetInteraction()
     }
 
     func magnify(_ pinch: OverviewPinch) {

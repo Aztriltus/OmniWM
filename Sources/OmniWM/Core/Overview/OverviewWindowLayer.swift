@@ -86,6 +86,9 @@ final class OverviewWindowLayer {
         icon.contentsScale = contentsScale
     }
 
+    /// Places the card at `frame`. While `zooming` (the open or close transition, finger-tracked or springing) the
+    /// card stays laid out at its resting slot and only its transform and opacities change, so no sublayer is laid
+    /// out, no path is rebuilt and no text is redrawn per frame; at rest it is laid out at `frame` with no transform.
     func updateGeometry(
         _ window: OverviewWindowItem,
         frame: CGRect,
@@ -93,41 +96,60 @@ final class OverviewWindowLayer {
         transition: OverviewNativeTransition? = nil,
         replacing: Bool = false,
         time: CFTimeInterval = CACurrentMediaTime(),
-        anchored: Bool = false
+        anchored: Bool = false,
+        zooming: Bool = false
     ) {
         let motion = transition.map { _ in motionLayers.map { OverviewLayerMotion($0) } } ?? []
         activeTransition = transition
-        root.frame = frame
+        let slot = zooming && OverviewCardTransform.canLayOut(window.overviewFrame) ? window.overviewFrame : frame
+        layOut(at: slot)
+        let transform = slot == frame
+            ? CATransform3DIdentity
+            : OverviewCardTransform.transform(from: slot, to: frame, anchorPoint: root.anchorPoint)
+        if !CATransform3DEqualToTransform(root.transform, transform) { root.transform = transform }
         let coverage = anchored && preview != nil ? 1 : state.progress
-        root.opacity = Float(coverage * (window.matchesSearch ? 1 : 0.3))
-        thumbnailClip.frame = root.bounds.insetBy(dx: Metrics.thumbnailInset, dy: Metrics.thumbnailInset)
-        updateThumbnailGeometry()
-        dimming.frame = root.bounds
-        dimming.isHidden = window.matchesSearch
+        Self.set(&root.opacity, Float(coverage * (window.matchesSearch ? 1 : 0.3)))
+        if dimming.isHidden != window.matchesSearch { dimming.isHidden = window.matchesSearch }
         // A soft shadow at rest. While the zoom or a reflow is moving the card its explicit path would lag the
         // animated bounds, so the shadow waits until the card has landed. While the fingers carry the zoom there is
-        // no shadow either: a new path every frame for every card, and a shadow pass the render server must redraw.
-        if transition == nil, state.progress >= 1 {
-            root.shadowPath = CGPath(
-                roundedRect: root.bounds,
-                cornerWidth: Metrics.windowCornerRadius,
-                cornerHeight: Metrics.windowCornerRadius,
-                transform: nil
-            )
-            root.shadowOpacity = 0.32
-        } else {
-            root.shadowOpacity = 0
-        }
-        closeButton.frame = CGRect(
-            x: root.bounds.maxX - Metrics.closeButtonSize - Metrics.closeButtonPadding,
-            y: root.bounds.maxY - Metrics.closeButtonSize - Metrics.closeButtonPadding,
-            width: Metrics.closeButtonSize,
-            height: Metrics.closeButtonSize
-        )
+        // no shadow either: a shadow pass the render server must redraw every frame for every card.
+        Self.set(&root.shadowOpacity, transition == nil && !zooming && state.progress >= 1 ? 0.32 : 0)
         updateEmphasis(window, state: state)
         if let transition {
             for snapshot in motion { snapshot.apply(transition, at: time, replacing: replacing) }
         }
+    }
+
+    /// Lays the card and everything in it out at `slot`, only when its size or place changed.
+    private func layOut(at slot: CGRect) {
+        let bounds = CGRect(origin: .zero, size: slot.size)
+        let position = OverviewCardTransform.position(for: slot, anchorPoint: root.anchorPoint)
+        if root.position != position { root.position = position }
+        guard root.bounds != bounds else { return }
+        root.bounds = bounds
+        thumbnailClip.frame = bounds.insetBy(dx: Metrics.thumbnailInset, dy: Metrics.thumbnailInset)
+        updateThumbnailGeometry()
+        dimming.frame = bounds
+        border.frame = bounds
+        closeButton.frame = CGRect(
+            x: bounds.maxX - Metrics.closeButtonSize - Metrics.closeButtonPadding,
+            y: bounds.maxY - Metrics.closeButtonSize - Metrics.closeButtonPadding,
+            width: Metrics.closeButtonSize,
+            height: Metrics.closeButtonSize
+        )
+        title.frame = CGRect(
+            x: bounds.minX - 20,
+            y: bounds.minY - Self.titleSpacing - Self.titleHeight,
+            width: bounds.width + 40,
+            height: Self.titleHeight
+        )
+        root.shadowPath = CGPath(
+            roundedRect: bounds,
+            cornerWidth: Metrics.windowCornerRadius,
+            cornerHeight: Metrics.windowCornerRadius,
+            transform: nil
+        )
+        iconLayout = nil
     }
 
     /// Selection ring, close button and the card's state. A change of state at rest springs between the two looks.
@@ -152,40 +174,41 @@ final class OverviewWindowLayer {
             )
             for motion in springs { motion.apply(spring, at: now, replacing: true) }
         }
-        border.borderColor = OverviewRenderer.borderColor(
-            isSelected: selected,
-            isHovered: hovered,
-            palette: state.palette
-        )
-        border.frame = root.bounds
-        border.borderWidth = selected ? Metrics.selectedBorderWidth : Metrics.windowBorderWidth
-        border.cornerRadius = Metrics.windowCornerRadius
-        closeButton.isHidden = !hovered
-        closeButton.backgroundColor = hovered && state.closeButtonHovered ? Colors.closeButtonHover : Colors
+        let borderColor = OverviewRenderer.borderColor(isSelected: selected, isHovered: hovered, palette: state.palette)
+        if border.borderColor != borderColor { border.borderColor = borderColor }
+        Self.set(&border.borderWidth, selected ? Metrics.selectedBorderWidth : Metrics.windowBorderWidth)
+        if closeButton.isHidden == hovered { closeButton.isHidden = !hovered }
+        let closeBackground = hovered && state.closeButtonHovered ? Colors.closeButtonHover : Colors
             .closeButtonBackground
+        if closeButton.backgroundColor != closeBackground { closeButton.backgroundColor = closeBackground }
     }
 
+    /// The icon's place for the card's bounds and the icon scale, kept so it is computed once per change.
+    private var iconLayout: (bounds: CGRect, scale: CGFloat)?
+
     private func applyAppearance(_ appearance: OverviewCardEmphasis.Appearance) {
-        thumbnailClip.opacity = appearance.pictureOpacity
+        Self.set(&thumbnailClip.opacity, appearance.pictureOpacity)
         let bounds = root.bounds
-        let side = min(OverviewCardEmphasis.iconSide(for: bounds.size), min(bounds.width, bounds.height) * 0.8)
-            * appearance.iconScale
-        icon.frame = CGRect(x: bounds.midX - side / 2, y: bounds.midY - side / 2, width: side, height: side)
-        // An app icon's outline is a rounded square; the explicit path spares the render server a shadow pass.
-        icon.shadowPath = CGPath(
-            roundedRect: icon.bounds.insetBy(dx: side * 0.1, dy: side * 0.1),
-            cornerWidth: side * 0.18,
-            cornerHeight: side * 0.18,
-            transform: nil
-        )
-        icon.opacity = appearance.iconOpacity
-        title.frame = CGRect(
-            x: bounds.minX - 20,
-            y: bounds.minY - Self.titleSpacing - Self.titleHeight,
-            width: bounds.width + 40,
-            height: Self.titleHeight
-        )
-        title.opacity = appearance.titleOpacity
+        if iconLayout?.bounds != bounds || iconLayout?.scale != appearance.iconScale {
+            iconLayout = (bounds, appearance.iconScale)
+            let side = min(OverviewCardEmphasis.iconSide(for: bounds.size), min(bounds.width, bounds.height) * 0.8)
+                * appearance.iconScale
+            icon.frame = CGRect(x: bounds.midX - side / 2, y: bounds.midY - side / 2, width: side, height: side)
+            // An app icon's outline is a rounded square; the explicit path spares the render server a shadow pass.
+            icon.shadowPath = CGPath(
+                roundedRect: icon.bounds.insetBy(dx: side * 0.1, dy: side * 0.1),
+                cornerWidth: side * 0.18,
+                cornerHeight: side * 0.18,
+                transform: nil
+            )
+        }
+        Self.set(&icon.opacity, appearance.iconOpacity)
+        Self.set(&title.opacity, appearance.titleOpacity)
+    }
+
+    /// Sets a layer property only when it changes, so an unchanged frame adds nothing to the transaction.
+    private static func set<Value: Equatable>(_ property: inout Value, _ value: Value) {
+        if property != value { property = value }
     }
 
     func updatePreview(_ frame: OverviewPreviewFrame?, animated: Bool = false) {
@@ -220,6 +243,24 @@ final class OverviewWindowLayer {
         CATransaction.commit()
     }
 
+    /// Back to a blank card for the spare pool: no picture, no motion, no transform, no state from its last window.
+    func prepareForReuse() {
+        cancelAnimation()
+        finishPreviewReveal()
+        root.transform = CATransform3DIdentity
+        root.isHidden = false
+        root.zPosition = 0
+        emphasis = .resting
+        iconLayout = nil
+        icon.contents = nil
+        title.string = nil
+        // Chrome (tab icons) rides on cards as extra sublayers; it belongs to the window, not to the card.
+        let own: [CALayer] = [thumbnailClip, dimming, icon, title, border, closeButton]
+        for sublayer in root.sublayers ?? [] where !own.contains(where: { $0 === sublayer }) {
+            sublayer.removeFromSuperlayer()
+        }
+    }
+
     func finishPreviewReveal() {
         thumbnail.removeAnimation(forKey: "overview.previewReveal")
     }
@@ -237,10 +278,11 @@ final class OverviewWindowLayer {
         let frame = displayedFrame
         let bounds = OverviewLayerMotion.displayedBounds(of: root)
         guard !root.isHidden, OverviewLayerMotion.displayedOpacity(of: root) > 0,
-              frame.contains(point) else { return nil }
+              frame.contains(point), frame.width > 0, frame.height > 0 else { return nil }
+        // Back into the card's own coordinates, undoing any zoom transform.
         let local = CGPoint(
-            x: point.x - frame.minX + bounds.minX,
-            y: point.y - frame.minY + bounds.minY
+            x: (point.x - frame.minX) * bounds.width / frame.width + bounds.minX,
+            y: (point.y - frame.minY) * bounds.height / frame.height + bounds.minY
         )
         return OverviewLayerMotion.displayedFrame(of: closeButton).contains(local)
     }
@@ -253,6 +295,7 @@ final class OverviewWindowLayer {
         root.animation(forKey: "overview.position") != nil
             || root.animation(forKey: "overview.bounds") != nil
             || root.animation(forKey: "overview.opacity") != nil
+            || root.animation(forKey: "overview.transform") != nil
     }
 
     private func updateThumbnailGeometry() {

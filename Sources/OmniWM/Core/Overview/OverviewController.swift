@@ -12,7 +12,8 @@ final class OverviewController {
 
     private(set) var state: OverviewState = .closed {
         didSet {
-            if state.isOpen != oldValue.isOpen { onVisibilityChanged?() }
+            if state.isOpen != oldValue.isOpen { visibilityChanged() }
+            if case .open = state, visibilityChangePending { visibilityChanged() }
             if state.isAnimating != oldValue.isAnimating { updateFrameClock() }
             recorder.transitionChanged(active: state.isAnimating, closing: isZoomingBack || state.isClosing)
         }
@@ -48,6 +49,8 @@ final class OverviewController {
     var onActivateWindow: ((WindowHandle, WorkspaceDescriptor.ID) -> Void)?
     var onActivateWorkspace: ((WorkspaceDescriptor.ID) -> Bool)?
     var onCloseWindow: ((WindowHandle) -> Bool)?
+    /// A session closed; the warm display capture follows the screen Overview was last used on.
+    var onSessionEnded: (() -> Void)?
     private let wallpaperCache = OverviewWallpaperCache()
     private var wallpaperRefresh: Task<Void, Never>?
     /// How long after a close the kept wallpaper picture is retaken, while nothing of Overview is on screen.
@@ -59,6 +62,11 @@ final class OverviewController {
     private var pendingDisplayCrops: [(handle: WindowHandle, frame: CGRect)] = []
     private var pendingDisplayFrame = CGRect.zero
     private var displayPicturePending = false
+    /// Overview became visible while the zoom runs; others hear of it once the zoom has settled, so the work they do
+    /// (edge pictures stopping their streams) stays out of the transition.
+    private var visibilityChangePending = false
+    private var earlyPicture: EarlyPicture?
+    private let profiler = OverviewMainThreadProfiler.shared
     /// The fingers or the close are carrying the zoom back towards the windows.
     private(set) var isZoomingBack = false {
         didSet { recorder.transitionChanged(active: state.isAnimating, closing: isZoomingBack || state.isClosing) }
@@ -161,6 +169,16 @@ final class OverviewController {
     isolated deinit {
         endOwnedSession()
         cleanup()
+        windowSession.closeWindows()
+    }
+
+    private func visibilityChanged() {
+        if state.isAnimating, state.isOpen {
+            visibilityChangePending = true
+            return
+        }
+        visibilityChangePending = false
+        profiler.measure(.edgePictures) { onVisibilityChanged?() }
     }
 }
 
@@ -218,11 +236,34 @@ extension OverviewController {
     func beginOpening() -> Bool {
         guard case .closed = state, let wmController else { return false }
         let startedAt = CACurrentMediaTime()
+        // Timed from here, so the snapshot and panel work of the first frame are attributed too.
+        if !profiler.isActive { profiler.begin() }
         openGeneration &+= 1
         isZoomingBack = false
-        // The display picture is requested first, so it is on its way while the snapshot and panels are built.
+        // The kept display picture serves the first frame when no window moved since it was taken; otherwise the
+        // one-off display picture is requested first, so it is on its way while the snapshot and panels are built.
         let pictureMonitor = wmController.monitorForInteraction() ?? wmController.workspaceManager.monitors.first
-        let pictureSkip = pictureMonitor.map(requestDisplayPicture(on:)) ?? .noCaptureTarget
+        // Ready before the cards exist: the kept picture, or the one asked for when the fingers touched down.
+        var readyPicture: OverviewPreviewFrame??
+        let pictureSkip: OverviewCropSkip?
+        if let warm = pictureMonitor.flatMap(warmDisplayPicture(on:)) {
+            readyPicture = .some(warm)
+            pictureSkip = nil
+            displayPicturePending = true
+        } else if let early = pictureMonitor.flatMap(adoptEarlyPicture(on:)) {
+            pictureSkip = nil
+            displayPicturePending = true
+            if early.arrived {
+                readyPicture = .some(early.frame)
+            } else {
+                let generation = openGeneration
+                early.onArrival = { [weak self] picture in self?.displayPictureArrived(picture, generation: generation) }
+            }
+        } else {
+            pictureSkip = profiler.measure(.captureRequest) {
+                pictureMonitor.map(requestDisplayPicture(on:)) ?? .noCaptureTarget
+            }
+        }
         let pictureRequested = pictureSkip == nil
 
         focusSession.advancePostCloseHandoffGeneration()
@@ -230,11 +271,13 @@ extension OverviewController {
 
         prepareOpenState()
         let stillRequests = planOpeningPictures(on: pictureMonitor, pictureRequested: pictureRequested)
-        windowSession.createWindows(
-            controller: self,
-            monitors: wmController.workspaceManager.monitors,
-            palette: presentation.renderPalette
-        )
+        profiler.measure(.panelBuild) {
+            windowSession.createWindows(
+                controller: self,
+                monitors: wmController.workspaceManager.monitors,
+                palette: presentation.renderPalette
+            )
+        }
         beginOwnedSession()
 
         if motionPolicy.animationsEnabled {
@@ -245,7 +288,7 @@ extension OverviewController {
         }
 
         updateWindowDisplays()
-        windowSession.showWindows()
+        profiler.measure(.panelShow) { windowSession.showWindows() }
         beginMeasuredSession(startedAt: startedAt, on: pictureMonitor)
         if let pictureSkip {
             recorder.displayCropsSkipped(pictureSkip)
@@ -254,8 +297,80 @@ extension OverviewController {
         } else {
             recorder.displayCrops(pendingDisplayCrops.count)
         }
+        // The cards exist now: a picture already in hand goes in before the first frame is drawn.
+        if let readyPicture { displayPictureArrived(readyPicture, generation: openGeneration) }
         takeStills(stillRequests, opening: true)
         return true
+    }
+
+    /// A one-off display picture asked for when three fingers touched down, before the swipe was recognised.
+    @MainActor
+    private final class EarlyPicture {
+        let displayId: CGDirectDisplayID
+        let requestedAt: CFTimeInterval
+        var frame: OverviewPreviewFrame?
+        var arrived = false
+        var onArrival: ((OverviewPreviewFrame?) -> Void)?
+
+        init(displayId: CGDirectDisplayID, requestedAt: CFTimeInterval) {
+            self.displayId = displayId
+            self.requestedAt = requestedAt
+        }
+    }
+
+    /// How long a picture asked for at touch-down can still serve an open, and the least time between two asks.
+    static let earlyPictureLifetime: CFTimeInterval = 0.6
+
+    /// Three fingers touched down where a swipe up would open Overview. When the kept display picture cannot serve
+    /// the open (windows moved since it was taken, or it is not running), the one-off display picture is asked for
+    /// now, a recognition delay before the swipe commits. Nothing is asked while the strip moves, in Low Power Mode,
+    /// or more than once per `earlyPictureLifetime`; a touch that turns into a strip scroll just lets it go.
+    func prepareOpeningPicture() {
+        guard case .closed = state, motionPolicy.animationsEnabled, let wmController,
+              !ProcessInfo.processInfo.isLowPowerModeEnabled
+        else { return }
+        let now = CACurrentMediaTime()
+        if let earlyPicture, now - earlyPicture.requestedAt < Self.earlyPictureLifetime { return }
+        guard let monitor = wmController.monitorForInteraction() ?? wmController.workspaceManager.monitors.first,
+              warmDisplayPicture(on: monitor) == nil,
+              wmController.layoutRefreshController.layoutState.displayLinksByDisplay[monitor.displayId] == nil
+        else { return }
+        let scale = NSScreen.screens.first { $0.displayId == monitor.displayId }?.backingScaleFactor ?? 2
+        let early = EarlyPicture(displayId: monitor.displayId, requestedAt: now)
+        let skip = OverviewDisplayCapture.capture(
+            displayId: monitor.displayId,
+            pixelWidth: Int((monitor.frame.width * scale).rounded()),
+            pixelHeight: Int((monitor.frame.height * scale).rounded())
+        ) { [weak early] picture in
+            guard let early else { return }
+            early.frame = picture
+            early.arrived = true
+            let waiting = early.onArrival
+            early.onArrival = nil
+            waiting?(picture)
+        }
+        earlyPicture = skip == nil ? early : nil
+    }
+
+    /// The touch-down picture, when it is recent, of this display, and no window moved since it was asked for.
+    private func adoptEarlyPicture(on monitor: Monitor) -> EarlyPicture? {
+        guard let early = earlyPicture else { return nil }
+        earlyPicture = nil
+        guard motionPolicy.animationsEnabled, early.displayId == monitor.displayId,
+              CACurrentMediaTime() - early.requestedAt < Self.earlyPictureLifetime,
+              OverviewGeometryClock.lastChange <= early.requestedAt
+        else { return nil }
+        return early
+    }
+
+    /// The kept picture of `monitor`'s display, when it still shows every window where it is.
+    private func warmDisplayPicture(on monitor: Monitor) -> OverviewPreviewFrame? {
+        guard motionPolicy.animationsEnabled else { return nil }
+        let scale = NSScreen.screens.first { $0.displayId == monitor.displayId }?.backingScaleFactor ?? 2
+        return OverviewWarmDisplayCapture.shared.usableFrame(
+            displayId: monitor.displayId,
+            pixelSize: (Int((monitor.frame.width * scale).rounded()), Int((monitor.frame.height * scale).rounded()))
+        )?.picture
     }
 
     private func beginMeasuredSession(startedAt: CFTimeInterval, on pictureMonitor: Monitor?) {
@@ -312,10 +427,15 @@ extension OverviewController {
             // Only windows that are drawn can overlap a displayed one: an inactive tab is hidden behind its shown tab
             // (its frame is the column's), so counting it would push the shown tab onto a still of its own.
             let drawn = Set(layout.allWindows.filter(\.isDisplayed).map(\.handle))
-            let known = overviewSnapshot.windows.filter { drawn.contains($0.key) }
-                .sorted { $0.value.token.windowId < $1.value.token.windowId }
+            let known = overviewSnapshot.windows.sorted { $0.value.token.windowId < $1.value.token.windowId }
             let sources = OverviewDisplayCrop.sources(
-                for: known.map { OverviewDisplayCrop.Window(frame: $0.value.frame, isNativeFullscreen: $0.value.isNativeFullscreen) },
+                for: known.map {
+                    OverviewDisplayCrop.Window(
+                        frame: $0.value.frame,
+                        isNativeFullscreen: $0.value.isNativeFullscreen,
+                        isDrawn: drawn.contains($0.key)
+                    )
+                },
                 displayFrame: monitor.frame
             )
             var sourceByHandle: [WindowHandle: OverviewDisplayCrop.Source] = [:]
@@ -349,10 +469,17 @@ extension OverviewController {
     /// back to stills of their own.
     private func displayPictureArrived(_ picture: OverviewPreviewFrame?, generation: UInt64) {
         guard generation == openGeneration, displayPicturePending else { return }
+        profiler.measure(.displayCrop) { cutDisplayPicture(picture) }
+    }
+
+    private func cutDisplayPicture(_ picture: OverviewPreviewFrame?) {
         displayPicturePending = false
         let crops = pendingDisplayCrops
         pendingDisplayCrops = []
-        guard state.isOpen else { return }
+        guard state.isOpen else {
+            recorder.displayCropsSkipped(.closedEarly)
+            return
+        }
         guard let picture else {
             recorder.displayCropsSkipped(.captureFailed)
             fallBackToStills(for: crops.map(\.handle))
@@ -401,8 +528,10 @@ extension OverviewController {
             deliver: { [weak self] handle, frame in
                 guard let self, generation == openGeneration, state.isOpen,
                       overviewSnapshot.windows[handle] != nil else { return }
-                thumbnailCapture.offerStill(frame, for: handle)
-                if opening, isOnScreen(handle) { recorder.sharpContentAvailable() }
+                profiler.measure(.stillDelivery) {
+                    thumbnailCapture.offerStill(frame, for: handle)
+                    if opening, isOnScreen(handle) { recorder.sharpContentAvailable() }
+                }
             },
             completion: { [weak self] milliseconds in
                 guard let self, opening, generation == openGeneration else { return }
@@ -447,8 +576,10 @@ extension OverviewController {
     func prepareZoomBack() {
         isZoomingBack = true
         updatePreviewVisibility()
-        let missing = closeRequests().filter {
-            !thumbnailCapture.hasRunningSource(for: $0.handle) && thumbnailCapture.preview(satisfying: $0) == nil
+        let missing = profiler.measure(.closePrepare) {
+            closeRequests().filter {
+                !thumbnailCapture.hasRunningSource(for: $0.handle) && thumbnailCapture.preview(satisfying: $0) == nil
+            }
         }
         takeStills(missing, opening: false)
     }
@@ -494,7 +625,7 @@ extension OverviewController {
         projection.activeInteractionMonitorId = wmController.monitorForInteraction()?.id
         presentation = OverviewPresentation(zoom: wmController.overviewZoom)
         projection.scale = presentation.configuredScale
-        overviewSnapshot.build()
+        profiler.measure(.snapshot) { overviewSnapshot.build() }
 
         let manager = wmController.workspaceManager
         if let focusedHandle = manager.selectedManagedToken.flatMap({ manager.handle(for: $0) }),
@@ -503,7 +634,7 @@ extension OverviewController {
             projection.selectedWindowHandle = focusedHandle
         }
 
-        projection.rebuildProjectedLayouts()
+        profiler.measure(.layoutSolve) { projection.rebuildProjectedLayouts() }
     }
 
     func updateSettings() {
@@ -613,6 +744,10 @@ extension OverviewController {
     }
 
     private func updatePreviewVisibility() {
+        profiler.measure(.streamReconcile) { reconcilePreviews() }
+    }
+
+    private func reconcilePreviews() {
         let represented = Set(overviewSnapshot.windows.keys)
         let transitioning = state.isAnimating || animator?.isTracking == true
         switch state {
@@ -676,6 +811,8 @@ extension OverviewController {
         guard state.isOpen else { return }
         let rememberedZoom = Double(projection.scale)
         focusSession.completeCloseTransition(targetWindow: targetWindow) {
+            // The panel leaves the screen: a kept display picture from while it was up is no use.
+            OverviewGeometryClock.noteChange()
             animator?.settle(at: 0)
             stills.cancel()
             stillsPending = false
@@ -690,6 +827,7 @@ extension OverviewController {
             endOwnedSession()
             updateWindowDisplays()
             scheduleWallpaperRefresh()
+            onSessionEnded?()
         }
         wmController?.layoutRefreshController.collectUnusedWorkspacesIfIdle()
     }
@@ -761,7 +899,17 @@ extension OverviewController {
         projection.resetLayouts()
         drag.reset()
         mutationSession.reset()
-        windowSession.closeWindows()
+        windowSession.hideWindows()
+    }
+
+    /// Builds the panels and spare cards once, shortly after launch, so the first open builds nothing.
+    func prewarm() {
+        guard case .closed = state, let wmController else { return }
+        windowSession.prewarm(
+            controller: self,
+            monitors: wmController.workspaceManager.monitors,
+            palette: presentation.renderPalette
+        )
     }
 
     private func endOwnedSession() {
