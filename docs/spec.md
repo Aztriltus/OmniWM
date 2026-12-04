@@ -179,5 +179,6 @@ Status: **Built**. All removed on 2026-12-03.
 
 ## Known issues
 
+- When the strip scrolls the desktop tile off screen, a floating window in it does not leave with the tile: a strip of it about 40 points wide stays stuck at the screen edge until the tile returns. Its place inside the tile is restored correctly afterwards. Seen in the owner's recording of 2026-12-04 at 12:29; cause not yet established.
 - Overview's opening and closing are not yet smooth or sharp from the first frame. Five real sessions on 2026-12-04 (MacBook display at 120 Hz, 9 windows, after the first performance change): sharp pictures arrived 77 to 269 ms after the swipe began, every session had 3 to 6 stalls of two or more frames, and the 95th percentile frame was 16.7 to 27 ms against a budget of 8.3 ms. The single shared display picture was never used in any of them. Confirmed by the app's own log. A second fix (a kept picture of the screen, cards that move by transform only, Overview kept built between sessions, and stalls named in the log) is built and not yet measured.
 - The owner tried the build on 2026-12-04 and reported problems without detail yet; treat features marked "not yet tried" as unverified.
