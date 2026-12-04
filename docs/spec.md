@@ -77,7 +77,7 @@ Status: **Built**, not yet tried with a real screen switch
 
 ## Overview
 
-Status: **Built**. Fixes for the measured stalls, darkened cards and the reserved drop slot landed on 2026-12-04; none has been measured or tried by the owner since
+Status: **Built**. Speed and the sharp first frame are confirmed by the app's own measurements in real use. The layout, icon cards, drag slot and keyboard handling are not yet confirmed by the owner
 
 Overview is the main way to reorganise windows, not a side feature.
 
@@ -177,12 +177,12 @@ Status: **Built**. All removed on 2026-12-03.
 
 - The project's own test suite passes after every stage of the strip-down.
 - A screen switch restores the arrangement with no window left off screen.
-- Overview keeps up with the screen's refresh rate while zooming and dragging. Target: p95 at or under 8.3 ms and no frame over 16.7 ms at 120 Hz. Readings on 2026-12-04: p95 went from 16.7 to 33 ms before the fixes to 8.3 ms after them; worst frames of 21 ms and 346 ms remain.
+- Overview keeps up with the screen's refresh rate while zooming and dragging. Target at 120 Hz: 95th percentile frame at or under 8.3 ms, no frame over 16.7 ms, and a sharp picture on the first frame. Measured in real use on 2026-12-04 at 14:46 (three sessions, 8 windows): median and 95th percentile 8.3 ms for both opening and closing; first sharp picture after 3 to 10 ms; one 20.8 ms frame per session; no capture left running after close. Earlier the same day the 95th percentile was 20 to 33 ms and the first sharp picture took 150 ms or more.
 - No baseline numbers yet. The first full test run on the fork has not been done.
 
 ## Known issues
 
 - The desktop tile got narrower by itself (owner, 2026-12-04). Four ways it could happen were found and fixed, the likeliest being that hiding or minimising an app with a window in the tile shrank the tile to the remaining windows. Not yet confirmed gone in use.
 - A new window could open narrower than the opening width (owner, 2026-12-04). Cause found and fixed: a window still launching was read as fixed-size and its column kept that narrow width. Not yet confirmed gone in use. A window that really cannot be made wider still gets a column its own width.
-- Overview's steady frames are on budget in real use (two sessions on 2026-12-04, MacBook display at 120 Hz, 8 windows: median and 95th percentile both 8.3 ms). Fixes made since then are not yet measured or tried: Overview no longer takes keyboard focus (that had stalled one open for 346 ms), the opening picture is captured from the tiled windows only, and each picture now keeps its window's exact shape so it fills its card without a gap or a jump.
+- Overview drops about one frame per session. Measured in the owner's real use on 2026-12-04 at 14:46 (three sessions, MacBook display at 120 Hz, 8 windows): one frame of 20.8 ms in each, against a target of none over 16.7 ms. In most of them the app's main thread was idle, so the delay is outside the app; two single samples were in the app's own work at the start of a close (moving windows, and laying out the desktop tile's frame).
 - The owner tried the build on 2026-12-04 and reported problems without detail yet; treat features marked "not yet tried" as unverified.
