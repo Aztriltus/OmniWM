@@ -176,12 +176,12 @@ Status: **Built**. All removed on 2026-12-03.
 
 - The project's own test suite passes after every stage of the strip-down.
 - A screen switch restores the arrangement with no window left off screen.
-- Overview keeps up with the screen's refresh rate while zooming and dragging. First readings on 2026-12-04: median 8.3 ms per frame at 120 Hz, p95 16.7 ms, worst 75 ms. Target: p95 at or under 8.3 ms and no frame over 16.7 ms.
+- Overview keeps up with the screen's refresh rate while zooming and dragging. Target: p95 at or under 8.3 ms and no frame over 16.7 ms at 120 Hz. Readings on 2026-12-04: p95 went from 16.7 to 33 ms before the fixes to 8.3 ms after them; worst frames of 21 ms and 346 ms remain.
 - No baseline numbers yet. The first full test run on the fork has not been done.
 
 ## Known issues
 
 - The desktop tile got narrower by itself (owner, 2026-12-04). Four ways it could happen were found and fixed, the likeliest being that hiding or minimising an app with a window in the tile shrank the tile to the remaining windows. Not yet confirmed gone in use.
 - A new window could open narrower than the opening width (owner, 2026-12-04). Cause found and fixed: a window still launching was read as fixed-size and its column kept that narrow width. Not yet confirmed gone in use. A window that really cannot be made wider still gets a column its own width.
-- Overview's opening and closing are not yet smooth. Three real sessions on an optimised build (2026-12-04, MacBook display at 120 Hz, 8 to 9 windows) had 4 to 6 stalls each, a 95th percentile frame of 20 to 33 ms against a budget of 8.3 ms, and one frame of 132 ms. The app's stall watchdog captured the causes: re-subscribing to window notifications during the close, activating the app during the open, a Space query during the close, and the window system being busy while the Overview panel is first shown. A fix for each is in progress.
+- Overview's steady frames are now on budget in real use (two sessions on 2026-12-04, MacBook display at 120 Hz, 8 windows: median and 95th percentile both 8.3 ms). Two problems remain: making Overview's panel take the keyboard can block for hundreds of milliseconds (one open stalled 346 ms), and the sharp opening picture is rarely usable because another app's invisible always-on-top window counts as covering the cards, so the first sharp picture took 39 to 690 ms. Fixes for both are in progress.
 - The owner tried the build on 2026-12-04 and reported problems without detail yet; treat features marked "not yet tried" as unverified.
