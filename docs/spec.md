@@ -105,7 +105,7 @@ Status: **Built**
 
 ## Floating windows and the desktop tile
 
-Status: **Built**. The owner confirmed on 2026-12-04 that a floating window keeps its place and slides off and back with the tile. The frame line, adoption of other apps' windows and screen switches are not yet confirmed
+Status: **Built**. Confirmed by the owner on 2026-12-04: a floating window keeps its place and slides off and back with the tile, and dragging the tile's edge resizes it. Not yet confirmed: clicking to select, the tile keeping its width, screen switches
 
 - Every floating window that stands on its own lives in one tile on the strip, the desktop tile, however it came to float. Inside it the user moves and resizes each floating window freely.
 - The desktop tile behaves like any other column: it has a width from the same presets, can be resized by dragging, reordered and scrolled to. No tiled window ever covers it, so a floating window cannot end up behind tiled windows.
@@ -183,5 +183,7 @@ Status: **Built**. All removed on 2026-12-03.
 
 - The desktop tile got narrower by itself (owner, 2026-12-04). Four ways it could happen were found and fixed, the likeliest being that hiding or minimising an app with a window in the tile shrank the tile to the remaining windows. Not yet confirmed gone in use.
 - A new window could open narrower than the opening width (owner, 2026-12-04). Cause found and fixed: a window still launching was read as fixed-size and its column kept that narrow width. Not yet confirmed gone in use. A window that really cannot be made wider still gets a column its own width.
+- When Overview opens, each thumbnail jumps up by a small amount. Reported by the owner with a recording on 2026-12-04; the zoom itself is continuous in the recording, and the cause is not yet established.
+- The pointer does not change to a resize cursor over the desktop tile's edge, although dragging there resizes it. Reported by the owner on 2026-12-04.
 - Overview's steady frames are now on budget in real use (two sessions on 2026-12-04, MacBook display at 120 Hz, 8 windows: median and 95th percentile both 8.3 ms). Two problems remain: making Overview's panel take the keyboard can block for hundreds of milliseconds (one open stalled 346 ms), and the sharp opening picture is rarely usable because another app's invisible always-on-top window counts as covering the cards, so the first sharp picture took 39 to 690 ms. Fixes for both are in progress.
 - The owner tried the build on 2026-12-04 and reported problems without detail yet; treat features marked "not yet tried" as unverified.
