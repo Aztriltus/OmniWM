@@ -164,6 +164,18 @@ extension NiriLayoutEngine {
         let cols = columns(in: workspaceId)
         guard !cols.isEmpty else { return nil }
         let idx = activeIndex.clamped(to: 0 ... (cols.count - 1))
-        return fallbackSelectionInColumn(cols[idx], excluding: removedNodeIds)
+        if let selection = fallbackSelectionInColumn(cols[idx], excluding: removedNodeIds) {
+            return selection
+        }
+        // The active column holds nothing to select (the desktop tile lost its last window): the nearest
+        // neighbouring column's window, the right one before the left.
+        for distance in 1 ..< cols.count {
+            for neighbour in [idx + distance, idx - distance] where cols.indices.contains(neighbour) {
+                if let selection = fallbackSelectionInColumn(cols[neighbour], excluding: removedNodeIds) {
+                    return selection
+                }
+            }
+        }
+        return nil
     }
 }

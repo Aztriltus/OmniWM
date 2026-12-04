@@ -63,6 +63,9 @@ extension NiriLayoutEngine {
                 }
             }
         }
+        for workspaceId in monitor.workspaceRoots.keys {
+            alignInitialDesktopTileWidth(in: workspaceId)
+        }
         refreshEdgePeeksPossible()
     }
 
@@ -118,6 +121,7 @@ extension NiriLayoutEngine {
         let targetMonitor = ensureMonitor(for: monitorId, monitor: monitor)
         removeWorkspaceRootCopies(workspaceId, keepingMonitorId: targetMonitor.id)
         attachWorkspaceRootIfNeeded(workspaceId, to: targetMonitor)
+        alignInitialDesktopTileWidth(in: workspaceId)
     }
 
     func syncWorkspaceAssignments(
@@ -146,6 +150,7 @@ extension NiriLayoutEngine {
                 orientation: orientations[assignment.monitor.id]
             )
             attachWorkspaceRootIfNeeded(assignment.workspaceId, to: targetMonitor)
+            alignInitialDesktopTileWidth(in: assignment.workspaceId)
         }
     }
 

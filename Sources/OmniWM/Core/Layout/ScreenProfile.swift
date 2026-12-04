@@ -119,6 +119,9 @@ struct ScreenProfile: Equatable, Sendable {
     let divisions: ScreenDivisions
     let widths: [ScreenFraction]
     let openingWidth: ScreenFraction
+    /// The opening width the user asked for. It is what is remembered and saved; `openingWidth` is the nearest of
+    /// the screen's widths to it, so turning a division off and on again returns to it.
+    let requestedOpeningWidth: ScreenFraction
     /// 1 or 2; anything else falls back to the kind's default.
     let rows: Int
 
@@ -133,6 +136,7 @@ struct ScreenProfile: Equatable, Sendable {
         let widths = divisions.widths
         self.widths = widths
         let wanted = openingWidth ?? kind.defaultOpeningWidth
+        requestedOpeningWidth = wanted
         self.openingWidth = widths.contains(wanted) ? wanted : Self.nearest(in: widths, to: wanted.value)
         self.rows = rows.flatMap { Self.allowedRows.contains($0) ? $0 : nil } ?? kind.defaultRows
     }

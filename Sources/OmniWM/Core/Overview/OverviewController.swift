@@ -279,6 +279,9 @@ extension OverviewController {
         }
         profiler.measure(.sessionSetup) { beginOwnedSession() }
 
+        // The session begins before the state changes: the change starts the transition (and the stall watchdog), and
+        // beginning it afterwards would clear what the first heavy frame had already sampled.
+        beginMeasuredSession(startedAt: startedAt, on: pictureMonitor)
         if motionPolicy.animationsEnabled {
             state = .opening
         } else {
@@ -288,7 +291,6 @@ extension OverviewController {
 
         updateWindowDisplays()
         profiler.measure(.panelShow) { windowSession.showWindows() }
-        beginMeasuredSession(startedAt: startedAt, on: pictureMonitor)
         if let pictureSkip {
             recorder.displayCropsSkipped(pictureSkip)
         } else if pendingDisplayCrops.isEmpty {
@@ -409,6 +411,16 @@ extension OverviewController {
         pendingDisplayCrops = []
         guard let wmController else { return [] }
         var requests: [OverviewPreviewRequest] = []
+        // Windows of other processes the tiler does not manage (a notification banner, a popover) that lie on the
+        // screen now: a card cut from the display picture under one would show it.
+        let foreignFrames = (CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]])
+            .map {
+                OverviewDisplayCrop.foreignFrames(
+                    in: $0,
+                    ownProcess: ProcessInfo.processInfo.processIdentifier,
+                    knownWindowIds: Set(overviewSnapshot.windows.values.map { UInt32(truncatingIfNeeded: $0.token.windowId) })
+                )
+            } ?? []
         for monitor in wmController.workspaceManager.monitors {
             guard let layout = projection.layoutsByMonitor[monitor.id] else { continue }
             let viewport = OverviewLayoutCalculator.viewportFrame(for: monitor.frame)
@@ -425,7 +437,8 @@ extension OverviewController {
                         isDrawn: drawn.contains($0.key)
                     )
                 },
-                displayFrame: monitor.frame
+                displayFrame: monitor.frame,
+                foreignFrames: foreignFrames
             )
             var sourceByHandle: [WindowHandle: OverviewDisplayCrop.Source] = [:]
             for (index, entry) in known.enumerated() { sourceByHandle[entry.key] = sources[index] }

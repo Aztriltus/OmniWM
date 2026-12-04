@@ -142,7 +142,7 @@ extension SettingsFile.Screens: Codable {
             try container.encode(
                 Screen(
                     divisions: profile.divisions.values,
-                    openingWidth: profile.openingWidth.description,
+                    openingWidth: profile.requestedOpeningWidth.description,
                     rows: profile.rows
                 ),
                 forKey: key

@@ -15,13 +15,18 @@ extension NiriLayoutHandler {
         let wasEmpty = existingHandleIds.subtracting(snapshot.excludedTokens).isEmpty
         let newTokens = insertion.newTokens.filter { !snapshot.quietArrivalTokens.contains($0) }
         let nativeArrival = nativeArrivalToken(in: newTokens)
+        // A floating window macOS did not make key (a Fonts panel, an updater prompt in the background) joins the
+        // desktop tile where it stands: the tiler neither activates it nor scrolls the strip to the tile.
+        let arrivals = newTokens.filter { token in
+            token == nativeArrival || !pass.engine.isDesktopTileMember(token, in: pass.wsId)
+        }
 
         var arrival = ArrivalContext(
             activateWindowToken: nil, rememberedFocusToken: nil,
             hasNewWindowArrival: false, shouldStartScrollForNewWindow: false
         )
         if snapshot.hasCompletedInitialRefresh,
-           let newToken = nativeArrival ?? newTokens.last,
+           let newToken = nativeArrival ?? arrivals.last,
            let newNode = pass.engine.findNode(for: newToken, in: pass.wsId),
            snapshot.isActiveWorkspace
         {

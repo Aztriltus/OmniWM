@@ -150,6 +150,51 @@ final class NiriDesktopTileTests: XCTestCase {
         XCTAssertEqual(state.selectedNodeId, window(1).id)
     }
 
+    func testClosingTheTilesLastWindowSelectsTheRightNeighbourThenTheLeft() {
+        open(1 ... 3)
+        float(10)
+        var state = ViewportState()
+        XCTAssertTrue(engine.moveColumn(tile!, direction: .right, context: context, state: &state))
+        XCTAssertEqual(order(), [[1], [-1, 10], [2], [3]])
+        state.activeColumnIndex = 1
+        state.selectedNodeId = window(10).id
+
+        _ = engine.removeWindows(
+            [token(10)], context: context, state: &state, selectedNodeId: window(10).id, removedNodeIds: []
+        )
+        XCTAssertEqual(state.selectedNodeId, window(2).id, "the right neighbour, not the far-left window")
+
+        // Last on the strip: only a left neighbour remains.
+        float(11)
+        XCTAssertTrue(engine.moveColumn(tile!, direction: .right, context: context, state: &state))
+        XCTAssertTrue(engine.moveColumn(tile!, direction: .right, context: context, state: &state))
+        XCTAssertEqual(order(), [[1], [2], [3], [-1, 11]])
+        state.activeColumnIndex = 3
+        state.selectedNodeId = window(11).id
+
+        _ = engine.removeWindows(
+            [token(11)], context: context, state: &state, selectedNodeId: window(11).id, removedNodeIds: []
+        )
+        XCTAssertEqual(state.selectedNodeId, window(3).id)
+    }
+
+    func testAFloatingWindowThatLeftTheStripComesBackToItsPlaceAndSize() throws {
+        open(1 ... 2)
+        float(10)
+        _ = layout()
+        let placed = try XCTUnwrap(window(10).tileFrame)
+
+        // Native fullscreen takes the window off the strip; leaving it brings it back, with only its on-screen frame
+        // to go by.
+        engine.removeWindow(token: token(10), in: workspaceId)
+        engine.addDesktopTileWindow(
+            token: token(10), arrivalSize: CGSize(width: 2_900, height: 1_000), arrivalOrigin: .zero, to: workspaceId
+        )
+
+        XCTAssertEqual(window(10).tileFrame, placed)
+        XCTAssertNil(window(10).tileArrivalSize)
+    }
+
     func testTheTileKeepsItsPlaceAndWidthWhileEmpty() {
         sync([1, 2])
         var state = ViewportState()

@@ -15,9 +15,11 @@ extension WMController {
 }
 
 extension WMController {
-    /// Re-tile all is offered while tiling runs and the strip has a tiled window.
+    /// Re-tile all is offered while tiling runs and the strip has a tiled window, and not while Overview is open or
+    /// a drag or resize is moving the strip.
     var canRetileAll: Bool {
-        !isTilingPaused && niriLayoutHandler.hasTiledWindows
+        !isTilingPaused && !isOverviewOpen() && !niriLayoutHandler.isStripBeingDragged
+            && niriLayoutHandler.hasTiledWindows
     }
 
     func retileAll() {

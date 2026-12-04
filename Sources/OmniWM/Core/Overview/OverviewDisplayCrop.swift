@@ -36,7 +36,11 @@ enum OverviewDisplayCrop {
     /// The source of each window's opening picture, in the order given. Tiles separated by the strip's gaps never
     /// overlap; a window parked at the screen edge shows less than `tolerance` and is off the display; this app's
     /// own panels (tab rails, Overview) are not windows here and are left out of the picture.
-    static func sources(for windows: [Window], displayFrame: CGRect) -> [Source] {
+    ///
+    /// `foreignFrames` are the frames of on-screen windows the tiler does not manage (another process's notification
+    /// banner or popover, see `foreignFrames(in:ownProcess:knownWindowIds:)`): a window one of them lies over would
+    /// show it baked into its card, so it gets its own still too.
+    static func sources(for windows: [Window], displayFrame: CGRect, foreignFrames: [CGRect] = []) -> [Source] {
         let onDisplay = windows.map { $0.isDrawn && isOnDisplay($0.frame, displayFrame: displayFrame) }
         return windows.indices.map { index in
             guard onDisplay[index] else { return .offDisplay }
@@ -47,7 +51,37 @@ enum OverviewDisplayCrop {
             for other in windows.indices where other != index && onDisplay[other] {
                 if overlaps(window.frame, windows[other].frame) { return .ownStill }
             }
+            if foreignFrames.contains(where: { overlaps(window.frame, $0) }) { return .ownStill }
             return .displayPicture
+        }
+    }
+
+    /// The frames, in AppKit global coordinates, of the on-screen window-server windows (`windows` as
+    /// `CGWindowListCopyWindowInfo` gives them) that could be baked into a display picture of a managed window: those
+    /// of another process, that are not among `knownWindowIds` (the managed windows, which are checked against each
+    /// other already), and that are not the desktop, wallpaper, Dock or menu bar.
+    static func foreignFrames(
+        in windows: [[String: Any]],
+        ownProcess: pid_t,
+        knownWindowIds: Set<UInt32>,
+        toAppKit: (CGRect) -> CGRect = { ScreenCoordinateSpace.toAppKit(rect: $0) }
+    ) -> [CGRect] {
+        windows.compactMap { window in
+            guard let layer = window[kCGWindowLayer as String] as? Int,
+                  layer >= Int(CGWindowLevelForKey(.normalWindow)),
+                  layer != Int(CGWindowLevelForKey(.mainMenuWindow)),
+                  let owner = window[kCGWindowOwnerPID as String] as? Int, pid_t(owner) != ownProcess,
+                  let number = window[kCGWindowNumber as String] as? UInt32, !knownWindowIds.contains(number),
+                  (window[kCGWindowAlpha as String] as? Double ?? 1) > 0.01,
+                  let bounds = window[kCGWindowBounds as String] as? [String: Any],
+                  let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary)
+            else { return nil }
+            if layer == Int(CGWindowLevelForKey(.dockWindow)),
+               (window[kCGWindowOwnerName as String] as? String) == "Dock"
+            {
+                return nil
+            }
+            return toAppKit(frame)
         }
     }
 

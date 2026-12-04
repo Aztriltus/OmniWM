@@ -59,19 +59,57 @@ extension NiriLayoutHandler {
         return root.columns.contains { !$0.isDesktopTile && !$0.windowNodes.isEmpty }
     }
 
+    /// A column move, a stack drop or a resize is in flight on the active strip.
+    var isStripBeingDragged: Bool {
+        guard let controller,
+              let engine = controller.niriEngine,
+              let workspaceId = controller.activeWorkspace()?.id
+        else { return false }
+        return engine.isLiveColumnMoveActive(in: workspaceId)
+            || engine.isLiveStackDropPending(in: workspaceId)
+            || isMouseResizeUnderway(engine: engine)
+    }
+
     /// Re-tile all: the strip rearranged to the current screen's options in one animated undo step, the focused
     /// window kept and scrolled into view. The result is what this screen comes back to after a screen switch.
     func retileAll() {
         guard let controller,
               let engine = controller.niriEngine,
               let workspaceId = controller.activeWorkspace()?.id,
-              !engine.isLiveColumnMoveActive(in: workspaceId),
-              !engine.isLiveStackDropPending(in: workspaceId),
-              !isMouseResizeUnderway(engine: engine)
+              !controller.isOverviewOpen(),
+              !isStripBeingDragged
         else { return }
-        let screen = controller.workspaceManager.monitor(for: workspaceId).flatMap(ScreenIdentity.init(monitor:))
+        let monitor = controller.workspaceManager.monitor(for: workspaceId)
+        let screen = monitor.flatMap(ScreenIdentity.init(monitor:))
+        let start = layoutChangeStart(in: workspaceId)
+        let fit = monitor.map { monitor -> RetileFit in
+            let frame = controller.niriWorkingFrame(for: monitor)
+            let horizontal = resolvedOrientation(for: workspaceId, monitor: monitor, engine: engine) == .horizontal
+            let minimums = (engine.root(for: workspaceId)?.allWindows ?? []).reduce(into: [WindowToken: CGFloat]()) {
+                let minimum = $1.constraints.normalized().minSize
+                $0[$1.token] = horizontal ? minimum.height : minimum.width
+            }
+            return RetileFit(
+                minimums: minimums,
+                space: horizontal ? frame.height : frame.width,
+                gap: controller.innerGap(for: monitor)
+            )
+        }
         _ = applyLayoutHistoryStep(in: workspaceId, keepingFocus: true, frontsRestoredWindow: false) { engine, wsId, focused in
-            screenArrangements.retile(on: screen, engine: engine, workspaceId: wsId, focused: focused)
+            // Timed like any other layout step, so the overflow undo can take the result back if a window refuses it.
+            let timing = start.map {
+                NiriLayoutStepTiming(
+                    startedAt: $0.startedAt,
+                    recordedAt: layoutStepClock(),
+                    sizesAtStart: $0.sizes,
+                    userActionCountAtStart: $0.userActionCount
+                )
+            }
+            let step = screenArrangements.retile(
+                on: screen, engine: engine, workspaceId: wsId, focused: focused, fit: fit, timing: timing
+            )
+            if step != nil { scheduleOverflowCheck() }
+            return step
         }
     }
 }

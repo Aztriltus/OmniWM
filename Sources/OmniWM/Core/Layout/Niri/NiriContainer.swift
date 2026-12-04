@@ -12,6 +12,9 @@ class NiriContainer: NiriNode {
     /// The desktop tile's size when its windows' relative frames were last checked against it. A layout pass that
     /// finds the tile at another (settled) size checks them again; nil forces a check.
     var desktopTileValidatedSize: CGSize?
+    /// The width (share) the desktop tile was made with, while it is still that: the screen it belongs to may not
+    /// have been known then (first launch), so its width is set again from the screen's profile once it is.
+    var desktopTileInitialShare: CGFloat?
 
     private(set) var activeTileIdx: Int = 0
 

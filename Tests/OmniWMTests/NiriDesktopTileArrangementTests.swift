@@ -99,6 +99,37 @@ final class NiriDesktopTileArrangementTests: XCTestCase {
         _ = memory.arrive(departure, on: screen.identity, engine: engine)
     }
 
+    func testATileMadeBeforeItsScreenWasKnownTakesTheNarrowestWidthOfThatScreensProfile() {
+        engine.isMutationSanctioned = true
+        _ = engine.ensureMonitor(for: quartered.monitor.id, monitor: quartered.monitor, orientation: .horizontal)
+        var settings = engine.globalResolvedSettings()
+        settings.screenProfile = quartered.profile
+        engine.updateMonitorSettings(settings, for: quartered.monitor.id)
+
+        // First launch: the tile is made before the workspace-to-monitor map exists, so from the global profile.
+        engine.ensureDesktopTile(in: workspaceId)
+        XCTAssertEqual(tile?.width, .proportion(CGFloat(ScreenFraction(1, 3).value)))
+
+        assign(to: quartered)
+
+        XCTAssertEqual(tile?.width, .proportion(0.25), "the quartered screen's narrowest width")
+        XCTAssertEqual(tile?.presetWidthIdx, quartered.profile.index(of: 0.25))
+    }
+
+    func testATileTheUserAlreadyResizedKeepsItsWidthWhenTheScreenBecomesKnown() {
+        engine.isMutationSanctioned = true
+        _ = engine.ensureMonitor(for: quartered.monitor.id, monitor: quartered.monitor, orientation: .horizontal)
+        var settings = engine.globalResolvedSettings()
+        settings.screenProfile = quartered.profile
+        engine.updateMonitorSettings(settings, for: quartered.monitor.id)
+        engine.ensureDesktopTile(in: workspaceId)
+        tile?.width = .proportion(0.5)
+
+        assign(to: quartered)
+
+        XCTAssertEqual(tile?.width, .proportion(0.5))
+    }
+
     func testTheTileAndItsWindowsPlacesSurviveLargeToLaptopToLarge() throws {
         setUp(on: large)
         open(1 ... 3)

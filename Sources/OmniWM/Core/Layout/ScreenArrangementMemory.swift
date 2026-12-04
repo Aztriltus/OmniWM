@@ -62,8 +62,10 @@ enum ScreenChange: Equatable, Sendable {
 struct ScreenArrangementStore {
     private(set) var arrangements: [ScreenIdentity: NiriLayoutSnapshot] = [:]
 
+    /// Screens with a remembered arrangement worth restoring. One holding no window, only the empty desktop tile,
+    /// is not a known screen: restoring it would make every window count as new and undo tabs and stacks.
     var screens: Set<ScreenIdentity> {
-        Set(arrangements.keys)
+        Set(arrangements.filter { !$0.value.columns.allSatisfy(\.windows.isEmpty) }.keys)
     }
 
     func arrangement(for screen: ScreenIdentity) -> NiriLayoutSnapshot? {
@@ -81,6 +83,21 @@ struct ScreenArrangementStore {
             let windows = arrangement.columns.flatMap(\.windows)
             return windows.isEmpty || windows.contains(where: open.contains)
         }
+    }
+}
+
+/// What Re-tile all needs to know to avoid stacking windows that cannot share a column: how tall a column is and the
+/// least each window can be squeezed to along it.
+struct RetileFit: Equatable {
+    var minimums: [WindowToken: CGFloat]
+    /// The column's extent along the stacking axis.
+    var space: CGFloat
+    var gap: CGFloat
+
+    /// Whether windows with these minimums fit one above the other, with a gap between each and above and below.
+    func fits(_ tokens: [WindowToken]) -> Bool {
+        let sum = tokens.reduce(CGFloat(0)) { $0 + (minimums[$1] ?? 0) }
+        return sum + gap * CGFloat(tokens.count + 1) <= space + 0.5
     }
 }
 
@@ -107,11 +124,15 @@ enum ScreenArrangement {
     /// split into single rows, top to bottom becoming left to right, when the screen allows only 1 row.
     /// Tabbed columns stay tabbed. The desktop tile stays whole and in its place, its windows at the same places in
     /// it; it keeps its width when that is one of the screen's widths and takes the narrowest otherwise.
-    static func derived(from current: NiriLayoutSnapshot, for profile: ScreenProfile) -> NiriLayoutSnapshot {
+    static func derived(
+        from current: NiriLayoutSnapshot,
+        for profile: ScreenProfile,
+        savedTile: NiriLayoutSnapshot.Column? = nil
+    ) -> NiriLayoutSnapshot {
         var columns: [NiriLayoutSnapshot.Column] = []
         for column in current.columns {
             let sizing = column.isDesktopTile
-                ? tileSizing(from: column.sizing.sizing, profile: profile)
+                ? tileSizing(from: (savedTile ?? column).sizing.sizing, profile: profile)
                 : openingSizing(from: column.sizing.sizing, profile: profile)
             if profile.rows == 1, column.displayMode == .normal, !column.isDesktopTile, column.windows.count > 1 {
                 // Index 0 is the bottom of a column, so the top window comes last in `windows`.
@@ -145,7 +166,12 @@ enum ScreenArrangement {
     /// width and fullscreen cleared and heights made equal. The desktop tile is left as it is, in its place; windows
     /// are not paired across it. A column keeps the id of the column its top window came from while that id is free,
     /// so columns that stay put are the same columns.
-    static func retiled(_ current: NiriLayoutSnapshot, for profile: ScreenProfile) -> NiriLayoutSnapshot {
+    /// Windows whose minimum heights (`fit`) cannot both fit in a column are not paired: each gets its own column.
+    static func retiled(
+        _ current: NiriLayoutSnapshot,
+        for profile: ScreenProfile,
+        fit: RetileFit? = nil
+    ) -> NiriLayoutSnapshot {
         var columns: [NiriLayoutSnapshot.Column] = []
         var usedIds = Set(current.columns.filter(\.isDesktopTile).map(\.id))
         var run: [(token: WindowToken, source: NiriLayoutSnapshot.Column)] = []
@@ -153,8 +179,14 @@ enum ScreenArrangement {
         func dealRun() {
             var start = run.startIndex
             while start < run.endIndex {
-                let group = Array(run[start ..< min(start + max(profile.rows, 1), run.endIndex)])
-                start += group.count
+                var end = start + 1
+                while end < run.endIndex, end - start < max(profile.rows, 1),
+                      fit?.fits(run[start ... end].map(\.token)) ?? true
+                {
+                    end += 1
+                }
+                let group = Array(run[start ..< end])
+                start = end
                 let id = group.lazy.map(\.source.id).first { !usedIds.contains($0) } ?? NodeId()
                 usedIds.insert(id)
                 // Index 0 is the bottom of a column, so the first window of the group goes last.

@@ -227,6 +227,31 @@ final class ScreenDivisionToggleTests: XCTestCase {
         XCTAssertEqual(halvesOnly.openingWidth, ScreenFraction(1, 2))
     }
 
+    func testTurningADivisionOffAndOnAgainReturnsToTheRequestedOpeningWidth() {
+        let profile = ScreenProfile(kind: .large, divisions: .normalized([2, 3]), openingWidth: ScreenFraction(1, 3))
+        let halvesOnly = profile.toggling(3)
+        XCTAssertEqual(halvesOnly.openingWidth, ScreenFraction(1, 2))
+        XCTAssertEqual(halvesOnly.requestedOpeningWidth, ScreenFraction(1, 3))
+
+        let back = halvesOnly.toggling(3)
+        XCTAssertEqual(back.openingWidth, ScreenFraction(1, 3))
+        XCTAssertEqual(back, profile)
+        XCTAssertEqual(halvesOnly.withRows(1).requestedOpeningWidth, ScreenFraction(1, 3))
+    }
+
+    func testTheRequestedOpeningWidthIsWhatIsSaved() throws {
+        var settings = SettingsFile()
+        settings.screens.setProfile(
+            ScreenProfile(kind: .large, divisions: .normalized([2, 3]), openingWidth: ScreenFraction(1, 3)).toggling(3)
+        )
+
+        let reloaded = SettingsFileStore.decode(try SettingsFileStore.encode(settings)).screens.large
+
+        XCTAssertEqual(reloaded.requestedOpeningWidth, ScreenFraction(1, 3))
+        XCTAssertEqual(reloaded.openingWidth, ScreenFraction(1, 2))
+        XCTAssertEqual(reloaded.toggling(3).openingWidth, ScreenFraction(1, 3))
+    }
+
     func testAddingQuartersKeepsTheOpeningWidth() {
         let profile = ScreenProfile(kind: .external, divisions: .normalized([2, 3]), openingWidth: ScreenFraction(2, 3))
         let withQuarters = profile.toggling(4)

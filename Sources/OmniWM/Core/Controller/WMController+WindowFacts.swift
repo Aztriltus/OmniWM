@@ -134,7 +134,10 @@ extension WMController {
                 ? WindowRuleEngine.applyingManualOverride(baseDecision, manualOverride: manualOverride)
                 : baseDecision,
             facts: facts,
-            appHasWindowOnStrip: appHasWindowOnStrip(besides: token)
+            appHasWindowOnStrip: appHasWindowOnStrip(besides: token),
+            admittedMembership: workspaceManager.entry(for: token).flatMap {
+                $0.mode == .floating && $0.layoutReason == .standard ? $0.admissionHints.joinsDesktopTile : nil
+            }
         )
         return WindowDecisionEvaluation(
             token: token,

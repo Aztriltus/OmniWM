@@ -206,16 +206,22 @@ final class OverviewDropTrackerTests: XCTestCase {
 
     // MARK: Release
 
-    func testReleaseUsesTheTargetUnderThePointerOnlyOnceItIsStable() {
+    func testReleaseCommitsTheShownTargetUnlessTheCandidateCompletedItsFullDwell() {
         var quick = drive()
         quick.sample(leftHalf(1), at: 0)
         let early = quick.tracker.release(pointer: leftHalf(1), at: 0.03, in: scene(.column(4)))
         XCTAssertEqual(early, .column(4))
 
+        // 40 ms is no longer enough: the target was never shown.
+        var almost = drive()
+        almost.sample(leftHalf(1), at: 0)
+        let notYet = almost.tracker.release(pointer: leftHalf(1), at: 0.04, in: scene(.column(4)))
+        XCTAssertEqual(notYet, .column(4))
+
         var settled = drive()
         settled.sample(leftHalf(1), at: 0)
         let late = settled.tracker.release(
-            pointer: leftHalf(1), at: OverviewDropTracker.releaseStability, in: scene(.column(4))
+            pointer: leftHalf(1), at: OverviewDropTracker.dwell, in: scene(.column(4))
         )
         XCTAssertEqual(late, .column(1))
     }

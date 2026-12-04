@@ -109,6 +109,27 @@ final class DesktopTileAdmissionTests: XCTestCase {
         )
     }
 
+    func testMembershipDecidedAtAdmissionSurvivesOtherWindowsOfTheApp() {
+        let floated = decision(.floating, source: .heuristic)
+        let modal = facts(isModal: true)
+
+        // Admitted alone, a modal joins; a sibling opening later does not push it out.
+        XCTAssertTrue(DesktopTileAdmission.joinsDesktopTile(
+            floated, facts: modal, appHasWindowOnStrip: true, admittedMembership: true
+        ))
+        // Admitted beside a sibling, it stays out when the sibling closes.
+        XCTAssertFalse(DesktopTileAdmission.joinsDesktopTile(
+            floated, facts: modal, appHasWindowOnStrip: false, admittedMembership: false
+        ))
+        // The explicit toggle decides again.
+        XCTAssertTrue(DesktopTileAdmission.joinsDesktopTile(
+            decision(.floating, source: .manualOverride), facts: modal, appHasWindowOnStrip: true, admittedMembership: false
+        ))
+        XCTAssertFalse(DesktopTileAdmission.joinsDesktopTile(
+            decision(.managed, source: .manualOverride), facts: modal, appHasWindowOnStrip: false, admittedMembership: true
+        ))
+    }
+
     func testAWindowThatIsItsOwnParentIsNotAttached() {
         XCTAssertTrue(joins(decision(.floating, source: .heuristic), facts(parentId: 40)))
     }

@@ -5,7 +5,9 @@ import AppKit
 import Foundation
 
 /// Which floating windows live in the desktop tile. Pure: decided from the rule decision, the window's facts and
-/// whether its app already has a window on the strip.
+/// whether its app already has a window on the strip. Membership is decided once, when the window is admitted, and
+/// kept for its life: another window of the app opening or closing never moves it in or out. Only the explicit
+/// float/tile toggle (a manual override, or the window leaving floating) decides again.
 enum DesktopTileAdmission {
     /// A managed floating window joins the tile however it came to float (Mod+G, the apps that float, a built-in
     /// rule, or the heuristics for windows without a fullscreen button, non-standard subroles, accessory windows and
@@ -13,10 +15,12 @@ enum DesktopTileAdmission {
     static func joinsDesktopTile(
         _ decision: WindowDecision,
         facts: WindowRuleFacts,
-        appHasWindowOnStrip: Bool
+        appHasWindowOnStrip: Bool,
+        admittedMembership: Bool? = nil
     ) -> Bool {
         guard decision.disposition == .floating else { return false }
         if case .manualOverride = decision.source { return true }
+        if let admittedMembership { return admittedMembership }
         return !isAttached(facts, appHasWindowOnStrip: appHasWindowOnStrip)
     }
 
@@ -37,14 +41,21 @@ enum DesktopTileAdmission {
         return facts.ax.isModal == true && appHasWindowOnStrip
     }
 
-    /// `decision` with its admission hints saying whether the window joins the tile.
+    /// `decision` with its admission hints saying whether the window joins the tile. `admittedMembership` is the
+    /// answer already stored for a window that is floating on the strip.
     static func applying(
         to decision: WindowDecision,
         facts: WindowRuleFacts,
-        appHasWindowOnStrip: Bool
+        appHasWindowOnStrip: Bool,
+        admittedMembership: Bool? = nil
     ) -> WindowDecision {
         var hints = decision.admissionHints
-        hints.joinsDesktopTile = joinsDesktopTile(decision, facts: facts, appHasWindowOnStrip: appHasWindowOnStrip)
+        hints.joinsDesktopTile = joinsDesktopTile(
+            decision,
+            facts: facts,
+            appHasWindowOnStrip: appHasWindowOnStrip,
+            admittedMembership: admittedMembership
+        )
         guard hints != decision.admissionHints else { return decision }
         return WindowDecision(
             disposition: decision.disposition,

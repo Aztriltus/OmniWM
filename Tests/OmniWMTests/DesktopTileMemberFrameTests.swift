@@ -234,6 +234,22 @@ final class DesktopTileMemberFrameTests: XCTestCase {
         XCTAssertEqual(window(10).tileFrame, revalidated)
     }
 
+    func testAWindowOpeningWhileTheTileScrollsIntoViewIsPlacedAgainstTheSettledTile() throws {
+        open(1 ... 1)
+        engine.addDesktopTileWindow(
+            token: token(10), arrivalSize: CGSize(width: 400, height: 300), arrivalOrigin: CGPoint(x: 1_100, y: 400),
+            to: workspaceId
+        )
+        let canonical = CGRect(x: 1_000, y: 0, width: 900, height: 1_000)
+        // Drawn far from where it settles: against this rectangle the window's own place would count as outside.
+        let rendered = canonical.offsetBy(dx: 1_400, dy: 0)
+
+        _ = tick(canonical: canonical, rendered: rendered)
+
+        let relative = try XCTUnwrap(window(10).tileFrame)
+        XCTAssertEqual(relative.minX, 100, accuracy: 20, "kept where it stood, not centred at 250")
+    }
+
     func testNoClampRunsPerAnimationTick() throws {
         open(1 ... 1)
         float(10)

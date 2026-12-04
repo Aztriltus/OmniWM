@@ -109,6 +109,26 @@ final class NiriWorkspaceState {
     var autoFitBasis: NiriAutoFitBasis?
     var fullSpanViewportRestore: NiriFullSpanViewportRestore?
     var layoutHistory = NiriLayoutHistory()
+    /// The place and size, relative to the desktop tile, of floating windows that left the strip while keeping their
+    /// membership (native fullscreen), so they come back to the same place and size. Bounded: the oldest are dropped.
+    private(set) var detachedTileFrames: [WindowToken: CGRect] = [:]
+    private var detachedTileOrder: [WindowToken] = []
+    private static let detachedTileLimit = 32
+
+    func rememberDetachedTileFrame(_ frame: CGRect, for token: WindowToken) {
+        if detachedTileFrames.updateValue(frame, forKey: token) == nil {
+            detachedTileOrder.append(token)
+            if detachedTileOrder.count > Self.detachedTileLimit {
+                detachedTileFrames.removeValue(forKey: detachedTileOrder.removeFirst())
+            }
+        }
+    }
+
+    func takeDetachedTileFrame(for token: WindowToken) -> CGRect? {
+        guard let frame = detachedTileFrames.removeValue(forKey: token) else { return nil }
+        detachedTileOrder.removeAll { $0 == token }
+        return frame
+    }
 
     init(workspaceId: WorkspaceDescriptor.ID) {
         root = NiriRoot(workspaceId: workspaceId)

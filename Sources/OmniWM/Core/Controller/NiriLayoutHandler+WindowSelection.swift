@@ -190,7 +190,15 @@ extension NiriLayoutHandler {
             }
         }
 
-        if state.selectedNodeId == nil {
+        // A swipe that settled on the empty desktop tile leaves nothing selected; it rests there instead of being
+        // pulled back to another window's column.
+        let restsOnEmptyTile = state.selectedNodeId == nil && {
+            let columns = pass.engine.columns(in: pass.wsId)
+            guard columns.indices.contains(state.activeColumnIndex) else { return false }
+            let active = columns[state.activeColumnIndex]
+            return active.isDesktopTile && active.windowNodes.isEmpty
+        }()
+        if state.selectedNodeId == nil, !restsOnEmptyTile {
             let fallbackToken = snapshot.preferredFocusToken.flatMap {
                 visibleWindowTokens.contains($0) ? $0 : nil
             } ?? visibleWindowTokens.first

@@ -19,6 +19,17 @@ enum NiriOverviewDrop: Equatable {
     case moveDesktopTile(before: WindowToken?)
 }
 
+extension NiriOverviewDrop {
+    /// The other window this drop names its place by, if any.
+    var namedWindow: WindowToken? {
+        switch self {
+        case let .newColumn(before), let .moveDesktopTile(before): before
+        case let .beside(target, _): target
+        case .desktopTile, .newColumnBeforeDesktopTile: nil
+        }
+    }
+}
+
 extension NiriLayoutEngine {
     /// Applies `drop` to the window `token` (nil when the desktop tile itself is dragged). Moving into or out of the
     /// desktop tile is part of the drop here; on commit the window's mode is changed first (which moves it the same

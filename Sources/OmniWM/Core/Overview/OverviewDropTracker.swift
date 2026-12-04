@@ -16,13 +16,13 @@ import Foundation
 ///    it was when the change happened.
 /// 3. **Dwell.** A new target is adopted once the pointer has stayed in its zone for `dwell`; a different zone
 ///    starts the wait again, so a fast sweep across the strip rearranges nothing until the pointer slows.
-/// On release the target under the pointer counts if it has been there `releaseStability`, else the committed one.
+/// On release the committed target, the one on show, is what drops, unless the target under the pointer has
+/// completed its full dwell. A target never counts on a shorter wait: what was never shown is never committed.
 struct OverviewDropTracker: Equatable {
     static let slotMargin: CGFloat = 12
     static let slotMarginShare: CGFloat = 0.2
     static let movementGate: CGFloat = 10
     static let dwell: TimeInterval = 0.09
-    static let releaseStability: TimeInterval = 0.04
 
     struct Candidate: Equatable {
         let placement: OverviewDropPlacement
@@ -89,7 +89,7 @@ struct OverviewDropTracker: Equatable {
     /// The target a release at `pointer` drops on.
     mutating func release(pointer: CGPoint, at time: TimeInterval, in scene: OverviewDropScene) -> OverviewDropPlacement? {
         update(pointer: pointer, at: time, in: scene)
-        if let candidate, time - candidate.since >= Self.releaseStability { return candidate.placement }
+        if let candidate, time - candidate.since >= Self.dwell { return candidate.placement }
         return committed
     }
 

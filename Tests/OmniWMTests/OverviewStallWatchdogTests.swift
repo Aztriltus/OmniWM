@@ -257,6 +257,32 @@ final class OverviewStallWatchdogTests: XCTestCase {
         XCTAssertNotEqual(OverviewStallReport.signature(deep), OverviewStallReport.signature(other))
     }
 
+    // MARK: Opt-in and the transition timeout
+
+    func testTheWatchdogRunsForTheFirstTwentySessionsThenOnlyWhenOptedIn() {
+        XCTAssertTrue(OverviewStallWatchdogGate.allows(sessionsBegun: 1, defaultsEnabled: false))
+        XCTAssertTrue(OverviewStallWatchdogGate.allows(sessionsBegun: 20, defaultsEnabled: false))
+        XCTAssertFalse(OverviewStallWatchdogGate.allows(sessionsBegun: 21, defaultsEnabled: false))
+        XCTAssertTrue(OverviewStallWatchdogGate.allows(sessionsBegun: 500, defaultsEnabled: true))
+    }
+
+    func testATransitionRunningPastThreeSecondsHasOverrun() {
+        XCTAssertFalse(OverviewStallWatchdogGate.hasOverrun(transitionStart: 10, now: 12.9))
+        XCTAssertTrue(OverviewStallWatchdogGate.hasOverrun(transitionStart: 10, now: 13.1))
+    }
+
+    @MainActor
+    func testAFrameClockCallbackPastTheTimeoutEndsTheTransitionsFrameCounting() {
+        let recorder = OverviewSessionRecorder(sink: { _ in })
+        recorder.begin(windowCount: 1, displaySize: .zero, refreshRate: 120, at: 0)
+        recorder.transitionChanged(active: true, closing: false)
+        let now = CACurrentMediaTime()
+        recorder.frame(at: 0, callbackAt: now + 4)
+        recorder.frame(at: 0.008, callbackAt: now + 4.008)
+        recorder.end()
+        XCTAssertTrue((recorder.lastLine ?? "").contains(" frames=0 "), recorder.lastLine ?? "")
+    }
+
     // MARK: Lateness and gaps
 
     func testLatenessIsCallbackTimeBehindTheTimestamp() {

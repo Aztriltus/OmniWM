@@ -202,7 +202,7 @@ final class OverviewDragSession {
     }
 
     /// The drop a release at `point` commits, with its outcome drawn: the target under the pointer if it has been
-    /// there long enough, else the one shown (`OverviewDropTracker.release`). Nil when it changes nothing.
+    /// has completed its dwell, else the one shown (`OverviewDropTracker.release`). Nil when it changes nothing.
     private func releaseDrop(on monitorId: Monitor.ID, at point: CGPoint) -> NiriOverviewDrop? {
         guard let session = dragSession, let dragged, var tracker, let scene = displayedScene,
               let layout = projection.layoutsByMonitor[monitorId]
@@ -217,7 +217,8 @@ final class OverviewDragSession {
         else { return nil }
         // Solved again only when it differs from what is drawn: another target, or a new place inside the tile.
         if drop != solvedDrop {
-            guard show(drop, on: monitorId, session: session) else { return nil }
+            // A target that cannot be solved falls back to the one on show; the drop is not lost.
+            guard show(drop, on: monitorId, session: session) else { return solvedDrop }
         }
         return drop
     }
@@ -451,7 +452,15 @@ final class OverviewDragSession {
     }
 
     func endTileDrag(at point: CGPoint) {
-        guard let drag = tileDrag, let layout = projection.layoutsByMonitor[drag.monitorId] else { return }
+        guard let drag = tileDrag else { return }
+        guard let layout = projection.layoutsByMonitor[drag.monitorId] else {
+            // Nothing to drop on: the drag ends and everything goes back, rather than staying picked up.
+            endSession()
+            NSCursor.arrow.set()
+            overview?.dragDidChange()
+            cancelArrangement()
+            return
+        }
         updateTileDrag(at: point)
         var drop: NiriOverviewDrop?
         if var tracker, let scene = displayedScene {
@@ -459,7 +468,7 @@ final class OverviewDragSession {
                 pointer: layoutPoint(point, in: layout), at: CACurrentMediaTime(), in: scene
             )
             drop = placement.flatMap { OverviewDropResolver.tileMove(for: $0, in: scene, origin: tracker.origin) }
-            if let move = drop, move != solvedDrop, !showTileMove(move, drag: drag) { drop = nil }
+            if let move = drop, move != solvedDrop, !showTileMove(move, drag: drag) { drop = solvedDrop }
         }
         let committed = drop.map {
             structuralActions.wmController?.niriLayoutHandler

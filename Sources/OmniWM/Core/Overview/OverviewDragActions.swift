@@ -29,6 +29,13 @@ extension OverviewStructuralActions {
               entry.workspaceId == session.workspaceId,
               windowFacts.isStructurallyMutable(entry)
         else { return .unchanged }
+        // The window the drop names its place by may have closed during the drag. Nothing is changed then: the mode
+        // switch below cannot be taken back, so the drop is refused before it.
+        if let named = drop.namedWindow,
+           wmController.niriEngine?.findNode(for: named, in: session.workspaceId) == nil
+        {
+            return .unchanged
+        }
         let intoTile = if case .desktopTile = drop { true } else { false }
         var changed = false
         if intoTile != entry.isDesktopTileMember {

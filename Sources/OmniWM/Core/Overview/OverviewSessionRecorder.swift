@@ -217,6 +217,9 @@ final class OverviewSessionRecorder {
     private var beganAt: CFTimeInterval = 0
     private var openInterval: OverviewSignposts.Interval?
     private(set) var isInTransition = false
+    /// When the transition being timed began (or last changed direction).
+    private var transitionStartedAt: CFTimeInterval = 0
+    private var overranTransition = false
     /// The transition being timed is the zoom back.
     private(set) var isClosing = false
     private(set) var lastLine: String?
@@ -251,6 +254,8 @@ final class OverviewSessionRecorder {
     func transitionChanged(active: Bool, closing: Bool) {
         if active != isInTransition || closing != isClosing { lastFrameTime = nil }
         if active, !isInTransition || closing != isClosing {
+            transitionStartedAt = CACurrentMediaTime()
+            overranTransition = false
             watchdog?.transitionBegan(closing: closing, budgetSeconds: stats.budgetMilliseconds / 1000)
         } else if !active, isInTransition {
             watchdog?.transitionEnded()
@@ -287,6 +292,18 @@ final class OverviewSessionRecorder {
     /// a transition.
     func frame(at time: CFTimeInterval, callbackAt: CFTimeInterval? = nil) {
         guard isInTransition else { return }
+        // A transition that never ends must not keep the frame clock polling: it stops after the timeout, once.
+        if OverviewStallWatchdogGate.hasOverrun(
+            transitionStart: transitionStartedAt, now: callbackAt ?? CACurrentMediaTime()
+        ) {
+            if !overranTransition {
+                overranTransition = true
+                Log.overview.error("overview frame clock stopped: a transition ran past 3 s")
+            }
+            stopFrameClock()
+            watchdog?.transitionEnded()
+            return
+        }
         watchdog?.beat(at: callbackAt ?? CACurrentMediaTime())
         profiler.measure(.recorder) {
             if let callbackAt {

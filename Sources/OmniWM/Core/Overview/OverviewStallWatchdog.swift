@@ -313,6 +313,7 @@ final class OverviewThreadStackCapture {
     }
 
     /// `arm_thread_state64_t`: x0-x28, fp, lr, sp, pc, cpsr and padding, as 34 words (68 `natural_t`s).
+    static let resumeAttempts = 50
     private static let stateWords = 34
     private static let fpIndex = 29
     private static let lrIndex = 30
@@ -362,7 +363,15 @@ final class OverviewThreadStackCapture {
                 read: Self.readWord
             )
         }
-        let resumed = thread_resume(target.port)
+        var resumed = thread_resume(target.port)
+        // A failed resume leaves the main thread stopped, so it is tried again before anything else: a few dozen
+        // attempts with a yield between, which allocate nothing.
+        var attempts = 1
+        while resumed != KERN_SUCCESS, attempts < Self.resumeAttempts {
+            _ = sched_yield()
+            resumed = thread_resume(target.port)
+            attempts += 1
+        }
         // --- Resumed. ---
         if resumed != KERN_SUCCESS { return Result(count: 0, stage: .resume, code: resumed) }
         if got != KERN_SUCCESS { return Result(count: 0, stage: .state, code: got) }
@@ -391,6 +400,26 @@ final class OverviewThreadStackCapture {
 }
 #endif
 
+/// When the watchdog may run at all. Pure, so the rule is testable.
+///
+/// It is off unless the defaults key `OverviewStallWatchdog` is true, except for the first `measuredSessions`
+/// Overview sessions after each launch, so real measurements keep flowing without it running forever.
+enum OverviewStallWatchdogGate {
+    static let defaultsKey = "OverviewStallWatchdog"
+    static let measuredSessions = 20
+    /// A transition that has run this long (seconds) is not ending: the watchdog thread and the frame clock stop.
+    static let transitionTimeout: Double = 3
+
+    /// `sessionsBegun` counts the session now starting.
+    static func allows(sessionsBegun: Int, defaultsEnabled: Bool) -> Bool {
+        defaultsEnabled || sessionsBegun <= measuredSessions
+    }
+
+    static func hasOverrun(transitionStart: Double, now: Double) -> Bool {
+        now - transitionStart > transitionTimeout
+    }
+}
+
 /// Samples the main thread's stack while an Overview open or close transition stalls, so the log names what blocked
 /// it even when no timed section did.
 ///
@@ -400,8 +429,10 @@ final class OverviewThreadStackCapture {
 /// then symbolicates (`OverviewStallSamplingPolicy` decides when). The samples are folded into log lines when the
 /// session ends (`OverviewStallReport`).
 ///
-/// Off on anything but arm64, outside an app bundle (tests), when `isEnabled` is false, and for the rest of the
-/// process after any Mach call fails.
+/// Off on anything but arm64, outside an app bundle (tests), when `isEnabled` is false, after the first
+/// `OverviewStallWatchdogGate.measuredSessions` sessions unless the defaults key `OverviewStallWatchdog` is true, and
+/// for the rest of the process after any Mach call fails. A transition running longer than
+/// `OverviewStallWatchdogGate.transitionTimeout` stops it, with one log line.
 final class OverviewStallWatchdog: @unchecked Sendable {
     static let shared = OverviewStallWatchdog()
     /// Kill switch.
@@ -419,15 +450,24 @@ final class OverviewStallWatchdog: @unchecked Sendable {
     private let capturing = Atomic<Bool>(false)
     private let samples = Mutex<[OverviewStallSample]>([])
     private let identity = Mutex<OverviewMainThreadIdentity?>(nil)
+    private let sessionsBegun = Atomic<Int>(0)
+    private let optedIn = Atomic<Bool>(false)
+    private let timeoutLogged = Atomic<Bool>(false)
     private let isAppBundle: Bool
+    private let defaults: UserDefaults
 
-    init(requiresAppBundle: Bool = true) {
+    init(requiresAppBundle: Bool = true, defaults: UserDefaults = .standard) {
         isAppBundle = !requiresAppBundle || Bundle.main.bundleURL.pathExtension == "app"
+        self.defaults = defaults
     }
 
     private var canRun: Bool {
         #if arch(arm64)
             Self.isEnabled && isAppBundle && !disabled.load(ordering: .relaxed)
+                && OverviewStallWatchdogGate.allows(
+                    sessionsBegun: sessionsBegun.load(ordering: .relaxed),
+                    defaultsEnabled: optedIn.load(ordering: .relaxed)
+                )
         #else
             false
         #endif
@@ -436,6 +476,8 @@ final class OverviewStallWatchdog: @unchecked Sendable {
     /// A new session: earlier samples are dropped.
     @MainActor
     func beginSession() {
+        sessionsBegun.wrappingAdd(1, ordering: .relaxed)
+        optedIn.store(defaults.bool(forKey: OverviewStallWatchdogGate.defaultsKey), ordering: .relaxed)
         sessionSamples.store(0, ordering: .relaxed)
         samples.withLock { $0.removeAll() }
     }
@@ -501,6 +543,16 @@ final class OverviewStallWatchdog: @unchecked Sendable {
             {
                 usleep(Self.pollMicroseconds)
                 let now = CACurrentMediaTime()
+                if OverviewStallWatchdogGate.hasOverrun(
+                    transitionStart: Double(bitPattern: transitionStartBits.load(ordering: .acquiring)),
+                    now: now
+                ) {
+                    running.store(false, ordering: .releasing)
+                    if !timeoutLogged.exchange(true, ordering: .acquiringAndReleasing) {
+                        Log.overview.error("overview_stall_watchdog stopped: a transition ran past 3 s")
+                    }
+                    return
+                }
                 let heartbeat = Double(bitPattern: heartbeatBits.load(ordering: .acquiring))
                 let budget = Double(bitPattern: budgetBits.load(ordering: .acquiring))
                 guard policy.shouldSample(

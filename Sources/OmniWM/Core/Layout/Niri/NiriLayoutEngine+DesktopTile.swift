@@ -42,6 +42,13 @@ extension NiriLayoutEngine {
         let window = NiriWindow(token: token)
         window.tileArrivalSize = Self.usableSize(arrivalSize)
         window.tileArrivalOrigin = Self.usablePoint(arrivalOrigin)
+        // A window coming back after leaving the strip (native fullscreen) returns to its own place and size.
+        if let kept = state.takeDetachedTileFrame(for: token) {
+            window.tileFrame = kept
+            window.tileArrivalSize = nil
+            window.tileArrivalOrigin = nil
+            tile.desktopTileValidatedSize = nil
+        }
         tile.appendChild(window)
         state.index(window)
         return window
@@ -240,9 +247,11 @@ extension NiriLayoutEngine {
             }
             tile.desktopTileValidatedSize = canonical.size
         }
-        let renderedInner = DesktopTileFrameGeometry.innerRect(tile: rendered)
+        // Arrival is placed against the tile where it settles, not where it is drawn while it scrolls into view: a
+        // window that opens while the tile is off screen would otherwise be placed against a moving rectangle.
+        let settledInner = DesktopTileFrameGeometry.innerRect(tile: canonical)
         var occupied = windows.compactMap { window in
-            window.tileFrame.map { DesktopTileGeometry.absolute($0, in: rendered) }
+            window.tileFrame.map { DesktopTileGeometry.absolute($0, in: canonical) }
         }
         for window in windows {
             if window.tileFrame == nil {
@@ -250,11 +259,11 @@ extension NiriLayoutEngine {
                 let placed = DesktopTileGeometry.arrived(
                     size: size,
                     origin: window.tileArrivalOrigin,
-                    in: renderedInner,
+                    in: settledInner,
                     minimumSize: window.constraints.normalized().minSize,
                     occupied: occupied
                 )
-                window.tileFrame = DesktopTileGeometry.relative(placed, in: rendered)
+                window.tileFrame = DesktopTileGeometry.relative(placed, in: canonical)
                 window.tileArrivalSize = nil
                 window.tileArrivalOrigin = nil
                 occupied.append(placed)
@@ -286,6 +295,7 @@ extension NiriLayoutEngine {
         let narrowest = profile.widths.first ?? profile.openingWidth
         applyContainerSizingState(initialContainerSizingState(for: CGFloat(narrowest.value)), to: tile)
         tile.presetWidthIdx = profile.index(of: narrowest.value)
+        if monitorContaining(workspace: workspaceId) == nil { tile.desktopTileInitialShare = CGFloat(narrowest.value) }
         if let first = root.columns.first {
             root.insertBefore(tile, reference: first)
         } else {
@@ -295,6 +305,32 @@ extension NiriLayoutEngine {
             column.cachedWidth = 0
         }
         return tile
+    }
+
+    /// The tile made before its screen was known (first launch: the workspace-to-monitor map did not exist yet) took
+    /// the narrowest width of a profile that was not the screen's. Once the screen is known, a tile still at that
+    /// width takes the narrowest width of the screen's own profile. A tile the user or an arrangement has since
+    /// given another width is left alone.
+    func alignInitialDesktopTileWidth(in workspaceId: WorkspaceDescriptor.ID) {
+        assertSanctionedMutation()
+        guard monitorContaining(workspace: workspaceId) != nil,
+              let tile = desktopTile(in: workspaceId),
+              let initial = tile.desktopTileInitialShare,
+              case let .proportion(share) = tile.width, abs(share - initial) < 0.0005, !tile.isFullWidth
+        else { return }
+        let profile = screenProfile(in: workspaceId)
+        let narrowest = profile.widths.first ?? profile.openingWidth
+        tile.desktopTileInitialShare = CGFloat(narrowest.value)
+        guard abs(CGFloat(narrowest.value) - initial) >= 0.0005 else {
+            tile.presetWidthIdx = profile.index(of: narrowest.value)
+            return
+        }
+        applyContainerSizingState(initialContainerSizingState(for: CGFloat(narrowest.value)), to: tile)
+        tile.presetWidthIdx = profile.index(of: narrowest.value)
+        tile.desktopTileValidatedSize = nil
+        for column in columns(in: workspaceId) {
+            column.cachedWidth = 0
+        }
     }
 
     /// Removes a column that `window` left when it holds nothing more; the desktop tile is never removed.

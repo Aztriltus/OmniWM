@@ -188,6 +188,9 @@ extension NiriLayoutEngine {
 
         cancelInteractions(for: Set([node.id]), in: workspaceId)
         openingWindows.remove(token)
+        if column.isDesktopTile, let placed = node.tileFrame {
+            state.rememberDetachedTileFrame(placed, for: token)
+        }
         column.adjustActiveTileIdxForRemoval(of: node)
         node.remove()
         state.unindex(node)

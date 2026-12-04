@@ -63,7 +63,12 @@ struct ScreenArrangementMemory {
                     ScreenArrangement.restored($0, current: current, profile: profile)
                 } ?? ScreenArrangement.derived(from: current, for: profile)
             case .derive:
-                ScreenArrangement.derived(from: current, for: profile)
+                // A screen last left with no window but the empty tile still remembers the tile's width.
+                ScreenArrangement.derived(
+                    from: current,
+                    for: profile,
+                    savedTile: store.arrangement(for: incoming)?.columns.first(where: \.isDesktopTile)
+                )
             }
             engine.restoreLayoutSnapshot(target, in: workspaceId)
             // Undo steps hold the other screen's arrangement.
@@ -80,14 +85,16 @@ struct ScreenArrangementMemory {
         on screen: ScreenIdentity?,
         engine: NiriLayoutEngine,
         workspaceId: WorkspaceDescriptor.ID,
-        focused: WindowToken?
+        focused: WindowToken?,
+        fit: RetileFit? = nil,
+        timing: NiriLayoutStepTiming? = nil
     ) -> NiriLayoutHistoryStep? {
         guard let before = engine.layoutSnapshot(in: workspaceId, focused: focused) else { return nil }
-        let target = ScreenArrangement.retiled(before, for: engine.screenProfile(in: workspaceId))
+        let target = ScreenArrangement.retiled(before, for: engine.screenProfile(in: workspaceId), fit: fit)
         guard !target.hasSameLayout(as: before),
               engine.restoreLayoutSnapshot(target, in: workspaceId)
         else { return nil }
-        engine.recordLayoutChange(in: workspaceId, since: before)
+        engine.recordLayoutChange(in: workspaceId, since: before, timing: timing)
         if let screen, let after = engine.layoutSnapshot(in: workspaceId, focused: focused) {
             store.save(after, for: screen)
         }

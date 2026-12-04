@@ -46,7 +46,7 @@ extension ScreenProfile {
             values.append(division)
         }
         guard let next = ScreenDivisions(values) else { return self }
-        return ScreenProfile(kind: kind, divisions: next, openingWidth: openingWidth, rows: rows)
+        return ScreenProfile(kind: kind, divisions: next, openingWidth: requestedOpeningWidth, rows: rows)
     }
 
     func opening(at width: ScreenFraction) -> ScreenProfile {
@@ -54,7 +54,7 @@ extension ScreenProfile {
     }
 
     func withRows(_ rows: Int) -> ScreenProfile {
-        ScreenProfile(kind: kind, divisions: divisions, openingWidth: openingWidth, rows: rows)
+        ScreenProfile(kind: kind, divisions: divisions, openingWidth: requestedOpeningWidth, rows: rows)
     }
 }
 
@@ -133,14 +133,20 @@ struct EqualWidthRow: Layout {
 struct OptionChip<Label: View>: View {
     let isSelected: Bool
     let accessibilityLabel: String
+    /// The chip switches something on and off, rather than choosing one of several.
+    var isToggle = false
+    /// The chip does nothing now, and does not look clickable.
+    var isDisabled = false
     let action: () -> Void
     @ViewBuilder let label: () -> Label
 
     var body: some View {
         Button(action: action, label: label)
             .buttonStyle(OptionChipStyle(isSelected: isSelected))
+            .disabled(isDisabled)
             .accessibilityLabel(Text(accessibilityLabel))
             .accessibilityAddTraits(isSelected ? .isSelected : [])
+            .accessibilityAddTraits(isToggle ? .isToggle : [])
     }
 }
 
@@ -221,6 +227,9 @@ struct DivisionToggles: View {
                 OptionChip(
                     isSelected: profile.divisions.values.contains(option.parts),
                     accessibilityLabel: option.title,
+                    isToggle: true,
+                    // The last division on stays on, so its chip is not offered as something to click.
+                    isDisabled: profile.divisions.values == [option.parts],
                     action: {
                         withAnimation(ScreenOptionMotion.animation(reduceMotion: reduceMotion)) {
                             onChange(profile.toggling(option.parts))

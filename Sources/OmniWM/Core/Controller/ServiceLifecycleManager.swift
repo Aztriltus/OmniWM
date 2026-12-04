@@ -239,6 +239,8 @@ final class ServiceLifecycleManager {
 
     func handleActiveSpaceDidChange() {
         guard let controller else { return }
+        // A picture of the display taken before a Space change shows another Space's windows.
+        OverviewGeometryClock.noteChange()
         topologyInventory.schedule(
             reason: .activeSpaceChanged,
             baseline: controller.workspaceManager.spaceTopology

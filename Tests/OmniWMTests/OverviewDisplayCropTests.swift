@@ -124,6 +124,42 @@ final class OverviewDisplayCropTests: XCTestCase {
         XCTAssertEqual(sources, [.ownStill, .ownStill, .displayPicture])
     }
 
+    func testAWindowTheTilerDoesNotManageOverACardKeepsItOutOfThePicture() {
+        let banner = CGRect(x: 600, y: 650, width: 380, height: 120)
+        let sources = OverviewDisplayCrop.sources(for: [
+            .init(frame: CGRect(x: 8, y: 8, width: 488, height: 784)),
+            .init(frame: CGRect(x: 504, y: 8, width: 488, height: 784))
+        ], displayFrame: display, foreignFrames: [banner])
+        XCTAssertEqual(sources, [.displayPicture, .ownStill])
+    }
+
+    func testOnlyOtherProcessesUnmanagedOnScreenWindowsCountAsForeign() {
+        func entry(_ id: UInt32, pid: Int, layer: Int, alpha: Double = 1, owner: String = "App") -> [String: Any] {
+            [
+                kCGWindowNumber as String: id, kCGWindowOwnerPID as String: pid, kCGWindowLayer as String: layer,
+                kCGWindowAlpha as String: alpha, kCGWindowOwnerName as String: owner,
+                kCGWindowBounds as String: ["X": 10, "Y": 20, "Width": 300, "Height": 100]
+            ]
+        }
+        let frames = OverviewDisplayCrop.foreignFrames(
+            in: [
+                entry(1, pid: 50, layer: 23),
+                entry(2, pid: 99, layer: 23),
+                entry(3, pid: 50, layer: 0),
+                entry(4, pid: 50, layer: Int(CGWindowLevelForKey(.desktopWindow))),
+                entry(5, pid: 50, layer: Int(CGWindowLevelForKey(.mainMenuWindow))),
+                entry(6, pid: 50, layer: Int(CGWindowLevelForKey(.dockWindow)), owner: "Dock"),
+                entry(7, pid: 50, layer: 23, alpha: 0),
+                entry(8, pid: 50, layer: 101)
+            ],
+            ownProcess: 99,
+            knownWindowIds: [3],
+            toAppKit: { $0 }
+        )
+        XCTAssertEqual(frames.count, 2, "the banner (1) and the popover (8) only")
+        XCTAssertEqual(frames.first, CGRect(x: 10, y: 20, width: 300, height: 100))
+    }
+
     func testAnOverlapJustPastTheToleranceCounts() {
         let sources = OverviewDisplayCrop.sources(for: [
             .init(frame: CGRect(x: 0, y: 0, width: 503, height: 800)),

@@ -85,6 +85,29 @@ final class ScreenArrangementMemoryTests: XCTestCase {
         XCTAssertTrue(store.screens.isEmpty)
     }
 
+    func testAnArrangementHoldingOnlyTheEmptyTileIsNotAKnownScreen() {
+        var store = ScreenArrangementStore()
+        store.save(arrangement([[]], widths: [0.5], desktopTile: 0), for: laptop)
+        store.save(arrangement([[1]]), for: external)
+
+        XCTAssertEqual(store.screens, [external])
+        XCTAssertNotNil(store.arrangement(for: laptop), "the tile's width is still remembered")
+        store.forgetScreens(holdingNoneOf: [])
+        XCTAssertNotNil(store.arrangement(for: laptop))
+    }
+
+    func testDerivingTakesTheSavedTilesWidthWhenTheScreenOffersIt() {
+        let current = arrangement([[1], [], [2]], widths: [0.5, 1.0 / 3.0, 0.5], desktopTile: 1)
+        let savedTile = arrangement([[]], widths: [0.5], desktopTile: 0).columns[0]
+
+        let derived = ScreenArrangement.derived(from: current, for: oneRow(), savedTile: savedTile)
+
+        XCTAssertEqual(derived.columns.map(\.windows), tokens([[1], [], [2]]))
+        XCTAssertTrue(derived.columns[1].isDesktopTile, "the tile keeps its place in the order")
+        XCTAssertEqual(derived.columns[1].sizing.sizing.width, .proportion(0.5))
+        XCTAssertEqual(derived.columns[0].sizing.sizing.width, .proportion(1.0 / 3.0))
+    }
+
     // MARK: - Transformations
 
     func testDerivingForOneRowSplitsStacksAndKeepsTabs() {
@@ -206,6 +229,16 @@ final class ScreenArrangementMemoryTests: XCTestCase {
 
         // 1 on top of 2: the top window is the last in a column.
         XCTAssertEqual(retiled.columns.map(\.windows), tokens([[2, 1], [4, 3]]))
+    }
+
+    func testRetilingNeverPairsWindowsWhoseMinimumHeightsCannotShareAColumn() {
+        let current = arrangement([[1], [2], [3], [4]])
+        let fit = RetileFit(minimums: [token(1): 100, token(2): 900, token(3): 100, token(4): 100], space: 1000, gap: 10)
+
+        let retiled = ScreenArrangement.retiled(current, for: twoRows(), fit: fit)
+
+        // 1 + 2 need 1000 plus 30 of gaps; 2 + 3 likewise; 3 + 4 fit.
+        XCTAssertEqual(retiled.columns.map(\.windows), tokens([[1], [2], [4, 3]]))
     }
 
     func testRetilingAnOddCountToTwoRowsLeavesTheLastWindowAlone() {

@@ -36,7 +36,10 @@ extension WMController {
         case .ignore:
             return
         case .reassert:
-            break
+            // A window that refuses the frame it is given (fixed size, or a position it clamps) is not written the
+            // same frame again for every move it makes itself: invalidating would clear the refusal the ledger
+            // reached and start the writes over, for ever.
+            guard !axManager.hasTerminalRefusal(for: entry.windowId) else { return }
         case let .resize(size):
             workspaceManager.withEngineMutationScope(in: workspaceId, label: "desktop_tile_app_resize") {
                 _ = engine.resizeDesktopTileMember(entry.token, to: size, in: workspaceId)
