@@ -93,9 +93,28 @@ extension SettingsFile.Screens: Codable {
         case laptop, external, large
     }
 
+    /// One screen kind's options. Each key is read on its own, so one unreadable value costs only itself.
     private struct Screen: Codable {
         var divisions: [Int]?
         var openingWidth: String?
+        var rows: Int?
+
+        init(divisions: [Int]?, openingWidth: String?, rows: Int?) {
+            self.divisions = divisions
+            self.openingWidth = openingWidth
+            self.rows = rows
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case divisions, openingWidth, rows
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            divisions = (try? container.decodeIfPresent([Int].self, forKey: .divisions)).flatMap(\.self)
+            openingWidth = (try? container.decodeIfPresent(String.self, forKey: .openingWidth)).flatMap(\.self)
+            rows = (try? container.decodeIfPresent(Int.self, forKey: .rows)).flatMap(\.self)
+        }
     }
 
     init(from decoder: Decoder) throws {
@@ -108,7 +127,8 @@ extension SettingsFile.Screens: Codable {
             return ScreenProfile(
                 kind: kind,
                 divisions: divisions,
-                openingWidth: screen.openingWidth.flatMap(ScreenFraction.init(parsing:))
+                openingWidth: screen.openingWidth.flatMap(ScreenFraction.init(parsing:)),
+                rows: screen.rows
             )
         }
         laptop = profile(.laptop, .laptop)
@@ -120,7 +140,11 @@ extension SettingsFile.Screens: Codable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         for (key, profile) in [(CodingKeys.laptop, laptop), (.external, external), (.large, large)] {
             try container.encode(
-                Screen(divisions: profile.divisions.values, openingWidth: profile.openingWidth.description),
+                Screen(
+                    divisions: profile.divisions.values,
+                    openingWidth: profile.openingWidth.description,
+                    rows: profile.rows
+                ),
                 forKey: key
             )
         }

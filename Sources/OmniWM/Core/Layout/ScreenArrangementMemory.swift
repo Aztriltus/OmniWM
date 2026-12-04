@@ -135,6 +135,67 @@ enum ScreenArrangement {
         )
     }
 
+    /// Re-tile all: every tiled window, in reading order (columns left to right, each top to bottom), dealt into
+    /// columns of `profile.rows` windows at the opening width, the first of each pair on top. Tabs are undone, full
+    /// width and fullscreen cleared and heights made equal. The desktop tile is left as it is, in its place; windows
+    /// are not paired across it. A column keeps the id of the column its top window came from while that id is free,
+    /// so columns that stay put are the same columns.
+    static func retiled(_ current: NiriLayoutSnapshot, for profile: ScreenProfile) -> NiriLayoutSnapshot {
+        var columns: [NiriLayoutSnapshot.Column] = []
+        var usedIds = Set(current.columns.filter(\.isDesktopTile).map(\.id))
+        var run: [(token: WindowToken, source: NiriLayoutSnapshot.Column)] = []
+
+        func dealRun() {
+            var start = run.startIndex
+            while start < run.endIndex {
+                let group = Array(run[start ..< min(start + max(profile.rows, 1), run.endIndex)])
+                start += group.count
+                let id = group.lazy.map(\.source.id).first { !usedIds.contains($0) } ?? NodeId()
+                usedIds.insert(id)
+                // Index 0 is the bottom of a column, so the first window of the group goes last.
+                let windows = group.map(\.token).reversed()
+                let focusedIndex = current.focused.flatMap(Array(windows).firstIndex(of:))
+                columns.append(NiriLayoutSnapshot.Column(
+                    id: id,
+                    windows: Array(windows),
+                    sizing: NiriColumnSizing(
+                        sizing: openingSizing(from: group[0].source.sizing.sizing, profile: profile),
+                        fittedWidth: nil,
+                        fittedHeight: nil,
+                        windows: Dictionary(uniqueKeysWithValues: group.map { token, source in
+                            let spans = source.sizing.windows[token]
+                            return (token, NiriWindowSpans(
+                                height: .default,
+                                windowWidth: spans?.windowWidth ?? .default,
+                                savedHeight: nil,
+                                sizingMode: .normal
+                            ))
+                        })
+                    ),
+                    displayMode: .normal,
+                    activeTile: focusedIndex ?? 0
+                ))
+            }
+            run.removeAll()
+        }
+
+        for column in current.columns {
+            if column.isDesktopTile {
+                dealRun()
+                columns.append(column)
+            } else {
+                run += column.windows.reversed().map { ($0, column) }
+            }
+        }
+        dealRun()
+        return NiriLayoutSnapshot(
+            columns: columns,
+            manualWidthColumnCount: nil,
+            manualHeightColumnCount: nil,
+            focused: current.focused
+        )
+    }
+
     /// Windows not in `open` are dropped; a column left empty disappears.
     static func droppingClosedWindows(
         _ arrangement: NiriLayoutSnapshot,

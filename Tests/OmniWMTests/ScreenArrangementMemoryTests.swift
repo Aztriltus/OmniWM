@@ -177,6 +177,102 @@ final class ScreenArrangementMemoryTests: XCTestCase {
         XCTAssertFalse(ScreenArrangement.needsWidthRevalidation(revalidated, for: quarters))
     }
 
+    // MARK: - Re-tile all
+
+    private func twoRows(opening: ScreenFraction = ScreenFraction(1, 2)) -> ScreenProfile {
+        ScreenProfile(kind: .external, divisions: .normalized([2]), openingWidth: opening, rows: 2)
+    }
+
+    private func oneRow() -> ScreenProfile {
+        ScreenProfile(kind: .large, divisions: .normalized([2, 3]), openingWidth: ScreenFraction(1, 3), rows: 1)
+    }
+
+    func testRetilingToOneRowGivesEveryWindowItsOwnColumnInReadingOrder() {
+        // Index 0 is the bottom of a column: [1, 2] reads 2 then 1.
+        let current = arrangement([[1, 2], [3], [4, 5, 6]], widths: [1, 0.5, 2.0 / 3.0], tabbed: [2])
+
+        let retiled = ScreenArrangement.retiled(current, for: oneRow())
+
+        XCTAssertEqual(retiled.columns.map(\.windows), tokens([[2], [1], [3], [6], [5], [4]]))
+        XCTAssertEqual(retiled.columns.map(\.sizing.sizing.width), Array(repeating: .proportion(1.0 / 3.0), count: 6))
+        XCTAssertTrue(retiled.columns.allSatisfy { $0.displayMode == .normal })
+        XCTAssertEqual(Set(retiled.columns.map(\.id)).count, 6)
+    }
+
+    func testRetilingToTwoRowsPairsWindowsFirstOnTop() {
+        let current = arrangement([[1], [2], [3], [4]])
+
+        let retiled = ScreenArrangement.retiled(current, for: twoRows())
+
+        // 1 on top of 2: the top window is the last in a column.
+        XCTAssertEqual(retiled.columns.map(\.windows), tokens([[2, 1], [4, 3]]))
+    }
+
+    func testRetilingAnOddCountToTwoRowsLeavesTheLastWindowAlone() {
+        let current = arrangement([[1], [2], [3], [4], [5]])
+
+        let retiled = ScreenArrangement.retiled(current, for: twoRows())
+
+        XCTAssertEqual(retiled.columns.map(\.windows), tokens([[2, 1], [4, 3], [5]]))
+    }
+
+    func testRetilingFlattensStacksAndTabsInReadingOrderBeforePairing() {
+        // Reading order: 3, 2, 1 (stack, top first), 4, 6, 5 (tabs, top first).
+        let current = arrangement([[1, 2, 3], [4], [5, 6]], tabbed: [2], active: [2: 1])
+
+        let retiled = ScreenArrangement.retiled(current, for: twoRows())
+
+        XCTAssertEqual(retiled.columns.map(\.windows), tokens([[2, 3], [4, 1], [5, 6]]))
+        XCTAssertTrue(retiled.columns.allSatisfy { $0.displayMode == .normal })
+    }
+
+    func testRetilingClearsFullWidthFullscreenAndHeightsAndUsesTheOpeningWidth() {
+        let current = arrangement(
+            [[1], [2, 3]],
+            widths: [1, 0.5],
+            heights: [2: .auto(weight: 3), 3: .fixed(200)],
+            fullWidth: [0],
+            fullscreen: [1]
+        )
+        let profile = twoRows(opening: ScreenFraction(1, 2))
+
+        let retiled = ScreenArrangement.retiled(current, for: profile)
+
+        XCTAssertEqual(retiled.columns.map(\.windows), tokens([[3, 1], [2]]))
+        for column in retiled.columns {
+            XCTAssertEqual(column.sizing.sizing.width, .proportion(0.5))
+            XCTAssertEqual(column.sizing.sizing.presetWidthIndex, profile.widths.firstIndex(of: ScreenFraction(1, 2)))
+            XCTAssertFalse(column.sizing.sizing.isFullWidth)
+            XCTAssertNil(column.sizing.sizing.savedWidth)
+            for spans in column.sizing.windows.values {
+                XCTAssertEqual(spans.height, .default)
+                XCTAssertEqual(spans.sizingMode, .normal)
+            }
+            XCTAssertEqual(Set(column.sizing.windows.keys), Set(column.windows))
+        }
+    }
+
+    func testRetilingKeepsTheDesktopTileInPlaceAndDoesNotPairAcrossIt() {
+        let current = arrangement([[1], [2], [8, 9], [3], [4]], widths: [0.5, 0.5, 1, 0.5, 0.5], desktopTile: 2)
+
+        let retiled = ScreenArrangement.retiled(current, for: twoRows())
+
+        XCTAssertEqual(retiled.columns.map(\.windows), tokens([[2, 1], [8, 9], [4, 3]]))
+        XCTAssertTrue(retiled.columns[1].isDesktopTile)
+        XCTAssertEqual(retiled.columns[1].id, current.columns[2].id)
+        XCTAssertEqual(retiled.columns[1].sizing, current.columns[2].sizing, "the tile is not touched")
+    }
+
+    func testRetilingKeepsFocusAndColumnIdsOfColumnsThatStay() {
+        let current = arrangement([[1], [2], [3]], focused: 2)
+
+        let retiled = ScreenArrangement.retiled(current, for: twoRows())
+
+        XCTAssertEqual(retiled.focused, token(2))
+        XCTAssertEqual(retiled.columns.map(\.id), [current.columns[0].id, current.columns[2].id])
+        XCTAssertEqual(retiled.columns[0].windows[retiled.columns[0].activeTile], token(2))
+    }
+
     // MARK: - Helpers
 
     private func token(_ id: Int) -> WindowToken {
@@ -193,7 +289,10 @@ final class ScreenArrangementMemoryTests: XCTestCase {
         tabbed: Set<Int> = [],
         active: [Int: Int] = [:],
         heights: [Int: WeightedSize] = [:],
-        focused: Int? = nil
+        focused: Int? = nil,
+        desktopTile: Int? = nil,
+        fullWidth: Set<Int> = [],
+        fullscreen: Set<Int> = []
     ) -> NiriLayoutSnapshot {
         NiriLayoutSnapshot(
             columns: columns.enumerated().map { index, ids in
@@ -204,8 +303,8 @@ final class ScreenArrangementMemoryTests: XCTestCase {
                         sizing: NiriContainerSizingState(
                             width: .proportion(CGFloat(widths?[index] ?? 0.5)),
                             presetWidthIndex: nil,
-                            isFullWidth: false,
-                            savedWidth: nil,
+                            isFullWidth: fullWidth.contains(index),
+                            savedWidth: fullWidth.contains(index) ? .proportion(0.5) : nil,
                             hasManualSingleWindowWidthOverride: false
                         ),
                         fittedWidth: nil,
@@ -217,13 +316,14 @@ final class ScreenArrangementMemoryTests: XCTestCase {
                                     height: heights[id] ?? .default,
                                     windowWidth: .default,
                                     savedHeight: nil,
-                                    sizingMode: .normal
+                                    sizingMode: fullscreen.contains(id) ? .fullscreen : .normal
                                 )
                             )
                         })
                     ),
                     displayMode: tabbed.contains(index) ? .tabbed : .normal,
-                    activeTile: active[index] ?? 0
+                    activeTile: active[index] ?? 0,
+                    isDesktopTile: desktopTile == index
                 )
             },
             manualWidthColumnCount: nil,

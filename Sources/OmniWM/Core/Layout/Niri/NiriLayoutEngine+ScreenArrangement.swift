@@ -72,6 +72,28 @@ struct ScreenArrangementMemory {
         return change
     }
 
+    /// Re-tile all on `screen`: rearranges the strip to the screen's profile as one undo step and makes the result
+    /// what this screen comes back to. Must run inside a sanctioned engine mutation scope. Nil when the strip
+    /// cannot be read (a live drag) or is already arranged that way.
+    @MainActor @discardableResult
+    mutating func retile(
+        on screen: ScreenIdentity?,
+        engine: NiriLayoutEngine,
+        workspaceId: WorkspaceDescriptor.ID,
+        focused: WindowToken?
+    ) -> NiriLayoutHistoryStep? {
+        guard let before = engine.layoutSnapshot(in: workspaceId, focused: focused) else { return nil }
+        let target = ScreenArrangement.retiled(before, for: engine.screenProfile(in: workspaceId))
+        guard !target.hasSameLayout(as: before),
+              engine.restoreLayoutSnapshot(target, in: workspaceId)
+        else { return nil }
+        engine.recordLayoutChange(in: workspaceId, since: before)
+        if let screen, let after = engine.layoutSnapshot(in: workspaceId, focused: focused) {
+            store.save(after, for: screen)
+        }
+        return NiriLayoutHistoryStep(focused: focused)
+    }
+
     /// Moves every width that is not one of the profile's widths to the nearest one. False when none needed it.
     @MainActor
     private func revalidateWidths(

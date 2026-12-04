@@ -105,7 +105,8 @@ private struct ScreenRow: View {
                 }
             }
             DivisionToggles(profile: profile, onChange: onChange)
-            OpeningWidthPicker(profile: profile, onChange: onChange)
+            OpeningWidthChips(profile: profile, onChange: onChange)
+            RowsChips(profile: profile, onChange: onChange)
         }
         .padding(.vertical, 4)
     }

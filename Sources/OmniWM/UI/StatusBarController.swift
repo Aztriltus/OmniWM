@@ -11,7 +11,7 @@ final class StatusMenuModel {
     var screenKind = ScreenKind.laptop
 }
 
-/// The menu-bar icon and its menu: the screen in use with its widths, then pause, settings and quit.
+/// The menu-bar icon and its menu: the screen in use with its options and Re-tile all, then pause, settings and quit.
 @MainActor
 final class StatusBarController: NSObject, NSMenuDelegate {
     static let statusIconPointSize: CGFloat = 18
@@ -22,6 +22,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let model = StatusMenuModel()
     private var statusItem: NSStatusItem?
     private var pauseItem: NSMenuItem?
+    private var retileItem: NSMenuItem?
     private var headerView: NSHostingView<StatusMenuHeader>?
 
     init(settings: SettingsStore, controller: WMController) {
@@ -72,6 +73,15 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         header.view = hostingView
         headerView = hostingView
         menu.addItem(header)
+
+        let retile = NSMenuItem(
+            title: String(localized: "Re-tile all"),
+            action: #selector(retileAll),
+            keyEquivalent: ""
+        )
+        retile.target = self
+        menu.addItem(retile)
+        retileItem = retile
         menu.addItem(.separator())
 
         let pause = NSMenuItem(
@@ -102,10 +112,15 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     func menuNeedsUpdate(_: NSMenu) {
         model.screenKind = controller?.activeScreenKind ?? .laptop
+        // The header is the same height for every combination of options; this only catches a change of text size.
         if let headerView {
             headerView.layoutSubtreeIfNeeded()
-            headerView.frame.size = CGSize(width: Self.menuWidth, height: headerView.fittingSize.height)
+            let height = headerView.fittingSize.height
+            if abs(headerView.frame.height - height) > 0.5 {
+                headerView.frame.size = CGSize(width: Self.menuWidth, height: height)
+            }
         }
+        retileItem?.isEnabled = controller?.canRetileAll == true
         pauseItem?.title = controller?.isTilingPaused == true
             ? String(localized: "Resume tiling")
             : String(localized: "Pause tiling")
@@ -114,6 +129,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     @objc private func togglePause() {
         guard let controller else { return }
         controller.setTilingPaused(!controller.isTilingPaused)
+    }
+
+    @objc private func retileAll() {
+        controller?.retileAll()
     }
 
     @objc private func openSettings() {
@@ -143,7 +162,8 @@ private struct StatusMenuHeader: View {
             Text(ScreenOptionText.newWindowWidth)
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            OpeningWidthPicker(profile: profile, onChange: settings.setProfile)
+            OpeningWidthChips(profile: profile, onChange: settings.setProfile)
+            RowsChips(profile: profile, onChange: settings.setProfile)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)

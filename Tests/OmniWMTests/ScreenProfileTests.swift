@@ -27,10 +27,27 @@ final class ScreenProfileTests: XCTestCase {
         XCTAssertEqual(ScreenKind.classify(isBuiltIn: false, widthInPoints: 1920), .external)
     }
 
-    func testOnlyLargeHasTwoRows() {
+    func testOnlyLargeHasTwoRowsByDefault() {
         XCTAssertEqual(ScreenProfile.defaults(for: .laptop).rows, 1)
         XCTAssertEqual(ScreenProfile.defaults(for: .external).rows, 1)
         XCTAssertEqual(ScreenProfile.defaults(for: .large).rows, 2)
+    }
+
+    func testRowsAreStoredAndAnythingButOneOrTwoFallsBackToTheDefault() {
+        XCTAssertEqual(ScreenProfile(kind: .laptop, rows: 2).rows, 2)
+        XCTAssertEqual(ScreenProfile(kind: .large, rows: 1).rows, 1)
+        for invalid in [0, 3, -1] {
+            XCTAssertEqual(ScreenProfile(kind: .laptop, rows: invalid).rows, 1, "\(invalid)")
+            XCTAssertEqual(ScreenProfile(kind: .large, rows: invalid).rows, 2, "\(invalid)")
+        }
+    }
+
+    func testChangingDivisionsOrOpeningWidthKeepsRows() {
+        let profile = ScreenProfile(kind: .laptop, rows: 2)
+        XCTAssertEqual(profile.toggling(4).rows, 2)
+        XCTAssertEqual(profile.opening(at: ScreenFraction(1, 2)).rows, 2)
+        XCTAssertEqual(profile.withRows(1).rows, 1)
+        XCTAssertEqual(profile.withRows(1).divisions, profile.divisions)
     }
 
     // MARK: Fractions

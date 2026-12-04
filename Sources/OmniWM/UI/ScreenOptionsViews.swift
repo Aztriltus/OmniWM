@@ -24,9 +24,14 @@ extension ScreenKind {
 }
 
 extension ScreenFraction {
-    /// Whole percent, rounded down: 1/3 is 33%, 2/3 is 66%.
+    /// Whole percent, rounded down: 1/3 is 33, 2/3 is 66.
+    var wholePercent: Int {
+        numerator * 100 / denominator
+    }
+
+    /// "33%".
     var percentLabel: String {
-        "\(numerator * 100 / denominator)%"
+        "\(wholePercent)%"
     }
 }
 
@@ -41,11 +46,138 @@ extension ScreenProfile {
             values.append(division)
         }
         guard let next = ScreenDivisions(values) else { return self }
-        return ScreenProfile(kind: kind, divisions: next, openingWidth: openingWidth)
+        return ScreenProfile(kind: kind, divisions: next, openingWidth: openingWidth, rows: rows)
     }
 
     func opening(at width: ScreenFraction) -> ScreenProfile {
-        ScreenProfile(kind: kind, divisions: divisions, openingWidth: width)
+        ScreenProfile(kind: kind, divisions: divisions, openingWidth: width, rows: rows)
+    }
+
+    func withRows(_ rows: Int) -> ScreenProfile {
+        ScreenProfile(kind: kind, divisions: divisions, openingWidth: openingWidth, rows: rows)
+    }
+}
+
+/// One chip per width the screen offers. A chip's identity is its width, so the chips a division change keeps
+/// stay the same views and slide into place while the others come and go.
+struct WidthChip: Identifiable, Equatable {
+    let width: ScreenFraction
+    let isSelected: Bool
+
+    var id: ScreenFraction {
+        width
+    }
+
+    var label: String {
+        width.percentLabel
+    }
+
+    var accessibilityLabel: String {
+        String(localized: "\(width.wholePercent) percent")
+    }
+
+    static func chips(for profile: ScreenProfile) -> [WidthChip] {
+        profile.widths.map { WidthChip(width: $0, isSelected: $0 == profile.openingWidth) }
+    }
+}
+
+/// The caption over each group of options.
+enum ScreenOptionText {
+    static let columnWidths = String(localized: "Column widths")
+    static let newWindowWidth = String(localized: "New window width")
+    static let rows = String(localized: "Rows")
+}
+
+/// How every option change moves: short and calm, or a plain cross-fade with Reduce Motion on.
+enum ScreenOptionMotion {
+    static func animation(reduceMotion: Bool) -> Animation {
+        reduceMotion ? .easeInOut(duration: 0.15) : .smooth(duration: 0.22)
+    }
+}
+
+/// Lays its children side by side in equal shares of the width it is offered, as tall as the tallest.
+struct EqualWidthRow: Layout {
+    var spacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+        guard !subviews.isEmpty else { return .zero }
+        let width = proposal.width ?? naturalWidth(of: subviews)
+        let cell = cellWidth(in: width, count: subviews.count)
+        let height = subviews.map { $0.sizeThatFits(ProposedViewSize(width: cell, height: nil)).height }.max() ?? 0
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
+        let cell = cellWidth(in: bounds.width, count: subviews.count)
+        for (index, subview) in subviews.enumerated() {
+            subview.place(
+                at: CGPoint(x: bounds.minX + CGFloat(index) * (cell + spacing), y: bounds.minY),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(width: cell, height: bounds.height)
+            )
+        }
+    }
+
+    private func cellWidth(in width: CGFloat, count: Int) -> CGFloat {
+        max(0, (width - spacing * CGFloat(count - 1)) / CGFloat(count))
+    }
+
+    private func naturalWidth(of subviews: Subviews) -> CGFloat {
+        let widest = subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+        return widest * CGFloat(subviews.count) + spacing * CGFloat(subviews.count - 1)
+    }
+}
+
+/// An option drawn as a rounded chip. Selected is the user's accent colour with white content, drawn here
+/// rather than left to the system so it looks the same in the menu, whose window is never key, as in settings.
+struct OptionChip<Label: View>: View {
+    let isSelected: Bool
+    let accessibilityLabel: String
+    let action: () -> Void
+    @ViewBuilder let label: () -> Label
+
+    var body: some View {
+        Button(action: action, label: label)
+            .buttonStyle(OptionChipStyle(isSelected: isSelected))
+            .accessibilityLabel(Text(accessibilityLabel))
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+private struct OptionChipStyle: ButtonStyle {
+    let isSelected: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        OptionChipBody(configuration: configuration, isSelected: isSelected)
+    }
+}
+
+private struct OptionChipBody: View {
+    let configuration: ButtonStyleConfiguration
+    let isSelected: Bool
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        configuration.label
+            .foregroundStyle(isSelected ? Color(nsColor: .alternateSelectedControlTextColor) : Color.primary)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 5)
+            .frame(maxWidth: .infinity)
+            .background(shape.fill(fill))
+            .overlay {
+                if contrast == .increased, !isSelected {
+                    shape.strokeBorder(Color.primary.opacity(0.6), lineWidth: 1)
+                }
+            }
+            .contentShape(shape)
+            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
+    }
+
+    private var fill: Color {
+        if isSelected { return Color(nsColor: .controlAccentColor) }
+        return Color.primary.opacity(contrast == .increased ? 0.16 : 0.08)
     }
 }
 
@@ -71,16 +203,11 @@ struct DivisionIcon: View {
     }
 }
 
-/// The caption over the width toggles and the label of the opening-width control.
-enum ScreenOptionText {
-    static let columnWidths = String(localized: "Column widths")
-    static let newWindowWidth = String(localized: "New window width")
-}
-
-/// Halves, Thirds and Quarters as three toggle buttons. At least one stays on.
+/// Halves, Thirds and Quarters as three chips. At least one stays on.
 struct DivisionToggles: View {
     let profile: ScreenProfile
     let onChange: (ScreenProfile) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let options: [(parts: Int, title: String)] = [
         (2, String(localized: "Halves")),
@@ -89,45 +216,93 @@ struct DivisionToggles: View {
     ]
 
     var body: some View {
-        HStack(spacing: 6) {
+        EqualWidthRow {
             ForEach(Self.options, id: \.parts) { option in
-                Toggle(isOn: Binding(
-                    get: { profile.divisions.values.contains(option.parts) },
-                    set: { _ in onChange(profile.toggling(option.parts)) }
-                )) {
+                OptionChip(
+                    isSelected: profile.divisions.values.contains(option.parts),
+                    accessibilityLabel: option.title,
+                    action: {
+                        withAnimation(ScreenOptionMotion.animation(reduceMotion: reduceMotion)) {
+                            onChange(profile.toggling(option.parts))
+                        }
+                    }
+                ) {
                     VStack(spacing: 4) {
                         DivisionIcon(parts: option.parts)
                         Text(option.title)
                             .font(.caption)
+                            .lineLimit(1)
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 4)
+                    .padding(.vertical, 2)
                 }
-                .toggleStyle(.button)
-                .accessibilityLabel(option.title)
             }
         }
     }
 }
 
-/// The screen's widths as a segmented control; the selected one is where new windows open.
-struct OpeningWidthPicker: View {
+/// The screen's widths as one chip each; the selected one is where new windows open. The chips share the row
+/// equally, so adding or removing one reflows the rest instead of resizing the row.
+struct OpeningWidthChips: View {
     let profile: ScreenProfile
     let onChange: (ScreenProfile) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Picker(
-            ScreenOptionText.newWindowWidth,
-            selection: Binding(
-                get: { profile.openingWidth },
-                set: { onChange(profile.opening(at: $0)) }
-            )
-        ) {
-            ForEach(profile.widths, id: \.self) { width in
-                Text(width.percentLabel).tag(width)
+        EqualWidthRow {
+            ForEach(WidthChip.chips(for: profile)) { chip in
+                OptionChip(
+                    isSelected: chip.isSelected,
+                    accessibilityLabel: chip.accessibilityLabel,
+                    action: {
+                        withAnimation(ScreenOptionMotion.animation(reduceMotion: reduceMotion)) {
+                            onChange(profile.opening(at: chip.width))
+                        }
+                    }
+                ) {
+                    Text(verbatim: chip.label)
+                        .font(.callout)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.8)))
             }
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(ScreenOptionText.newWindowWidth))
+    }
+}
+
+/// Rows per column, 1 or 2, as two chips after the caption.
+struct RowsChips: View {
+    let profile: ScreenProfile
+    let onChange: (ScreenProfile) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(ScreenOptionText.rows)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            Spacer(minLength: 12)
+            ForEach(ScreenProfile.allowedRows, id: \.self) { rows in
+                OptionChip(
+                    isSelected: profile.rows == rows,
+                    accessibilityLabel: String(localized: "Rows \(rows)"),
+                    action: {
+                        withAnimation(ScreenOptionMotion.animation(reduceMotion: reduceMotion)) {
+                            onChange(profile.withRows(rows))
+                        }
+                    }
+                ) {
+                    Text(verbatim: "\(rows)")
+                        .font(.callout)
+                        .monospacedDigit()
+                        .padding(.horizontal, 8)
+                }
+                .fixedSize()
+            }
+        }
     }
 }

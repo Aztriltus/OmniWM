@@ -47,3 +47,31 @@ extension NiriLayoutHandler {
         }
     }
 }
+
+extension NiriLayoutHandler {
+    /// Whether the strip holds a window outside the desktop tile for Re-tile all to arrange.
+    var hasTiledWindows: Bool {
+        guard let controller,
+              let engine = controller.niriEngine,
+              let workspaceId = controller.activeWorkspace()?.id,
+              let root = engine.root(for: workspaceId)
+        else { return false }
+        return root.columns.contains { !$0.isDesktopTile && !$0.windowNodes.isEmpty }
+    }
+
+    /// Re-tile all: the strip rearranged to the current screen's options in one animated undo step, the focused
+    /// window kept and scrolled into view. The result is what this screen comes back to after a screen switch.
+    func retileAll() {
+        guard let controller,
+              let engine = controller.niriEngine,
+              let workspaceId = controller.activeWorkspace()?.id,
+              !engine.isLiveColumnMoveActive(in: workspaceId),
+              !engine.isLiveStackDropPending(in: workspaceId),
+              !isMouseResizeUnderway(engine: engine)
+        else { return }
+        let screen = controller.workspaceManager.monitor(for: workspaceId).flatMap(ScreenIdentity.init(monitor:))
+        _ = applyLayoutHistoryStep(in: workspaceId, keepingFocus: true, frontsRestoredWindow: false) { engine, wsId, focused in
+            screenArrangements.retile(on: screen, engine: engine, workspaceId: wsId, focused: focused)
+        }
+    }
+}

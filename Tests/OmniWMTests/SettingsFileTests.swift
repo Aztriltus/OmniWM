@@ -48,7 +48,8 @@ final class SettingsFileTests: XCTestCase {
         var settings = SettingsFile()
         settings.shortcutModifier = try XCTUnwrap(ShortcutModifier(validating: [.option, .command]))
         settings.screens.setProfile(ScreenProfile(kind: .external, divisions: .normalized([4]), openingWidth: ScreenFraction(3, 4)))
-        settings.screens.setProfile(ScreenProfile(kind: .large, divisions: .normalized([2, 3, 4]), openingWidth: ScreenFraction(1, 4)))
+        settings.screens.setProfile(ScreenProfile(kind: .large, divisions: .normalized([2, 3, 4]), openingWidth: ScreenFraction(1, 4), rows: 1))
+        settings.screens.setProfile(ScreenProfile(kind: .laptop, rows: 2))
         settings.floatingApps = ["com.apple.calculator", "com.apple.Preview"]
 
         let decoded = SettingsFileStore.decode(try SettingsFileStore.encode(settings))
@@ -63,6 +64,44 @@ final class SettingsFileTests: XCTestCase {
         XCTAssertTrue(text.contains("\"shortcutModifier\" : [\n    \"control\",\n    \"command\"\n  ]"), text)
         XCTAssertTrue(text.contains("\"openingWidth\" : \"1/2\""), text)
         XCTAssertTrue(text.contains("\"divisions\" : [\n        2,\n        3\n      ]"), text)
+        XCTAssertTrue(text.contains("\"rows\" : 2"), text)
+        XCTAssertTrue(text.contains("\"rows\" : 1"), text)
+    }
+
+    func testAFileWithoutRowsGivesEachKindItsDefaultRows() throws {
+        try write(#"{"screens": {"laptop": {"divisions": [2], "openingWidth": "1/2"}, "large": {"openingWidth": "1/3"}}}"#)
+        let screens = makeStore().values.screens
+
+        XCTAssertEqual(screens.laptop.rows, 1)
+        XCTAssertEqual(screens.laptop.divisions.values, [2], "the rest of the screen still loads")
+        XCTAssertEqual(screens.external.rows, 1)
+        XCTAssertEqual(screens.large.rows, 2)
+    }
+
+    func testRowsOtherThanOneOrTwoFallBackOnTheirOwn() throws {
+        try write("""
+        {
+          "screens": {
+            "laptop": { "divisions": [4], "openingWidth": "3/4", "rows": 2 },
+            "external": { "divisions": [2], "openingWidth": "1/2", "rows": 5 },
+            "large": { "divisions": [2], "openingWidth": "1/2", "rows": "two" }
+          }
+        }
+        """)
+        let screens = makeStore().values.screens
+
+        XCTAssertEqual(screens.laptop.rows, 2)
+        XCTAssertEqual(screens.external.rows, 1)
+        XCTAssertEqual(screens.external.divisions.values, [2])
+        XCTAssertEqual(screens.large.rows, 2)
+        XCTAssertEqual(screens.large.divisions.values, [2], "a bad rows value costs only itself")
+        XCTAssertEqual(screens.large.openingWidth, ScreenFraction(1, 2))
+    }
+
+    func testChangingRowsIsWrittenStraightAway() {
+        let store = makeStore()
+        store.setProfile(store.profile(for: .laptop).withRows(2))
+        XCTAssertEqual(SettingsFileStore(directory: directory).load().screens.laptop.rows, 2)
     }
 
     func testMissingFileGivesDefaultsAndWritesNothing() {
@@ -193,5 +232,43 @@ final class ScreenDivisionToggleTests: XCTestCase {
         let withQuarters = profile.toggling(4)
         XCTAssertEqual(withQuarters.widths.map(\.percentLabel), ["25%", "33%", "50%", "66%", "75%", "100%"])
         XCTAssertEqual(withQuarters.openingWidth, ScreenFraction(2, 3))
+    }
+}
+
+/// The opening-width chips: one per width, identified by the width itself.
+final class WidthChipTests: XCTestCase {
+    private func profile(_ divisions: [Int], opening: ScreenFraction) -> ScreenProfile {
+        ScreenProfile(kind: .external, divisions: .normalized(divisions), openingWidth: opening)
+    }
+
+    func testEachDivisionSubsetGivesOneChipPerWidthWithUniqueStableIdentities() {
+        let half = ScreenFraction(1, 2)
+        for divisions in [[2], [3], [4], [2, 3], [2, 4], [3, 4], [2, 3, 4]] {
+            let chips = WidthChip.chips(for: profile(divisions, opening: half))
+            let widths = ScreenDivisions.normalized(divisions).widths
+            XCTAssertEqual(chips.map(\.id), widths, "\(divisions)")
+            XCTAssertEqual(Set(chips.map(\.id)).count, chips.count, "\(divisions)")
+            XCTAssertLessThanOrEqual(chips.count, 6)
+            XCTAssertEqual(chips.filter(\.isSelected).count, 1, "\(divisions)")
+        }
+        // A width both subsets offer is the same chip in each.
+        let halvesAndThirds = WidthChip.chips(for: profile([2, 3], opening: half))
+        let withQuarters = WidthChip.chips(for: profile([2, 3, 4], opening: half))
+        XCTAssertEqual(Set(halvesAndThirds.map(\.id)).subtracting(withQuarters.map(\.id)), [])
+        XCTAssertEqual(withQuarters.first(where: \.isSelected)?.id, halvesAndThirds.first(where: \.isSelected)?.id)
+    }
+
+    func testChipsReadAsWholePercents() {
+        let chips = WidthChip.chips(for: profile([3, 4], opening: ScreenFraction(1, 3)))
+        XCTAssertEqual(chips.map(\.label), ["25%", "33%", "50%", "66%", "75%", "100%"])
+        XCTAssertEqual(chips.first(where: \.isSelected)?.label, "33%")
+        XCTAssertEqual(chips[2].accessibilityLabel, "50 percent")
+    }
+
+    func testTheSelectionMovesToTheNearestWidthWhenItsWidthDisappears() {
+        let thirds = profile([2, 3], opening: ScreenFraction(2, 3))
+        XCTAssertEqual(WidthChip.chips(for: thirds.toggling(3)).first(where: \.isSelected)?.width, ScreenFraction(1, 2))
+        let quarter = profile([2, 4], opening: ScreenFraction(1, 4))
+        XCTAssertEqual(WidthChip.chips(for: quarter.toggling(4)).first(where: \.isSelected)?.width, ScreenFraction(1, 2))
     }
 }

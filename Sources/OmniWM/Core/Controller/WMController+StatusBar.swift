@@ -13,3 +13,15 @@ extension WMController {
         (monitorForInteraction() ?? workspaceManager.monitors.first)?.screenKind ?? .laptop
     }
 }
+
+extension WMController {
+    /// Re-tile all is offered while tiling runs and the strip has a tiled window.
+    var canRetileAll: Bool {
+        !isTilingPaused && niriLayoutHandler.hasTiledWindows
+    }
+
+    func retileAll() {
+        guard canRetileAll else { return }
+        niriLayoutHandler.retileAll()
+    }
+}

@@ -352,6 +352,24 @@ final class NiriScreenProfileEngineTests: XCTestCase {
         }
     }
 
+    func testAutomaticRowsFollowTheStoredRowsForEveryKind() {
+        for kind in ScreenKind.allCases {
+            var twoRows = makeFixture(profile: ScreenProfile(kind: kind, rows: 2))
+            _ = open(&twoRows, windowId: 2)
+            _ = open(&twoRows, windowId: 3)
+            XCTAssertEqual(
+                twoRows.engine.columns(in: twoRows.workspaceId).map(\.windowNodes.count), [2, 1], "\(kind) set to 2"
+            )
+
+            var oneRow = makeFixture(profile: ScreenProfile(kind: kind, rows: 1))
+            _ = open(&oneRow, windowId: 2)
+            _ = open(&oneRow, windowId: 3)
+            XCTAssertEqual(
+                oneRow.engine.columns(in: oneRow.workspaceId).map(\.windowNodes.count), [1, 1, 1], "\(kind) set to 1"
+            )
+        }
+    }
+
     func testATabbedFocusedColumnIsNotFilled() {
         var fixture = makeFixture(profile: ScreenProfile(kind: .large))
         fixture.column(0).displayMode = .tabbed

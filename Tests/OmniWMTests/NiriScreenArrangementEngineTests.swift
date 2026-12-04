@@ -304,6 +304,55 @@ final class NiriScreenArrangementEngineTests: XCTestCase {
         XCTAssertEqual(widths(), [.proportion(1.0 / 3.0)])
     }
 
+    // MARK: - Re-tile all
+
+    func testRetileAllIsOneUndoStepThatRestoresTheExactPreviousStrip() {
+        buildLargeStrip()
+        let before = engine.layoutSnapshot(in: workspaceId, focused: nil)!
+
+        let step = memory.retile(on: large.identity, engine: engine, workspaceId: workspaceId, focused: token(3))
+
+        XCTAssertEqual(step?.focused, token(3))
+        // Reading order 2, 1, 3, 5, 4, 6 paired, the first of each pair on top.
+        XCTAssertEqual(order(), tokens([[1, 2], [5, 3], [6, 4]]))
+        XCTAssertEqual(widths(), Array(repeating: .proportion(1.0 / 3.0), count: 3))
+        XCTAssertTrue(engine.columns(in: workspaceId).allSatisfy { $0.displayMode == .normal })
+        XCTAssertEqual(window(1).height, .default)
+
+        XCTAssertNotNil(engine.stepLayoutHistory(.undo, in: workspaceId, focused: token(3)))
+
+        XCTAssertTrue(engine.layoutSnapshot(in: workspaceId, focused: nil)!.hasSameLayout(as: before))
+        XCTAssertEqual(order(), tokens([[1, 2], [3], [4, 5], [6]]))
+        XCTAssertEqual(column(4).displayMode, .tabbed)
+        XCTAssertEqual(window(1).height, .auto(weight: 2))
+        XCTAssertNil(engine.stepLayoutHistory(.undo, in: workspaceId, focused: nil), "one step, not one per column")
+    }
+
+    func testRetileAllReplacesTheScreensSavedArrangement() {
+        buildLargeStrip()
+        switchScreen(to: laptop)
+        switchScreen(to: large)
+        XCTAssertEqual(memory.store.arrangement(for: large.identity).map(ScreenArrangement.windows(of:))?.count, 6)
+
+        memory.retile(on: large.identity, engine: engine, workspaceId: workspaceId, focused: nil)
+
+        XCTAssertEqual(
+            memory.store.arrangement(for: large.identity)?.columns.map(\.windows),
+            tokens([[1, 2], [5, 3], [6, 4]])
+        )
+        switchScreen(to: laptop)
+        switchScreen(to: large)
+        XCTAssertEqual(order(), tokens([[1, 2], [5, 3], [6, 4]]))
+    }
+
+    func testRetileAllOnAnArrangedStripChangesNothing() {
+        setUpEngine(on: laptop)
+        open(1 ... 3)
+
+        XCTAssertNil(memory.retile(on: laptop.identity, engine: engine, workspaceId: workspaceId, focused: nil))
+        XCTAssertNil(engine.stepLayoutHistory(.undo, in: workspaceId, focused: nil))
+    }
+
     private nonisolated static func monitor(displayId: CGDirectDisplayID, width: CGFloat, uuid: String) -> Monitor {
         let frame = CGRect(x: 0, y: 0, width: width, height: 1_000)
         return Monitor(

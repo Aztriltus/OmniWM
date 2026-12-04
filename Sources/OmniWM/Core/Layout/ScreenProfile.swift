@@ -67,7 +67,7 @@ enum ScreenKind: String, CaseIterable, Sendable {
         return widthInPoints >= largeWidthInPoints ? .large : .external
     }
 
-    var rows: Int {
+    var defaultRows: Int {
         self == .large ? 2 : 1
     }
 
@@ -112,27 +112,33 @@ struct ScreenDivisions: Hashable, Sendable {
 struct ScreenProfile: Equatable, Sendable {
     /// Two shares closer than this count as the same width.
     static let matchTolerance = 0.001
+    /// How many windows a column holds before a new window opens a new column.
+    static let allowedRows = [1, 2]
 
     let kind: ScreenKind
     let divisions: ScreenDivisions
     let widths: [ScreenFraction]
     let openingWidth: ScreenFraction
+    /// 1 or 2; anything else falls back to the kind's default.
+    let rows: Int
 
-    init(kind: ScreenKind, divisions: ScreenDivisions = .default, openingWidth: ScreenFraction? = nil) {
+    init(
+        kind: ScreenKind,
+        divisions: ScreenDivisions = .default,
+        openingWidth: ScreenFraction? = nil,
+        rows: Int? = nil
+    ) {
         self.kind = kind
         self.divisions = divisions
         let widths = divisions.widths
         self.widths = widths
         let wanted = openingWidth ?? kind.defaultOpeningWidth
         self.openingWidth = widths.contains(wanted) ? wanted : Self.nearest(in: widths, to: wanted.value)
+        self.rows = rows.flatMap { Self.allowedRows.contains($0) ? $0 : nil } ?? kind.defaultRows
     }
 
     static func defaults(for kind: ScreenKind) -> ScreenProfile {
         ScreenProfile(kind: kind)
-    }
-
-    var rows: Int {
-        kind.rows
     }
 
     /// How many opening-width columns fit side by side.
