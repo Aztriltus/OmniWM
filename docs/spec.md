@@ -84,7 +84,7 @@ Overview is the main way to reorganise windows, not a side feature.
 - A three-finger swipe up zooms out to show every window on the strip at once. The zoom follows the fingers continuously and can be reversed mid-swipe. A three-finger swipe down, or picking a window, zooms back in.
 - Windows stay sharp at every moment: at rest, during the zoom, and while being dragged. Their content is live.
 - Every window is visible at once. Nothing scrolls. The strip is fitted to the screen and wraps onto more lines, in order, when there are many columns.
-- Each window is shown as a faded picture with its app icon large in the centre. The window under the pointer shows at full strength with its title.
+- Each window is shown as its picture, darkened, with its app icon large in the centre. The picture is never see-through. The window under the pointer shows at full brightness with its title.
 - Dragging a window shows the outcome, not a marker. As the window is dragged, the other windows move to exactly where they would end up if it were dropped there, and the dragged window takes the size it would get. Dropping commits what is shown. Dragging back or cancelling returns everything to where it was.
 - A drag can: reorder columns, put a window into a column as a new row, pull a window out into its own column, and move a window into or out of the desktop tile.
 - While dragging, an empty slot the size the window will take marks where it will land, and the other windows make room for it. The slot stays where it is until the pointer clearly moves onto another window or gap, so the arrangement never flips back and forth under a still pointer.
