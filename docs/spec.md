@@ -106,7 +106,7 @@ Status: **Built**
 
 ## Floating windows and the desktop tile
 
-Status: **Built**. Confirmed by the owner on 2026-12-04: a floating window keeps its place and slides off and back with the tile, and dragging the tile's edge resizes it. Not yet confirmed: clicking to select, the tile keeping its width, screen switches
+Status: **Built**. Confirmed by the owner on 2026-12-04: a floating window keeps its place and slides off and back with the tile, dragging the tile's edge resizes it, and the tile comes up at the opening width after a restart. Not yet confirmed: clicking to select, the resize cursor, the tile keeping its width during use, screen switches
 
 - Every floating window that stands on its own lives in one tile on the strip, the desktop tile, however it came to float. Inside it the user moves and resizes each floating window freely.
 - The desktop tile behaves like any other column: it has a width from the same presets, can be resized by dragging, reordered and scrolled to. No tiled window ever covers it, so a floating window cannot end up behind tiled windows.
@@ -184,6 +184,5 @@ Status: **Built**. All removed on 2026-12-03.
 
 - The desktop tile got narrower by itself (owner, 2026-12-04). Four ways it could happen were found and fixed, the likeliest being that hiding or minimising an app with a window in the tile shrank the tile to the remaining windows. Not yet confirmed gone in use.
 - A new window could open narrower than the opening width (owner, 2026-12-04). Cause found and fixed: a window still launching was read as fixed-size and its column kept that narrow width. Not yet confirmed gone in use. A window that really cannot be made wider still gets a column its own width.
-- After the app restarts, the desktop tile comes back at a different width from the one the owner set (one half), and windows visibly rearrange. Reported by the owner on 2026-12-04. The width is being made to persist; the rearranging is expected, since arrangements are not kept across quitting.
 - Overview drops about one frame per session. Measured in the owner's real use on 2026-12-04 at 14:46 (three sessions, MacBook display at 120 Hz, 8 windows): one frame of 20.8 ms in each, against a target of none over 16.7 ms. In most of them the app's main thread was idle, so the delay is outside the app; two single samples were in the app's own work at the start of a close (moving windows, and laying out the desktop tile's frame).
 - The owner tried the build on 2026-12-04 and reported problems without detail yet; treat features marked "not yet tried" as unverified.
