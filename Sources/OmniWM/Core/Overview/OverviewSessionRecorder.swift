@@ -127,6 +127,8 @@ struct OverviewSessionStats {
     var displayCrops = 0
     /// Why none was, when none was.
     var cropSkip: OverviewCropSkip?
+    /// How many on-screen windows went to stills for each reason (`OverviewDisplayCrop.reasonCounts`), nil when none.
+    var cropRejections: String?
     var stillsMilliseconds: Double?
     var streamsDuringTransition = 0
     var streamsAfterTransition = 0
@@ -152,6 +154,7 @@ struct OverviewSessionStats {
         firstSharpMilliseconds = nil
         displayCrops = 0
         cropSkip = nil
+        cropRejections = nil
         stillsMilliseconds = nil
         streamsDuringTransition = 0
         streamsAfterTransition = 0
@@ -386,6 +389,11 @@ final class OverviewSessionRecorder {
         if count > 0 { stats.cropSkip = nil }
     }
 
+    /// Why the on-screen windows not cut from the display picture went to stills, as counts per reason.
+    func displayCropRejections(_ counts: String?) {
+        stats.cropRejections = counts
+    }
+
     /// No window will be cut from the display picture, for `reason`. The first reason of a session is kept.
     func displayCropsSkipped(_ reason: OverviewCropSkip) {
         stats.displayCrops = 0
@@ -428,9 +436,17 @@ final class OverviewSessionRecorder {
 
     /// `overview windows=10 display=3456x2234@120 frames=82 p50=8.3ms p95=8.4ms max=12.5ms over=1 budget=8.3ms
     /// open_p95=8.4ms open_max=9.1ms close_p95=8.4ms close_max=12.5ms stalls=0 stall_ms=0ms first_sharp=38ms
-    /// crops=3 crop_skip=- stills=61ms streams_during=0 streams_after=10 solves=0 solve_p50=- solve_max=-
+    /// crops=3 crop_skip=- crop_reject=off:1 stills=61ms streams_during=0 streams_after=10 solves=0 solve_p50=- solve_max=-
     /// stall_top=- main_ms=14ms unattributed_ms=0ms late_p95=0.4ms late_max=1.1ms stall_samples=0 held_events=0
     /// held_subscriptions=0`
+    /// `no_eligible_window(off:2,overlap:1,foreign:3)`: the reason no window was cut, with the counts per reason when
+    /// it was that every on-screen window was turned down.
+    static func cropSkipField(_ stats: OverviewSessionStats) -> String {
+        guard let skip = stats.cropSkip else { return "-" }
+        guard skip == .noEligibleWindow, let counts = stats.cropRejections else { return skip.rawValue }
+        return "\(skip.rawValue)(\(counts))"
+    }
+
     static func line(_ stats: inout OverviewSessionStats) -> String {
         let budget = stats.budgetMilliseconds
         // A frame is over budget when it took longer than one refresh plus a quarter, so timer jitter is not counted.
@@ -451,7 +467,8 @@ final class OverviewSessionRecorder {
             + " stall_ms=\(Int(stats.stallMilliseconds.rounded()))ms"
             + " first_sharp=\(wholeMilliseconds(stats.firstSharpMilliseconds))"
             + " crops=\(stats.displayCrops)"
-            + " crop_skip=\(stats.cropSkip?.rawValue ?? "-")"
+            + " crop_skip=\(cropSkipField(stats))"
+            + " crop_reject=\(stats.cropRejections ?? "-")"
             + " stills=\(wholeMilliseconds(stats.stillsMilliseconds))"
             + " streams_during=\(stats.streamsDuringTransition)"
             + " streams_after=\(stats.streamsAfterTransition)"

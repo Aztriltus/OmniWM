@@ -256,6 +256,12 @@ final class PreviewCaptureCoordinator {
         return (windowsByToken[token], discoveredCount)
     }
 
+    /// Whether the last shareable-content query listed every one of `tokens`. A still of a window it did not list
+    /// waits for a new query first.
+    func listsEveryWindow(_ tokens: some Sequence<WindowToken>) -> Bool {
+        tokens.allSatisfy { windowsByToken[$0] != nil }
+    }
+
     /// What the display picture needs, from the last shareable-content query: the display, and this app so the
     /// picture leaves out every Overview and tab-rail panel. Nil until a query has run.
     func displayPictureTarget(for displayId: CGDirectDisplayID) -> (display: SCDisplay, ownApplication: SCRunningApplication)? {

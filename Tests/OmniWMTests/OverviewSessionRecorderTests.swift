@@ -60,7 +60,7 @@ final class OverviewSessionRecorderTests: XCTestCase {
             OverviewSessionRecorder.line(&stats),
             "overview windows=12 display=3840x2160@120 frames=4 p50=8.5ms p95=25.0ms max=25.0ms over=1"
                 + " budget=8.3ms open_p95=9.0ms open_max=9.0ms close_p95=25.0ms close_max=25.0ms"
-                + " stalls=1 stall_ms=25ms first_sharp=38ms crops=3 crop_skip=- stills=41ms streams_during=1 streams_after=9"
+                + " stalls=1 stall_ms=25ms first_sharp=38ms crops=3 crop_skip=- crop_reject=- stills=41ms streams_during=1 streams_after=9"
                 + " solves=2 solve_p50=0.4ms solve_max=1.2ms stall_top=- main_ms=0ms unattributed_ms=0ms"
                 + " late_p95=- late_max=- stall_samples=0 held_events=0 held_subscriptions=0"
         )
@@ -74,7 +74,7 @@ final class OverviewSessionRecorderTests: XCTestCase {
             OverviewSessionRecorder.line(&stats),
             "overview windows=0 display=0x0@60 frames=0 p50=- p95=- max=- over=0 budget=16.7ms"
                 + " open_p95=- open_max=- close_p95=- close_max=- stalls=0 stall_ms=0ms first_sharp=- crops=0"
-                + " crop_skip=- stills=- streams_during=0 streams_after=0 solves=0 solve_p50=- solve_max=-"
+                + " crop_skip=- crop_reject=- stills=- streams_during=0 streams_after=0 solves=0 solve_p50=- solve_max=-"
                 + " stall_top=- main_ms=0ms unattributed_ms=0ms late_p95=- late_max=- stall_samples=0 held_events=0 held_subscriptions=0"
         )
     }
@@ -216,6 +216,32 @@ final class OverviewSessionRecorderTests: XCTestCase {
         recorder.displayCrops(3)
         recorder.end()
         XCTAssertTrue(recorder.lastLine?.contains(" crops=3 crop_skip=- ") == true)
+    }
+
+    /// When no window was cut because every on-screen one was turned down, the reason carries the counts; when some
+    /// were cut, the counts of the rest still show.
+    @MainActor
+    func testCropRejectionsAreCountedOnTheLine() {
+        let recorder = OverviewSessionRecorder { _ in }
+        recorder.begin(windowCount: 9, displaySize: .zero, refreshRate: 60, at: 0)
+        recorder.displayCropRejections("off:2,overlap:5,tab:1,foreign:3")
+        recorder.displayCropsSkipped(.noEligibleWindow)
+        recorder.end()
+        XCTAssertTrue(
+            recorder.lastLine?.contains(
+                " crops=0 crop_skip=no_eligible_window(off:2,overlap:5,tab:1,foreign:3) crop_reject=off:2,overlap:5,tab:1,foreign:3 "
+            ) == true,
+            recorder.lastLine ?? ""
+        )
+        recorder.begin(windowCount: 9, displaySize: .zero, refreshRate: 60, at: 0)
+        recorder.displayCropRejections("off:1")
+        recorder.displayCrops(2)
+        recorder.end()
+        XCTAssertTrue(recorder.lastLine?.contains(" crops=2 crop_skip=- crop_reject=off:1 ") == true)
+        recorder.begin(windowCount: 9, displaySize: .zero, refreshRate: 60, at: 0)
+        recorder.displayCropsSkipped(.stripMoving)
+        recorder.end()
+        XCTAssertTrue(recorder.lastLine?.contains(" crop_skip=strip_moving crop_reject=- ") == true)
     }
 }
 

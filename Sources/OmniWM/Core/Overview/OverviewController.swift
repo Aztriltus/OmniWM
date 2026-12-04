@@ -62,6 +62,9 @@ final class OverviewController {
     /// The windows waiting for their rectangle of the display picture, with the frame each had when it was taken.
     private var pendingDisplayCrops: [(handle: WindowHandle, frame: CGRect)] = []
     private var pendingDisplayFrame = CGRect.zero
+    /// Why on-screen windows of the opening went to stills instead of the display picture, as the session line's
+    /// counts (`off:1,foreign:2`); nil when none did.
+    private var openingCropRejections: String?
     private var displayPicturePending = false
     /// Overview became visible while the zoom runs; others hear of it once the zoom has settled, so the work they do
     /// (surface updates) stays out of the transition.
@@ -297,6 +300,7 @@ extension OverviewController {
 
         updateWindowDisplays()
         profiler.measure(.panelShow) { windowSession.showWindows() }
+        recorder.displayCropRejections(openingCropRejections)
         if let pictureSkip {
             recorder.displayCropsSkipped(pictureSkip)
         } else if pendingDisplayCrops.isEmpty {
@@ -366,9 +370,15 @@ extension OverviewController {
             waiting?(picture)
         }
         earlyPicture = skip == nil ? early : nil
-        // First touch-down since launch (or since the displays changed): ScreenCaptureKit's display and app list is
-        // fetched now, off the main thread, so the open this touch leads to can ask for its picture.
-        if skip == .noCaptureTarget { OverviewDisplayCapture.prepareCaptureTarget() }
+        // First touch-down since launch (or since the displays changed), or a window has appeared since the last
+        // list: ScreenCaptureKit's display, app and window list is fetched now, off the main thread, so the open this
+        // touch leads to can ask for its picture, and its stills find their windows without a query of their own
+        // (one running when they start is awaited, not repeated).
+        let manager = wmController.workspaceManager
+        let shown = manager.allEntries().lazy.map(\.token).filter { !manager.isWindowSuppressedByMacOS($0) }
+        if skip == .noCaptureTarget || !PreviewCaptureCoordinator.shared.listsEveryWindow(shown) {
+            OverviewDisplayCapture.prepareCaptureTarget()
+        }
     }
 
     /// The touch-down picture, when it is recent, of this display, and no window moved since it was asked for.
@@ -421,59 +431,78 @@ extension OverviewController {
         return skip
     }
 
-    /// Decides where each displayed window's opening picture comes from. Windows fully on screen and overlapped by
-    /// nothing wait for the display picture, and any older picture of them is dropped so the window itself shows
-    /// until it lands; the rest of the on-screen windows get full-size stills now; parked windows keep the picture
-    /// they have, or get a drawn-size still when they have none. Returns the stills to take.
+    /// Decides where each displayed window's opening picture comes from. Windows fully on screen with nothing in
+    /// front of them wait for the display picture, and any older picture of them is dropped so the window itself
+    /// shows until it lands; the rest of the on-screen windows get full-size stills now, asked for first; parked
+    /// windows keep the picture they have, or get a drawn-size still when they have none. Returns the stills to take.
+    /// Why on-screen windows went to stills is kept for the session's line (`openingCropRejections`), and the most
+    /// telling one is logged (`overview_crop_reject`).
     private func planOpeningPictures(on pictureMonitor: Monitor?, pictureRequested: Bool) -> [OverviewPreviewRequest] {
         pendingDisplayCrops = []
+        openingCropRejections = nil
         guard let wmController else { return [] }
-        var requests: [OverviewPreviewRequest] = []
-        // Windows of other processes the tiler does not manage (a notification banner, a popover) that lie on the
-        // screen now: a card cut from the display picture under one would show it.
-        let foreignFrames = (CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]])
-            .map {
-                OverviewDisplayCrop.foreignFrames(
-                    in: $0,
-                    ownProcess: ProcessInfo.processInfo.processIdentifier,
-                    knownWindowIds: Set(overviewSnapshot.windows.values.map { UInt32(truncatingIfNeeded: $0.token.windowId) })
-                )
-            } ?? []
+        var onScreenRequests: [OverviewPreviewRequest] = []
+        var parkedRequests: [OverviewPreviewRequest] = []
+        // Every on-screen window front to back, managed or not: what lies in front of a window is in its rectangle
+        // of the picture.
+        let serverOrder = (CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]])
+            .map { OverviewDisplayCrop.serverWindows(from: $0) } ?? []
+        let ownProcess = ProcessInfo.processInfo.processIdentifier
+        var rejected: [(appName: String, frame: CGRect, rejection: OverviewDisplayCrop.Rejection)] = []
         for monitor in wmController.workspaceManager.monitors {
             guard let layout = projection.layoutsByMonitor[monitor.id] else { continue }
             let viewport = OverviewLayoutCalculator.viewportFrame(for: monitor.frame)
             let scale = NSScreen.screens.first { $0.displayId == monitor.displayId }?.backingScaleFactor ?? 2
-            // Only windows that are drawn can overlap a displayed one: an inactive tab is hidden behind its shown tab
-            // (its frame is the column's), so counting it would push the shown tab onto a still of its own.
+            // An inactive tab is not drawn as a card: it is never cut itself, and covers its shown tab only if the
+            // window server puts it in front.
             let drawn = Set(layout.allWindows.filter(\.isDisplayed).map(\.handle))
             let known = overviewSnapshot.windows.sorted { $0.value.token.windowId < $1.value.token.windowId }
-            let sources = OverviewDisplayCrop.sources(
+            let verdicts = OverviewDisplayCrop.verdicts(
                 for: known.map {
                     OverviewDisplayCrop.Window(
                         frame: $0.value.frame,
                         isNativeFullscreen: $0.value.isNativeFullscreen,
-                        isDrawn: drawn.contains($0.key)
+                        isDrawn: drawn.contains($0.key),
+                        windowId: UInt32(truncatingIfNeeded: $0.value.token.windowId),
+                        appName: $0.value.appName
                     )
                 },
                 displayFrame: monitor.frame,
-                foreignFrames: foreignFrames
+                serverOrder: serverOrder,
+                ownProcess: ownProcess
             )
-            var sourceByHandle: [WindowHandle: OverviewDisplayCrop.Source] = [:]
-            for (index, entry) in known.enumerated() { sourceByHandle[entry.key] = sources[index] }
+            var verdictByHandle: [WindowHandle: OverviewDisplayCrop.Verdict] = [:]
+            for (index, entry) in known.enumerated() { verdictByHandle[entry.key] = verdicts[index] }
             let usesPicture = pictureRequested && monitor.id == pictureMonitor?.id
             for window in layout.allWindows where window.isDisplayed {
-                let source = sourceByHandle[window.handle] ?? .offDisplay
-                if source == .displayPicture, usesPicture, let frame = overviewSnapshot.windows[window.handle]?.frame {
+                let verdict = verdictByHandle[window.handle] ?? .offDisplay
+                let frame = overviewSnapshot.windows[window.handle]?.frame
+                if verdict == .displayPicture, usesPicture, let frame {
                     pendingDisplayCrops.append((window.handle, frame))
                     thumbnailCapture.dropPreview(for: window.handle)
                     continue
                 }
-                if source == .offDisplay, thumbnailCapture.preview(for: window.handle) != nil { continue }
-                requests.append(stillRequest(for: window, viewport: viewport, scale: scale))
+                if usesPicture, let rejection = verdict.rejection, let frame {
+                    rejected.append((overviewSnapshot.windows[window.handle]?.appName ?? "", frame, rejection))
+                }
+                if verdict == .offDisplay {
+                    if thumbnailCapture.preview(for: window.handle) != nil { continue }
+                    parkedRequests.append(stillRequest(for: window, viewport: viewport, scale: scale))
+                } else {
+                    onScreenRequests.append(stillRequest(for: window, viewport: viewport, scale: scale))
+                }
             }
             if usesPicture { pendingDisplayFrame = monitor.frame }
         }
+        openingCropRejections = OverviewDisplayCrop.reasonCounts(rejected.map(\.rejection))
+        if let explained = OverviewDisplayCrop.explained(rejected) {
+            Log.overview.notice(OverviewDisplayCrop.rejectLine(
+                appName: explained.appName, frame: explained.frame, rejection: explained.rejection
+            ))
+        }
         if pendingDisplayCrops.isEmpty { displayPicturePending = false }
+        // The windows the zoom starts on are asked for first; parked ones are small and wanted only later.
+        let requests = onScreenRequests + parkedRequests
         stillsPending = displayPicturePending || !requests.isEmpty
         return requests
     }
