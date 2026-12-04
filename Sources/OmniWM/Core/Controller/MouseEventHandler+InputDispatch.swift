@@ -168,9 +168,9 @@ extension MouseEventHandler {
         }
         let blocked = shouldBlockOwnWindowInput(at: location)
         prepareForMouseDown(button, blocked: blocked, queued: queuedLeftPress != nil)
-        var strip = button == .left ? pressedStrip(at: location) : nil
+        let strip = button == .left ? pressedStrip(at: location) : nil
         if button == .left {
-            armFusionDoubleClick(at: location, modifiers: modifiers, clickCount: clickCount, in: &strip)
+            armFusionDoubleClick(at: location, modifiers: modifiers, clickCount: clickCount, in: strip)
         }
         if authoritative, button == .left, clickCount == 2,
            handleFusionDoubleClick(at: location, modifiers: modifiers)

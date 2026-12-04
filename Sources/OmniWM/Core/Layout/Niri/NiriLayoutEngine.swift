@@ -25,14 +25,6 @@ final class NiriLayoutEngine {
 
     var infiniteLoop: Bool
 
-    var centerFocusedColumn: CenterFocusedColumn = .never
-
-    var alwaysCenterSingleColumn: Bool = false
-
-    var singleWindowFit: SingleWindowFit = .fullScreen
-
-    var edgeOverscroll: NiriEdgeOverscroll = .disabled
-
     var shrinkToFit = false
 
     var renderStyle: NiriRenderStyle = .default
@@ -84,7 +76,6 @@ final class NiriLayoutEngine {
             clearInteractiveResize()
         }
         if let live = liveColumnMove, live.workspaceId == workspaceId {
-            restoreWidenedLiveColumn(live.carry?.widenedColumn)
             releaseLiveLandingState(of: live)
             endLiveColumnMove()
         }
@@ -110,7 +101,6 @@ final class NiriLayoutEngine {
            live.workspaceId == workspaceId,
            windowIds.contains(live.windowId)
         {
-            restoreWidenedLiveColumn(live.carry?.widenedColumn)
             releaseLiveLandingState(of: live)
             endLiveColumnMove()
         }
@@ -138,13 +128,6 @@ final class NiriLayoutEngine {
     }
 
     var policies = NiriStripPolicies()
-
-    var hasSetEdgePeekCaps = false
-    var edgePeeksPossible = false
-
-    var edgePeekShare: CGFloat? {
-        didSet { refreshEdgePeeksPossible() }
-    }
 
     init(infiniteLoop: Bool = false) {
         self.infiniteLoop = infiniteLoop
@@ -192,50 +175,6 @@ final class NiriLayoutEngine {
 
     func columns(in workspaceId: WorkspaceDescriptor.ID) -> [NiriContainer] {
         root(for: workspaceId)?.columns ?? []
-    }
-
-    struct SingleWindowLayoutContext {
-        let container: NiriContainer
-        let window: NiriWindow
-        let fit: SingleWindowFit
-    }
-
-    func singleWindowLayoutContext(
-        in workspaceId: WorkspaceDescriptor.ID,
-        excluding excludedTokens: Set<WindowToken>? = nil
-    ) -> SingleWindowLayoutContext? {
-        let fit = effectiveSingleWindowFit(in: workspaceId)
-        // Beside the desktop tile, even an empty one, a lone window keeps its width instead of covering the tile.
-        guard fit.mode != .containerPrimarySpan, desktopTile(in: workspaceId) == nil else {
-            return nil
-        }
-
-        let effectiveExcludedTokens = excludedTokens ?? projectionExclusions(in: workspaceId)
-        var occupiedColumn: NiriContainer?
-        for column in columns(in: workspaceId)
-            where column.windowNodes.contains(where: { !effectiveExcludedTokens.contains($0.token) })
-        {
-            guard occupiedColumn == nil else { return nil }
-            occupiedColumn = column
-        }
-        guard let column = occupiedColumn, !column.isTabbed, !column.isDesktopTile else {
-            return nil
-        }
-
-        var projectedWindow: NiriWindow?
-        for candidate in column.windowNodes where !effectiveExcludedTokens.contains(candidate.token) {
-            guard projectedWindow == nil else { return nil }
-            projectedWindow = candidate
-        }
-        guard let window = projectedWindow, window.sizingMode == .normal else {
-            return nil
-        }
-
-        return SingleWindowLayoutContext(
-            container: column,
-            window: window,
-            fit: fit
-        )
     }
 
     func wrapIndex(_ idx: Int, total: Int, in workspaceId: WorkspaceDescriptor.ID) -> Int? {
@@ -302,34 +241,14 @@ final class NiriLayoutEngine {
 
     func updateConfiguration(
         infiniteLoop: Bool? = nil,
-        centerFocusedColumn: CenterFocusedColumn? = nil,
-        alwaysCenterSingleColumn: Bool? = nil,
-        singleWindowFit: SingleWindowFit? = nil,
-        edgeOverscroll: NiriEdgeOverscroll? = nil,
-        shrinkToFit: Bool? = nil,
-        edgePeekShare: CGFloat?? = nil
+        shrinkToFit: Bool? = nil
     ) {
         assertSanctionedMutation()
         if let shrinkToFit {
             self.shrinkToFit = shrinkToFit
         }
-        if let edgePeekShare {
-            self.edgePeekShare = edgePeekShare
-        }
         if let loop = infiniteLoop {
             self.infiniteLoop = loop
-        }
-        if let center = centerFocusedColumn {
-            self.centerFocusedColumn = center
-        }
-        if let centerSingle = alwaysCenterSingleColumn {
-            self.alwaysCenterSingleColumn = centerSingle
-        }
-        if let edgeOverscroll {
-            self.edgeOverscroll = edgeOverscroll
-        }
-        if let singleWindowFit {
-            self.singleWindowFit = singleWindowFit
         }
     }
 

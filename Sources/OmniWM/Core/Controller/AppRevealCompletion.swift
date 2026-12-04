@@ -116,7 +116,8 @@ struct AppRevealCompletion {
             return finish(controller.windowActionHandler.navigateToWindowInternal(
                 token: handle.id,
                 workspaceId: payload.workspaceId,
-                focusOrigin: focusOrigin
+                focusOrigin: focusOrigin,
+                scrollPreference: .centre
             ))
         }
     }

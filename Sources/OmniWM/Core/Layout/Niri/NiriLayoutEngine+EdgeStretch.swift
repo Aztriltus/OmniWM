@@ -14,6 +14,9 @@ private struct StretchedStrip {
     let start: CGFloat
     let end: CGFloat
     let towardTrailingEdge: Bool
+    /// The end columns' spans on screen, and whether the stretched column is one of them.
+    let ends: (first: CGFloat, last: CGFloat)
+    let isEnd: (first: Bool, last: Bool)
 
     var lead: CGFloat {
         placed.lowerBound - start
@@ -67,9 +70,11 @@ extension NiriLayoutEngine {
             placed: placed.minX ... placed.maxX,
             start: first.minX,
             end: last.maxX,
-            towardTrailingEdge: towardTrailingEdge
+            towardTrailingEdge: towardTrailingEdge,
+            ends: (first.width, last.width),
+            isEnd: (first.column === column, last.column === column)
         )
-        let limits = edgePeekBounds(of: column, context: context)
+        let limits = screenEdgeBounds(context: context)
         let target = towardTrailingEdge ? limits.upperBound : limits.lowerBound
         let keptReach = towardTrailingEdge ? target - placed.minX : placed.maxX - target
         let horizontal = context.orientation == .horizontal
@@ -113,23 +118,16 @@ extension NiriLayoutEngine {
         context: NiriInteractionContext
     ) -> ClosedRange<CGFloat> {
         let stripSpan = stretched.rest + span
-        var start = stretched.keptStart(span: span)
-        if centresFittingStrip(in: context.workspaceId),
-           let offset = ViewportState.centredStripOffset(
-               stripSpan: stripSpan,
-               viewSpan: context.primarySpan,
-               gap: context.gaps,
-               scale: displayScale(in: context.workspaceId)
-           )
-        {
-            start = context.primaryOrigin - offset
-        } else if !centresFocusedColumn(in: context.workspaceId),
-                  ViewportState
-                      .stripEndOffsets(stripSpan: stripSpan, viewSpan: context.primarySpan, gap: context.gaps) != nil
-        {
-            start = min(max(start, context.primaryEnd - context.gaps - stripSpan), context.primaryOrigin + context.gaps)
-        }
-        let minX = start + stretched.lead
+        let start = stretched.keptStart(span: span)
+        // The strip may end with its first or last column centred, no further (see `StripRest.limits`).
+        let firstSpan = stretched.isEnd.first ? span : stretched.ends.first
+        let lastSpan = stretched.isEnd.last ? span : stretched.ends.last
+        let drift = CGFloat(0).clamped(to: StripRest.allowedDrift(
+            first: start ... start + firstSpan,
+            last: start + stripSpan - lastSpan ... start + stripSpan,
+            screen: context.primaryOrigin ... context.primaryEnd
+        ))
+        let minX = start - drift + stretched.lead
         return minX ... minX + span
     }
 
@@ -199,16 +197,17 @@ extension NiriLayoutEngine {
         let strip = liveColumnStrip(context: context, state: state)
         if horizontal { column.cachedWidth = cached } else { column.cachedHeight = cached }
         guard let after = strip.first(where: { $0.column === column }) else { return }
-        let limits = edgePeekBounds(of: column, context: context)
+        let limits = screenEdgeBounds(context: context)
         let lowest = limits.lowerBound
         let highest = max(lowest, limits.upperBound - span)
         var drift = after.minX - min(max(centre - span / 2, lowest), highest)
-        if let centred = fittingStripDrift(strip, context: context) {
-            drift = centred
-        } else if !centresFocusedColumn(in: context.workspaceId),
-                  let ends = keptStripEndsDrift(strip: strip, context: context)
-        {
-            drift = min(max(drift, ends.lowest), ends.highest)
+        if let first = strip.first, let last = strip.last {
+            // The strip may end with its first or last column centred, no further (see `StripRest.limits`).
+            drift = drift.clamped(to: StripRest.allowedDrift(
+                first: first.minX ... first.maxX,
+                last: last.minX ... last.maxX,
+                screen: context.primaryOrigin ... context.primaryEnd
+            ))
         }
         guard abs(drift) > 0.5 else { return }
         if animated {
@@ -218,19 +217,9 @@ extension NiriLayoutEngine {
         }
     }
 
-    func centresFocusedColumn(in workspaceId: WorkspaceDescriptor.ID) -> Bool {
-        let settings = effectiveSettings(in: workspaceId)
-        return settings.centerFocusedColumn == .always
-            || (settings.alwaysCenterSingleColumn && columns(in: workspaceId).count == 1)
-    }
-}
-
-extension NiriLayoutEngine {
-    func viewportEdgeRules(in workspaceId: WorkspaceDescriptor.ID) -> ViewportEdgeRules {
-        ViewportEdgeRules(
-            keepsStripEndsOnScreen: policies.keepsStripEndsOnScreen,
-            centersFittingStrip: centresFittingStrip(in: workspaceId),
-            peeks: edgePeekSpans(in: workspaceId)
-        )
+    /// The span a column may occupy on screen: the working area less a gap at each side.
+    func screenEdgeBounds(context: NiriInteractionContext) -> ClosedRange<CGFloat> {
+        let lowest = context.primaryOrigin + context.gaps
+        return lowest ... max(lowest, context.primaryEnd - context.gaps)
     }
 }

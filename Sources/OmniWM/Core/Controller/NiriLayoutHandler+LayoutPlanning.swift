@@ -399,7 +399,6 @@ extension NiriLayoutHandler {
 
         let area = WorkingAreaContext(
             workingFrame: snapshot.niriWorkingFrame,
-            singleWindowFrame: snapshot.monitor.workingFrame,
             fullscreenLayoutFrame: snapshot.fullscreenLayoutFrame,
             viewFrame: snapshot.monitor.frame,
             scale: snapshot.monitor.scale

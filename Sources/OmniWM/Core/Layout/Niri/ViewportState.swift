@@ -8,7 +8,6 @@ struct OffsetTransition: Equatable {
     enum Kind: Equatable {
         case jump
         case spring(SpringConfig)
-        case deceleration
         case edgeScroll(speed: CGFloat)
     }
 
@@ -21,13 +20,14 @@ struct ViewportState: Equatable {
 
     var viewOffset: CGFloat = 0.0
 
-    var preservesGestureOffset = false
+    /// The kind of resting place the strip was last put at for the active column, and the offset it was put at. It
+    /// holds only while the offset is still that one: anything else that moved the strip leaves it free.
+    var rest: StripRest.Kind = .free
+    var restOffset: CGFloat = 0
 
     var offsetTransition = OffsetTransition()
 
     var selectedNodeId: NodeId?
-
-    var clickFocusedNodeId: NodeId?
 
     var viewOffsetToRestore: CGFloat?
 
@@ -40,7 +40,6 @@ extension ViewportState {
     var hasPendingOffsetAnimation: Bool {
         switch offsetTransition.kind {
         case .spring,
-             .deceleration,
              .edgeScroll: true
         default: false
         }
@@ -62,11 +61,6 @@ extension ViewportState {
         offsetTransition.kind = .spring(config ?? .niriHorizontalViewMovement)
     }
 
-    mutating func decelerateOffset(to offset: CGFloat) {
-        viewOffset = offset
-        offsetTransition.kind = .deceleration
-    }
-
     mutating func edgeScrollOffset(to limit: CGFloat, speed: CGFloat) {
         viewOffset = limit
         offsetTransition.kind = .edgeScroll(speed: speed)
@@ -74,5 +68,16 @@ extension ViewportState {
 
     mutating func clearOffsetTransition() {
         offsetTransition = OffsetTransition()
+    }
+
+    /// The resting place the strip holds for the active column, or `.free` when something since moved it.
+    var heldRest: StripRest.Kind {
+        abs(restOffset - viewOffset) <= StripRest.restTolerance ? rest : .free
+    }
+
+    /// Records that the strip rests (at its current offset) in this kind of place for the active column.
+    mutating func noteRest(_ kind: StripRest.Kind) {
+        rest = kind
+        restOffset = viewOffset
     }
 }

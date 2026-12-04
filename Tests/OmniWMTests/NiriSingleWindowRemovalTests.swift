@@ -68,8 +68,6 @@ final class NiriSingleWindowRemovalTests: XCTestCase {
         )
         _ = controller.workspaceManager.removeWindow(pid: closingToken.pid, windowId: closingToken.windowId)
 
-        // Beside the tile, the survivor gets no single-window fit, so activating it keeps the viewport anchor.
-        XCTAssertNil(engine.singleWindowLayoutContext(in: workspaceId))
         var preLayoutFocusState = state
         controller.niriLayoutHandler.activateNode(
             firstNode,

@@ -162,9 +162,9 @@ final class AnimationDriverTests: XCTestCase {
         XCTAssertEqual(live, 50)
     }
 
-    func testGestureEndAfterStillTailProjectsCurrentOffset() {
+    func testGestureEndAfterStillTailReleasesWithoutSpeed() {
         let driver = AnimationDriver()
-        driver.beginGesture(in: workspaceId, isTrackpad: true)
+        driver.beginGesture(in: workspaceId, isTrackpad: true, timestamp: 0.95)
         driver.updateGesture(
             in: workspaceId,
             delta: 120,
@@ -188,40 +188,14 @@ final class AnimationDriverTests: XCTestCase {
         )!
 
         XCTAssertEqual(sample.relativeOffset, 120)
-        XCTAssertEqual(sample.relativeProjectedOffset, sample.relativeOffset)
+        XCTAssertEqual(sample.release.velocity, 0)
+        XCTAssertEqual(sample.release.duration, 0.14, accuracy: 1e-9)
+        XCTAssertNil(StripRest.flickDirection(of: sample.release))
     }
 
-    func testBelowFloorGestureEndCommitsCompletedDeceleration() {
+    func testAShortFastGestureEndsAsAFlick() {
         let driver = AnimationDriver()
-        driver.beginGesture(in: workspaceId, isTrackpad: true)
-        driver.updateGesture(
-            in: workspaceId,
-            delta: 4,
-            timestamp: 1.00,
-            isTrackpad: true,
-            viewportWidth: AnimationDriver.gestureWorkingAreaMovement
-        )
-
-        let sample = driver.sampleGestureEnd(
-            in: workspaceId,
-            isTrackpad: true,
-            viewportWidth: AnimationDriver.gestureWorkingAreaMovement,
-            timestamp: 1.05
-        )!
-
-        XCTAssertEqual(sample.relativeProjectedOffset, sample.relativeOffset)
-
-        _ = commit(driver, previous: 0) { state in
-            state.decelerateOffset(to: CGFloat(sample.relativeProjectedOffset))
-        }
-
-        XCTAssertFalse(driver.tick(in: workspaceId, at: CACurrentMediaTime()))
-        XCTAssertFalse(driver.hasMotion(in: workspaceId))
-    }
-
-    func testFlingGestureEndProjectsAndCommitsDeceleration() {
-        let driver = AnimationDriver()
-        driver.beginGesture(in: workspaceId, isTrackpad: true)
+        driver.beginGesture(in: workspaceId, isTrackpad: true, timestamp: 0.98)
         driver.updateGesture(
             in: workspaceId,
             delta: 120,
@@ -236,18 +210,37 @@ final class AnimationDriverTests: XCTestCase {
             viewportWidth: AnimationDriver.gestureWorkingAreaMovement,
             timestamp: 1.04
         )!
-        let expectedVelocity = 120.0 / (1.04 - 1.00)
 
-        XCTAssertEqual(
-            sample.relativeProjectedOffset - sample.relativeOffset,
-            120.0 - expectedVelocity / DecelerationAnimation.decayRate - 120.0
+        XCTAssertEqual(sample.release.velocity, 120.0 / (1.04 - 1.00), accuracy: 1e-6)
+        XCTAssertEqual(sample.release.duration, 0.06, accuracy: 1e-9)
+        XCTAssertEqual(StripRest.flickDirection(of: sample.release), 1)
+    }
+
+    func testAGestureBeyondItsBandIsResisted() {
+        let driver = AnimationDriver()
+        driver.beginGesture(
+            in: workspaceId, isTrackpad: true, timestamp: 0.9,
+            band: .init(range: -50 ... 50, dimension: 100)
         )
+        driver.updateGesture(
+            in: workspaceId,
+            delta: 40,
+            timestamp: 1.00,
+            isTrackpad: true,
+            viewportWidth: AnimationDriver.gestureWorkingAreaMovement
+        )
+        XCTAssertEqual(driver.liveViewOffset(in: workspaceId, semanticOffset: 0), 40)
 
-        _ = commit(driver, previous: 0) { state in
-            state.decelerateOffset(to: CGFloat(sample.relativeProjectedOffset))
-        }
-
-        XCTAssertTrue(driver.tick(in: workspaceId, at: CACurrentMediaTime()))
+        driver.updateGesture(
+            in: workspaceId,
+            delta: 160,
+            timestamp: 1.10,
+            isTrackpad: true,
+            viewportWidth: AnimationDriver.gestureWorkingAreaMovement
+        )
+        let live = try? XCTUnwrap(driver.liveViewOffset(in: workspaceId, semanticOffset: 0))
+        XCTAssertEqual(live ?? 0, CGFloat(50 + RubberBand.resist(150, dimension: 100)), accuracy: 1e-6)
+        XCTAssertLessThan(live ?? .infinity, 150)
     }
 
     func testJumpThenSpringCommitStartsAtJumpedOffset() {

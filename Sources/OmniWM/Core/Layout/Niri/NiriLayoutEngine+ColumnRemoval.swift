@@ -87,8 +87,15 @@ extension NiriLayoutEngine {
             state.activatePrevColumnOnRemoval = nil
             state.selectedNodeId = nil
         } else if transition.removedIndex < transition.activeIndex {
+            let restingOffset = state.viewOffset
             state.activeColumnIndex = transition.activeIndex - 1
+            let rest = restKindKept(offset: restingOffset, context: context, state: state)
             state.rebaseOffset(by: transition.offset)
+            if rest != .free {
+                // The active column keeps its kind of resting place: the strip follows it as the closed column goes.
+                state.animateToOffset(restingOffset, motion: context.motion, scale: displayScale(in: context.workspaceId))
+                state.noteRest(rest)
+            }
             state.activatePrevColumnOnRemoval = nil
             step.viewportNeedsRecalc = true
             step.fallbackSelectionId = fallbackSelectionFromActiveColumn(
@@ -129,6 +136,22 @@ extension NiriLayoutEngine {
         }
     }
 
+    /// The kind of resting place the active column was at before a column left of it went: the one the strip
+    /// held, or the one its offset (which depends only on the active column's own width) puts it at.
+    private func restKindKept(
+        offset: CGFloat, context: NiriInteractionContext, state: ViewportState
+    ) -> StripRest.Kind {
+        if state.heldRest != .free { return state.heldRest }
+        let containers = columns(in: context.workspaceId)
+        guard containers.indices.contains(state.activeColumnIndex) else { return .free }
+        let strip = ViewportState.restStrip(
+            containers, context: context, scale: displayScale(in: context.workspaceId),
+            viewFrame: monitorForWorkspace(context.workspaceId)?.frame
+        )
+        let index = state.activeColumnIndex
+        return StripRest.kind(at: strip.columns[index].position + offset, of: index, in: strip)
+    }
+
     private func revealRemovalFallback(
         _ selectionId: NodeId?, context: NiriInteractionContext, state: inout ViewportState
     ) -> Bool {
@@ -137,8 +160,7 @@ extension NiriLayoutEngine {
         else { return false }
         state.selectedNodeId = selectionId
         ensureSelectionVisible(
-            node: selectedNode, context: context, state: &state,
-            fromContainerIndex: state.activeColumnIndex
+            node: selectedNode, context: context, state: &state
         )
         return true
     }

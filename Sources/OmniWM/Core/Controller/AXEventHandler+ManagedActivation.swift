@@ -248,22 +248,23 @@ extension AXEventHandler {
         let preserveViewport = animationDriver.hasUserMotion(in: wsId)
             || preservesPointerViewport
             || preservesAppTerminationRecoveryViewport(for: entry.token)
-        let clickFocusWithoutScrolling = false
-            && hasRecentMouseFocusIntent(for: entry.token)
-            && engine.effectiveSettings(in: wsId).centerFocusedColumn != .always
         let preserveReplacementViewport = isProtectedManagedReplacementFocus(
             token: entry.token,
             workspaceId: wsId
         )
-        let defersClickScroll = !clickFocusWithoutScrolling
-            && controller.mouseEventHandler.deferClickScrollIfPressed(on: entry.token)
+        let defersClickScroll = controller.mouseEventHandler.deferClickScrollIfPressed(on: entry.token)
+        // Switching to an app (Command-Tab, the Dock, or the app bringing one of its windows forward) centres the
+        // window's column. Our own focus requests, clicks and a window the strip already selected scroll minimally.
+        let switchesToWindow = observation.focusObservation == .external
+            && !hasRecentMouseFocusIntent(for: entry.token)
+            && state.selectedNodeId != node.id
         controller.niriLayoutHandler.activateNode(
             node, in: wsId, state: &state,
             options: managedActivationOptions(
                 isWorkspaceActive: observation.isWorkspaceActive,
                 preserveViewport: preserveViewport,
                 preserveReplacementViewport: preserveReplacementViewport || defersClickScroll,
-                clickFocusWithoutScrolling: clickFocusWithoutScrolling
+                scrollPreference: switchesToWindow ? .centre : .minimal
             )
         )
         _ = controller.workspaceManager.applySessionPatch(
@@ -284,7 +285,7 @@ extension AXEventHandler {
         isWorkspaceActive: Bool,
         preserveViewport: Bool,
         preserveReplacementViewport: Bool,
-        clickFocusWithoutScrolling: Bool
+        scrollPreference: StripRest.Preference
     ) -> NodeActivationOptions {
         if preserveReplacementViewport {
             return .init(
@@ -304,16 +305,7 @@ extension AXEventHandler {
                 startAnimation: false
             )
         }
-        if clickFocusWithoutScrolling {
-            return .init(
-                ensureVisible: false,
-                layoutRefresh: false,
-                axFocus: false,
-                startAnimation: false,
-                clickFocusWithoutScrolling: true
-            )
-        }
-        return .init(layoutRefresh: isWorkspaceActive, axFocus: false)
+        return .init(layoutRefresh: isWorkspaceActive, axFocus: false, scrollPreference: scrollPreference)
     }
 
     private func finishManagedActivation(

@@ -135,7 +135,7 @@ extension NiriLayoutEngine {
             // moves (they keep their places and are checked once it settles).
             bounds.min = max(bounds.min, (workingSpan - gap) * CGFloat(narrowest.value) - gap)
         }
-        let viewportMaxSpan = min(workingSpan - 2 * gap, column.edgePeekCap ?? .infinity)
+        let viewportMaxSpan = workingSpan - 2 * gap
         let maximumSpan = max(bounds.min, min(viewportMaxSpan, bounds.max ?? viewportMaxSpan))
         let span = constrainedProjectedPrimarySpan(
             InteractiveResizeSpan.span(

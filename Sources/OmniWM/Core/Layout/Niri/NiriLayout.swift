@@ -119,7 +119,6 @@ extension NiriLayoutEngine {
         clearExcludedColumnFrames(
             in: workspaceId, excluding: excludedTokens, recordsPresentationGeometry: recordsPresentationGeometry
         )
-        applyEdgePeekCaps(in: workspaceId, workingFrame: context.area.workingFrame, gap: context.primaryGap)
         if animationTime == nil {
             storePrimarySpansAsShares(
                 in: workspaceId,
@@ -134,14 +133,6 @@ extension NiriLayoutEngine {
                 orientation: context.orientation,
                 motion: nil
             )
-        }
-        if let single = singleWindowLayoutContext(in: workspaceId, excluding: excludedTokens) {
-            layoutSingleWindow(
-                single, context: context, result: &result,
-                viewportOffset: effectiveSettings(in: workspaceId).edgeOverscroll == .disabled
-                    ? 0 : viewOffsetOverride ?? state.viewOffset
-            )
-            return
         }
         layoutProjectedColumns(
             projectedColumns, selection: NiriViewportSelection(state: state, workspaceId: workspaceId),

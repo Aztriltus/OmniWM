@@ -184,7 +184,8 @@ final class AppRevealActions {
             controller.windowActionHandler.navigateToWindowInternal(
                 token: token,
                 workspaceId: workspaceId,
-                focusOrigin: focusOrigin
+                focusOrigin: focusOrigin,
+                scrollPreference: .centre
             )
         }
     }

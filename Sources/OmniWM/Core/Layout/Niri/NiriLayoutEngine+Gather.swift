@@ -124,10 +124,6 @@ extension NiriLayoutEngine {
         assertSanctionedMutation()
         let request = plan.request
         let destinationId = request.destinationWorkspaceId
-        let sourceIds = plan.affectedWorkspaceIds.filter { $0 != destinationId }
-        let wasSingleWindow = Dictionary(uniqueKeysWithValues: sourceIds.map {
-            ($0, singleWindowLayoutContext(in: $0) != nil)
-        })
         let nodes = request.tokens.map { token -> (NiriWindow, WorkspaceDescriptor.ID) in
             guard let sourceId = request.sourceWorkspaceIds[token],
                   let node = findNode(for: token, in: sourceId)
@@ -154,13 +150,6 @@ extension NiriLayoutEngine {
         }
         gatheredColumn.setActiveTileIdx(plan.gatheredActiveTileIndex)
         updateTabbedColumnVisibility(column: gatheredColumn)
-
-        for sourceId in sourceIds {
-            clearManualSpanOverridesOnSingleWindowEntry(
-                in: sourceId,
-                wasSingleWindow: wasSingleWindow[sourceId] ?? false
-            )
-        }
     }
 
     private func resolveGatherNodes(

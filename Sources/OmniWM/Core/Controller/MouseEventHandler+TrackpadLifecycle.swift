@@ -182,7 +182,6 @@ extension MouseEventHandler {
         ) else { return }
 
         let baseOffset = Double(controller.workspaceManager.niriViewportState(for: wsId).viewOffset)
-        let settings = engine.effectiveSettings(in: wsId)
 
         var selectedWindow: NiriWindow?
         controller.workspaceManager.withNiriViewportState(for: wsId) { endState in
@@ -196,10 +195,7 @@ extension MouseEventHandler {
                     orientation: orientation
                 ),
                 currentOffset: baseOffset + sample.relativeOffset,
-                projectedOffset: baseOffset + sample.relativeProjectedOffset,
-                snapToColumn: FixedSettings.trackpadScrollStyle == .snap,
-                centerMode: settings.centerFocusedColumn,
-                alwaysCenterSingleColumn: settings.alwaysCenterSingleColumn,
+                release: sample.release,
                 viewFrame: monitor.frame,
                 scale: geometry.scale
             )

@@ -192,7 +192,7 @@ final class WindowActionHandler {
             return
         }
         navigateToWindowInternal(
-            token: handle.id, workspaceId: workspaceId, affectedWorkspaces: [workspaceId]
+            token: handle.id, workspaceId: workspaceId, affectedWorkspaces: [workspaceId], scrollPreference: .centre
         )
     }
 

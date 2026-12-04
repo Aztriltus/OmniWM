@@ -21,14 +21,8 @@ extension WMController {
         layoutRefreshController.requestFullRescan(reason: .appRulesChanged)
     }
 
-    func enableNiriLayout(
-        centerFocusedColumn: CenterFocusedColumn = .never,
-        alwaysCenterSingleColumn: Bool = false
-    ) {
-        niriLayoutHandler.enableNiriLayout(
-            centerFocusedColumn: centerFocusedColumn,
-            alwaysCenterSingleColumn: alwaysCenterSingleColumn
-        )
+    func enableNiriLayout() {
+        niriLayoutHandler.enableNiriLayout()
     }
 
     func syncMonitorsToNiriEngine() {
@@ -37,22 +31,9 @@ extension WMController {
 
     func updateNiriConfig(
         infiniteLoop: Bool? = nil,
-        centerFocusedColumn: CenterFocusedColumn? = nil,
-        alwaysCenterSingleColumn: Bool? = nil,
-        singleWindowFit: SingleWindowFit? = nil,
-        edgeOverscroll: NiriEdgeOverscroll? = nil,
-        shrinkToFit: Bool? = nil,
-        edgePeekShare: CGFloat?? = nil
+        shrinkToFit: Bool? = nil
     ) {
-        niriLayoutHandler.updateNiriConfig(
-            infiniteLoop: infiniteLoop,
-            centerFocusedColumn: centerFocusedColumn,
-            alwaysCenterSingleColumn: alwaysCenterSingleColumn,
-            singleWindowFit: singleWindowFit,
-            edgeOverscroll: edgeOverscroll,
-            shrinkToFit: shrinkToFit,
-            edgePeekShare: edgePeekShare
-        )
+        niriLayoutHandler.updateNiriConfig(infiniteLoop: infiniteLoop, shrinkToFit: shrinkToFit)
     }
 
     var niriEngine: NiriLayoutEngine? {

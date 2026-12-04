@@ -233,7 +233,8 @@ final class NiriSettledCoverageTests: NiriInteractionTestCase {
         var state = ViewportState()
         state.activeColumnIndex = 2
         state.selectedNodeId = windows[2].id
-        state.jumpOffset(to: -traceGap)
+        // A point past its flush place, so the strip holds no resting place and coverage may move it.
+        state.jumpOffset(to: -traceGap - 1)
 
         XCTAssertTrue(
             engine.interactiveResizeBegin(
@@ -255,7 +256,7 @@ final class NiriSettledCoverageTests: NiriInteractionTestCase {
         )
 
         XCTAssertEqual(columns[2].cachedHeight, traceSelectedSpan)
-        XCTAssertEqual(state.viewOffset, -traceGap)
+        XCTAssertEqual(state.viewOffset, -traceGap - 1)
 
         engine.interactiveResizeEnd(
             motion: .disabled,
@@ -306,22 +307,6 @@ final class NiriSettledCoverageTests: NiriInteractionTestCase {
         }
 
         state.jumpOffset(to: -traceGap)
-        engine.centerFocusedColumn = .always
-        XCTAssertFalse(
-            engine.recoverSettledCoverage(
-                context: .init(
-                    workspaceId: workspaceId,
-                    motion: .disabled,
-                    workingFrame: traceWorkingFrame,
-                    gaps: traceGap,
-                    orientation: .vertical
-                ),
-                state: &state
-            )
-        )
-        XCTAssertEqual(state.viewOffset, -traceGap)
-
-        engine.centerFocusedColumn = .never
         windows[2].sizingMode = .fullscreen
         XCTAssertFalse(
             engine.recoverSettledCoverage(
@@ -367,58 +352,6 @@ final class NiriSettledCoverageTests: NiriInteractionTestCase {
             )
         )
         XCTAssertEqual(state.viewOffset, -traceGap)
-    }
-
-    func testSingleWindowFitAndForcedCenteringPreserveOffset() {
-        let engine = NiriLayoutEngine()
-        let semanticOffset: CGFloat = 37
-        let workspaceId = WorkspaceDescriptor.ID()
-        let sourceMonitor = Monitor(
-            id: .init(displayId: 50),
-            displayId: 50,
-            frame: sourceFrame,
-            visibleFrame: sourceFrame,
-            hasNotch: false,
-            name: "Single Window Source"
-        )
-        _ = engine.ensureMonitor(for: sourceMonitor.id, monitor: sourceMonitor, orientation: .vertical)
-        let window = addWindow(engine, pid: 9_100, windowId: 1, to: workspaceId)
-        engine.moveWorkspace(workspaceId, to: sourceMonitor.id, monitor: sourceMonitor)
-
-        var state = ViewportState()
-        state.selectedNodeId = window.id
-        state.jumpOffset(to: semanticOffset)
-        engine.singleWindowFit = .fullScreen
-
-        XCTAssertFalse(
-            engine.recoverSettledCoverage(
-                context: .init(
-                    workspaceId: workspaceId,
-                    motion: .disabled,
-                    workingFrame: traceWorkingFrame,
-                    gaps: traceGap,
-                    orientation: .vertical
-                ),
-                state: &state
-            )
-        )
-        XCTAssertEqual(state.viewOffset, semanticOffset)
-
-        engine.singleWindowFit = SingleWindowFit(mode: .containerPrimarySpan)
-        engine.alwaysCenterSingleColumn = true
-        XCTAssertFalse(
-            engine.recoverSettledCoverage(
-                context: .init(
-                    workspaceId: workspaceId,
-                    motion: .disabled,
-                    workingFrame: traceWorkingFrame,
-                    gaps: traceGap,
-                    orientation: .vertical
-                ),
-                state: &state
-            )
-        )
-        XCTAssertEqual(state.viewOffset, semanticOffset)
     }
 
     private func monitorContext(

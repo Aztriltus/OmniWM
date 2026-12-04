@@ -10,10 +10,13 @@ extension WindowActionHandler {
         token: WindowToken,
         workspaceId: WorkspaceDescriptor.ID,
         affectedWorkspaces: Set<WorkspaceDescriptor.ID> = [],
-        focusOrigin: ManagedFocusOrigin = .keyboardOrProgrammatic
+        focusOrigin: ManagedFocusOrigin = .keyboardOrProgrammatic,
+        scrollPreference: StripRest.Preference = .minimal
     ) -> Bool {
         guard let controller,
-              let handle = prepareWindowNavigation(token: token, workspaceId: workspaceId)
+              let handle = prepareWindowNavigation(
+                  token: token, workspaceId: workspaceId, scrollPreference: scrollPreference
+              )
         else {
             return false
         }
@@ -30,7 +33,9 @@ extension WindowActionHandler {
         guard workspaceManager.entry(for: handle)?.layoutReason == .standard else { return }
         let previousWorkspaceId = workspaceManager.monitorForWorkspace(workspaceId)
             .flatMap { workspaceManager.activeWorkspace(on: $0.id)?.id }
-        guard prepareWindowNavigation(token: handle.id, workspaceId: workspaceId, settlesMotion: true) != nil else {
+        guard prepareWindowNavigation(
+            token: handle.id, workspaceId: workspaceId, settlesMotion: true, scrollPreference: .centre
+        ) != nil else {
             return
         }
         controller.layoutRefreshController.requestImmediateRelayout(
@@ -42,7 +47,8 @@ extension WindowActionHandler {
     private func prepareWindowNavigation(
         token: WindowToken,
         workspaceId: WorkspaceDescriptor.ID,
-        settlesMotion: Bool = false
+        settlesMotion: Bool = false,
+        scrollPreference: StripRest.Preference
     ) -> WindowHandle? {
         guard let controller,
               let handle = controller.workspaceManager.handle(for: token),
@@ -72,7 +78,8 @@ extension WindowActionHandler {
             navigationToken,
             workspaceId: workspaceId,
             engine: engine,
-            controller: controller
+            controller: controller,
+            scrollPreference: scrollPreference
         )
         return handle
     }
@@ -91,7 +98,8 @@ extension WindowActionHandler {
     }
 
     private func prepareNiriNavigationTarget(
-        _ token: WindowToken, workspaceId: WorkspaceDescriptor.ID, engine: NiriLayoutEngine, controller: WMController
+        _ token: WindowToken, workspaceId: WorkspaceDescriptor.ID, engine: NiriLayoutEngine, controller: WMController,
+        scrollPreference: StripRest.Preference
     ) {
         var targetState = controller.workspaceManager.niriViewportState(for: workspaceId)
         if let niriWindow = engine.findNode(for: token, in: workspaceId) {
@@ -122,7 +130,7 @@ extension WindowActionHandler {
                         ),
                         state: &targetState,
                         animationConfig: nil,
-                        fromContainerIndex: nil
+                        preference: scrollPreference
                     )
                 }
             }

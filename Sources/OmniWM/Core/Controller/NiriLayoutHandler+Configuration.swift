@@ -6,14 +6,9 @@ import Foundation
 import QuartzCore
 
 extension NiriLayoutHandler {
-    func enableNiriLayout(
-        centerFocusedColumn: CenterFocusedColumn = .never,
-        alwaysCenterSingleColumn: Bool = false
-    ) {
+    func enableNiriLayout() {
         guard let controller else { return }
         let engine = NiriLayoutEngine()
-        engine.centerFocusedColumn = centerFocusedColumn
-        engine.alwaysCenterSingleColumn = alwaysCenterSingleColumn
         engine.renderStyle.tabIndicatorWidth = controller.tabRailStyle.reservedWidth
         engine.animationClock = controller.animationClock
         let settings = controller.settings
@@ -72,24 +67,11 @@ extension NiriLayoutHandler {
 
     func updateNiriConfig(
         infiniteLoop: Bool? = nil,
-        centerFocusedColumn: CenterFocusedColumn? = nil,
-        alwaysCenterSingleColumn: Bool? = nil,
-        singleWindowFit: SingleWindowFit? = nil,
-        edgeOverscroll: NiriEdgeOverscroll? = nil,
-        shrinkToFit: Bool? = nil,
-        edgePeekShare: CGFloat?? = nil
+        shrinkToFit: Bool? = nil
     ) {
         guard let controller else { return }
         controller.workspaceManager.withEngineMutationScope {
-            controller.niriEngine?.updateConfiguration(
-                infiniteLoop: infiniteLoop,
-                centerFocusedColumn: centerFocusedColumn,
-                alwaysCenterSingleColumn: alwaysCenterSingleColumn,
-                singleWindowFit: singleWindowFit,
-                edgeOverscroll: edgeOverscroll,
-                shrinkToFit: shrinkToFit,
-                edgePeekShare: edgePeekShare
-            )
+            controller.niriEngine?.updateConfiguration(infiniteLoop: infiniteLoop, shrinkToFit: shrinkToFit)
         }
         refreshResolvedMonitorSettings()
         controller.layoutRefreshController.requestRelayout(reason: .layoutConfigChanged)

@@ -144,11 +144,8 @@ extension NiriLayoutEngine {
            let landed = primaryPositions(context: context, state: state)[target.id],
            isLiveColumnFullyVisible(target, atOffset: original - landed, context: context, state: state)
         {
-            var atOriginal = state
-            atOriginal.jumpOffset(to: original - landed)
-            let centring = fittingStripDrift(liveColumnStrip(context: context, state: atOriginal), context: context)
             state.animateToOffset(
-                original - landed + (centring ?? 0),
+                original - landed,
                 motion: context.motion,
                 scale: displayScale(in: context.workspaceId)
             )
@@ -169,9 +166,6 @@ extension NiriLayoutEngine {
 
     private func liveStripEndsShift(context: NiriInteractionContext, state: ViewportState) -> CGFloat {
         let strip = liveColumnStrip(context: context, state: state)
-        if let centred = fittingStripDrift(strip, context: context) {
-            return centred
-        }
         guard let ends = stripEndsDrift(strip: strip, context: context) else { return 0 }
         if ends.lowest > 0 {
             return ends.lowest

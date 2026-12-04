@@ -28,18 +28,7 @@ extension NiriLayoutHandler {
         guard let controller, let engine = controller.niriEngine else { return }
 
         state.selectedNodeId = node.id
-        state.clickFocusedNodeId = options.clickFocusWithoutScrolling ? node.id : nil
-        let usesSingleWindowFit = engine.singleWindowLayoutContext(in: workspaceId) != nil
-        if usesSingleWindowFit,
-           engine.effectiveSettings(in: workspaceId).edgeOverscroll == .disabled
-           || (options.ensureVisible && !options.preserveViewportAnchor)
-        {
-            if state.activeColumnIndex != 0 || state.viewOffset != 0
-                || state.activatePrevColumnOnRemoval != nil || state.viewOffsetToRestore != nil
-            {
-                resetViewportForSingleWindowFit(state: &state)
-            }
-        } else if !options.ensureVisible, !options.preserveViewportAnchor {
+        if !options.ensureVisible, !options.preserveViewportAnchor {
             rebaseViewportAnchor(to: node, in: workspaceId, state: &state)
         }
 
@@ -47,8 +36,7 @@ extension NiriLayoutHandler {
             engine.activateWindow(node.id, in: workspaceId)
         }
 
-        if !usesSingleWindowFit,
-           options.ensureVisible,
+        if options.ensureVisible,
            let monitor = controller.workspaceManager.monitor(for: workspaceId)
         {
             let geometry = controller.niriInteractionGeometry(for: monitor)
@@ -65,7 +53,8 @@ extension NiriLayoutHandler {
                         engine: engine
                     )
                 ),
-                state: &state
+                state: &state,
+                preference: options.scrollPreference
             )
         }
 

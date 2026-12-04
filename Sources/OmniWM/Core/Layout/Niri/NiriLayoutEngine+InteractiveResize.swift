@@ -229,22 +229,7 @@ extension NiriLayoutEngine {
             originalContainerSpan = edges.hasVertical
                 ? interactiveResizeStartHeight(for: column, window: windowNode, workspaceId: workspaceId)
                 : nil
-            if edges.hasHorizontal,
-               let singleWindowContext = singleWindowLayoutContext(
-                   in: workspaceId,
-                   excluding: projectionExclusions(in: workspaceId)
-               ),
-               singleWindowContext.container === column
-            {
-                originalWindowBaseline = .fixedPixels(
-                    windowNode.resolvedWidth
-                        ?? windowNode.frame?.width
-                        ?? windowNode.renderedFrame?.width
-                        ?? windowNode.widthWeight
-                )
-            } else {
-                originalWindowBaseline = edges.hasHorizontal ? .weight(windowNode.widthWeight) : nil
-            }
+            originalWindowBaseline = edges.hasHorizontal ? .weight(windowNode.widthWeight) : nil
         }
         return (originalContainerSpan, originalWindowBaseline)
     }

@@ -45,15 +45,11 @@ extension NiriLayoutEngine {
             gaps: context.gaps,
             orientation: context.orientation
         )
-        let settings = effectiveSettings(in: context.workspaceId)
         state.transitionToColumn(
             colIdx,
             columns: cols,
             context: context,
             animate: false,
-            centerMode: settings.centerFocusedColumn,
-            alwaysCenterSingleColumn: settings.alwaysCenterSingleColumn,
-            edges: viewportEdgeRules(in: context.workspaceId),
             scale: displayScale(in: context.workspaceId),
             viewFrame: monitorForWorkspace(context.workspaceId)?.frame
         )

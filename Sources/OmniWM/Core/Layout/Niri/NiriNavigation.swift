@@ -171,9 +171,9 @@ extension NiriLayoutEngine {
         context: NiriInteractionContext,
         state: inout ViewportState,
         animationConfig: SpringConfig? = nil,
-        fromContainerIndex: Int? = nil,
         previousActiveContainerPosition: CGFloat? = nil,
-        previousProjectedAnchor: NiriProjectedViewportAnchor? = nil
+        previousProjectedAnchor: NiriProjectedViewportAnchor? = nil,
+        preference: StripRest.Preference = .minimal
     ) {
         assertSanctionedMutation()
         guard !isLiveColumnMoveActive(in: context.workspaceId) else { return }
@@ -183,8 +183,8 @@ extension NiriLayoutEngine {
                 context: context,
                 state: &state,
                 animationConfig: animationConfig,
-                fromContainerIndex: fromContainerIndex,
-                previousProjectedAnchor: previousProjectedAnchor
+                previousProjectedAnchor: previousProjectedAnchor,
+                preference: preference
             )
             return
         }
@@ -204,8 +204,6 @@ extension NiriLayoutEngine {
             return
         }
 
-        let prevIdx = fromContainerIndex ?? state.activeColumnIndex
-
         let scale = displayScale(in: context.workspaceId)
         let viewFrame = monitorForWorkspace(context.workspaceId)?.frame
         state.retargetColumn(
@@ -216,16 +214,12 @@ extension NiriLayoutEngine {
             previousPosition: previousActiveContainerPosition
         )
 
-        let settings = effectiveSettings(in: context.workspaceId)
         state.ensureContainerVisible(
             containerIndex: targetIdx,
             containers: containers,
             context: context,
-            centerMode: settings.centerFocusedColumn,
-            alwaysCenterSingleColumn: settings.alwaysCenterSingleColumn,
+            preference: preference,
             animationConfig: animationConfig,
-            fromContainerIndex: prevIdx,
-            edges: viewportEdgeRules(in: context.workspaceId),
             scale: scale,
             viewFrame: viewFrame
         )
@@ -245,7 +239,6 @@ extension NiriLayoutEngine {
             orientation: orientation,
             motion: motion
         )
-        applyEdgePeekCaps(in: workspaceId, workingFrame: workingFrame, gap: gaps)
         for container in columns(in: workspaceId) {
             switch orientation {
             case .horizontal where container.cachedWidth <= 0:

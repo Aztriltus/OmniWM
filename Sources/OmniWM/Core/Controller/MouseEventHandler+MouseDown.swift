@@ -5,25 +5,15 @@ import AppKit
 import Foundation
 
 extension MouseEventHandler {
-    enum FusionDoubleClickLookup {
-        case pending
-        case done(FusionDoubleClickCandidate?)
-    }
-
     struct PressedStrip {
         let workspaceId: WorkspaceDescriptor.ID
-        let hasEdgePeeks: Bool
-        var doubleClick = FusionDoubleClickLookup.pending
     }
 
     func pressedStrip(at location: CGPoint) -> PressedStrip? {
         guard let controller,
               let workspaceId = workspaceIdForPointer(at: location) ?? controller.activeWorkspace()?.id
         else { return nil }
-        return PressedStrip(
-            workspaceId: workspaceId,
-            hasEdgePeeks: controller.niriEngine?.edgePeeksPossible == true
-        )
+        return PressedStrip(workspaceId: workspaceId)
     }
 
     func handleMouseDownFromTap(

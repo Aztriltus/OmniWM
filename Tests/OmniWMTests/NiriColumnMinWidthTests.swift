@@ -97,7 +97,6 @@ final class NiriColumnMinWidthTests: XCTestCase {
                 state: &state
             )
         )
-        engine.singleWindowFit = SingleWindowFit(mode: .containerPrimarySpan)
         engine.renderStyle.tabIndicatorWidth = 30
         column.displayMode = .tabbed
 
@@ -131,7 +130,6 @@ final class NiriColumnMinWidthTests: XCTestCase {
 
     func testTabbedColumnsCycleThroughScreenWidthsByOuterContainerPixels() {
         let (engine, workspaceId, _, column) = makeSingleWindowEngine()
-        engine.singleWindowFit = SingleWindowFit(mode: .containerPrimarySpan)
         engine.renderStyle.tabIndicatorWidth = 30
         engine.screenProfile = .testing([2])
         column.displayMode = .tabbed
@@ -160,7 +158,6 @@ final class NiriColumnMinWidthTests: XCTestCase {
 
     func testTabbedContentConstraintsIncludeRailInOuterWidth() throws {
         let (engine, workspaceId, token, column) = makeSingleWindowEngine()
-        engine.singleWindowFit = SingleWindowFit(mode: .containerPrimarySpan)
         engine.renderStyle.tabIndicatorWidth = 30
         column.displayMode = .tabbed
         engine.updateWindowConstraints(

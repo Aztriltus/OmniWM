@@ -66,19 +66,10 @@ extension NiriLayoutEngine {
         for workspaceId in monitor.workspaceRoots.keys {
             alignInitialDesktopTileWidth(in: workspaceId)
         }
-        refreshEdgePeeksPossible()
     }
 
     func globalResolvedSettings() -> ResolvedNiriSettings {
-        ResolvedNiriSettings(
-            centerFocusedColumn: centerFocusedColumn,
-            alwaysCenterSingleColumn: alwaysCenterSingleColumn,
-            singleWindowFit: singleWindowFit,
-            infiniteLoop: infiniteLoop,
-            edgeOverscroll: edgeOverscroll,
-            edgePeekShare: edgePeekShare,
-            screenProfile: screenProfile
-        )
+        ResolvedNiriSettings(infiniteLoop: infiniteLoop, screenProfile: screenProfile)
     }
 
     func effectiveSettings(for monitorId: Monitor.ID) -> ResolvedNiriSettings {
@@ -102,10 +93,6 @@ extension NiriLayoutEngine {
 
     func effectiveVisibleContainerCount(in workspaceId: WorkspaceDescriptor.ID) -> Int {
         screenProfile(in: workspaceId).visibleColumnCount
-    }
-
-    func effectiveSingleWindowFit(in workspaceId: WorkspaceDescriptor.ID) -> SingleWindowFit {
-        effectiveSettings(in: workspaceId).singleWindowFit
     }
 
     func effectiveInfiniteLoop(in workspaceId: WorkspaceDescriptor.ID) -> Bool {

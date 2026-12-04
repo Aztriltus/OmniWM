@@ -314,9 +314,8 @@ final class NiriOverviewOutcomeTests: XCTestCase {
             full=\(column.isFullWidth) saved=\(String(describing: column.savedWidth)) \
             manualW=\(column.hasManualSingleWindowWidthOverride) dropSpace=\(column.isLiveDropSpace) \
             slot=\(String(describing: column.liveSlotSpan)) home=\(column.isLiveHomeSpot) \
-            leading=\(column.growsTowardLeadingEdge) centre=\(String(describing: column.centreCycle)) \
-            beforeFull=\(String(describing: column.spanBeforeFull)) peekCap=\(String(describing: column.edgePeekCap)) \
-            peekRoom=\(String(describing: column.stripEndPeekRoom)) height=\(column.height) \
+            leading=\(column.growsTowardLeadingEdge) \
+            beforeFull=\(String(describing: column.spanBeforeFull)) height=\(column.height) \
             cachedHeight=\(column.cachedHeight) fullH=\(column.isFullHeight) \
             savedH=\(String(describing: column.savedHeight)) manualH=\(column.hasManualSingleWindowHeightOverride) \
             move=\(animation(column.moveAnimation)) wAnim=\(spring(column.widthAnimation)) \

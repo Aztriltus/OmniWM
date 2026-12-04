@@ -419,22 +419,15 @@ extension NiriLayoutEngine {
         state: inout ViewportState
     ) -> Bool {
         assertSanctionedMutation()
-        guard interactiveResize == nil, interactiveMove == nil else { return false }
-        let settings = effectiveSettings(in: context.workspaceId)
-        guard settings.centerFocusedColumn != .always else { return false }
-
-        guard singleWindowLayoutContext(
-                  in: context.workspaceId,
-                  excluding: projectionExclusions(in: context.workspaceId)
-              ) == nil,
+        // A resting place the strip holds is kept, not traded for coverage.
+        guard interactiveResize == nil, interactiveMove == nil, state.heldRest == .free,
               let sourceMonitor = monitorForWorkspace(context.workspaceId)
         else {
             return false
         }
 
         return withProjectedViewport(state: &state, context: context) { containers, projectedState in
-            guard !centresWholeStrip(containers, context: context),
-                  containers.count > 1,
+            guard containers.count > 1,
                   containers.allSatisfy({ $0.effectiveSizingMode == .normal }),
                   let selectedNodeId = projectedState.selectedNodeId,
                   let selectedNode = findNode(by: selectedNodeId, in: context.workspaceId) as? NiriWindow,
@@ -448,7 +441,7 @@ extension NiriLayoutEngine {
             }
 
             let activeIndex = projectedState.activeColumnIndex.clamped(to: 0 ... containers.count - 1)
-            let offset = settledCoverageOffset(
+            let offset = NiriSettledCoverageEvaluator.bestOffset(
                 for: .init(
                     containerSpans: spans,
                     selectedIndex: selectedIndex,

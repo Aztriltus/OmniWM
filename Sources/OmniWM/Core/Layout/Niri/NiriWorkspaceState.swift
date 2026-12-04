@@ -4,32 +4,19 @@
 import CoreGraphics
 import Foundation
 
-enum CenterFocusedColumn: String, CaseIterable, Codable, Identifiable {
-    case never
-    case always
-    case onOverflow
-
-    var id: String {
-        rawValue
-    }
-}
-
 struct WorkingAreaContext {
     var workingFrame: CGRect
-    var singleWindowFrame: CGRect
     var fullscreenLayoutFrame: CGRect
     var viewFrame: CGRect
     var scale: CGFloat
 
     init(
         workingFrame: CGRect,
-        singleWindowFrame: CGRect? = nil,
         fullscreenLayoutFrame: CGRect? = nil,
         viewFrame: CGRect,
         scale: CGFloat
     ) {
         self.workingFrame = workingFrame
-        self.singleWindowFrame = singleWindowFrame ?? workingFrame
         self.fullscreenLayoutFrame = fullscreenLayoutFrame ?? workingFrame
         self.viewFrame = viewFrame
         self.scale = scale

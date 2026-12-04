@@ -53,15 +53,12 @@ extension MouseEventHandler {
         at location: CGPoint,
         modifiers: CGEventFlags,
         clickCount: Int64,
-        in strip: inout PressedStrip?
+        in strip: PressedStrip?
     ) {
         var armed = false
         if clickCount == 1, Self.takesFusionDoubleClick(modifiers), let pressed = strip {
             let candidate = lookUpFusionDoubleClickCandidate(at: location, in: pressed)
             armed = candidate != nil
-            if pressed.hasEdgePeeks {
-                strip?.doubleClick = .done(candidate)
-            }
         }
         let armedAt: CGPoint? = armed ? location : nil
         guard armedAt != inputTapThread.filterSnapshot.fusionDoubleClickArmedAt else { return }

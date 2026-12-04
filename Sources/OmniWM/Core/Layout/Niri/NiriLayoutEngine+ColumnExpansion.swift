@@ -19,7 +19,7 @@ extension NiriLayoutEngine {
         }
         guard column.windowNodes.allSatisfy({ $0.sizingMode == .normal }) else { return }
 
-        if centerFocusedColumn == .always || context.orientation == .vertical {
+        if context.orientation == .vertical {
             toggleContainerFullPrimarySpan(
                 column,
                 context: context,

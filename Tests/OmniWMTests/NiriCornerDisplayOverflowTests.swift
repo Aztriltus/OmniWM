@@ -82,7 +82,6 @@ final class NiriCornerDisplayOverflowTests: XCTestCase {
 
     private func makeFixture(neighbour: CGRect) -> Fixture {
         let engine = NiriLayoutEngine()
-        engine.updateConfiguration(centerFocusedColumn: .onOverflow)
         let other = Monitor(
             id: Monitor.ID(displayId: 2), displayId: 2, frame: neighbour, visibleFrame: neighbour,
             hasNotch: false, name: "Neighbour"

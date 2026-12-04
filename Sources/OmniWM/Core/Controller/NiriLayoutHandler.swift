@@ -219,7 +219,8 @@ struct NodeActivationOptions {
     var axFocus: Bool = true
     var focusOrigin: ManagedFocusOrigin = .keyboardOrProgrammatic
     var startAnimation: Bool = true
-    var clickFocusWithoutScrolling: Bool = false
+    /// How the strip scrolls to the node when it does.
+    var scrollPreference: StripRest.Preference = .minimal
 }
 
 @MainActor struct NiriOperationContext {
@@ -274,7 +275,6 @@ struct NodeActivationOptions {
         let layoutFrames = controller.layoutFrames(for: monitor, scale: scale)
         let workingArea = WorkingAreaContext(
             workingFrame: workingFrame,
-            singleWindowFrame: layoutFrames.workingFrame,
             fullscreenLayoutFrame: controller.niriFullscreenLayoutFrame(
                 layoutFrames.fullscreenLayoutFrame,
                 workingFrame: layoutFrames.workingFrame,

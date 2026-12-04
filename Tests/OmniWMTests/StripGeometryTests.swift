@@ -75,18 +75,6 @@ final class StripGeometryTests: XCTestCase {
         XCTAssertEqual(FixedSettings.outerGaps, OuterGaps(left: 0, right: 0, top: 0, bottom: 0))
     }
 
-    // MARK: One column
-
-    func testALoneWindowFillsTheScreenWhateverWidthItHas() {
-        for screen in screens {
-            for share in [third, 0.5, twoThirds, 1] {
-                let strip = makeStrip([share], on: screen.frame)
-
-                XCTAssertEqual(frames(strip, on: screen.frame), [screen.frame], "\(screen.name) at \(share)")
-            }
-        }
-    }
-
     // MARK: Columns that together fill the screen
 
     private let fullScreenCombinations: [(name: String, shares: [CGFloat])] = [

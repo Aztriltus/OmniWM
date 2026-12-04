@@ -37,7 +37,7 @@ extension NiriLayoutHandler {
             state.selectedNodeId = newNode.id
 
             if wasEmpty {
-                activateFirstArrival(newNode, pass: pass, state: &state, excludedTokens: snapshot.excludedTokens)
+                activateFirstArrival(newNode, pass: pass, state: &state)
             } else if isTabLocalArrival {
                 activateTabLocalWindow(
                     newNode,
@@ -56,8 +56,7 @@ extension NiriLayoutHandler {
                 pass.engine.ensureSelectionVisible(
                     node: newNode,
                     context: pass.interactionContext,
-                    state: &state,
-                    fromContainerIndex: state.activeColumnIndex
+                    state: &state
                 )
 
                 if shouldRestorePrevOffset {
@@ -122,32 +121,19 @@ extension NiriLayoutHandler {
     private func activateFirstArrival(
         _ newNode: NiriWindow,
         pass: NiriLayoutPass,
-        state: inout ViewportState,
-        excludedTokens: Set<WindowToken>
+        state: inout ViewportState
     ) {
-        if pass.engine.singleWindowLayoutContext(
-            in: pass.wsId,
-            excluding: excludedTokens
-        ) != nil {
-            resetViewportForSingleWindowFit(state: &state)
-            if let column = pass.engine.column(of: newNode),
-               let durableIndex = pass.engine.columnIndex(of: column, in: pass.wsId)
-            {
-                state.activeColumnIndex = durableIndex
-            }
-        } else {
-            pass.engine.ensureSelectionVisible(
-                node: newNode,
-                context: .init(
-                    workspaceId: pass.wsId,
-                    motion: .disabled,
-                    workingFrame: pass.insetFrame,
-                    gaps: pass.gap,
-                    orientation: pass.orientation
-                ),
-                state: &state
-            )
-        }
+        pass.engine.ensureSelectionVisible(
+            node: newNode,
+            context: .init(
+                workspaceId: pass.wsId,
+                motion: .disabled,
+                workingFrame: pass.insetFrame,
+                gaps: pass.gap,
+                orientation: pass.orientation
+            ),
+            state: &state
+        )
     }
 
     private func animateNewWindowArrivals(

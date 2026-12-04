@@ -252,15 +252,8 @@ final class NiriDesktopTileTests: XCTestCase {
         XCTAssertEqual(order(), [[-1], [2, 1], [3]])
     }
 
-    func testATileAloneIsNotLaidOutAsASingleFullScreenWindow() {
-        float(10)
-
-        XCTAssertNil(engine.singleWindowLayoutContext(in: workspaceId))
-    }
-
     func testALoneTiledWindowBesideTheEmptyTileKeepsItsWidthAndLeavesTheTileUncovered() throws {
         sync([1])
-        XCTAssertNil(engine.singleWindowLayoutContext(in: workspaceId))
         var state = ViewportState()
         state.activeColumnIndex = 1
 

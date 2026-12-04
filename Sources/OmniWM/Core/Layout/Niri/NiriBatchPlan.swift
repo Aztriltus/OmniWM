@@ -36,7 +36,6 @@ struct NiriBatchPlan {
         let workspaceId: WorkspaceDescriptor.ID
         let selected: NodeId?
         let active: Int
-        let wasSingleWindow: Bool
     }
 
     let seq: UInt64

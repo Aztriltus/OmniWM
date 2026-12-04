@@ -21,21 +21,19 @@ final class TrackpadStripSnapTests: XCTestCase {
     }
 
     private func release(
-        projectedOffset: Double,
-        currentOffset: Double = 0,
-        snap: Bool,
+        at currentOffset: Double,
+        velocity: Double = 0,
+        duration: TimeInterval = 1,
         activeColumn: Int = 0
     ) -> ViewportState {
         var state = ViewportState()
         state.activeColumnIndex = activeColumn
-        let columns = screenWideColumns(4)
         state.endGesture(
             currentOffset: currentOffset,
-            projectedOffset: projectedOffset,
-            columns: columns,
+            release: .init(velocity: velocity, duration: duration),
+            columns: screenWideColumns(4),
             geometry: NiriViewportGeometry(gap: gap, viewportSpan: viewportSpan, orientation: .horizontal),
-            motion: .disabled,
-            snapToColumn: snap
+            motion: .disabled
         )
         return state
     }
@@ -45,9 +43,9 @@ final class TrackpadStripSnapTests: XCTestCase {
         CGFloat(state.activeColumnIndex) * (viewportSpan + gap) + state.viewOffset
     }
 
-    func testReleasingBetweenTwoColumnsSettlesOnTheNearerColumn() {
-        let nearerTheFirst = release(projectedOffset: 140, snap: true)
-        let nearerTheSecond = release(projectedOffset: 200, snap: true)
+    func testReleasingADragBetweenTwoColumnsSettlesOnTheNearerColumn() {
+        let nearerTheFirst = release(at: 140)
+        let nearerTheSecond = release(at: 200)
 
         XCTAssertEqual(nearerTheFirst.activeColumnIndex, 0)
         XCTAssertEqual(screenStart(of: nearerTheFirst), 0, accuracy: 0.5)
@@ -55,65 +53,59 @@ final class TrackpadStripSnapTests: XCTestCase {
         XCTAssertEqual(screenStart(of: nearerTheSecond), 310, accuracy: 0.5)
     }
 
-    func testASnappedReleaseAlwaysLeavesAColumnFlushWithTheScreenEdge() {
-        for projected in stride(from: -40.0, through: 700.0, by: 37.0) {
-            let state = release(projectedOffset: projected, snap: true)
+    func testADragAlwaysLeavesAColumnFlushWithTheScreenEdge() {
+        for current in stride(from: -40.0, through: 1_100.0, by: 37.0) {
+            let state = release(at: current)
             let start = screenStart(of: state)
             let distanceToAColumnEdge = [0.0, 310, 620, 930].map { abs(Double(start) - $0) }.min() ?? .infinity
-            XCTAssertLessThan(distanceToAColumnEdge, 0.5, "projected \(projected) rested at \(start)")
+            XCTAssertLessThan(distanceToAColumnEdge, 0.5, "released at \(current) rested at \(start)")
         }
     }
 
-    func testAFlingFurtherRightSettlesOnALaterColumn() {
-        let short = release(projectedOffset: 320, snap: true)
-        let long = release(projectedOffset: 640, snap: true)
-
-        XCTAssertEqual(short.activeColumnIndex, 1)
-        XCTAssertEqual(long.activeColumnIndex, 2)
+    func testALongDragCrossesAsManyColumnsAsTheFingersDid() {
+        XCTAssertEqual(release(at: 640).activeColumnIndex, 2)
+        XCTAssertEqual(release(at: 900).activeColumnIndex, 3)
     }
 
-    func testAFlingBackToTheLeftSettlesOnAnEarlierColumn() {
-        let state = release(projectedOffset: -300, currentOffset: 0, snap: true, activeColumn: 2)
+    func testAFlickMovesOneColumnHoweverHardItIs() {
+        for velocity in [700.0, 3_000, 20_000] {
+            let short = release(at: 50, velocity: velocity, duration: 0.2)
+            let long = release(at: 2_000, velocity: velocity, duration: 0.2)
+            XCTAssertEqual(short.activeColumnIndex, 1)
+            XCTAssertEqual(long.activeColumnIndex, 1)
+            XCTAssertEqual(screenStart(of: long), 310, accuracy: 0.5)
+        }
+    }
+
+    func testAFlickBackToTheLeftMovesOneColumnBack() {
+        let state = release(at: -400, velocity: -3_000, duration: 0.1, activeColumn: 2)
 
         XCTAssertEqual(state.activeColumnIndex, 1)
         XCTAssertEqual(screenStart(of: state), 310, accuracy: 0.5)
     }
 
-    func testAFlingPastTheEndStopsOnTheLastColumn() {
-        let state = release(projectedOffset: 5_000, snap: true)
+    func testAFlickPastTheEndStaysOnTheLastColumn() {
+        let state = release(at: 80, velocity: 5_000, duration: 0.1, activeColumn: 3)
 
         XCTAssertEqual(state.activeColumnIndex, 3)
         XCTAssertEqual(screenStart(of: state), 930, accuracy: 0.5)
     }
 
-    func testAFlingPastTheStartStopsOnTheFirstColumn() {
-        let state = release(projectedOffset: -5_000, snap: true)
+    func testAFlickPastTheStartStaysOnTheFirstColumn() {
+        let state = release(at: -80, velocity: -5_000, duration: 0.1)
 
         XCTAssertEqual(state.activeColumnIndex, 0)
         XCTAssertEqual(screenStart(of: state), 0, accuracy: 0.5)
-    }
-
-    func testWithSnappingOffTheStripRestsWhereTheFlingEndsInsteadOfOnAColumn() {
-        let snapped = release(projectedOffset: 140, snap: true)
-        let free = release(projectedOffset: 140, snap: false)
-
-        XCTAssertEqual(screenStart(of: snapped), 0, accuracy: 0.5)
-        XCTAssertEqual(screenStart(of: free), 140, accuracy: 0.5)
-    }
-
-    func testTheProductSnapsToColumns() {
-        XCTAssertEqual(FixedSettings.trackpadScrollStyle, .snap)
     }
 
     func testReleasingWithNoColumnsLeavesTheViewWhereItWas() {
         var state = ViewportState()
         state.endGesture(
             currentOffset: 42,
-            projectedOffset: 400,
+            release: .init(velocity: 3_000, duration: 0.1),
             columns: [],
             geometry: NiriViewportGeometry(gap: gap, viewportSpan: viewportSpan, orientation: .horizontal),
-            motion: .disabled,
-            snapToColumn: true
+            motion: .disabled
         )
 
         XCTAssertEqual(state.viewOffset, 42)

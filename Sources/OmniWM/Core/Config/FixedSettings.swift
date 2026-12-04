@@ -17,16 +17,9 @@ enum FixedSettings {
     static let fullscreenUsesOuterGaps = false
     /// Gaps are kept at the two ends of the strip.
     static let edgeGaps = true
-    static let centerFocusedColumn = CenterFocusedColumn.never
-    static let alwaysCenterSingleColumn = false
-    /// A lone window fills the screen.
-    static let singleWindowFit = SingleWindowFit.fullScreen
     static let infiniteLoop = false
-    static let edgeOverscroll = NiriEdgeOverscroll.disabled
     static let shrinkToFit = false
-    /// No neighbouring column peeks in at the screen edges.
-    static let edgePeekShare: CGFloat? = nil
-    static let stripPolicies = NiriStripPolicies(keepsSizeOnUnstack: false, keepsStripEndsOnScreen: false)
+    static let stripPolicies = NiriStripPolicies(keepsSizeOnUnstack: false)
     /// Moving a lone window sideways stacks it into the neighbouring column.
     static let moveWindowStacksIntoColumn = true
     /// Strips always run left to right.
@@ -45,7 +38,6 @@ enum FixedSettings {
     static let trackpadScrollEnabled = true
     static let trackpadScrollFingerCount = GestureFingerCount.three
     static let trackpadScrollInverted = true
-    static let trackpadScrollStyle = TrackpadScrollStyle.snap
     static let trackpadScrollSensitivity = 5.0
     /// Option+Shift with the mouse wheel scrolls the strip.
     static let mouseWheelScrollModifier = ScrollModifierKey.optionShift

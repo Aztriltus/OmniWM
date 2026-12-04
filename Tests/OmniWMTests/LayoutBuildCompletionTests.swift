@@ -153,7 +153,6 @@ final class LayoutBuildCompletionTests: XCTestCase {
         manager.setCachedConstraints(.unconstrained, for: token)
         let engine = try XCTUnwrap(controller.niriEngine)
         let node = engine.addWindow(token: token, to: workspaceId, afterSelection: nil)
-        XCTAssertNotNil(engine.singleWindowLayoutContext(in: workspaceId))
         manager.withNiriViewportState(for: workspaceId) { state in
             state.selectedNodeId = node.id
             state.jumpOffset(to: 120)

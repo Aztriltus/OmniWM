@@ -32,12 +32,22 @@ extension MouseEventHandler {
                     vstate.jumpOffset(to: liveOffset)
                 }
             }
-            if engine.effectiveSettings(in: wsId).edgeOverscroll != .disabled {
-                controller.workspaceManager.withNiriViewportState(for: wsId) { vstate in
-                    vstate.preservesGestureOffset = true
-                }
-            }
-            if driver.beginGesture(in: wsId, isTrackpad: true, timestamp: timestamp) != nil,
+            let geometry = controller.niriInteractionGeometry(for: monitor)
+            let band = controller.workspaceManager.withEngineMutationScope(in: wsId) {
+                engine.gestureRestingRange(
+                    state: controller.workspaceManager.niriViewportState(for: wsId),
+                    context: NiriInteractionContext(
+                        workspaceId: wsId,
+                        motion: controller.motionPolicy.snapshot(),
+                        workingFrame: geometry.workingFrame,
+                        gaps: geometry.innerGap,
+                        orientation: orientation
+                    ),
+                    viewFrame: monitor.frame,
+                    scale: geometry.scale
+                )
+            }.map { AnimationDriver.ViewportGesture.Band(range: $0.range, dimension: $0.dimension) }
+            if driver.beginGesture(in: wsId, isTrackpad: true, timestamp: timestamp, band: band) != nil,
                engine.fullSpanViewportRestoreCount > 0,
                engine.states[wsId]?.fullSpanViewportRestore != nil
             {

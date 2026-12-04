@@ -12,23 +12,11 @@ extension NiriLayoutEngine {
         gaps: CGFloat
     ) -> CGFloat {
         if column.cachedWidth <= 0 {
-            if let singleWindowContext = singleWindowLayoutContext(in: workspaceId),
-               singleWindowContext.container === column
-            {
-                column.cachedWidth = resolvedSingleWindowRect(
-                    for: singleWindowContext,
-                    in: workingFrame,
-                    scale: 1.0,
-                    gaps: .init(horizontal: gaps, vertical: 0),
-                    orientation: .horizontal
-                ).width
-            } else {
-                column.resolveAndCacheWidth(
-                    workingAreaWidth: workingFrame.width,
-                    gaps: gaps,
-                    contentInset: tabContentInset(for: column)
-                )
-            }
+            column.resolveAndCacheWidth(
+                workingAreaWidth: workingFrame.width,
+                gaps: gaps,
+                contentInset: tabContentInset(for: column)
+            )
         }
 
         return column.cachedWidth
@@ -206,15 +194,8 @@ extension NiriLayoutEngine {
         if let restore, restoreFullSpanViewport(restore, for: column, context: context, state: &state) {
             return
         }
-        let settings = effectiveSettings(in: context.workspaceId)
-        if settings.centerFocusedColumn == .always
-            || (settings.alwaysCenterSingleColumn && containers.count == 1)
-        {
-            ensureContainerSelectionVisible(column, context: context, state: &state)
-        } else {
-            let currentActivePosition = activePosition(in: state)
-            state.rebaseOffset(by: previousActivePosition - currentActivePosition)
-        }
+        let currentActivePosition = activePosition(in: state)
+        state.rebaseOffset(by: previousActivePosition - currentActivePosition)
         recoverSettledCoverage(context: context, state: &state)
     }
 
@@ -298,20 +279,7 @@ extension NiriLayoutEngine {
                 nextIdx = (currentIdx - 1 + presetCount) % presetCount
             }
         } else {
-            let currentTile: CGFloat
-            if let singleWindowContext = singleWindowLayoutContext(in: context.workspaceId),
-               singleWindowContext.container === column,
-               !column.hasManualSingleWindowWidthOverride
-            {
-                currentTile = column.resolvedWidthPixels(
-                    column.width,
-                    availableSpan: context.workingFrame.width,
-                    gaps: context.gaps,
-                    contentInset: tabContentInset(for: column)
-                )
-            } else {
-                currentTile = currentPixels
-            }
+            let currentTile = currentPixels
 
             if forwards {
                 nextIdx = presets.firstIndex { preset in

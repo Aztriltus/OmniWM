@@ -240,40 +240,6 @@ final class NiriInitialContainerPrimarySpanTests: XCTestCase {
         XCTAssertEqual(engine.columns(in: workspaceId).count, 2)
     }
 
-    func testSingleWindowFitWinsWithoutDiscardingInitialWidth() {
-        let engine = NiriLayoutEngine()
-        engine.singleWindowFit = .fullScreen
-        let workspaceId = WorkspaceDescriptor.ID()
-        let token = WindowToken(pid: 283, windowId: 6)
-        let initialState = engine.initialContainerSizingState(for: 0.5)
-        _ = engine.addWindow(
-            token: token,
-            to: workspaceId,
-            afterSelection: nil,
-            containerSizingState: initialState
-        )
-        let workingFrame = CGRect(x: 24, y: 16, width: 1200, height: 760)
-        let fullscreenFrame = CGRect(x: 0, y: 0, width: 1280, height: 800)
-        let area = WorkingAreaContext(
-            workingFrame: workingFrame,
-            fullscreenLayoutFrame: fullscreenFrame,
-            viewFrame: fullscreenFrame,
-            scale: 1
-        )
-
-        let frame = engine.calculateLayout(
-            state: ViewportState(),
-            workspaceId: workspaceId,
-            monitorFrame: workingFrame,
-            gaps: (horizontal: 12, vertical: 12),
-            workingArea: area,
-            orientation: .horizontal
-        )[token]
-
-        XCTAssertEqual(frame, fullscreenFrame)
-        XCTAssertEqual(engine.containerSizingState(for: token, in: workspaceId), initialState)
-    }
-
     func testInitialWidthResolvesAgainstInstalledMinimumConstraint() throws {
         let engine = NiriLayoutEngine()
         let workspaceId = WorkspaceDescriptor.ID()

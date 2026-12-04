@@ -3,5 +3,4 @@
 
 struct NiriStripPolicies: Equatable {
     var keepsSizeOnUnstack = false
-    var keepsStripEndsOnScreen = false
 }

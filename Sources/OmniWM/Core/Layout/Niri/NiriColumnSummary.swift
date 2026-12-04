@@ -155,17 +155,3 @@ extension NiriLayoutEngine {
         }
     }
 }
-
-struct NiriResolvedScrollStrip {
-    struct Column {
-        let position: CGFloat
-        let span: CGFloat
-    }
-
-    let columns: [Column]
-    let activeIndex: Int
-    let activeMode: SizingMode
-}
-
-extension NiriLayoutEngine {
-}

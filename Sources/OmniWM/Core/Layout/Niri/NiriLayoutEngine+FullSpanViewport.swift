@@ -7,7 +7,6 @@ struct NiriFullSpanViewportRestore {
     let columnId: NodeId
     let orientation: Monitor.Orientation
     let offset: CGFloat
-    let preservesOverscroll: Bool
 }
 
 extension NiriLayoutEngine {
@@ -33,8 +32,7 @@ extension NiriLayoutEngine {
         if isAnchor {
             if workspace.fullSpanViewportRestore == nil { fullSpanViewportRestoreCount += 1 }
             workspace.fullSpanViewportRestore = NiriFullSpanViewportRestore(
-                columnId: column.id, orientation: context.orientation, offset: state.viewOffset,
-                preservesOverscroll: state.preservesGestureOffset
+                columnId: column.id, orientation: context.orientation, offset: state.viewOffset
             )
         }
         return nil
@@ -52,10 +50,8 @@ extension NiriLayoutEngine {
         _ restore: NiriFullSpanViewportRestore, for column: NiriContainer,
         context: NiriInteractionContext, state: inout ViewportState
     ) -> Bool {
-        let settings = effectiveSettings(in: context.workspaceId)
         let scale = displayScale(in: context.workspaceId)
         let viewFrame = monitorForWorkspace(context.workspaceId)?.frame
-        let edges = viewportEdgeRules(in: context.workspaceId)
         return withProjectedViewport(state: &state, context: context) { columns, projected in
             let activeIndex = projected.activeColumnIndex
             guard columns.indices.contains(activeIndex), columns[activeIndex] === column else { return false }
@@ -63,28 +59,17 @@ extension NiriLayoutEngine {
             let position = projected.containerPosition(
                 at: activeIndex, containers: columns, gap: context.gaps, sizeKeyPath: span
             )
-            let start = position + restore.offset
-            let target: CGFloat
-            if restore.preservesOverscroll, let bounds = NiriViewportGeometry(
-                gap: context.gaps, viewportSpan: context.primarySpan, orientation: context.orientation,
-                edgeOverscroll: settings.edgeOverscroll
-            ).overscrollBounds(columns: columns, using: span) {
-                projected.preservesGestureOffset = true
-                target = start.clamped(to: bounds) - position
-            } else {
-                projected.preservesGestureOffset = false
-                let leading = -context.gaps
-                let total = projected.totalSpan(containers: columns, gap: context.gaps, sizeKeyPath: span)
-                let trailing = total - context.primarySpan + context.gaps
-                target = projected.computeVisibleOffset(
-                    containerIndex: activeIndex, containers: columns, context: context,
-                    currentViewStart: start.clamped(to: min(leading, trailing) ... max(leading, trailing)),
-                    centerMode: settings.centerFocusedColumn,
-                    alwaysCenterSingleColumn: settings.alwaysCenterSingleColumn,
-                    edges: edges, scale: scale, viewFrame: viewFrame
-                )
+            let strip = ViewportState.restStrip(columns, context: context, scale: scale, viewFrame: viewFrame)
+            var start = position + restore.offset
+            if StripRest.kind(at: start, of: activeIndex, in: strip) == .free, let limits = StripRest.limits(of: strip) {
+                start = start.clamped(to: limits)
             }
+            let target = projected.computeVisibleOffset(
+                containerIndex: activeIndex, containers: columns, context: context,
+                currentViewStart: start, scale: scale, viewFrame: viewFrame
+            )
             projected.animateToOffset(target, motion: context.motion, scale: scale)
+            projected.noteRest(StripRest.kind(at: position + target, of: activeIndex, in: strip))
             return true
         } ?? false
     }

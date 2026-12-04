@@ -689,26 +689,6 @@ final class NiriFreeStyleStackTests: XCTestCase {
         XCTAssertEqual(fixture.stripColumn(first).minX, fixture.frame.minX + fixture.gap, accuracy: 0.5)
     }
 
-    func testAStackDropThatLeavesAStripThatFitsCentresIt() throws {
-        var fixture = makeFixture(widths: [0.3, 0.3])
-        fixture.engine.alwaysCenterSingleColumn = true
-        let pair = fixture.stripColumn(fixture.column(1)).maxX - fixture.stripColumn(fixture.column(0)).minX
-        fixture.state.jumpOffset(
-            to: fixture.state.viewOffset + fixture.stripColumn(fixture.column(0)).minX
-                - (fixture.frame.midX - pair / 2)
-        )
-        XCTAssertTrue(fixture.begin(0))
-        fixture.openHint(over: 1, upper: true)
-        XCTAssertNotNil(fixture.move?.landing)
-
-        XCTAssertTrue(fixture.end())
-        XCTAssertTrue(fixture.finish())
-
-        let stack = fixture.stripColumn(fixture.column(1))
-        XCTAssertTrue(fixture.window(0).parent === fixture.column(1))
-        XCTAssertEqual(stack.minX + stack.maxX, fixture.frame.minX + fixture.frame.maxX, accuracy: 1)
-    }
-
     func testReleasingOverTheHintStacksAndTheColumnTakesItsFinalShares() {
         var fixture = makeFixture()
         XCTAssertTrue(fixture.begin(1))

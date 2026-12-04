@@ -8,7 +8,6 @@ struct OverviewNativeTransition {
     static let closeHandoffProgress = 0.01
     static let closeRevealProgress = 0.08
     static let settleTimeResolution: CFTimeInterval = 0.001
-    private static let rubberBandCoefficient = 0.55
     private static let rubberBandDimension = 0.30
     private static let flickVelocity = 0.5
     private static let inertia = 0.15
@@ -93,15 +92,11 @@ struct OverviewNativeTransition {
     }
 
     static func rubberBand(_ raw: Double) -> Double {
-        if raw < 0 { return -resist(-raw) }
-        if raw > 1 { return 1 + resist(raw - 1) }
-        return raw
+        RubberBand.band(raw, within: 0 ... 1, dimension: rubberBandDimension)
     }
 
     static func rubberBandInverse(_ progress: Double) -> Double {
-        if progress < 0 { return -unresist(-progress) }
-        if progress > 1 { return 1 + unresist(progress - 1) }
-        return progress
+        RubberBand.unband(progress, within: 0 ... 1, dimension: rubberBandDimension)
     }
 
     /// How far the fingers must carry the zoom, from where they started, for a release to finish it.
@@ -122,16 +117,6 @@ struct OverviewNativeTransition {
 
     static func compressedResponse(forReleaseVelocity velocity: Double) -> Double {
         response * (1 - responseCompression * tanh(abs(velocity) / flickVelocity))
-    }
-
-    private static func resist(_ excess: Double) -> Double {
-        excess * rubberBandDimension * rubberBandCoefficient
-            / (rubberBandDimension + rubberBandCoefficient * excess)
-    }
-
-    private static func unresist(_ stretch: Double) -> Double {
-        let bounded = min(stretch, rubberBandDimension - 1e-9)
-        return bounded * rubberBandDimension / (rubberBandCoefficient * (rubberBandDimension - bounded))
     }
 
     private struct CriticalSpring {

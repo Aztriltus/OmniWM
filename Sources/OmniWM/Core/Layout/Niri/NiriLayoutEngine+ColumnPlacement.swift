@@ -5,41 +5,6 @@ import CoreGraphics
 import Foundation
 
 extension NiriLayoutEngine {
-    func layoutSingleWindow(
-        _ single: SingleWindowLayoutContext,
-        context: NiriCalculationContext,
-        result: inout LayoutResult,
-        viewportOffset: CGFloat = 0
-    ) {
-        if context.recordsPresentationGeometry { single.container.edgeHiddenFrame = nil }
-        let layoutArea = context.area
-        let orientation = context.orientation
-        let time = context.time
-        let canonicalRect = resolvedSingleWindowRect(
-            for: single,
-            in: layoutArea.singleWindowFrame,
-            fullscreenLayoutFrame: layoutArea.fullscreenLayoutFrame,
-            scale: layoutArea.scale,
-            gaps: context.geometry.gaps,
-            orientation: orientation
-        )
-        let placement = single.layoutPlacement(
-            for: canonicalRect,
-            workspaceOffset: 0,
-            scale: layoutArea.scale,
-            time: time,
-            orientation: orientation,
-            viewportOffset: viewportOffset
-        )
-        layoutContainer(
-            container: single.container,
-            windows: [single.window],
-            placement: placement,
-            context: NiriContainerLayoutContext(frames: context.frames, secondaryGap: 0, time: time),
-            result: &result.frames
-        )
-    }
-
     func layoutProjectedColumns(
         _ columns: [NiriProjectedColumn],
         selection: NiriViewportSelection,

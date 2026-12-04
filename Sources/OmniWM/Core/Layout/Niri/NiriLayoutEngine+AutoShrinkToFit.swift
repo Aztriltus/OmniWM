@@ -14,7 +14,7 @@ extension NiriLayoutEngine {
     ) {
         assertSanctionedMutation()
         let paused = interactiveResize?.workspaceId == context.workspaceId
-            || state.preservesGestureOffset || state.offsetTransition.kind == .deceleration
+
         var columnCount = 0
         for index in projection.indices where !projection[index].windows.isEmpty { columnCount += 1 }
         guard let request = pendingAutoFit(context: context, columnCount: columnCount, paused: paused) else { return }
@@ -49,8 +49,7 @@ extension NiriLayoutEngine {
             }
         } else if run.count > 1,
                   fullRun,
-                  abs(excess) <= tolerance,
-                  effectiveSettings(in: context.workspaceId).centerFocusedColumn != .always
+                  abs(excess) <= tolerance
         {
             alignViewport(toFirstOf: run, context: context, state: &state)
         }

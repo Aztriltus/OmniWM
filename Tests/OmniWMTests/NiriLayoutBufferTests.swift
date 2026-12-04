@@ -67,7 +67,6 @@ final class NiriLayoutBufferTests: XCTestCase {
 
     private func makeFixture(orientation: Monitor.Orientation) -> Fixture {
         let engine = NiriLayoutEngine()
-        engine.singleWindowFit = SingleWindowFit(mode: .containerPrimarySpan)
         let workspaceId = WorkspaceDescriptor.ID()
         var tokens: Set<WindowToken> = []
         for index in 0 ..< 6 {

@@ -136,7 +136,6 @@ extension MouseEventHandler {
         let (start, observed) = frames
         guard !edges.isEmpty, let engine = controller?.niriEngine else { return nil }
         let horizontal = orientation == .horizontal
-        guard !horizontal || engine.singleWindowLayoutContext(in: workspaceId) == nil else { return nil }
         guard edges == (horizontal ? [.top, .bottom] : [.left, .right]) else {
             guard !isColumnEndEdge(edges, of: window, in: workspaceId, orientation: orientation) else { return nil }
             return horizontal ? observed.height : observed.width

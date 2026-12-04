@@ -176,7 +176,7 @@ final class NiriInteractionOwnershipTests: NiriInteractionTestCase {
         )
         XCTAssertTrue(
             engine.interactiveResizeUpdate(
-                currentLocation: CGPoint(x: sourceFrame.maxX + 100, y: sourceFrame.midY),
+                currentLocation: CGPoint(x: sourceFrame.maxX + 400, y: sourceFrame.midY),
                 monitorFrame: workingFrame,
                 gaps: LayoutGaps(horizontal: 0, vertical: 0)
             )
@@ -198,40 +198,6 @@ final class NiriInteractionOwnershipTests: NiriInteractionTestCase {
         XCTAssertNil(engine.interactiveResize)
     }
 
-    func testHorizontalInteractiveResizeUsesRenderedSingleWindowWidthWhenCacheIsEmpty() throws {
-        let engine = NiriLayoutEngine()
-        let workspaceId = WorkspaceDescriptor.ID()
-        let window = addWindow(engine, pid: 1_024, to: workspaceId)
-        let frame = try XCTUnwrap(layout(engine, in: workspaceId)[window.token])
-        let column = try XCTUnwrap(engine.findColumn(containing: window, in: workspaceId))
-        XCTAssertEqual(column.cachedWidth, 0)
-
-        XCTAssertTrue(
-            engine.interactiveResizeBegin(
-                windowId: window.id,
-                edges: .right,
-                startLocation: CGPoint(x: frame.maxX, y: frame.midY),
-                in: workspaceId,
-                orientation: .horizontal
-            )
-        )
-        XCTAssertTrue(
-            engine.interactiveResizeUpdate(
-                currentLocation: CGPoint(x: frame.maxX - 120, y: frame.midY),
-                monitorFrame: workingFrame,
-                gaps: LayoutGaps(horizontal: 0, vertical: 0)
-            )
-        )
-
-        let expectedWidth = frame.width - 120
-        XCTAssertEqual(column.cachedWidth, expectedWidth)
-        XCTAssertEqual(column.width, .proportion(expectedWidth / workingFrame.width), "kept as a share")
-        XCTAssertTrue(column.hasManualSingleWindowWidthOverride)
-    }
-
-}
-
-final class NiriInteractionLifecycleTests: NiriInteractionTestCase {
     func testMoveAndResizeBeginsAreMutuallyExclusive() {
         let engine = NiriLayoutEngine()
         let workspace = WorkspaceDescriptor.ID()
@@ -743,41 +709,4 @@ final class NiriInteractionOrientationTests: NiriInteractionTestCase {
         ) + state.viewOffset
         XCTAssertEqual(viewOriginAfter, viewOriginBefore)
     }
-
-    func testPortraitFullSpanHonorsAlwaysCenterPolicy() throws {
-        let engine = NiriLayoutEngine()
-        engine.centerFocusedColumn = .always
-        let workspaceId = WorkspaceDescriptor.ID()
-        let first = addWindow(engine, pid: 1_037, to: workspaceId)
-        let second = addWindow(engine, pid: 1_037, windowId: 2, to: workspaceId, after: first)
-        let portraitFrame = CGRect(x: 0, y: 0, width: 900, height: 1600)
-        var state = ViewportState()
-        _ = engine.calculateLayout(
-            state: state,
-            workspaceId: workspaceId,
-            monitorFrame: portraitFrame,
-            gaps: (horizontal: 0, vertical: 0),
-            orientation: .vertical
-        )
-        let targetContainer = try XCTUnwrap(engine.column(of: second))
-        state.activeColumnIndex = 1
-        state.selectedNodeId = second.id
-        state.jumpOffset(to: -100)
-
-        engine.toggleContainerFullPrimarySpan(
-            targetContainer,
-            context: .init(
-                workspaceId: workspaceId,
-                motion: .disabled,
-                workingFrame: portraitFrame,
-                gaps: 0,
-                orientation: .vertical
-            ),
-            state: &state
-        )
-
-        XCTAssertEqual(targetContainer.cachedHeight, 1600)
-        XCTAssertEqual(state.viewOffset, 0)
-    }
-
 }

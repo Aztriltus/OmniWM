@@ -149,8 +149,7 @@ final class NiriHiddenVisibilityIntegrationTests: XCTestCase {
                     orientation: orientation
                 ),
                 state: &expectedState,
-                animationConfig: nil,
-                fromContainerIndex: nil
+                animationConfig: nil
             )
         }
 

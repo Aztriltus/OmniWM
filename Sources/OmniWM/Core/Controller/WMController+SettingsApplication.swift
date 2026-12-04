@@ -11,20 +11,9 @@ extension WMController {
         motionPolicy.animationSpeed = AnimationSpeed.normalized(FixedSettings.animationSpeed)
         workspaceManager.setGaps(to: Double(FixedSettings.innerGap))
         if niriEngine == nil {
-            enableNiriLayout(
-                centerFocusedColumn: FixedSettings.centerFocusedColumn,
-                alwaysCenterSingleColumn: FixedSettings.alwaysCenterSingleColumn
-            )
+            enableNiriLayout()
         }
-        updateNiriConfig(
-            infiniteLoop: FixedSettings.infiniteLoop,
-            centerFocusedColumn: FixedSettings.centerFocusedColumn,
-            alwaysCenterSingleColumn: FixedSettings.alwaysCenterSingleColumn,
-            singleWindowFit: FixedSettings.singleWindowFit,
-            edgeOverscroll: FixedSettings.edgeOverscroll,
-            shrinkToFit: FixedSettings.shrinkToFit,
-            edgePeekShare: FixedSettings.edgePeekShare
-        )
+        updateNiriConfig(infiniteLoop: FixedSettings.infiniteLoop, shrinkToFit: FixedSettings.shrinkToFit)
         niriLayoutHandler.updateNiriStripPolicies(FixedSettings.stripPolicies)
         updateWorkspaceConfig()
         updateAppRules()
@@ -70,10 +59,6 @@ extension WMController {
 
     static var effectiveAppearanceUsesDarkAqua: Bool {
         NSApplication.shared.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-    }
-
-    var edgePeekShare: CGFloat? {
-        FixedSettings.edgePeekShare
     }
 
     var niriStripPolicies: NiriStripPolicies {

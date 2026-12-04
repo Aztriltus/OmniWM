@@ -25,8 +25,8 @@ final class NiriPortraitRevealIntegrationTests: XCTestCase {
 
         let workspaceId = WorkspaceDescriptor.ID()
         let scenarios: [(orientation: Monitor.Orientation, frame: CGRect, expectedOffset: CGFloat)] = [
-            (.horizontal, CGRect(x: 0, y: 0, width: 1_000, height: 800), -300),
-            (.vertical, CGRect(x: 0, y: 0, width: 1_000, height: 800), -100)
+            (.horizontal, CGRect(x: 0, y: 0, width: 1_000, height: 800), -600),
+            (.vertical, CGRect(x: 0, y: 0, width: 1_000, height: 800), -200)
         ]
 
         for scenario in scenarios {
@@ -42,7 +42,6 @@ final class NiriPortraitRevealIntegrationTests: XCTestCase {
                     orientation: scenario.orientation
                 ),
                 animate: false,
-                centerMode: .always,
                 scale: 1,
                 viewFrame: scenario.frame
             )

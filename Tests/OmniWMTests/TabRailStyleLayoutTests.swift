@@ -147,7 +147,6 @@ final class TabRailStyleLayoutTests: XCTestCase {
     private func makeNiriGroup() -> NiriFixture {
         let engine = NiriLayoutEngine()
         engine.renderStyle.tabIndicatorWidth = 10
-        engine.singleWindowFit = SingleWindowFit(mode: .containerPrimarySpan)
         let workspace = WorkspaceDescriptor.ID()
         _ = engine.addWindow(token: WindowToken(pid: 1, windowId: 1), to: workspace, afterSelection: nil)
         let column = engine.columns(in: workspace)[0]

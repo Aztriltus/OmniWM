@@ -22,12 +22,6 @@ extension NiriLayoutEngine {
                 )
             }
         }
-        for viewport in plan.viewports {
-            clearManualSpanOverridesOnSingleWindowEntry(
-                in: viewport.workspaceId,
-                wasSingleWindow: viewport.wasSingleWindow
-            )
-        }
     }
 
     private func applyBatchInsertion(
