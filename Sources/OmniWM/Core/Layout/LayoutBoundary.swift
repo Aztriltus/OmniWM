@@ -175,6 +175,7 @@ struct WorkspaceLayoutDiff {
     var picturePreparation: NiriPicturePreparation?
     var nativeFullscreenSlots: [WindowToken: NativeFullscreenSlotProjection] = [:]
     var tabRailGeometryCommands: [TabRailGeometryCommand] = []
+    var desktopTileFrame: DesiredDesktopTileFrame?
 }
 
 struct WorkspaceSessionPatch {

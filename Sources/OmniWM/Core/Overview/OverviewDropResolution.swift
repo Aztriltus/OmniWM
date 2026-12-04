@@ -195,7 +195,7 @@ enum OverviewDropResolver {
             width: size.width,
             height: size.height
         )
-        return DesktopTileGeometry.normalized(DesktopTileGeometry.clamped(frame, in: tile), in: tile)
+        return DesktopTileGeometry.normalized(DesktopTileGeometry.clamped(frame, in: DesktopTileFrameGeometry.innerRect(tile: tile)), in: tile)
     }
 
     /// Each line's band, stretched halfway into the space between lines; the first reaches the top of the scene.

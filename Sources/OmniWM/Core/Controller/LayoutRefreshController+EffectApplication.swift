@@ -37,6 +37,11 @@ extension LayoutRefreshController {
             workspaceId: plan.workspaceId,
             displayId: plan.monitor.displayId
         )
+        controller.surfaceReconciler.applyAcceptedDesktopTileFrame(
+            plan.diff.desktopTileFrame,
+            workspaceId: plan.workspaceId,
+            displayId: plan.monitor.displayId
+        )
     }
 
     func applyEffectPlan(_ plan: EffectPlan, controller: WMController) {

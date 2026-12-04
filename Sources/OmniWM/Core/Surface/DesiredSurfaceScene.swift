@@ -47,11 +47,21 @@ struct ParkingEdgeNavigation: Equatable {
     let hoverEnabled: Bool
 }
 
+/// The frame drawn around the desktop tile on one display. `frame` is the rectangle the frame's line sits on
+/// (`DesktopTileFrameGeometry.frameRect`), `displayFrame` where it is clipped to, and `isVisible` whether it is shown.
+struct DesiredDesktopTileFrame: Equatable {
+    let monitorId: Monitor.ID
+    var frame: CGRect
+    var displayFrame: CGRect
+    var isVisible: Bool
+}
+
 struct DesiredSurfaceScene: Equatable {
     var tabRails: [TabRailInfo] = []
     var tabRailStyle: TabRailStyle = .compact
     var placeholders: [NativeFullscreenPlaceholderUpdate] = []
     var parkingEdgeMasks: [DesiredParkingEdgeMask] = []
+    var desktopTileFrames: [DesiredDesktopTileFrame] = []
 
     static let empty = DesiredSurfaceScene()
 }

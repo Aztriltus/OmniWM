@@ -18,6 +18,7 @@ final class SurfaceReconciler {
     private(set) var reconcileScheduled = false
     private(set) var forceOrderingOnNextReconcile = false
     private let parkingEdgeMaskManager = ParkingEdgeMaskManager()
+    private let desktopTileFrameManager = DesktopTileFrameManager()
     private let applyTabRails: TabRailApply
     private let applyNativeFullscreenPlaceholders: NativeFullscreenPlaceholderApply
     let nativeFullscreenState = NativeFullscreenSurfaceState()
@@ -132,10 +133,34 @@ final class SurfaceReconciler {
         controller.tabRailManager.applyAnimationGeometry(commands, in: workspaceId)
     }
 
+    /// The desktop tile's frame as a layout tick placed it, moved in the same tick as the windows.
+    func applyAcceptedDesktopTileFrame(
+        _ frame: DesiredDesktopTileFrame?,
+        workspaceId: WorkspaceDescriptor.ID,
+        displayId: CGDirectDisplayID
+    ) {
+        guard let frame,
+              let controller,
+              controller.hasStartedServices,
+              frame.monitorId.displayId == displayId,
+              let monitor = controller.workspaceManager.monitor(for: workspaceId),
+              monitor.displayId == displayId,
+              controller.workspaceManager.activeWorkspaceOrFirst(on: monitor.id)?.id == workspaceId
+        else { return }
+        if let index = appliedScene.desktopTileFrames.firstIndex(where: { $0.monitorId == frame.monitorId }) {
+            guard appliedScene.desktopTileFrames[index] != frame else { return }
+            appliedScene.desktopTileFrames[index] = frame
+        } else {
+            appliedScene.desktopTileFrames.append(frame)
+        }
+        desktopTileFrameManager.apply(appliedScene.desktopTileFrames)
+    }
+
     func cleanup() {
         reconcileScheduled = false
         forceOrderingOnNextReconcile = false
         parkingEdgeMaskManager.removeAll()
+        desktopTileFrameManager.removeAll()
         nativeFullscreenState.cleanup()
         appliedScene = .empty
     }
@@ -186,6 +211,9 @@ final class SurfaceReconciler {
             applyNativeFullscreenPlaceholders(controller, desired.placeholders, forceOrdering)
         }
         parkingEdgeMaskManager.apply(desired.parkingEdgeMasks)
+        if desired.desktopTileFrames != appliedScene.desktopTileFrames {
+            desktopTileFrameManager.apply(desired.desktopTileFrames)
+        }
         appliedScene = desired
     }
 }

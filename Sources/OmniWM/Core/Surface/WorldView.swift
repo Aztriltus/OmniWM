@@ -60,6 +60,10 @@ struct WorldView {
         controller.tabRailStyle
     }
 
+    func desktopTileFrames() -> [DesiredDesktopTileFrame] {
+        controller.niriLayoutHandler.desiredDesktopTileFrames()
+    }
+
     func parkingEdgeMasks() -> [DesiredParkingEdgeMask] {
         navigableParkingEdgeMasks()
     }

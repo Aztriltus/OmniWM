@@ -147,6 +147,9 @@ extension NiriLayoutHandler {
         }
         let isInteractiveResize = animationTime == nil && engine.interactiveResize?.workspaceId == snapshot.workspaceId
         enforceOnDemandFrameSizes(&diff, animated: sampledAnimationTime != nil || isInteractiveResize)
+        diff.desktopTileFrame = desktopTileFrame(
+            engine: engine, workspaceId: snapshot.workspaceId, monitor: snapshot.monitor
+        )
         if animationTime != nil {
             diff.tabRailGeometryCommands = niriTabRailGeometryCommands(
                 engine: engine, workspaceId: snapshot.workspaceId, monitor: snapshot.monitor

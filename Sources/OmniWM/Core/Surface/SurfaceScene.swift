@@ -5,6 +5,7 @@ import AppKit
 import Foundation
 
 enum SurfaceKind: String, CaseIterable, Hashable, Sendable {
+    case desktopTileFrame
     case parkingEdgeMask
     case niriEdgePicture
     case overview
@@ -16,7 +17,7 @@ enum SurfaceKind: String, CaseIterable, Hashable, Sendable {
     case secureInputIndicator
     case statusPanel
 
-    static let gestureTransparent: [SurfaceKind] = [.parkingEdgeMask, .niriEdgePicture]
+    static let gestureTransparent: [SurfaceKind] = [.parkingEdgeMask, .niriEdgePicture, .desktopTileFrame]
 }
 
 enum HitTestPolicy: Equatable {

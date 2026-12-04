@@ -12,7 +12,8 @@ enum SurfaceDerivation {
             tabRails: world.tabRailInfos(),
             tabRailStyle: world.tabRailStyle,
             placeholders: world.nativeFullscreenPlaceholders(),
-            parkingEdgeMasks: world.parkingEdgeMasks()
+            parkingEdgeMasks: world.parkingEdgeMasks(),
+            desktopTileFrames: world.desktopTileFrames()
         )
     }
 

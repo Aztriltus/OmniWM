@@ -178,8 +178,9 @@ final class OverviewDropResolutionTests: XCTestCase {
             origin: nil
         )
         guard case let .desktopTile(relative) = drop else { return XCTFail("expected a desktop tile drop") }
-        XCTAssertEqual(relative.maxX, 1, accuracy: 0.0001)
-        XCTAssertEqual(relative.maxY, 1, accuracy: 0.0001)
+        // Inside the tile's frame: one border's width short of the tile's edge (the tile here is 300 by 200).
+        XCTAssertEqual(relative.maxX, 1 - DesktopTileFrameGeometry.borderWidth / 300, accuracy: 0.0001)
+        XCTAssertEqual(relative.maxY, 1 - DesktopTileFrameGeometry.borderWidth / 200, accuracy: 0.0001)
         XCTAssertEqual(relative.width, 200.0 / 300, accuracy: 0.0001)
     }
 

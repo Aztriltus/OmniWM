@@ -171,8 +171,8 @@ extension NiriLayoutEngine {
             let size = window.tileArrivalSize ?? CGSize(width: rect.width / 2, height: rect.height / 2)
             let frame = DesktopTileGeometry.clamped(
                 window.tileFrame.map { DesktopTileGeometry.denormalized($0, in: rect) }
-                    ?? DesktopTileGeometry.placed(size: size, in: rect),
-                in: rect,
+                    ?? DesktopTileGeometry.placed(size: size, in: DesktopTileFrameGeometry.innerRect(tile: rect)),
+                in: DesktopTileFrameGeometry.innerRect(tile: rect),
                 minimumSize: window.constraints.normalized().minSize
             )
             return NiriOverviewTileSnapshot(

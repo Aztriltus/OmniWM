@@ -133,7 +133,9 @@ extension NiriLayoutEngine {
         guard let tile = desktopTile(in: workspaceId), !tile.isFullWidth,
               case let .proportion(share) = tile.width
         else { return false }
-        let minimumWidth = tile.windowNodes.map { $0.constraints.normalized().minSize.width }.max() ?? 0
+        // The tile's visible frame takes a border off each side, so the window's minimum has to fit inside that.
+        let minimumWidth = (tile.windowNodes.map { $0.constraints.normalized().minSize.width }.max() ?? 0)
+            + 2 * DesktopTileFrameGeometry.borderWidth
         let profile = screenProfile(in: workspaceId)
         guard let widened = DesktopTileGeometry.widenedShare(
             minimumWidth: minimumWidth,
@@ -164,7 +166,7 @@ extension NiriLayoutEngine {
         else { return nil }
         let adopted = DesktopTileGeometry.clamped(
             observed,
-            in: rect,
+            in: DesktopTileFrameGeometry.innerRect(tile: rect),
             minimumSize: window.constraints.normalized().minSize
         )
         window.tileFrame = DesktopTileGeometry.normalized(adopted, in: rect)
@@ -186,6 +188,8 @@ extension NiriLayoutEngine {
         let canonical = placement.canonicalRect
         let rendered = placement.renderedRect
         guard canonical.width > 1, canonical.height > 1 else { return }
+        let canonicalInner = DesktopTileFrameGeometry.innerRect(tile: canonical)
+        let renderedInner = DesktopTileFrameGeometry.innerRect(tile: rendered)
         var occupied = windows.compactMap { window in
             window.tileFrame.map { DesktopTileGeometry.denormalized($0, in: rendered) }
         }
@@ -196,7 +200,7 @@ extension NiriLayoutEngine {
                 let placed = DesktopTileGeometry.arrived(
                     size: size,
                     origin: window.tileArrivalOrigin,
-                    in: rendered,
+                    in: renderedInner,
                     minimumSize: minimum,
                     occupied: occupied
                 )
@@ -207,10 +211,10 @@ extension NiriLayoutEngine {
             }
             guard let relative = window.tileFrame else { continue }
             let canonicalFrame = DesktopTileGeometry.clamped(
-                DesktopTileGeometry.denormalized(relative, in: canonical), in: canonical, minimumSize: minimum
+                DesktopTileGeometry.denormalized(relative, in: canonical), in: canonicalInner, minimumSize: minimum
             ).roundedToPhysicalPixels(scale: scale)
             let renderedFrame = DesktopTileGeometry.clamped(
-                DesktopTileGeometry.denormalized(relative, in: rendered), in: rendered, minimumSize: minimum
+                DesktopTileGeometry.denormalized(relative, in: rendered), in: renderedInner, minimumSize: minimum
             ).roundedToPhysicalPixels(scale: scale)
             window.frame = canonicalFrame
             window.renderedFrame = renderedFrame

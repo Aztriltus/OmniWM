@@ -373,8 +373,35 @@ final class NiriDesktopTileTests: XCTestCase {
 
         let hangingOut = CGRect(x: rect.maxX - 100, y: rect.minY + 30, width: 300, height: 2 * rect.height)
         let adopted = engine.adoptDesktopTileFrame(hangingOut, for: token(10), in: workspaceId)
-        assertEqual(adopted, CGRect(x: rect.maxX - 300, y: rect.minY, width: 300, height: rect.height))
+        // Pulled in to the inside of the tile's frame, not to its outer edge.
+        let inner = DesktopTileFrameGeometry.innerRect(tile: rect)
+        assertEqual(adopted, CGRect(x: inner.maxX - 300, y: inner.minY, width: 300, height: inner.height))
         assertEqual(layout()[token(10)], adopted)
+    }
+
+    func testAWindowLeftFlushWithTheTilesEdgeRestsInsideTheFrameAndStaysThereWhenTheTileResizes() throws {
+        open(1 ... 1)
+        float(10, size: CGSize(width: 300, height: 200))
+        _ = layout()
+        let rect = try XCTUnwrap(tile?.renderedFrame)
+
+        let flush = CGRect(x: rect.minX, y: rect.minY, width: 300, height: 200)
+        let adopted = try XCTUnwrap(engine.adoptDesktopTileFrame(flush, for: token(10), in: workspaceId))
+        let border = DesktopTileFrameGeometry.borderWidth
+        XCTAssertEqual(adopted.minX, rect.minX + border, accuracy: 0.5)
+        XCTAssertEqual(adopted.minY, rect.minY + border, accuracy: 0.5)
+
+        // A wider tile, then a narrower one: the window never rests on or past the frame's line.
+        for share in [0.5, 1.0 / 3.0] {
+            tile?.width = .proportion(CGFloat(share))
+            tile?.cachedWidth = 0
+            let frame = try XCTUnwrap(layout()[token(10)])
+            let current = try XCTUnwrap(tile?.renderedFrame)
+            let inner = DesktopTileFrameGeometry.innerRect(tile: current)
+            XCTAssertTrue(
+                inner.insetBy(dx: -0.5, dy: -0.5).contains(frame), "\(frame) not inside \(inner) at \(share)"
+            )
+        }
     }
 
     func testAParkedTileParksItsWindows() throws {

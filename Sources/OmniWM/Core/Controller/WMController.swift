@@ -29,6 +29,7 @@ final class WMController {
     var isLockScreenActive: Bool = false {
         didSet {
             guard oldValue != isLockScreenActive else { return }
+            surfaceReconciler.noteWorldChanged()
             if isLockScreenActive {
                 layoutRefreshController.suspendForLockScreen()
                 mouseEventHandler.handleInputSuppressionBegan()
