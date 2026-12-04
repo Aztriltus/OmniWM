@@ -105,7 +105,7 @@ Status: **Built**
 
 ## Floating windows and the desktop tile
 
-Status: **Built**. The permanent tile holding every standalone floating window landed on 2026-12-04 and is not yet tried by the owner
+Status: **Built**. The owner confirmed on 2026-12-04 that a floating window keeps its place and slides off and back with the tile. The frame line, adoption of other apps' windows and screen switches are not yet confirmed
 
 - Every floating window that stands on its own lives in one tile on the strip, the desktop tile, however it came to float. Inside it the user moves and resizes each floating window freely.
 - The desktop tile behaves like any other column: it has a width from the same presets, can be resized by dragging, reordered and scrolled to. No tiled window ever covers it, so a floating window cannot end up behind tiled windows.
@@ -179,6 +179,5 @@ Status: **Built**. All removed on 2026-12-03.
 
 ## Known issues
 
-- When the strip scrolled the desktop tile off screen, a floating window left a strip about 40 points wide at the screen edge (owner's recording, 2026-12-04 12:29). Cause found: the window was sent to a position wholly off screen and something outside the app pushed it back to keep 40 points showing. It is now parked like a tiled window with 1 point showing; whether System Settings accepts that position is not yet confirmed in use.
 - Overview's opening and closing are not yet smooth. Three real sessions on an optimised build (2026-12-04, MacBook display at 120 Hz, 8 to 9 windows) had 4 to 6 stalls each, a 95th percentile frame of 20 to 33 ms against a budget of 8.3 ms, and one frame of 132 ms. The app's stall watchdog captured the causes: re-subscribing to window notifications during the close, activating the app during the open, a Space query during the close, and the window system being busy while the Overview panel is first shown. A fix for each is in progress.
 - The owner tried the build on 2026-12-04 and reported problems without detail yet; treat features marked "not yet tried" as unverified.
