@@ -5,7 +5,6 @@ import ApplicationServices
 import CoreGraphics
 import Foundation
 @testable import OmniWM
-import OmniWMIPC
 import QuartzCore
 import XCTest
 

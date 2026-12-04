@@ -5,7 +5,6 @@ import ApplicationServices
 import Dispatch
 import Foundation
 @testable import OmniWM
-import OmniWMIPC
 import XCTest
 
 @MainActor

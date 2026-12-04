@@ -4,7 +4,6 @@
 import ApplicationServices
 import Foundation
 @testable import OmniWM
-import OmniWMIPC
 import XCTest
 
 @MainActor
