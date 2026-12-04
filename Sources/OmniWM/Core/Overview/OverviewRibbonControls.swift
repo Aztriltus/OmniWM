@@ -3,152 +3,81 @@
 
 import AppKit
 
-struct OverviewRibbonAxis {
-    let orientation: Monitor.Orientation
+/// The tabs of a tabbed column, drawn as small app icons along the top edge of its card. Picking an icon shows that
+/// tab.
+struct OverviewTabStrip: Equatable {
+    static let iconSize: CGFloat = 18
+    static let minimumIconSize: CGFloat = 12
+    static let spacing: CGFloat = 4
+    static let padding: CGFloat = 4
+    static let topInset: CGFloat = 6
 
-    init(_ orientation: Monitor.Orientation) {
-        self.orientation = orientation
-    }
-
-    func minimum(_ frame: CGRect) -> CGFloat {
-        orientation == .horizontal ? frame.minX : frame.minY
-    }
-
-    func maximum(_ frame: CGRect) -> CGFloat {
-        orientation == .horizontal ? frame.maxX : frame.maxY
-    }
-
-    func span(_ frame: CGRect) -> CGFloat {
-        orientation == .horizontal ? frame.width : frame.height
-    }
-
-    func offset(_ frame: CGRect, by delta: CGFloat) -> CGRect {
-        frame.offsetBy(dx: orientation == .horizontal ? delta : 0, dy: orientation == .vertical ? delta : 0)
-    }
-
-    func frame(start: CGFloat, span: CGFloat, across bounds: CGRect) -> CGRect {
-        orientation == .horizontal
-            ? CGRect(x: start, y: bounds.minY, width: span, height: bounds.height)
-            : CGRect(x: bounds.minX, y: start, width: bounds.width, height: span)
-    }
-}
-
-struct OverviewTabControl {
-    enum Segment: CaseIterable {
-        case previous
-        case picker
-        case next
-    }
-
+    /// The card it sits on: the shown tab.
     let handle: WindowHandle
-    let previousHandle: WindowHandle?
-    let nextHandle: WindowHandle?
+    /// Every tab in column order with its icon's frame, in layout coordinates.
+    let icons: [Icon]
+    /// The pill behind the icons.
     let frame: CGRect
 
-    func frame(for segment: Segment) -> CGRect {
-        let buttonWidth: CGFloat = 24
-        switch segment {
-        case .previous:
-            return CGRect(x: frame.minX, y: frame.minY, width: buttonWidth, height: frame.height)
-        case .picker:
-            return frame.insetBy(dx: buttonWidth, dy: 0)
-        case .next:
-            return CGRect(x: frame.maxX - buttonWidth, y: frame.minY, width: buttonWidth, height: frame.height)
+    struct Icon: Equatable {
+        let handle: WindowHandle
+        let frame: CGRect
+    }
+
+    /// Lays the icons out centred along the top of `card`, shrinking them to fit a narrow card. Nil when even the
+    /// smallest icons do not fit.
+    init?(handle: WindowHandle, members: [WindowHandle], card: CGRect) {
+        guard members.count > 1 else { return nil }
+        let count = CGFloat(members.count)
+        let room = card.width - 16 - Self.padding * 2 - Self.spacing * (count - 1)
+        let size = min(Self.iconSize, floor(room / count))
+        guard size >= Self.minimumIconSize, card.height >= size + Self.padding * 2 + Self.topInset * 2 else {
+            return nil
+        }
+        let width = size * count + Self.spacing * (count - 1) + Self.padding * 2
+        let height = size + Self.padding * 2
+        let frame = CGRect(
+            x: (card.midX - width / 2).rounded(),
+            y: (card.maxY - Self.topInset - height).rounded(),
+            width: width,
+            height: height
+        )
+        self.handle = handle
+        self.frame = frame
+        icons = members.enumerated().map { index, member in
+            Icon(
+                handle: member,
+                frame: CGRect(
+                    x: frame.minX + Self.padding + CGFloat(index) * (size + Self.spacing),
+                    y: frame.minY + Self.padding,
+                    width: size,
+                    height: size
+                )
+            )
         }
     }
 
-    func label(for segment: Segment) -> String {
-        switch segment {
-        case .previous: "‹"
-        case .picker: "⌄"
-        case .next: "›"
-        }
-    }
-
-    func steppedHandle(at point: CGPoint) -> WindowHandle? {
-        if frame(for: .previous).contains(point) { return previousHandle }
-        if frame(for: .next).contains(point) { return nextHandle }
-        return nil
-    }
-
-    func isEnabled(_ segment: Segment) -> Bool {
-        return switch segment {
-        case .previous: previousHandle != nil
-        case .picker: true
-        case .next: nextHandle != nil
-        }
+    /// The tab whose icon is at `point`; the gaps between icons go to the nearer one.
+    func tab(at point: CGPoint) -> WindowHandle? {
+        guard frame.contains(point) else { return nil }
+        return icons.min { abs($0.frame.midX - point.x) < abs($1.frame.midX - point.x) }?.handle
     }
 }
 
 extension OverviewLayout {
-
-    func overflowPills(for section: OverviewWorkspaceSection) -> [OverviewOverflowPill] {
-        guard !section.ribbonFrame.isEmpty else { return [] }
-        let height = OverviewLayoutMetrics.overflowPillHeight * OverviewLayoutCalculator.clampedScale(scale)
-        let width = OverviewLayoutMetrics.overflowPillWidth * OverviewLayoutCalculator.clampedScale(scale)
-        return [
-            (OverviewOverflowPill.Edge.leading, section.hiddenColumnsBefore),
-            (.trailing, section.hiddenColumnsAfter)
-        ]
-        .compactMap { edge, count in
-            guard count > 0 else { return nil }
-            let frame: CGRect
-            if section.orientation == .horizontal {
-                frame = CGRect(
-                    x: edge == .leading ? section.ribbonFrame.minX : section.ribbonFrame.maxX - width,
-                    y: section.ribbonFrame.midY - height / 2,
-                    width: width,
-                    height: height
-                )
-            } else {
-                frame = CGRect(
-                    x: section.ribbonFrame.midX - width / 2,
-                    y: edge == .leading ? section.ribbonFrame.minY : section.ribbonFrame.maxY - height,
-                    width: width,
-                    height: height
-                )
-            }
-            return OverviewOverflowPill(
-                workspaceId: section.workspaceId,
-                edge: edge,
-                count: count,
-                frame: frame,
-                orientation: section.orientation
-            )
-        }
-    }
-
-    func tabControls(for section: OverviewWorkspaceSection) -> [OverviewTabControl] {
+    func tabStrips(for section: OverviewWorkspaceSection) -> [OverviewTabStrip] {
         tabbedWindowGroups(in: section.workspaceId).compactMap { group in
             let members = group.filter { window(for: $0)?.matchesSearch == true }
-            guard members.count > 1,
-                  let activeIndex = members.firstIndex(where: { window(for: $0)?.isDisplayed == true }),
-                  let active = window(for: members[activeIndex])
-            else { return nil }
-            let bounds = active.overviewFrame.intersection(section.ribbonFrame)
-            guard bounds.width >= 100, bounds.height >= 60 else { return nil }
-            let frame = CGRect(
-                x: bounds.minX + 8, y: bounds.minY + 36,
-                width: min(112, bounds.width - 16), height: 22
-            )
-            return OverviewTabControl(
-                handle: active.handle,
-                previousHandle: activeIndex > 0 ? members[activeIndex - 1] : nil,
-                nextHandle: activeIndex + 1 < members.count ? members[activeIndex + 1] : nil,
-                frame: frame
-            )
+            guard let active = members.lazy.compactMap({ window(for: $0) }).first(where: \.isDisplayed) else {
+                return nil
+            }
+            return OverviewTabStrip(handle: active.handle, members: members, card: active.overviewFrame)
         }
     }
 
-    func tabControl(at point: CGPoint) -> OverviewTabControl? {
+    func tabStrip(at point: CGPoint) -> OverviewTabStrip? {
         let adjusted = CGPoint(x: point.x, y: point.y + scrollOffset)
-        return workspaceSections.lazy.flatMap { tabControls(for: $0) }.first { $0.frame.contains(adjusted) }
-    }
-
-    func tabMembers(for handle: WindowHandle) -> [OverviewWindowItem] {
-        guard let window = window(for: handle),
-              let group = tabGroup(containing: handle, in: window.workspaceId) else { return [] }
-        return group.compactMap { self.window(for: $0) }.filter(\.matchesSearch)
+        return workspaceSections.lazy.flatMap { tabStrips(for: $0) }.first { $0.frame.contains(adjusted) }
     }
 
     var searchResultCount: Int {

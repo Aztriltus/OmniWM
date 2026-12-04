@@ -21,27 +21,24 @@ final class OverviewView: NSView {
     var onWindowSelected: ((WindowHandle) -> Void)?
     var onWindowClosed: ((WindowHandle) -> Void)?
     var onTabSelected: ((WindowHandle) -> Void)?
-    var onStripPan: ((CGPoint, CGFloat) -> Void)?
     var onWorkspaceSelected: ((WorkspaceDescriptor.ID) -> Void)?
     var onDismiss: (() -> Void)?
-    var onScroll: ((CGFloat) -> Void)?
-    var onScrollEvent: ((OverviewScrollInput.Event) -> Void)?
     var onDragBegin: ((WindowHandle, CGPoint) -> Void)?
     var onDragUpdate: ((CGPoint) -> Void)?
     var onDragEnd: ((CGPoint) -> Void)?
+    var onTileDragBegin: ((CGPoint) -> Void)?
+    var onTileDragUpdate: ((CGPoint) -> Void)?
+    var onTileDragEnd: ((CGPoint) -> Void)?
     var onHoverChanged: ((WindowHandle?) -> Void)?
 
     private var trackingArea: NSTrackingArea?
-    private var rightDragPoint: CGPoint?
     private var dragCandidateHandle: WindowHandle?
+    /// The press landed on the desktop tile's own space: a drag moves the tile like a column.
+    private var tileCandidate: WorkspaceDescriptor.ID?
     private var dragStartPoint: CGPoint = .zero
     private var isDragging: Bool = false
     private var hoveredWindowHandle: WindowHandle?
     private var closeButtonHovered = false
-    private var tabPicker: OverviewTabPicker?
-    var isTabPickerOpen: Bool {
-        tabPicker != nil
-    }
 
     let layerRenderer: OverviewLayerRenderer
     private let camera: OverviewPinchCamera
@@ -89,11 +86,6 @@ final class OverviewView: NSView {
                 notification: .announcementRequested,
                 userInfo: [.announcement: item.title == item.appName ? item.title : "\(item.title), \(item.appName)"]
             )
-        }
-        if let tabPicker,
-           !state.isOpen || state.isAnimating || layout.window(for: tabPicker.handle)?.isDisplayed != true
-        {
-            closeTabPicker()
         }
         if let hoveredWindowHandle,
            layout.window(for: hoveredWindowHandle)?.matchesSearch != true
@@ -234,12 +226,8 @@ final class OverviewView: NSView {
         let point = camera.scenePoint(at: viewPoint)
         camera.reset()
         let layoutPoint = layerRenderer.layoutPoint(at: point, layout: layout)
-        if let control = layerRenderer.tabControl(at: point, layout: layout) {
-            if let handle = control.steppedHandle(at: point) {
-                onTabSelected?(handle)
-            } else if control.frame(for: .picker).contains(point) {
-                showTabPicker(control)
-            }
+        if let tab = layerRenderer.tab(at: point, layout: layout) {
+            onTabSelected?(tab)
             return
         }
         let hit = layerRenderer.windowHit(at: point, layout: layout)
@@ -256,6 +244,13 @@ final class OverviewView: NSView {
             return
         }
 
+        if let (workspaceId, _) = layout.desktopTileColumn(at: layoutPoint) {
+            tileCandidate = workspaceId
+            dragStartPoint = viewPoint
+            isDragging = false
+            return
+        }
+
         if let section = layout.ribbonSection(at: layoutPoint) {
             onWorkspaceSelected?(section.workspaceId)
             return
@@ -265,13 +260,22 @@ final class OverviewView: NSView {
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let handle = dragCandidateHandle else { return }
         let point = convert(event.locationInWindow, from: nil)
+        if tileCandidate != nil {
+            if !isDragging {
+                guard hypot(point.x - dragStartPoint.x, point.y - dragStartPoint.y) >= dragThreshold else { return }
+                layerRenderer.cancelReflow()
+                isDragging = true
+                onTileDragBegin?(dragStartPoint)
+            }
+            onTileDragUpdate?(point)
+            return
+        }
+        guard let handle = dragCandidateHandle else { return }
         let distance = hypot(point.x - dragStartPoint.x, point.y - dragStartPoint.y)
 
         if !isDragging {
             guard distance >= dragThreshold else { return }
-            closeTabPicker()
             layerRenderer.cancelReflow()
             isDragging = true
             onDragBegin?(handle, dragStartPoint)
@@ -281,6 +285,17 @@ final class OverviewView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
+        if let workspaceId = tileCandidate {
+            let dragged = isDragging
+            tileCandidate = nil
+            isDragging = false
+            if dragged {
+                onTileDragEnd?(convert(event.locationInWindow, from: nil))
+            } else {
+                onWorkspaceSelected?(workspaceId)
+            }
+            return
+        }
         guard let handle = dragCandidateHandle else { return }
         let dragged = isDragging
         cancelDragState()
@@ -288,41 +303,6 @@ final class OverviewView: NSView {
             onDragEnd?(convert(event.locationInWindow, from: nil))
         } else {
             onWindowSelected?(handle)
-        }
-    }
-
-    override func rightMouseDown(with event: NSEvent) {
-        guard !camera.isTracking else { return }
-        camera.reset()
-        rightDragPoint = convert(event.locationInWindow, from: nil)
-    }
-
-    override func rightMouseDragged(with event: NSEvent) {
-        let point = convert(event.locationInWindow, from: nil)
-        guard let previous = rightDragPoint else { return }
-        onStripPan?(layerRenderer.layoutPoint(at: point, layout: layout), point.x - previous.x)
-        rightDragPoint = point
-    }
-
-    override func rightMouseUp(with event: NSEvent) {
-        rightDragPoint = nil
-    }
-
-    override func scrollWheel(with event: NSEvent) {
-        guard !camera.isTracking else { return }
-        if let onScrollEvent {
-            let point = camera.scenePoint(at: convert(event.locationInWindow, from: nil))
-            onScrollEvent(OverviewScrollInput.Event(
-                deltaX: event.scrollingDeltaX,
-                deltaY: event.scrollingDeltaY,
-                modifiers: event.modifierFlags,
-                isPrecise: event.hasPreciseScrollingDeltas,
-                location: layerRenderer.layoutPoint(at: point, layout: layout),
-                phase: event.phase,
-                momentumPhase: event.momentumPhase
-            ))
-        } else {
-            onScroll?(OverviewScrollInput.dominantDelta(deltaX: event.scrollingDeltaX, deltaY: event.scrollingDeltaY))
         }
     }
 
@@ -351,11 +331,6 @@ final class OverviewView: NSView {
 }
 
 extension OverviewView {
-    func closeTabPicker() {
-        tabPicker?.cancel()
-        tabPicker = nil
-    }
-
     private func cancelDragState() {
         dragCandidateHandle = nil
         isDragging = false
@@ -376,7 +351,7 @@ extension OverviewView {
     }
 
     func magnify(_ pinch: OverviewPinch) {
-        guard dragCandidateHandle == nil, rightDragPoint == nil, !isTabPickerOpen else { return }
+        guard dragCandidateHandle == nil else { return }
         switch pinch {
         case let .began(point, magnification):
             camera.begin(at: point, magnification: magnification, in: bounds, hitTest: pinchTarget)
@@ -395,27 +370,10 @@ extension OverviewView {
         guard bounds.contains(point) else { return nil }
         let scene = camera.scenePoint(at: point)
         guard !layout.searchBarFrame.contains(point),
-              layerRenderer.tabControl(at: scene, layout: layout) == nil,
+              layerRenderer.tab(at: scene, layout: layout) == nil,
               let hit = layerRenderer.windowHit(at: scene, layout: layout), !hit.isCloseButton
         else { return nil }
         return hit.window.handle
-    }
-
-    private func showTabPicker(_ control: OverviewTabControl) {
-        let members = layout.tabMembers(for: control.handle)
-        guard members.count > 1 else { return }
-        let picker = OverviewTabPicker(handle: control.handle, members: members) { [weak self] handle in
-            guard let self,
-                  self.layout.tabMembers(for: control.handle).contains(where: { $0.handle == handle }) else { return }
-            self.onTabSelected?(handle)
-        }
-        tabPicker = picker
-        defer { if tabPicker === picker { tabPicker = nil } }
-        picker.menu.popUp(
-            positioning: nil,
-            at: CGPoint(x: control.frame.minX, y: control.frame.minY),
-            in: self
-        )
     }
 
     private var renderState: OverviewRenderState {

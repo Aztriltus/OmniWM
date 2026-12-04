@@ -44,11 +44,11 @@ extension NiriLayoutHandler {
         }
     }
 
-    /// The strip as it would be after `drop`, solved by the engine and then undone. Nothing is written: no window,
+    /// The strip as it would be after `drop` (`token` nil when the desktop tile itself is dragged), solved by the engine and then undone. Nothing is written: no window,
     /// no viewport, no history.
     func overviewDropOutcome(
         _ drop: NiriOverviewDrop,
-        token: WindowToken,
+        token: WindowToken?,
         in workspaceId: WorkspaceDescriptor.ID
     ) -> NiriOverviewWorkspaceSnapshot? {
         guard let controller, let engine = controller.niriEngine,
@@ -69,7 +69,7 @@ extension NiriLayoutHandler {
     @discardableResult
     func commitOverviewDrop(
         _ drop: NiriOverviewDrop,
-        token: WindowToken,
+        token: WindowToken?,
         in workspaceId: WorkspaceDescriptor.ID
     ) -> Bool {
         guard let controller, let engine = controller.niriEngine,
@@ -82,7 +82,7 @@ extension NiriLayoutHandler {
             }
         }
         if committed {
-            recordLayoutOperation(.windowInserted(token: token), in: workspaceId, source: .mouse)
+            recordLayoutOperation(token.map { .windowInserted(token: $0) } ?? .columnMoved, in: workspaceId, source: .mouse)
         }
         return committed
     }

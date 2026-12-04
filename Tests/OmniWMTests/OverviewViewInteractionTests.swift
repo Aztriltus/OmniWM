@@ -112,7 +112,6 @@ final class OverviewViewInteractionTests: XCTestCase {
         defer { surface.panel.close() }
         var section = try XCTUnwrap(surface.view.layout.workspaceSections.first)
         section.ribbonFrame = CGRect(x: 20, y: 40, width: 760, height: 300)
-        section.hiddenColumnsAfter = 2
         var layout = surface.view.layout
         layout.replaceWorkspaceSections([section])
         surface.view.updateLayout(layout, state: .open, searchQuery: "", selectedWindowHandle: nil)

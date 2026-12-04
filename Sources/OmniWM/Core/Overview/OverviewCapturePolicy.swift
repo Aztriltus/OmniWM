@@ -20,17 +20,21 @@ enum OverviewCapturePolicy {
     }
 
     enum Heat: Equatable {
-        /// Under the pointer, being dragged, or every window during the open and close zoom.
+        /// Under the pointer, selected, being dragged, or every window during the open and close zoom: full card
+        /// resolution at the display's rate.
         case hot
-        /// Everything else at rest.
+        /// Everything else at rest: a faded picture under a large icon, so fewer pixels at a low rate.
         case resting
     }
 
     static let pixelStep = 64
     static let growThreshold = 1.125
     static let shrinkThreshold = 0.5
-    static let restingFramesPerSecond = 20
-    static let pressuredFramesPerSecond = 10
+    static let restingFramesPerSecond = 10
+    static let pressuredFramesPerSecond = 5
+    /// Pixels per point of a resting card: one, where a hot card gets the display's backing scale. A resting picture
+    /// is drawn at 60% strength under the app icon, so on a Retina display it costs a quarter of the pixels unseen.
+    static let restingPixelsPerPoint: CGFloat = 1
     static let minimumBudgetBytes = 256 * 1_024 * 1_024
     static let maximumBudgetBytes = 1_024 * 1_024 * 1_024
     /// Screens' worth of full-resolution pictures the budget holds: the on-screen windows at full size during the zoom
@@ -57,6 +61,12 @@ enum OverviewCapturePolicy {
         let heightRatio = Double(wanted.height) / Double(max(1, current.height))
         let ratio = max(widthRatio, heightRatio)
         return ratio > growThreshold || ratio < shrinkThreshold
+    }
+
+    /// Pixels per point to capture a card of `heat` at on a display of `backingScale`.
+    static func pixelsPerPoint(heat: Heat, backingScale: CGFloat) -> CGFloat {
+        let scale = max(1, backingScale.isFinite ? backingScale : 1)
+        return heat == .hot ? scale : min(scale, restingPixelsPerPoint)
     }
 
     static func framesPerSecond(heat: Heat, displayRefreshRate: Int, underMemoryPressure: Bool) -> Int {

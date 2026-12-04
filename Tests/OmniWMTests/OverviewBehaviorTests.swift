@@ -502,38 +502,6 @@ final class OverviewBehaviorTests: XCTestCase {
         }
     }
 
-    func testReversingCloseDoesNotSaveOrResetInteractiveZoom() throws {
-        let fixture = try makeRuntimeOverviewFixture(windowCount: 1)
-        fixture.controller.motionPolicy.animationsEnabled = true
-        let clock = OverviewAnimationTestClock()
-        var environment = fixture.environment
-        environment.frontmostApplicationPID = { nil }
-        environment.activateOmniWM = {}
-        environment.addLocalEventMonitor = { _, _ in nil }
-        let overview = OverviewController(
-            wmController: fixture.controller, motionPolicy: fixture.controller.motionPolicy,
-            environment: environment, animationInstaller: { _, _, _ in true },
-            animationMediaTimeProvider: { clock.time }
-        )
-        overview.open()
-        clock.time = 10
-        overview.onAnimationComplete(state: .open)
-        let monitorId = try XCTUnwrap(fixture.controller.workspaceManager.monitors.first?.id)
-        let zoom = OverviewScrollInput.Event(
-            deltaX: 0, deltaY: 1, modifiers: [.option, .shift], isPrecise: false, location: .zero
-        )
-        overview.input.handleScroll(zoom, on: monitorId)
-        overview.dismiss(animated: true)
-        XCTAssertEqual(fixture.controller.overviewZoom, 1)
-        guard case .closing = overview.state else { return XCTFail("Expected an in-flight close") }
-        clock.time = 10.03
-        overview.toggle()
-        overview.onAnimationComplete(state: .open)
-        overview.input.handleScroll(zoom, on: monitorId)
-        overview.dismiss(animated: false)
-        XCTAssertEqual(fixture.controller.overviewZoom, 1.1)
-    }
-
     func testOverviewToggleCloseFocusesCurrentSelection() throws {
         let fixture = try makeRuntimeOverviewFixture(windowCount: 1)
         let handoffScheduler = OverviewPostCloseHandoffScheduler()

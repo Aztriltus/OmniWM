@@ -47,16 +47,35 @@ final class OverviewCapturePolicyTests: XCTestCase {
         XCTAssertTrue(Policy.needsReRequest(current: current, wanted: Pixels(width: 256, height: 128)))
     }
 
-    func testHotPicturesRunAtTheDisplayRateAndTheRestAtTwenty() {
+    func testHotPicturesRunAtTheDisplayRateAndTheRestAtTen() {
         XCTAssertEqual(Policy.framesPerSecond(heat: .hot, displayRefreshRate: 120, underMemoryPressure: false), 120)
         XCTAssertEqual(Policy.framesPerSecond(heat: .hot, displayRefreshRate: 60, underMemoryPressure: false), 60)
-        XCTAssertEqual(Policy.framesPerSecond(heat: .resting, displayRefreshRate: 120, underMemoryPressure: false), 20)
-        XCTAssertEqual(Policy.framesPerSecond(heat: .resting, displayRefreshRate: 0, underMemoryPressure: false), 20)
+        XCTAssertEqual(Policy.framesPerSecond(heat: .resting, displayRefreshRate: 120, underMemoryPressure: false), 10)
+        XCTAssertEqual(Policy.framesPerSecond(heat: .resting, displayRefreshRate: 0, underMemoryPressure: false), 10)
     }
 
     func testMemoryPressureSlowsEveryPicture() {
         XCTAssertEqual(Policy.framesPerSecond(heat: .hot, displayRefreshRate: 120, underMemoryPressure: true), 30)
-        XCTAssertEqual(Policy.framesPerSecond(heat: .resting, displayRefreshRate: 120, underMemoryPressure: true), 10)
+        XCTAssertEqual(Policy.framesPerSecond(heat: .resting, displayRefreshRate: 120, underMemoryPressure: true), 5)
+    }
+
+    /// A resting card is a faded picture under a large icon: one pixel per point. A hot card gets the backing scale.
+    func testRestingCardsAreCapturedAtOnePixelPerPointAndHotOnesAtTheBackingScale() {
+        XCTAssertEqual(Policy.pixelsPerPoint(heat: .resting, backingScale: 2), 1)
+        XCTAssertEqual(Policy.pixelsPerPoint(heat: .hot, backingScale: 2), 2)
+        XCTAssertEqual(Policy.pixelsPerPoint(heat: .resting, backingScale: 1), 1)
+        XCTAssertEqual(Policy.pixelsPerPoint(heat: .hot, backingScale: .nan), 1)
+        let card = CGSize(width: 300, height: 190)
+        let window = CGSize(width: 1_600, height: 1_000)
+        let resting = Policy.requestedPixels(
+            drawnSize: card, backingScale: Policy.pixelsPerPoint(heat: .resting, backingScale: 2), windowSize: window
+        )
+        let hot = Policy.requestedPixels(
+            drawnSize: card, backingScale: Policy.pixelsPerPoint(heat: .hot, backingScale: 2), windowSize: window
+        )
+        XCTAssertEqual(resting, Pixels(width: 320, height: 192))
+        XCTAssertEqual(hot, Pixels(width: 640, height: 384))
+        XCTAssertLessThan(resting.bytes * 3, hot.bytes)
     }
 
     func testBudgetHoldsEightScreensWithinItsFloorAndCeiling() {

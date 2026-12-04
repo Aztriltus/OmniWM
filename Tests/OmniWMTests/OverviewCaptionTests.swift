@@ -8,67 +8,41 @@ import XCTest
 
 @MainActor
 final class OverviewCaptionTests: XCTestCase {
-    func testCaptionUsesGradientAndRevealsAppNameOnlyOnEmphasis() throws {
-        let item = makeItem()
+    /// At rest the app icon sits large in the middle of the card and the title is hidden; under the pointer the
+    /// icon shrinks away and the title shows on one line under the card.
+    func testACardShowsItsIconAtRestAndItsTitleWhenActive() throws {
+        let item = makeItem(height: 200)
         let layers = OverviewWindowLayer()
         layers.updateContent(item, contentsScale: 2)
         layers.updateGeometry(item, frame: item.overviewFrame, state: state())
-        let scrim = try XCTUnwrap(layers.root.sublayers?.compactMap { $0 as? CAGradientLayer }.first)
-        let title = try textLayer("Document", in: scrim)
-        let app = try textLayer("Editor", in: scrim)
-        let colors = try XCTUnwrap(scrim.colors as? [CGColor])
-        XCTAssertEqual(colors.last?.alpha, 0)
-        XCTAssertLessThan(try XCTUnwrap(colors.first?.alpha), 0.9)
-        XCTAssertFalse(title.isHidden)
-        XCTAssertEqual(title.truncationMode, .end)
-        XCTAssertTrue(app.isHidden)
-        XCTAssertTrue(scrim.bounds.contains(title.frame))
+        XCTAssertEqual(layers.emphasis, .resting)
+        XCTAssertEqual(layers.icon.opacity, 1)
+        XCTAssertEqual(layers.title.opacity, 0)
+        XCTAssertEqual(layers.icon.frame.width, OverviewCardEmphasis.iconSide(for: item.overviewFrame.size))
+        XCTAssertEqual(layers.icon.frame.midX, layers.root.bounds.midX, accuracy: 0.001)
+        XCTAssertEqual(layers.icon.frame.midY, layers.root.bounds.midY, accuracy: 0.001)
 
         layers.updateEmphasis(item, state: state(hovered: item.handle))
-        XCTAssertFalse(app.isHidden)
-        XCTAssertTrue(scrim.bounds.contains(title.frame))
+        XCTAssertEqual(layers.emphasis, .active)
+        XCTAssertEqual(layers.icon.opacity, 0)
+        XCTAssertEqual(layers.title.opacity, 1)
+        XCTAssertEqual(layers.title.string as? String, "Document")
+        XCTAssertEqual(layers.title.truncationMode, .end)
+        XCTAssertLessThan(layers.title.frame.maxY, layers.root.bounds.minY)
         layers.updateEmphasis(item, state: state(selected: item.handle))
-        XCTAssertFalse(app.isHidden)
+        XCTAssertEqual(layers.emphasis, .active)
         layers.updateEmphasis(item, state: state())
-        XCTAssertTrue(app.isHidden)
+        XCTAssertEqual(layers.emphasis, .resting)
+        XCTAssertEqual(layers.icon.opacity, 1)
     }
 
-    func testCaptionSizesStayReadableAcrossSmallAndLargeCards() throws {
+    func testTheIconNeverOverflowsASmallCard() {
         let layers = OverviewWindowLayer()
-        for height: CGFloat in [64, 100, 500] {
-            let item = makeItem(height: height)
-            layers.updateContent(item, contentsScale: 2)
-            layers.updateGeometry(item, frame: item.overviewFrame, state: state())
-            let scrim = try XCTUnwrap(layers.root.sublayers?.compactMap { $0 as? CAGradientLayer }.first)
-            let title = try textLayer("Document", in: scrim)
-            let icon = try XCTUnwrap(scrim.sublayers?.first { !($0 is CATextLayer) })
-            XCTAssertGreaterThanOrEqual(title.fontSize, 10)
-            XCTAssertLessThanOrEqual(title.fontSize, 13)
-            XCTAssertGreaterThanOrEqual(icon.bounds.width, 14)
-            XCTAssertLessThanOrEqual(icon.bounds.width, 24)
-            XCTAssertTrue(scrim.bounds.contains(icon.frame))
-            XCTAssertTrue(scrim.bounds.contains(title.frame))
-        }
-    }
-
-    func testFullscreenStatusRemainsVisibleWithoutHover() throws {
-        var item = makeItem()
-        item.isNativeFullscreen = true
-        let layers = OverviewWindowLayer()
+        let item = makeItem(height: 30)
         layers.updateContent(item, contentsScale: 2)
         layers.updateGeometry(item, frame: item.overviewFrame, state: state())
-        let scrim = try XCTUnwrap(layers.root.sublayers?.compactMap { $0 as? CAGradientLayer }.first)
-        let status = try textLayer("Full Screen", in: scrim)
-        XCTAssertFalse(status.isHidden)
-        layers.updateEmphasis(item, state: state(hovered: item.handle))
-        XCTAssertEqual(status.string as? String, "Editor · Full Screen")
-        layers.updateEmphasis(item, state: state())
-        XCTAssertEqual(status.string as? String, "Full Screen")
-        XCTAssertFalse(status.isHidden)
-    }
-
-    private func textLayer(_ text: String, in layer: CALayer) throws -> CATextLayer {
-        try XCTUnwrap(layer.sublayers?.compactMap { $0 as? CATextLayer }.first { $0.string as? String == text })
+        XCTAssertLessThanOrEqual(layers.icon.frame.height, 30 * 0.8 + 0.001)
+        XCTAssertTrue(layers.root.bounds.contains(layers.icon.frame))
     }
 
     private func makeItem(height: CGFloat = 100) -> OverviewWindowItem {

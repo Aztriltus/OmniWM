@@ -90,7 +90,6 @@ final class WindowActionHandler {
 
     func openOverview() {
         guard FixedSettings.overviewEnabled == true else { return }
-        overviewController.input.beginGestureScrollSuppression()
         overviewController.open()
     }
 

@@ -43,8 +43,8 @@ final class OverviewViewportProjection {
         return layout.applying(dragArrangement)
     }
 
-    /// Overview frames, in this monitor's layout, for the strip as `outcome` describes it. The strip keeps its origin
-    /// the way a committed drop does (`preservingViewport`), so the preview and the committed result line up.
+    /// Overview frames, in this monitor's layout, for the strip as `outcome` describes it: fitted by the same rule as
+    /// the strip itself, so the others part (and lines re-wrap) to make room exactly as the committed drop will.
     func outcomeFrames(
         on monitorId: Monitor.ID,
         workspaceId: WorkspaceDescriptor.ID,
@@ -52,27 +52,16 @@ final class OverviewViewportProjection {
     ) -> [WindowHandle: CGRect]? {
         guard let wmController,
               let monitor = wmController.workspaceManager.monitor(byId: monitorId),
-              let current = layoutsByMonitor[monitorId],
-              let currentStrip = overviewSnapshot.niriSnapshotsByWorkspace[workspaceId]?.strip,
-              let outcomeStrip = outcome.strip
+              layoutsByMonitor[monitorId] != nil
         else { return nil }
         var snapshots = overviewSnapshot.niriSnapshotsByWorkspace
         snapshots[workspaceId] = outcome
-        var stripPans = current.stripPanByWorkspace
-        let origin = currentStrip.viewportPosition - (current.stripPanByWorkspace[workspaceId] ?? 0)
-        stripPans[workspaceId] = outcomeStrip.viewportPosition - origin
-        let layout = projectedLayout(for: monitor, niriSnapshotsByWorkspace: snapshots, stripPans: stripPans)
+        let layout = projectedLayout(for: monitor, niriSnapshotsByWorkspace: snapshots)
         var frames: [WindowHandle: CGRect] = [:]
         for window in layout.allWindows {
             frames[window.handle] = window.overviewFrame
         }
         return frames
-    }
-
-    private enum ScrollTuning {
-        static let preciseScrollMultiplier: CGFloat = 3.5
-        static let nonPreciseScrollMultiplier: CGFloat = 40.0
-        static let zoomStep: CGFloat = 0.05
     }
 
     struct SelectedViewportAnchor {
@@ -82,7 +71,6 @@ final class OverviewViewportProjection {
 
     func rebuildProjectedLayouts(
         preservingSelectedAnchors anchors: [Monitor.ID: SelectedViewportAnchor] = [:],
-        preservingStripViewportOrigins stripViewportOrigins: [WorkspaceDescriptor.ID: CGFloat] = [:],
         revealingSelection: Bool = true
     ) {
         guard let wmController else { return }
@@ -98,16 +86,9 @@ final class OverviewViewportProjection {
 
         layoutsByMonitor = [:]
         for monitor in monitors {
-            var stripPans = previousLayouts[monitor.id]?.stripPanByWorkspace ?? [:]
-            for (workspaceId, origin) in stripViewportOrigins {
-                if let strip = overviewSnapshot.niriSnapshotsByWorkspace[workspaceId]?.strip {
-                    stripPans[workspaceId] = strip.viewportPosition - origin
-                }
-            }
             var layout = projectedLayout(
                 for: monitor,
-                niriSnapshotsByWorkspace: overviewSnapshot.niriSnapshotsByWorkspace,
-                stripPans: stripPans
+                niriSnapshotsByWorkspace: overviewSnapshot.niriSnapshotsByWorkspace
             )
             let viewportFrame = OverviewLayoutCalculator.viewportFrame(for: monitor.frame)
             let previousOffset = previousLayouts[monitor.id]?.scrollOffset ?? 0
@@ -135,8 +116,6 @@ final class OverviewViewportProjection {
         restoreSelectedViewportAnchors(anchors)
         if revealingSelection {
             revealSelectedWindow(on: activeInteractionMonitorId)
-        } else if !stripViewportOrigins.isEmpty, let selectedWindowHandle, let activeInteractionMonitorId {
-            mutateLayout(for: activeInteractionMonitorId) { $0.revealTab(selectedWindowHandle) }
         }
         settleRestFrames(targetWindow: nil)
     }
@@ -156,8 +135,7 @@ final class OverviewViewportProjection {
 
     func projectedLayout(
         for monitor: Monitor,
-        niriSnapshotsByWorkspace: [WorkspaceDescriptor.ID: NiriOverviewWorkspaceSnapshot],
-        stripPans: [WorkspaceDescriptor.ID: CGFloat]
+        niriSnapshotsByWorkspace: [WorkspaceDescriptor.ID: NiriOverviewWorkspaceSnapshot]
     ) -> OverviewLayout {
         let workspaces = overviewSnapshot.workspaces.filter { $0.displayId == monitor.displayId }
         let workspaceIds = Set(workspaces.map(\.id))
@@ -189,7 +167,6 @@ final class OverviewViewportProjection {
             windows: localizedWindowData,
             niriSnapshotsByWorkspace: niriSnapshotsByWorkspace,
             searchQuery: searchQuery,
-            stripPans: stripPans,
             monitorId: monitor.id
         )
         return layout
@@ -205,21 +182,6 @@ final class OverviewViewportProjection {
             return layout
         }
         return layoutsByMonitor.values.first
-    }
-
-    func captureStripViewportOrigins(
-        in workspaceIds: Set<WorkspaceDescriptor.ID>
-    ) -> [WorkspaceDescriptor.ID: CGFloat] {
-        var origins: [WorkspaceDescriptor.ID: CGFloat] = [:]
-        for layout in layoutsByMonitor.values {
-            for section in layout.workspaceSections where workspaceIds.contains(section.workspaceId) {
-                guard let strip = overviewSnapshot.niriSnapshotsByWorkspace[section.workspaceId]?.strip
-                else { continue }
-                origins[section.workspaceId] = strip.viewportPosition
-                    - (layout.stripPanByWorkspace[section.workspaceId] ?? 0)
-            }
-        }
-        return origins
     }
 
     func captureSelectedViewportAnchors() -> [Monitor.ID: SelectedViewportAnchor] {
@@ -280,7 +242,6 @@ final class OverviewViewportProjection {
         }
         let revealedTab = !window.isDisplayed
         layout.revealTab(selectedWindowHandle)
-        let panned = layout.panStrip(window.workspaceId, by: layout.stripPanRevealing(selectedWindowHandle))
         let revealedFrame = layout.window(for: selectedWindowHandle)?.overviewFrame ?? window.overviewFrame
         let scrollOffset = OverviewLayoutCalculator.scrollOffsetRevealing(
             targetFrame: revealedFrame,
@@ -288,7 +249,7 @@ final class OverviewViewportProjection {
             layout: layout,
             screenFrame: viewportFrame(for: monitorId)
         )
-        guard revealedTab || panned || scrollOffset != layout.scrollOffset else { return false }
+        guard revealedTab || scrollOffset != layout.scrollOffset else { return false }
         layout.scrollOffset = scrollOffset
         layoutsByMonitor[monitorId] = layout
         return true
@@ -376,74 +337,6 @@ extension OverviewViewportProjection {
         }
     }
 
-    @discardableResult
-    func panStrip(_ workspaceId: WorkspaceDescriptor.ID, by delta: CGFloat, on monitorId: Monitor.ID) -> Bool {
-        activeInteractionMonitorId = monitorId
-        var panned = false
-        mutateLayout(for: monitorId) { layout in
-            panned = layout.panStrip(workspaceId, by: delta)
-        }
-        return panned
-    }
-
-    @discardableResult
-    func panStripElastic(_ workspaceId: WorkspaceDescriptor.ID, by delta: CGFloat, on monitorId: Monitor.ID) -> Bool {
-        activeInteractionMonitorId = monitorId
-        var panned = false
-        mutateLayout(for: monitorId) { layout in
-            panned = layout.panStripElastic(workspaceId, by: delta)
-        }
-        return panned
-    }
-
-    /// How far each strip on `monitorId` is held past an end.
-    func stripOvershoots(on monitorId: Monitor.ID) -> [WorkspaceDescriptor.ID: CGFloat] {
-        layoutsByMonitor[monitorId]?.stripOvershootByWorkspace ?? [:]
-    }
-
-    @discardableResult
-    func setStripOvershoot(_ overshoot: CGFloat, for workspaceId: WorkspaceDescriptor.ID, on monitorId: Monitor.ID) -> Bool {
-        var changed = false
-        mutateLayout(for: monitorId) { layout in
-            changed = layout.setStripOvershoot(workspaceId, to: overshoot)
-        }
-        return changed
-    }
-
-    func pageStrip(_ pill: OverviewOverflowPill, on monitorId: Monitor.ID) -> Bool {
-        guard let layout = layoutsByMonitor[monitorId],
-              let section = layout.workspaceSections.first(where: { $0.workspaceId == pill.workspaceId })
-        else { return false }
-        let axis = OverviewRibbonAxis(section.orientation)
-        let delta: CGFloat
-        switch pill.edge {
-        case .leading:
-            guard let column = section.windows
-                .filter({
-                    $0.isTiled && $0.isDisplayed && axis.maximum($0.overviewFrame) <= axis.minimum(section.ribbonFrame)
-                })
-                .max(by: { axis.maximum($0.overviewFrame) < axis.maximum($1.overviewFrame) }) else { return false }
-            delta = axis.minimum(section.ribbonFrame) - axis.minimum(column.overviewFrame)
-        case .trailing:
-            guard let column = section.windows
-                .filter({
-                    $0.isTiled && $0.isDisplayed && axis.minimum($0.overviewFrame) >= axis.maximum(section.ribbonFrame)
-                })
-                .min(by: { axis.minimum($0.overviewFrame) < axis.minimum($1.overviewFrame) }) else { return false }
-            delta = axis.maximum(section.ribbonFrame) - axis.maximum(column.overviewFrame)
-        }
-        return panStrip(pill.workspaceId, by: delta, on: monitorId)
-    }
-
-    func drainStripPans() -> [WorkspaceDescriptor.ID: CGFloat] {
-        var pans: [WorkspaceDescriptor.ID: CGFloat] = [:]
-        for monitorId in layoutsByMonitor.keys {
-            pans.merge(layoutsByMonitor[monitorId]?.stripPanByWorkspace ?? [:]) { _, new in new }
-            layoutsByMonitor[monitorId]?.clearPendingStripPans()
-        }
-        return pans
-    }
-
     func performSelectionNavigation(
         on monitorId: Monitor.ID?,
         resolveNextSelection: (OverviewLayout, OverviewSelection?) -> OverviewSelection?
@@ -460,51 +353,5 @@ extension OverviewViewportProjection {
         guard nextSelection != selection else { return (false, false) }
         selection = nextSelection
         return (true, revealSelectedWindow(on: targetMonitorId))
-    }
-
-    @discardableResult
-    func adjustScrollOffset(by delta: CGFloat, on monitorId: Monitor.ID) -> Bool {
-        activeInteractionMonitorId = monitorId
-        var changed = false
-        mutateLayout(for: monitorId) { layout in
-            let screenFrame = viewportFrame(for: monitorId)
-            let nextOffset = layout.scrollOffset + delta
-            let offset = OverviewLayoutCalculator.clampedScrollOffset(
-                nextOffset,
-                layout: layout,
-                screenFrame: screenFrame
-            )
-            changed = offset != layout.scrollOffset
-            layout.scrollOffset = offset
-        }
-        return changed
-    }
-
-    func handleScroll(_ event: OverviewScrollInput.Event, on monitorId: Monitor.ID) -> Bool {
-        activeInteractionMonitorId = monitorId
-        let delta = event.dominantDelta
-
-        if event.modifiers.contains([.option, .shift]) {
-            guard abs(delta) > Self.zoomEpsilon else { return false }
-            let step: CGFloat = delta > 0 ? ScrollTuning.zoomStep : -ScrollTuning.zoomStep
-            let nextScale = (scale + step).clamped(to: 0.5 ... 1.5)
-            guard abs(nextScale - scale) > Self.zoomEpsilon else { return false }
-            let anchors = captureSelectedViewportAnchors()
-            scale = nextScale
-            rebuildProjectedLayouts(preservingSelectedAnchors: anchors)
-            return true
-        }
-
-        let multiplier = event.isPrecise
-            ? ScrollTuning.preciseScrollMultiplier
-            : ScrollTuning.nonPreciseScrollMultiplier * CGFloat(FixedSettings.overviewMouseScrollSpeed)
-        let scrollDelta = delta * multiplier * (FixedSettings.overviewInvertScrollDirection ? -1 : 1)
-        if event.dominantAxis == .horizontal {
-            guard let section = layoutsByMonitor[monitorId]?.ribbonSection(at: event.location) else { return false }
-            return event.isPrecise
-                ? panStripElastic(section.workspaceId, by: scrollDelta, on: monitorId)
-                : panStrip(section.workspaceId, by: scrollDelta, on: monitorId)
-        }
-        return adjustScrollOffset(by: scrollDelta, on: monitorId)
     }
 }

@@ -36,9 +36,6 @@ final class OverviewInputHandler {
         static let closeWindow = UInt16(kVK_ANSI_W)
     }
 
-    private var gestureScrollGate = OverviewScrollInput.GestureScrollGate()
-    private var stripSpringBack: Task<Void, Never>?
-    private static let springBackConfig = SpringConfig(response: 0.35, dampingFraction: 1.0)
     private weak var controller: OverviewController?
     private let projection: OverviewViewportProjection
     private let windowSession: OverviewWindowSession
@@ -79,7 +76,6 @@ final class OverviewInputHandler {
     func handleKeyDown(_ event: NSEvent) -> Bool {
         guard let controller else { return false }
         guard controller.state.isOpen else { return false }
-        guard !windowSession.isTabPickerOpen else { return false }
 
         let result = Self.keyHandlingResult(
             keyCode: event.keyCode,
@@ -209,12 +205,7 @@ final class OverviewInputHandler {
         }
     }
 
-    func beginGestureScrollSuppression() {
-        gestureScrollGate.awaitingNewGesture = true
-    }
-
     func reset() {
-        gestureScrollGate = OverviewScrollInput.GestureScrollGate()
         searchQuery = ""
     }
 }
@@ -222,7 +213,6 @@ final class OverviewInputHandler {
 extension OverviewInputHandler {
     func handleHotkeyInvocation(_ invocation: HotkeyInvocation) -> OverviewHotkeyDisposition {
         guard state.isOpen else { return .inactive }
-        guard !windowSession.isTabPickerOpen else { return .blocked }
 
         switch invocation.action {
         case .overview:
@@ -253,14 +243,6 @@ extension OverviewInputHandler {
         projection.setSelectedWindowHandle(handle)
         projection.revealSelectedWindow(on: monitorId)
         updateWindowDisplays()
-    }
-
-    func panStrip(at point: CGPoint, by delta: CGFloat, on monitorId: Monitor.ID) {
-        guard case .open = state, controller?.hasActiveDragSession == false,
-              let section = projection.layoutsByMonitor[monitorId]?.ribbonSection(at: point)
-        else { return }
-        projection.panStrip(section.workspaceId, by: delta, on: monitorId)
-        updateWindowDisplays(update: .immediate, on: monitorId)
     }
 
     func selectAndActivateWindow(_ handle: WindowHandle) {
@@ -334,79 +316,5 @@ extension OverviewInputHandler {
     func closeSelectedWindow() {
         guard case .open = state, let selectedWindowHandle = projection.selectedWindowHandle else { return }
         controller?.closeWindow(selectedWindowHandle)
-    }
-
-    func adjustScrollOffset(by delta: CGFloat, on monitorId: Monitor.ID) {
-        projection.adjustScrollOffset(by: delta, on: monitorId)
-        updateWindowDisplays(update: .immediate, on: monitorId)
-    }
-
-    func handleScroll(_ event: OverviewScrollInput.Event, on monitorId: Monitor.ID) {
-        let suppressed = gestureScrollGate.consumes(event, state: state)
-        let tracing = TrackpadScrollTrace.shared.isActive
-        let before = tracing ? projection.layoutsByMonitor[monitorId]?.scrollOffset : nil
-        defer {
-            if tracing {
-                TrackpadScrollTrace.record(.overviewScroll(
-                    phase: event.phase.rawValue, momentum: event.momentumPhase.rawValue, precise: event.isPrecise,
-                    state: String(describing: state), suppressed: suppressed,
-                    before: before.map { Double($0) },
-                    after: projection.layoutsByMonitor[monitorId].map { Double($0.scrollOffset) }
-                ))
-            }
-        }
-        guard !suppressed else { return }
-        let zoom = event.modifiers.contains([.option, .shift])
-        let immediate = event.isPrecise || zoom
-        if projection.handleScroll(event, on: monitorId) || immediate {
-            updateWindowDisplays(update: immediate ? .immediate : .viewport, on: zoom ? nil : monitorId)
-        }
-        if event.isPrecise, !zoom { noteStripScroll(event, on: monitorId) }
-    }
-
-    /// A strip pulled past an end springs back once the fingers have lifted and any momentum has run out.
-    private func noteStripScroll(_ event: OverviewScrollInput.Event, on monitorId: Monitor.ID) {
-        stripSpringBack?.cancel()
-        stripSpringBack = nil
-        let lifted = event.phase.contains(.ended) || event.phase.contains(.cancelled)
-        let momentumEnded = event.momentumPhase.contains(.ended) || event.momentumPhase.contains(.cancelled)
-        let phaseless = event.phase.isEmpty && event.momentumPhase.isEmpty
-        guard momentumEnded || (lifted && event.momentumPhase.isEmpty) || phaseless,
-              !projection.stripOvershoots(on: monitorId).isEmpty
-        else { return }
-        let delay: Duration = momentumEnded ? .zero : .milliseconds(phaseless ? 120 : 60)
-        stripSpringBack = Task { @MainActor [weak self] in
-            if delay > .zero { try? await Task.sleep(for: delay) }
-            guard !Task.isCancelled else { return }
-            await self?.springBackStrips(on: monitorId)
-        }
-    }
-
-    private func springBackStrips(on monitorId: Monitor.ID) async {
-        let start = ProcessInfo.processInfo.systemUptime
-        let springs = projection.stripOvershoots(on: monitorId).mapValues {
-            SpringAnimation(from: Double($0), to: 0, startTime: start, config: Self.springBackConfig)
-        }
-        while !Task.isCancelled, case .open = state {
-            let now = ProcessInfo.processInfo.systemUptime
-            var finished = true
-            for (workspaceId, spring) in springs {
-                let complete = spring.isComplete(at: now)
-                projection.setStripOvershoot(
-                    complete ? 0 : CGFloat(spring.value(at: now)), for: workspaceId, on: monitorId
-                )
-                finished = finished && complete
-            }
-            updateWindowDisplays(update: .immediate, on: monitorId)
-            if finished { return }
-            try? await Task.sleep(for: .milliseconds(8))
-        }
-    }
-
-    func pageStrip(_ pill: OverviewOverflowPill, on monitorId: Monitor.ID) {
-        guard case .open = state else { return }
-        if projection.pageStrip(pill, on: monitorId) {
-            updateWindowDisplays(update: .viewport, on: monitorId)
-        }
     }
 }

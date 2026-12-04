@@ -15,9 +15,19 @@ final class OverviewThumbnailSizingTests: XCTestCase {
 
         XCTAssertEqual(requests.count, 1)
         XCTAssertEqual(requests.first?.handle, handle)
+        // A resting card is captured at one pixel per point even on a 2× display: 101 × 81, rounded up to the step.
+        XCTAssertEqual(requests.first?.pixelWidth, 128)
+        XCTAssertEqual(requests.first?.pixelHeight, 128)
+        XCTAssertEqual(requests.first?.framesPerSecond, OverviewCapturePolicy.restingFramesPerSecond)
+        // Under the pointer (or selected, or dragged) the same card gets full card resolution at the display's rate.
+        var hot = second
+        hot.hotHandles = [handle]
+        hot.refreshRate = 120
+        let sharp = OverviewThumbnailSizing.captureRequests(projections: [hot]).first
         // 100.25 × 80.25 points at 2× is 201 × 161 pixels, rounded up to the 64-pixel step.
-        XCTAssertEqual(requests.first?.pixelWidth, 256)
-        XCTAssertEqual(requests.first?.pixelHeight, 192)
+        XCTAssertEqual(sharp?.pixelWidth, 256)
+        XCTAssertEqual(sharp?.pixelHeight, 192)
+        XCTAssertEqual(sharp?.framesPerSecond, 120)
     }
 
     func testScrollingStartsOnlyCardsIntersectingTheViewport() {
@@ -69,7 +79,7 @@ final class OverviewThumbnailSizingTests: XCTestCase {
             OverviewThumbnailSizing.drawnSize(for: parked, viewportFrame: zooming.viewportFrame, transitioning: true),
             CGSize(width: 200, height: 160)
         )
-        XCTAssertEqual(OverviewThumbnailSizing.captureRequests(projections: [resting]).first?.framesPerSecond, 20)
+        XCTAssertEqual(OverviewThumbnailSizing.captureRequests(projections: [resting]).first?.framesPerSecond, 10)
     }
 
     func testTheHoveredWindowRunsHotAtRest() {

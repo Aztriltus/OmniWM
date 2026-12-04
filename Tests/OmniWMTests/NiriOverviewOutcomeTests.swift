@@ -127,8 +127,53 @@ final class NiriOverviewOutcomeTests: XCTestCase {
             (.newColumn(before: token(3)), 10),
             (.newColumn(before: token(10)), 10),
             (.newColumn(before: token(10)), 11),
-            (.beside(target: token(5), position: .after), 11)
+            (.beside(target: token(5), position: .after), 11),
+            (.newColumnBeforeDesktopTile, 3),
+            (.newColumnBeforeDesktopTile, 1),
+            (.moveDesktopTile(before: token(1)), 1),
+            (.moveDesktopTile(before: nil), 1),
+            (.moveDesktopTile(before: token(3)), 4)
         ]
+    }
+
+    /// The preview is drawn by the Overview fit rule; the same rule applied to the committed strip draws every card
+    /// in the same place, so the drop lands exactly as previewed.
+    func testTheFittedPreviewEqualsTheFittedCommittedStrip() throws {
+        let area = OverviewFitLayout.area(in: CGRect(x: 0, y: 0, width: 1_512, height: 982), topInset: 32)
+        for (drop, dragged) in cases {
+            makeStrip()
+            let solved = try XCTUnwrap(hypothesis(drop, dragging: dragged), "\(drop) of \(dragged)")
+            let committed = try XCTUnwrap(commit(drop, dragging: dragged), "\(drop) of \(dragged)")
+            let preview = OverviewFitLayout.place(solved, in: area)
+            XCTAssertFalse(preview.tiles.isEmpty, "\(drop) of \(dragged)")
+            XCTAssertEqual(preview, OverviewFitLayout.place(committed, in: area), "\(drop) of \(dragged)")
+        }
+    }
+
+    func testANewColumnBetweenTwoOthersPartsThemInThePreview() throws {
+        let area = OverviewFitLayout.area(in: CGRect(x: 0, y: 0, width: 1_512, height: 982))
+        makeStrip()
+        let before = OverviewFitLayout.place(try XCTUnwrap(overview(ViewportState())), in: area)
+        let solved = try XCTUnwrap(hypothesis(.newColumn(before: token(4)), dragging: 1))
+        let after = OverviewFitLayout.place(solved, in: area)
+        XCTAssertEqual(after.columns.count, before.columns.count + 1)
+        let dragged = try XCTUnwrap(after.tiles[token(1)])
+        let left = try XCTUnwrap(after.tiles[token(3)])
+        let right = try XCTUnwrap(after.tiles[token(4)])
+        // Reading order: 3, then the dragged window, then 4 (on the same line or wrapped onto the next).
+        XCTAssertTrue(left.maxX <= dragged.minX || left.minY > dragged.maxY)
+        XCTAssertTrue(dragged.maxX <= right.minX || dragged.minY > right.maxY)
+    }
+
+    func testTheDesktopTileMovesLikeAColumn() throws {
+        makeStrip()
+        let solved = try XCTUnwrap(hypothesis(.moveDesktopTile(before: token(1)), dragging: 1))
+        XCTAssertTrue(solved.columns.first?.isDesktopTile == true)
+        _ = commit(.moveDesktopTile(before: nil), dragging: 1)
+        XCTAssertTrue(engine.columns(in: workspaceId).last?.isDesktopTile == true)
+        // Beside where it already is, nothing moves.
+        makeStrip()
+        XCTAssertNil(hypothesis(.moveDesktopTile(before: token(5)), dragging: 1))
     }
 
     func testTheSolvedOutcomeEqualsTheCommittedDrop() throws {

@@ -39,6 +39,7 @@ struct OverviewPreviewProjection {
     var refreshRate = 60
     /// The open or close zoom is running: every picture is hot.
     var transitioning = false
+    /// Under the pointer, selected or dragged.
     var hotHandles: Set<WindowHandle> = []
     var underMemoryPressure = false
 }
@@ -58,8 +59,6 @@ enum OverviewThumbnailSizing {
                 for window in section.windows {
                     guard window.isDisplayed,
                           window.overviewFrame.size.hasFinitePositiveDimensions(),
-                          section.clipFrame(for: window).isEmpty || section.clipFrame(for: window)
-                              .intersects(window.overviewFrame),
                           OverviewRenderGeometry.shouldRender(
                               frame: window.overviewFrame,
                               visibleContentRect: visibleContent
@@ -131,9 +130,13 @@ enum OverviewThumbnailSizing {
         let windowSize = window.originalFrame.size.hasFinitePositiveDimensions()
             ? window.originalFrame.size
             : drawn
-        let pixels = OverviewCapturePolicy.requestedPixels(drawnSize: drawn, backingScale: scale, windowSize: windowSize)
         let heat: OverviewCapturePolicy.Heat = projection.transitioning
             || projection.hotHandles.contains(window.handle) ? .hot : .resting
+        let pixels = OverviewCapturePolicy.requestedPixels(
+            drawnSize: drawn,
+            backingScale: OverviewCapturePolicy.pixelsPerPoint(heat: heat, backingScale: scale),
+            windowSize: windowSize
+        )
         return OverviewPreviewRequest(
             handle: window.handle,
             pixelWidth: pixels.width,

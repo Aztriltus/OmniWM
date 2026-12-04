@@ -20,10 +20,11 @@ enum OverviewRenderStyle {
         static let textDimmed = CGColor(gray: 0.4, alpha: 1.0)
         static let workspaceLabelActive = CGColor(red: 0.3, green: 0.7, blue: 1.0, alpha: 1.0)
         static let workspaceLabelInactive = CGColor(gray: 0.6, alpha: 1.0)
-        static let columnBackground = CGColor(red: 0.12, green: 0.12, blue: 0.16, alpha: 0.6)
-        static let columnBorder = CGColor(red: 0.25, green: 0.25, blue: 0.3, alpha: 1.0)
-        static let columnDivider = CGColor(red: 0.2, green: 0.2, blue: 0.25, alpha: 0.8)
-        static let overflowPillBackground = CGColor(gray: 0.05, alpha: 0.82)
+        static let desktopTileFill = CGColor(gray: 1, alpha: 0.05)
+        static let desktopTileBorder = CGColor(gray: 1, alpha: 0.22)
+        static let tabStripBackground = CGColor(gray: 0.05, alpha: 0.72)
+        /// Behind a faded picture: dark and a little translucent, so the wallpaper reads through at the edges.
+        static let cardBackground = CGColor(red: 0.1, green: 0.1, blue: 0.12, alpha: 0.55)
     }
 
     enum Metrics {
@@ -35,7 +36,6 @@ enum OverviewRenderStyle {
         static let thumbnailInset: CGFloat = 1
         static let searchBarCornerRadius: CGFloat = 10
         static let searchBarBorderWidth: CGFloat = 1.5
-        static let columnCornerRadius: CGFloat = 10
-        static let dividerHeight: CGFloat = 2
+        static let columnCornerRadius: CGFloat = 12
     }
 }

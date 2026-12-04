@@ -65,6 +65,26 @@ extension NiriLayoutEngine {
         )
     }
 
+    /// Moves `column` to stand right before `reference`, or last when nil.
+    func moveColumn(
+        _ column: NiriContainer,
+        before reference: NiriContainer?,
+        context: NiriInteractionContext,
+        state: inout ViewportState
+    ) -> Bool {
+        assertSanctionedMutation()
+        let count = columns(in: context.workspaceId).count
+        guard let current = columnIndex(of: column, in: context.workspaceId) else { return false }
+        let target: Int
+        if let reference {
+            guard let referenceIndex = columnIndex(of: reference, in: context.workspaceId) else { return false }
+            target = referenceIndex > current ? referenceIndex - 1 : referenceIndex
+        } else {
+            target = count - 1
+        }
+        return moveColumn(column, to: target, context: context, state: &state)
+    }
+
     func moveColumnPreservingFocus(
         _ column: NiriContainer,
         target: NiriColumnMoveTarget,

@@ -5,6 +5,8 @@ import AppKit
 import IOSurface
 import QuartzCore
 
+/// One window's card: its picture, faded at rest under a large app icon, at full strength with its title when under
+/// the pointer, selected or dragged (`OverviewCardEmphasis`).
 @MainActor
 final class OverviewWindowLayer {
     private typealias Colors = OverviewRenderStyle.Colors
@@ -16,20 +18,21 @@ final class OverviewWindowLayer {
     private let dimming = CALayer()
     let border = CALayer()
     private var contentsScale: CGFloat = 1
-    private let info = CAGradientLayer()
-    private let icon = CALayer()
-    private let title = OverviewRenderer.textLayer(size: 12, color: Colors.textWhite)
-    private let appName = OverviewRenderer.textLayer(size: 10, color: Colors.textGray)
+    /// The app's icon, large in the middle of a resting card.
+    let icon = CALayer()
+    /// The window's title, on one line under an active card.
+    let title = OverviewRenderer.textLayer(size: 12, color: Colors.textWhite, alignment: .center)
     private let closeButton = CALayer()
     private let closeMark = CAShapeLayer()
     private(set) var preview: OverviewPreviewFrame?
     private var previewContentSize = CGSize.zero
     private var activeTransition: OverviewNativeTransition?
-    private var emphasizedFullscreenCaption = ""
-    private static let fullScreenCaption = String(localized: "Fullscreen")
+    private(set) var emphasis: OverviewCardEmphasis = .resting
+    private static let titleHeight: CGFloat = 16
+    private static let titleSpacing: CGFloat = 6
 
     init() {
-        root.backgroundColor = Colors.windowBackground
+        root.backgroundColor = Colors.cardBackground
         root.cornerRadius = Metrics.windowCornerRadius
         root.shadowColor = CGColor(gray: 0, alpha: 1)
         root.shadowOffset = CGSize(width: 0, height: -6)
@@ -45,15 +48,19 @@ final class OverviewWindowLayer {
         root.addSublayer(dimming)
         dimming.backgroundColor = Colors.windowDimmed
         dimming.cornerRadius = Metrics.windowCornerRadius
-        root.addSublayer(info)
-        info.colors = [CGColor(gray: 0, alpha: 0.64), CGColor(gray: 0, alpha: 0.32), CGColor(gray: 0, alpha: 0)]
-        info.locations = [0, 0.5, 1]
-        info.startPoint = CGPoint(x: 0.5, y: 0)
-        info.endPoint = CGPoint(x: 0.5, y: 1)
-        info.cornerRadius = Metrics.windowCornerRadius
-        info.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
-        info.masksToBounds = true
-        for layer in [icon, title, appName] { info.addSublayer(layer) }
+        root.addSublayer(icon)
+        icon.contentsGravity = .resizeAspect
+        icon.minificationFilter = .trilinear
+        icon.shadowColor = CGColor(gray: 0, alpha: 1)
+        icon.shadowOpacity = 0.4
+        icon.shadowRadius = 8
+        icon.shadowOffset = CGSize(width: 0, height: -3)
+        root.addSublayer(title)
+        title.shadowColor = CGColor(gray: 0, alpha: 1)
+        title.shadowOpacity = 0.9
+        title.shadowRadius = 3
+        title.shadowOffset = .zero
+        title.opacity = 0
         root.addSublayer(border)
         border.cornerRadius = Metrics.windowCornerRadius
         root.addSublayer(closeButton)
@@ -72,19 +79,11 @@ final class OverviewWindowLayer {
 
     func updateContent(_ window: OverviewWindowItem, contentsScale: CGFloat) {
         self.contentsScale = contentsScale
-        if title.string as? String != window.title { title.string = window.title }
-        let caption = window.isNativeFullscreen ? Self.fullScreenCaption : window.appName
-        if appName.string as? String != caption { appName.string = caption }
-        if window.isNativeFullscreen {
-            emphasizedFullscreenCaption = String(localized: "\(window.appName) · Fullscreen")
-        }
+        let text = window.title.isEmpty ? window.appName : window.title
+        if title.string as? String != text { title.string = text }
         if (icon.contents as AnyObject?) !== window.appIcon { icon.contents = window.appIcon }
-        let fontSize = min(13, max(10, window.overviewFrame.height * 0.055))
-        if title.fontSize != fontSize {
-            title.font = NSFont.systemFont(ofSize: fontSize)
-            title.fontSize = fontSize
-        }
-        for layer in [title, appName] { layer.contentsScale = contentsScale }
+        title.contentsScale = contentsScale
+        icon.contentsScale = contentsScale
     }
 
     func updateGeometry(
@@ -131,10 +130,28 @@ final class OverviewWindowLayer {
         }
     }
 
-    func updateEmphasis(_ window: OverviewWindowItem, state: OverviewRenderState) {
+    /// Selection ring, close button and the card's state. A change of state at rest springs between the two looks.
+    func updateEmphasis(_ window: OverviewWindowItem, state: OverviewRenderState, animated: Bool = true) {
         let selected = window.handle == state.selectedWindowHandle
         let hovered = window.handle == state.hoveredWindowHandle
-        updateCaption(window, emphasized: selected || hovered)
+        let next = OverviewCardEmphasis.of(
+            window.handle,
+            hovered: state.hoveredWindowHandle,
+            selected: state.selectedWindowHandle,
+            dragged: state.draggedWindowHandle
+        )
+        let springs = animated && next != emphasis && activeTransition == nil && state.progress >= 1
+            ? [thumbnailClip, icon, title].map { OverviewLayerMotion($0, response: OverviewCardEmphasis.response) }
+            : []
+        emphasis = next
+        applyAppearance(next.appearance(progress: state.progress))
+        if !springs.isEmpty {
+            let now = CACurrentMediaTime()
+            let spring = OverviewNativeTransition(
+                generation: 0, startTime: now, from: 0, to: 1, response: OverviewCardEmphasis.response
+            )
+            for motion in springs { motion.apply(spring, at: now, replacing: true) }
+        }
         border.borderColor = OverviewRenderer.borderColor(
             isSelected: selected,
             isHovered: hovered,
@@ -146,6 +163,29 @@ final class OverviewWindowLayer {
         closeButton.isHidden = !hovered
         closeButton.backgroundColor = hovered && state.closeButtonHovered ? Colors.closeButtonHover : Colors
             .closeButtonBackground
+    }
+
+    private func applyAppearance(_ appearance: OverviewCardEmphasis.Appearance) {
+        thumbnailClip.opacity = appearance.pictureOpacity
+        let bounds = root.bounds
+        let side = min(OverviewCardEmphasis.iconSide(for: bounds.size), min(bounds.width, bounds.height) * 0.8)
+            * appearance.iconScale
+        icon.frame = CGRect(x: bounds.midX - side / 2, y: bounds.midY - side / 2, width: side, height: side)
+        // An app icon's outline is a rounded square; the explicit path spares the render server a shadow pass.
+        icon.shadowPath = CGPath(
+            roundedRect: icon.bounds.insetBy(dx: side * 0.1, dy: side * 0.1),
+            cornerWidth: side * 0.18,
+            cornerHeight: side * 0.18,
+            transform: nil
+        )
+        icon.opacity = appearance.iconOpacity
+        title.frame = CGRect(
+            x: bounds.minX - 20,
+            y: bounds.minY - Self.titleSpacing - Self.titleHeight,
+            width: bounds.width + 40,
+            height: Self.titleHeight
+        )
+        title.opacity = appearance.titleOpacity
     }
 
     func updatePreview(_ frame: OverviewPreviewFrame?, animated: Bool = false) {
@@ -185,7 +225,7 @@ final class OverviewWindowLayer {
     }
 
     private var motionLayers: [CALayer] {
-        [root, thumbnailClip, thumbnail, dimming, border, info, closeButton]
+        [root, thumbnailClip, thumbnail, dimming, border, icon, title, closeButton]
     }
 
     func cancelAnimation() {
@@ -220,28 +260,5 @@ final class OverviewWindowLayer {
             contentSize: previewContentSize,
             in: thumbnailClip.bounds
         )
-    }
-
-    private func updateCaption(_ window: OverviewWindowItem, emphasized: Bool) {
-        // Title and icon appear only for the window under the pointer or selected.
-        info.isHidden = !emphasized
-        appName.isHidden = !emphasized && !window.isNativeFullscreen
-        let caption = if window.isNativeFullscreen {
-            emphasized ? emphasizedFullscreenCaption : Self.fullScreenCaption
-        } else {
-            window.appName
-        }
-        if appName.string as? String != caption { appName.string = caption }
-        let iconSize = min(24, max(14, window.overviewFrame.height * 0.16))
-        let titleHeight = ceil(title.fontSize + 4)
-        let textHeight = titleHeight + (appName.isHidden ? 0 : 14)
-        let contentHeight = max(iconSize, textHeight)
-        info.frame = CGRect(x: 0, y: 0, width: root.bounds.width, height: min(root.bounds.height, contentHeight + 20))
-        icon.frame = CGRect(x: 8, y: 6 + (contentHeight - iconSize) / 2, width: iconSize, height: iconSize)
-        let textX = icon.frame.maxX + 6
-        let textWidth = max(0, root.bounds.width - textX - 8)
-        let textY = 6 + (contentHeight - textHeight) / 2
-        title.frame = CGRect(x: textX, y: textY + (appName.isHidden ? 0 : 14), width: textWidth, height: titleHeight)
-        appName.frame = CGRect(x: textX, y: textY, width: textWidth, height: 14)
     }
 }

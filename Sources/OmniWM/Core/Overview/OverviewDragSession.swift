@@ -5,66 +5,6 @@ import AppKit
 import QuartzCore
 
 @MainActor
-final class OverviewDragAutoScroll: NSObject {
-    private var link: CADisplayLink?
-    private(set) var monitorId: Monitor.ID?
-    var pointer: CGPoint = .zero
-    var velocity: CGFloat = 0
-    var horizontalVelocity: CGFloat = 0
-    var stripWorkspaceId: WorkspaceDescriptor.ID?
-    var onTick: ((Monitor.ID, CGFloat) -> Void)?
-    var onStripTick: ((Monitor.ID, WorkspaceDescriptor.ID, CGFloat) -> Void)?
-
-    func update(
-        monitorId: Monitor.ID,
-        pointer: CGPoint,
-        velocity: CGFloat,
-        horizontalVelocity: CGFloat = 0,
-        stripWorkspaceId: WorkspaceDescriptor.ID? = nil
-    ) {
-        self.pointer = pointer
-        guard velocity != 0 || horizontalVelocity != 0 else {
-            stop()
-            return
-        }
-        if self.monitorId != monitorId || link == nil {
-            stop()
-            guard let screen = NSScreen.screens.first(where: { $0.displayId == monitorId.displayId }) else { return }
-            let link = screen.displayLink(target: self, selector: #selector(tick(_:)))
-            link.add(to: .main, forMode: .common)
-            self.link = link
-            self.monitorId = monitorId
-        }
-        self.velocity = velocity
-        self.horizontalVelocity = horizontalVelocity
-        self.stripWorkspaceId = stripWorkspaceId
-    }
-
-    func stop() {
-        link?.invalidate()
-        link = nil
-        monitorId = nil
-        velocity = 0
-        horizontalVelocity = 0
-        stripWorkspaceId = nil
-    }
-
-    @objc private func tick(_ link: CADisplayLink) {
-        advance(by: link.targetTimestamp - link.timestamp)
-    }
-
-    func advance(by duration: CFTimeInterval) {
-        guard let monitorId, velocity != 0 || horizontalVelocity != 0 else { return }
-        if velocity != 0 {
-            onTick?(monitorId, velocity * CGFloat(duration))
-        }
-        if let stripWorkspaceId, horizontalVelocity != 0 {
-            onStripTick?(monitorId, stripWorkspaceId, horizontalVelocity * CGFloat(duration))
-        }
-    }
-}
-
-@MainActor
 final class OverviewDragSession {
     private weak var overview: OverviewController?
     private let projection: OverviewViewportProjection
@@ -79,7 +19,20 @@ final class OverviewDragSession {
     private var shownOutcome: NiriOverviewWorkspaceSnapshot?
     private var solvedDrop: NiriOverviewDrop?
     private var floatingDrop: (workspaceId: WorkspaceDescriptor.ID, frame: CGRect)?
-    let autoScroll = OverviewDragAutoScroll()
+    /// The strip as it was when the drag began: every target is resolved against it.
+    private var scene: OverviewDropScene?
+    /// The zone shown now, held until the pointer is clearly inside another.
+    private var shownZone: OverviewDropZone?
+    /// The desktop tile being dragged like a column, with where it and its windows were when the drag began.
+    private var tileDrag: TileDrag?
+
+    private struct TileDrag {
+        let workspaceId: WorkspaceDescriptor.ID
+        let monitorId: Monitor.ID
+        let start: CGPoint
+        let frame: CGRect
+        let members: [WindowHandle: CGRect]
+    }
 
     private var state: OverviewState {
         overview?.state ?? .closed
@@ -90,7 +43,7 @@ final class OverviewDragSession {
     }
 
     var isActive: Bool {
-        dragSession != nil
+        dragSession != nil || tileDrag != nil
     }
 
     var draggedHandle: WindowHandle? {
@@ -113,16 +66,9 @@ final class OverviewDragSession {
 
     func connect(overview: OverviewController) {
         self.overview = overview
-        autoScroll.onTick = { [weak self] monitorId, delta in
-            self?.autoScrollStep(on: monitorId, by: delta)
-        }
-        autoScroll.onStripTick = { [weak self] monitorId, workspaceId, delta in
-            self?.autoScrollStripStep(on: monitorId, workspaceId: workspaceId, by: delta)
-        }
     }
 
     func reset() {
-        autoScroll.stop()
         endSession()
         projection.dragArrangement = nil
         NSCursor.arrow.set()
@@ -135,48 +81,9 @@ final class OverviewDragSession {
         shownOutcome = nil
         solvedDrop = nil
         floatingDrop = nil
-    }
-
-    private func autoScrollStep(on monitorId: Monitor.ID, by delta: CGFloat) {
-        guard dragSession != nil, case .open = state,
-              let before = projection.layoutsByMonitor[monitorId]?.scrollOffset
-        else {
-            autoScroll.stop()
-            return
-        }
-        projection.adjustScrollOffset(by: delta, on: monitorId)
-        guard projection.layoutsByMonitor[monitorId]?.scrollOffset != before else {
-            autoScroll.velocity = 0
-            if autoScroll.horizontalVelocity == 0 {
-                autoScroll.stop()
-            }
-            return
-        }
-        refresh(on: monitorId, at: autoScroll.pointer, resolvingAgain: true)
-    }
-
-    private func autoScrollStripStep(
-        on monitorId: Monitor.ID,
-        workspaceId: WorkspaceDescriptor.ID,
-        by delta: CGFloat
-    ) {
-        guard dragSession != nil, case .open = state else {
-            autoScroll.stop()
-            return
-        }
-        let panned = projection.panStrip(workspaceId, by: -delta, on: monitorId)
-        guard panned else {
-            autoScroll.horizontalVelocity = 0
-            if autoScroll.velocity == 0 {
-                autoScroll.stop()
-            }
-            return
-        }
-        let stripScroll = stripAutoScrollParameters(at: autoScroll.pointer, on: monitorId)
-        autoScroll.horizontalVelocity = stripScroll.velocity
-        autoScroll.stripWorkspaceId = stripScroll.workspaceId
-        // The strip moved under the pointer: the outcome moves with it.
-        refresh(on: monitorId, at: autoScroll.pointer, resolvingAgain: true, outcomeMoved: true)
+        scene = nil
+        shownZone = nil
+        tileDrag = nil
     }
 
     func beginDrag(on monitorId: Monitor.ID, handle: WindowHandle, startPoint: CGPoint) {
@@ -211,28 +118,13 @@ final class OverviewDragSession {
                 y: frame.height > 0 ? ((point.y - frame.minY) / frame.height).clamped(to: 0 ... 1) : 0.5
             )
         )
+        scene = layout.dropScene(for: entry.workspaceId)
         projection.dragArrangement = OverviewDragArrangement(
             monitorId: monitorId, dragged: handle, frames: [:], draggedFrame: frame
         )
         NSCursor.closedHand.set()
         overview?.dragDidChange()
         updateDrag(on: monitorId, at: startPoint)
-    }
-
-    private func stripAutoScrollParameters(
-        at point: CGPoint,
-        on monitorId: Monitor.ID
-    ) -> (velocity: CGFloat, workspaceId: WorkspaceDescriptor.ID?) {
-        guard let layout = projection.layoutsByMonitor[monitorId],
-              let stripSection = layout.workspaceSection(at: point),
-              !stripSection.ribbonFrame.isEmpty
-        else { return (0, nil) }
-        let velocity = OverviewLayoutCalculator.dragStripAutoScrollVelocity(
-            pointer: CGPoint(x: point.x, y: point.y + layout.scrollOffset),
-            stripFrame: stripSection.ribbonFrame,
-            orientation: stripSection.orientation
-        )
-        return (velocity, stripSection.workspaceId)
     }
 
     func updateDrag(on originMonitorId: Monitor.ID, at originPoint: CGPoint) {
@@ -244,18 +136,6 @@ final class OverviewDragSession {
         let (monitorId, point) = projection.pointerLocation(from: originPoint, on: originMonitorId)
         projection.activeInteractionMonitorId = monitorId
         refresh(on: monitorId, at: point, resolvingAgain: true)
-        let stripScroll = stripAutoScrollParameters(at: point, on: monitorId)
-        autoScroll.update(
-            monitorId: monitorId,
-            pointer: point,
-            velocity: OverviewLayoutCalculator.dragAutoScrollVelocity(
-                pointerY: point.y,
-                viewportFrame: projection.viewportFrame(for: monitorId),
-                scale: projection.layoutsByMonitor[monitorId]?.scale ?? 1
-            ),
-            horizontalVelocity: stripScroll.velocity,
-            stripWorkspaceId: stripScroll.workspaceId
-        )
     }
 
     func endDrag(on originMonitorId: Monitor.ID, at originPoint: CGPoint) {
@@ -264,7 +144,6 @@ final class OverviewDragSession {
             return
         }
         guard let session = dragSession else { return }
-        autoScroll.stop()
         let (monitorId, point) = projection.pointerLocation(from: originPoint, on: originMonitorId)
         projection.activeInteractionMonitorId = monitorId
         refresh(on: monitorId, at: point, resolvingAgain: true, exact: true)
@@ -308,8 +187,7 @@ final class OverviewDragSession {
     }
 
     func cancelDrag() {
-        autoScroll.stop()
-        let wasActive = dragSession != nil
+        let wasActive = isActive
         endSession()
         NSCursor.arrow.set()
         if wasActive { overview?.dragDidChange() }
@@ -336,7 +214,6 @@ final class OverviewDragSession {
         on monitorId: Monitor.ID,
         at point: CGPoint,
         resolvingAgain: Bool,
-        outcomeMoved: Bool = false,
         exact: Bool = false
     ) {
         guard let session = dragSession, let dragged,
@@ -367,8 +244,11 @@ final class OverviewDragSession {
 
         var solved = false
         if resolvingAgain {
-            let drop = layout.dropScene(for: session.workspaceId)
-                .flatMap { OverviewDropResolver.resolve(at: pointer, dragging: dragged, in: $0) }
+            let target = scene.flatMap {
+                OverviewDropResolver.resolve(at: pointer, dragging: dragged, in: $0, previous: shownZone)
+            }
+            shownZone = target?.zone
+            let drop = target?.drop
             // A drop is solved again only when it would arrange the strip differently, or, on release, when the
             // exact place inside the desktop tile moved since the last solve.
             let changed = Self.solveKey(drop) != Self.solveKey(shownDrop) || drop != nil && shownOutcome == nil
@@ -381,7 +261,7 @@ final class OverviewDragSession {
                 shownDrop = drop
             }
         }
-        if solved || outcomeMoved {
+        if solved {
             arrangement.frames = shownOutcome.flatMap {
                 projection.outcomeFrames(on: monitorId, workspaceId: session.workspaceId, outcome: $0)
             } ?? [:]
@@ -396,17 +276,95 @@ final class OverviewDragSession {
         }
         arrangement.draggedFrame = frame(of: size, at: pointer, grab: dragged.grab)
         projection.dragArrangement = arrangement
-        if solved || outcomeMoved {
+        if solved {
             // Every window springs, from wherever it is drawn now, to its place in the new outcome.
-            updateWindowDisplays(outcomeMoved && !solved ? .immediate : .structural)
+            updateWindowDisplays(.structural)
         } else {
             windowSession.moveDraggedWindow(session.handle, to: arrangement.draggedFrame, on: monitorId)
         }
     }
 
+    /// Picks up the desktop tile by its empty space: it moves like a column, the others part to make room.
+    func beginTileDrag(on monitorId: Monitor.ID, at startPoint: CGPoint) {
+        guard case .open = state, !isActive,
+              let layout = projection.layoutsByMonitor[monitorId],
+              let (workspaceId, tile) = layout.desktopTileColumn(at: layoutPoint(startPoint, in: layout))
+        else { return }
+        projection.activeInteractionMonitorId = monitorId
+        var members: [WindowHandle: CGRect] = [:]
+        for handle in tile.windowHandles {
+            if let window = layout.window(for: handle) { members[handle] = window.overviewFrame }
+        }
+        tileDrag = TileDrag(
+            workspaceId: workspaceId, monitorId: monitorId, start: layoutPoint(startPoint, in: layout),
+            frame: tile.frame, members: members
+        )
+        scene = layout.dropScene(for: workspaceId)
+        projection.dragArrangement = OverviewDragArrangement(
+            monitorId: monitorId, dragged: nil, frames: [:], draggedFrame: .zero,
+            tileFrame: tile.frame, tileMembers: members
+        )
+        NSCursor.closedHand.set()
+        overview?.dragDidChange()
+        updateTileDrag(at: startPoint)
+    }
+
+    func updateTileDrag(at point: CGPoint, exact: Bool = false) {
+        guard case .open = state else {
+            cancelDrag()
+            return
+        }
+        guard let drag = tileDrag, let layout = projection.layoutsByMonitor[drag.monitorId],
+              var arrangement = projection.dragArrangement
+        else { return }
+        let pointer = layoutPoint(point, in: layout)
+        let target = scene.flatMap { OverviewDropResolver.resolveTileMove(at: pointer, in: $0, previous: shownZone) }
+        shownZone = target?.zone
+        let drop = target?.drop
+        var solved = false
+        if drop != shownDrop || exact && drop != nil && shownOutcome == nil {
+            shownOutcome = drop.flatMap { solveOutcome($0, token: nil, in: drag.workspaceId) }
+            shownDrop = shownOutcome == nil ? nil : drop
+            arrangement.frames = shownOutcome.flatMap {
+                projection.outcomeFrames(on: drag.monitorId, workspaceId: drag.workspaceId, outcome: $0)
+            } ?? [:]
+            solved = true
+        }
+        let delta = CGPoint(x: pointer.x - drag.start.x, y: pointer.y - drag.start.y)
+        arrangement.tileFrame = drag.frame.offsetBy(dx: delta.x, dy: delta.y)
+        arrangement.tileMembers = drag.members.mapValues { $0.offsetBy(dx: delta.x, dy: delta.y) }
+        projection.dragArrangement = arrangement
+        updateWindowDisplays(solved ? .structural : .preserve)
+    }
+
+    func endTileDrag(at point: CGPoint) {
+        guard let drag = tileDrag else { return }
+        updateTileDrag(at: point, exact: true)
+        let drop = shownDrop
+        let committed = drop.map {
+            structuralActions.wmController?.niriLayoutHandler
+                .commitOverviewDrop($0, token: nil, in: drag.workspaceId) == true
+        } ?? false
+        endSession()
+        NSCursor.arrow.set()
+        overview?.dragDidChange()
+        guard committed else {
+            cancelArrangement()
+            return
+        }
+        // The tile settles into its slot in the outcome; the committed layout that follows is the same.
+        if var arrangement = projection.dragArrangement {
+            arrangement.tileFrame = nil
+            arrangement.tileMembers = [:]
+            projection.dragArrangement = arrangement
+            updateWindowDisplays(.structural)
+        }
+        mutationSession.completeColumnMove(in: drag.workspaceId)
+    }
+
     private func solveOutcome(
         _ drop: NiriOverviewDrop,
-        token: WindowToken,
+        token: WindowToken?,
         in workspaceId: WorkspaceDescriptor.ID
     ) -> NiriOverviewWorkspaceSnapshot? {
         guard let handler = structuralActions.wmController?.niriLayoutHandler else { return nil }

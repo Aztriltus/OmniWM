@@ -36,9 +36,6 @@ enum OverviewLayoutMetrics {
     static let closeButtonPadding: CGFloat = 6
     static let contentTopPadding: CGFloat = 20
     static let contentBottomPadding: CGFloat = 40
-    static let overflowPillHeight: CGFloat = 26
-    static let overflowPillWidth: CGFloat = 52
-    static let dragAutoScrollBand: CGFloat = 56
 }
 
 @MainActor
@@ -68,7 +65,6 @@ struct OverviewLayoutCalculator {
         windows: [WindowHandle: OverviewWindowLayoutData],
         niriSnapshotsByWorkspace: [WorkspaceDescriptor.ID: NiriOverviewWorkspaceSnapshot] = [:],
         searchQuery: String,
-        stripPans: [WorkspaceDescriptor.ID: CGFloat] = [:],
         monitorId: Monitor.ID? = nil
     ) -> OverviewLayout {
         let context = geometry
@@ -99,7 +95,6 @@ struct OverviewLayoutCalculator {
             {
                 sections.append(projection.section)
                 layout.niriColumnsByWorkspace[workspace.id] = projection.columns
-                layout.niriColumnDropZonesByWorkspace[workspace.id] = projection.columnDropZones
             } else if let section = context.buildGenericWorkspaceSection(
                 workspace: workspace,
                 windows: workspaceWindows,
@@ -112,45 +107,7 @@ struct OverviewLayoutCalculator {
 
         layout.replaceWorkspaceSections(sections)
         layout.totalContentHeight = context.totalContentHeight(currentY: currentY)
-        for (workspaceId, pan) in stripPans {
-            layout.restoreStripPan(workspaceId, to: pan)
-        }
-        layout.refreshOverflow()
         return layout
-    }
-
-    static func dragAutoScrollVelocity(
-        pointerY: CGFloat,
-        viewportFrame: CGRect,
-        scale _: CGFloat
-    ) -> CGFloat {
-        edgeAutoScrollVelocity(pointer: pointerY, lower: viewportFrame.minY, upper: viewportFrame.maxY)
-    }
-
-    static func dragStripAutoScrollVelocity(
-        pointer: CGPoint,
-        stripFrame: CGRect,
-        orientation: Monitor.Orientation
-    ) -> CGFloat {
-        let axis = OverviewRibbonAxis(orientation)
-        return edgeAutoScrollVelocity(
-            pointer: orientation == .horizontal ? pointer.x : pointer.y,
-            lower: axis.minimum(stripFrame),
-            upper: axis.maximum(stripFrame)
-        )
-    }
-
-    private static func edgeAutoScrollVelocity(pointer: CGFloat, lower: CGFloat, upper: CGFloat) -> CGFloat {
-        let band = OverviewLayoutMetrics.dragAutoScrollBand
-        guard band > 0, upper - lower > band * 2 else { return 0 }
-        let maximumSpeed: CGFloat = 1_400
-        if pointer > upper - band {
-            return min(1, (pointer - (upper - band)) / band) * maximumSpeed
-        }
-        if pointer < lower + band {
-            return -min(1, ((lower + band) - pointer) / band) * maximumSpeed
-        }
-        return 0
     }
 
     private static func indexWindows(

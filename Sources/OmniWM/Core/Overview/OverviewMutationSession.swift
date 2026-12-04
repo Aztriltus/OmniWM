@@ -69,6 +69,26 @@ final class OverviewMutationSession {
         }
     }
 
+    /// The desktop tile was moved like a column: the windows are laid out again, then Overview follows.
+    func completeColumnMove(in workspaceId: WorkspaceDescriptor.ID) {
+        guard let wmController else { return }
+        let projectionGeneration = beginProjectionMutation(affectedWorkspaceIds: [workspaceId])
+        let finish: @MainActor @Sendable () -> Void = { [weak self] in
+            guard let self, projectionMutationGeneration == projectionGeneration else { return }
+            let affected = pendingProjectionWorkspaceIds
+            pendingProjectionWorkspaceIds.removeAll(keepingCapacity: true)
+            overview?.refreshCachedOverviewProjection(
+                affectedWorkspaceIds: affected, preservingViewport: true, update: .structural
+            )
+        }
+        wmController.layoutRefreshController.requestImmediateRelayout(
+            reason: .overviewMutation,
+            affectedWorkspaceIds: [workspaceId],
+            postLayout: finish,
+            postLayoutInvalidated: finish
+        )
+    }
+
     private func beginProjectionMutation(
         affectedWorkspaceIds: Set<WorkspaceDescriptor.ID>
     ) -> UInt64 {

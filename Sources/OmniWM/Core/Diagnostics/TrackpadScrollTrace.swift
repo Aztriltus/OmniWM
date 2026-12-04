@@ -73,10 +73,6 @@ enum TrackpadScrollTrace {
         case workspaceFallback(cumulative: Double, velocity: Double, allowFlick: Bool, fired: Bool)
         case workspaceHandoff(windowId: UInt32, incoming: Bool, coverage: Double, expected: CGRect, observed: CGRect)
         case overviewMotion(action: String, progress: Double, velocity: Double, target: Double? = nil)
-        case overviewScroll(
-            phase: UInt, momentum: UInt, precise: Bool, state: String, suppressed: Bool,
-            before: Double?, after: Double?
-        )
     }
 
     struct Record: Sendable {
@@ -111,9 +107,6 @@ enum TrackpadScrollTrace {
             "workspace-fallback cumulative=\(cumulative) velocityUnits=\(velocity) allowFlick=\(allowFlick) fired=\(fired)"
         case let .overviewMotion(action, progress, velocity, target):
             "overview-motion action=\(action) progress=\(progress) velocity=\(velocity) target=\(decimal(target))"
-        case let .overviewScroll(phase, momentum, precise, state, suppressed, before, after):
-            "overview-scroll phase=\(phase) momentum=\(momentum) precise=\(precise) state=\(state)"
-                + " suppressed=\(suppressed) offsetBefore=\(decimal(before)) offsetAfter=\(decimal(after))"
         case let .scroll(scroll):
             format(scroll)
         case let .gesture(gesture):

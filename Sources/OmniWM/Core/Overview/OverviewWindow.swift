@@ -20,18 +20,14 @@ final class OverviewWindow: NSPanel {
     var onWindowSelected: ((Monitor.ID, WindowHandle) -> Void)?
     var onWindowClosed: ((Monitor.ID, WindowHandle) -> Void)?
     var onTabSelected: ((Monitor.ID, WindowHandle) -> Void)?
-    var isTabPickerOpen: Bool {
-        overlayView.isTabPickerOpen
-    }
-
-    var onStripPan: ((Monitor.ID, CGPoint, CGFloat) -> Void)?
     var onWorkspaceSelected: ((Monitor.ID, WorkspaceDescriptor.ID) -> Void)?
     var onDismiss: ((Monitor.ID) -> Void)?
-    var onScroll: ((Monitor.ID, CGFloat) -> Void)?
-    var onScrollEvent: ((Monitor.ID, OverviewScrollInput.Event) -> Void)?
     var onDragBegin: ((Monitor.ID, WindowHandle, CGPoint) -> Void)?
     var onDragUpdate: ((Monitor.ID, CGPoint) -> Void)?
     var onDragEnd: ((Monitor.ID, CGPoint) -> Void)?
+    var onTileDragBegin: ((Monitor.ID, CGPoint) -> Void)?
+    var onTileDragUpdate: ((Monitor.ID, CGPoint) -> Void)?
+    var onTileDragEnd: ((Monitor.ID, CGPoint) -> Void)?
     var onHoverChanged: ((WindowHandle?) -> Void)? {
         get { overlayView.onHoverChanged }
         set { overlayView.onHoverChanged = newValue }
@@ -103,14 +99,6 @@ final class OverviewWindow: NSPanel {
             guard let self else { return }
             self.onDismiss?(self.monitor.id)
         }
-        overlayView.onScroll = { [weak self] delta in
-            guard let self else { return }
-            self.onScroll?(self.monitor.id, delta)
-        }
-        overlayView.onScrollEvent = { [weak self] event in
-            guard let self else { return }
-            self.onScrollEvent?(self.monitor.id, event)
-        }
         overlayView.onDragBegin = { [weak self] handle, start in
             guard let self else { return }
             self.onDragBegin?(self.monitor.id, handle, start)
@@ -123,16 +111,24 @@ final class OverviewWindow: NSPanel {
             guard let self else { return }
             self.onDragEnd?(self.monitor.id, point)
         }
+        overlayView.onTileDragBegin = { [weak self] point in
+            guard let self else { return }
+            self.onTileDragBegin?(self.monitor.id, point)
+        }
+        overlayView.onTileDragUpdate = { [weak self] point in
+            guard let self else { return }
+            self.onTileDragUpdate?(self.monitor.id, point)
+        }
+        overlayView.onTileDragEnd = { [weak self] point in
+            guard let self else { return }
+            self.onTileDragEnd?(self.monitor.id, point)
+        }
     }
 
     private func bindRibbonEvents() {
         overlayView.onTabSelected = { [weak self] handle in
             guard let self else { return }
             self.onTabSelected?(self.monitor.id, handle)
-        }
-        overlayView.onStripPan = { [weak self] point, delta in
-            guard let self else { return }
-            self.onStripPan?(self.monitor.id, point, delta)
         }
     }
 
@@ -156,7 +152,6 @@ final class OverviewWindow: NSPanel {
     }
 
     func hide() {
-        overlayView.closeTabPicker()
         orderOut(nil)
         overlayView.cancelAnimation()
         overlayView.clearPreviews()

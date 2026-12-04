@@ -14,7 +14,7 @@ final class OverviewController {
         didSet {
             if state.isOpen != oldValue.isOpen { onVisibilityChanged?() }
             if state.isAnimating != oldValue.isAnimating { updateFrameClock() }
-            recorder.isClosing = isZoomingBack || state.isClosing
+            recorder.transitionChanged(active: state.isAnimating, closing: isZoomingBack || state.isClosing)
         }
     }
 
@@ -61,7 +61,7 @@ final class OverviewController {
     private var displayPicturePending = false
     /// The fingers or the close are carrying the zoom back towards the windows.
     private(set) var isZoomingBack = false {
-        didSet { recorder.isClosing = isZoomingBack || state.isClosing }
+        didSet { recorder.transitionChanged(active: state.isAnimating, closing: isZoomingBack || state.isClosing) }
     }
     var isOpen: Bool {
         state.isOpen
@@ -216,7 +216,8 @@ extension OverviewController {
         isZoomingBack = false
         // The display picture is requested first, so it is on its way while the snapshot and panels are built.
         let pictureMonitor = wmController.monitorForInteraction() ?? wmController.workspaceManager.monitors.first
-        let pictureRequested = pictureMonitor.map(requestDisplayPicture(on:)) ?? false
+        let pictureSkip = pictureMonitor.map(requestDisplayPicture(on:)) ?? .noCaptureTarget
+        let pictureRequested = pictureSkip == nil
 
         focusSession.advancePostCloseHandoffGeneration()
         focusSession.pendingPostCloseHandoffValidity = nil
@@ -239,14 +240,21 @@ extension OverviewController {
 
         updateWindowDisplays()
         windowSession.showWindows()
-        beginMeasuredSession(startedAt: startedAt)
-        recorder.displayCrops(pendingDisplayCrops.count)
+        beginMeasuredSession(startedAt: startedAt, on: pictureMonitor)
+        if let pictureSkip {
+            recorder.displayCropsSkipped(pictureSkip)
+        } else if pendingDisplayCrops.isEmpty {
+            recorder.displayCropsSkipped(.noEligibleWindow)
+        } else {
+            recorder.displayCrops(pendingDisplayCrops.count)
+        }
         takeStills(stillRequests, opening: true)
         return true
     }
 
-    private func beginMeasuredSession(startedAt: CFTimeInterval) {
-        let monitor = projection.activeInteractionMonitorId.flatMap { wmController?.workspaceManager.monitor(byId: $0) }
+    private func beginMeasuredSession(startedAt: CFTimeInterval, on pictureMonitor: Monitor?) {
+        let monitor = pictureMonitor
+            ?? projection.activeInteractionMonitorId.flatMap { wmController?.workspaceManager.monitor(byId: $0) }
             ?? wmController?.workspaceManager.monitors.first
         let screen = NSScreen.screens.first { $0.displayId == monitor?.displayId }
         let scale = screen?.backingScaleFactor ?? 2
@@ -260,23 +268,27 @@ extension OverviewController {
         updateFrameClock()
     }
 
-    /// Asks for one picture of the display at its native pixel size. It is skipped while the strip is moving, since
-    /// the windows would not be where their frames say by the time it is taken.
-    private func requestDisplayPicture(on monitor: Monitor) -> Bool {
-        guard let wmController, motionPolicy.animationsEnabled,
-              wmController.layoutRefreshController.layoutState.displayLinksByDisplay[monitor.displayId] == nil
-        else { return false }
+    /// Asks for one picture of the display at its native pixel size, and returns why not when it cannot. It is
+    /// skipped while the strip is moving, since the windows would not be where their frames say by the time it is
+    /// taken.
+    private func requestDisplayPicture(on monitor: Monitor) -> OverviewCropSkip? {
+        displayPicturePending = false
+        guard let wmController else { return .noCaptureTarget }
+        guard motionPolicy.animationsEnabled else { return .animationsOff }
+        guard wmController.layoutRefreshController.layoutState.displayLinksByDisplay[monitor.displayId] == nil else {
+            return .stripMoving
+        }
         let scale = NSScreen.screens.first { $0.displayId == monitor.displayId }?.backingScaleFactor ?? 2
         let generation = openGeneration
-        let requested = OverviewDisplayCapture.capture(
+        let skip = OverviewDisplayCapture.capture(
             displayId: monitor.displayId,
             pixelWidth: Int((monitor.frame.width * scale).rounded()),
             pixelHeight: Int((monitor.frame.height * scale).rounded())
         ) { [weak self] picture in
             self?.displayPictureArrived(picture, generation: generation)
         }
-        displayPicturePending = requested
-        return requested
+        displayPicturePending = skip == nil
+        return skip
     }
 
     /// Decides where each displayed window's opening picture comes from. Windows fully on screen and overlapped by
@@ -291,8 +303,11 @@ extension OverviewController {
             guard let layout = projection.layoutsByMonitor[monitor.id] else { continue }
             let viewport = OverviewLayoutCalculator.viewportFrame(for: monitor.frame)
             let scale = NSScreen.screens.first { $0.displayId == monitor.displayId }?.backingScaleFactor ?? 2
-            // Every window this snapshot knows can overlap a displayed one, inactive tabs included.
-            let known = overviewSnapshot.windows.sorted { $0.value.token.windowId < $1.value.token.windowId }
+            // Only windows that are drawn can overlap a displayed one: an inactive tab is hidden behind its shown tab
+            // (its frame is the column's), so counting it would push the shown tab onto a still of its own.
+            let drawn = Set(layout.allWindows.filter(\.isDisplayed).map(\.handle))
+            let known = overviewSnapshot.windows.filter { drawn.contains($0.key) }
+                .sorted { $0.value.token.windowId < $1.value.token.windowId }
             let sources = OverviewDisplayCrop.sources(
                 for: known.map { OverviewDisplayCrop.Window(frame: $0.value.frame, isNativeFullscreen: $0.value.isNativeFullscreen) },
                 displayFrame: monitor.frame
@@ -333,7 +348,7 @@ extension OverviewController {
         pendingDisplayCrops = []
         guard state.isOpen else { return }
         guard let picture else {
-            recorder.displayCrops(0)
+            recorder.displayCropsSkipped(.captureFailed)
             fallBackToStills(for: crops.map(\.handle))
             return
         }
@@ -432,6 +447,7 @@ extension OverviewController {
         takeStills(missing, opening: false)
     }
 
+    /// The frame clock runs for the whole open and close transition, finger-tracked or animated, and only then.
     private func updateFrameClock() {
         if state.isAnimating {
             let displayId = projection.activeInteractionMonitorId
@@ -529,7 +545,6 @@ extension OverviewController {
             drag.cancelDrag()
         }
 
-        commitOverviewPans()
         let resolvedTargetWindow = reason == .selection ? targetWindow : nil
         if let resolvedTargetWindow {
             prepareActivation(resolvedTargetWindow)
@@ -553,15 +568,6 @@ extension OverviewController {
         }
     }
 
-    func commitOverviewPans() {
-        guard let wmController else { return }
-        let pans = projection.drainStripPans()
-        guard !pans.isEmpty else { return }
-        let affected = wmController.niriLayoutHandler.commitOverviewPans(pans)
-        overviewSnapshot.refresh(affectedWorkspaceIds: affected, settledNiriFrames: true)
-        projection.rebuildProjectedLayouts(revealingSelection: false)
-    }
-
     func refreshCachedOverviewProjection(
         affectedWorkspaceIds: Set<WorkspaceDescriptor.ID>,
         selectedHandle: WindowHandle? = nil,
@@ -580,9 +586,6 @@ extension OverviewController {
             overviewSnapshot.windows[$0]?.workspaceId == workspaceManager.workspace(for: $0.id)
         } == true
         let anchors = preservesViewport ? [:] : projection.captureSelectedViewportAnchors()
-        let stripViewportOrigins = preservesViewport
-            ? projection.captureStripViewportOrigins(in: affectedWorkspaceIds)
-            : [:]
 
         overviewSnapshot.refresh(affectedWorkspaceIds: affectedWorkspaceIds, settledNiriFrames: settledNiriFrames)
 
@@ -594,7 +597,6 @@ extension OverviewController {
         }
         projection.rebuildProjectedLayouts(
             preservingSelectedAnchors: anchors,
-            preservingStripViewportOrigins: stripViewportOrigins,
             revealingSelection: revealingSelection && !preservesViewport
         )
         windowSession.updateWindowDisplays(state: state, update: update)
@@ -641,6 +643,7 @@ extension OverviewController {
         var hot: Set<WindowHandle> = []
         if let hovered = windowSession.hoveredHandle { hot.insert(hovered) }
         if let dragged = drag.draggedHandle { hot.insert(dragged) }
+        if let selected = selectedWindowHandle { hot.insert(selected) }
         let underPressure = thumbnailCapture.coordinator.isUnderMemoryPressure
         return wmController.workspaceManager.monitors.compactMap { monitor in
             guard let layout = projection.displayedLayout(for: monitor.id) else { return nil }

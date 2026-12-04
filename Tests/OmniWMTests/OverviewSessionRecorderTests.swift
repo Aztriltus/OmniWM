@@ -60,7 +60,7 @@ final class OverviewSessionRecorderTests: XCTestCase {
             OverviewSessionRecorder.line(&stats),
             "overview windows=12 display=3840x2160@120 frames=4 p50=8.5ms p95=25.0ms max=25.0ms over=1"
                 + " budget=8.3ms open_p95=9.0ms open_max=9.0ms close_p95=25.0ms close_max=25.0ms"
-                + " stalls=1 stall_ms=25ms first_sharp=38ms crops=3 stills=41ms streams_during=1 streams_after=9"
+                + " stalls=1 stall_ms=25ms first_sharp=38ms crops=3 crop_skip=- stills=41ms streams_during=1 streams_after=9"
                 + " solves=2 solve_p50=0.4ms solve_max=1.2ms"
         )
     }
@@ -73,7 +73,7 @@ final class OverviewSessionRecorderTests: XCTestCase {
             OverviewSessionRecorder.line(&stats),
             "overview windows=0 display=0x0@60 frames=0 p50=- p95=- max=- over=0 budget=16.7ms"
                 + " open_p95=- open_max=- close_p95=- close_max=- stalls=0 stall_ms=0ms first_sharp=- crops=0"
-                + " stills=- streams_during=0 streams_after=0 solves=0 solve_p50=- solve_max=-"
+                + " crop_skip=- stills=- streams_during=0 streams_after=0 solves=0 solve_p50=- solve_max=-"
         )
     }
 
@@ -114,22 +114,74 @@ final class OverviewSessionRecorderTests: XCTestCase {
 
     @MainActor
     func testRecorderTimesTheFirstSharpPictureFromTheGestureAndKeepsOnlyTheFirst() {
-        let recorder = OverviewSessionRecorder()
-        recorder.begin(windowCount: 2, displaySize: .zero, refreshRate: 120, at: 100)
+        var logged: [String] = []
+        let recorder = OverviewSessionRecorder { logged.append($0) }
+        recorder.begin(windowCount: 2, displaySize: CGSize(width: 3_024, height: 1_964), refreshRate: 120, at: 100)
         recorder.sharpContentAvailable(at: 100.042)
         recorder.sharpContentAvailable(at: 100.300)
-        recorder.isClosing = false
+        recorder.transitionChanged(active: true, closing: false)
         recorder.frame(at: 100.0)
         recorder.frame(at: 100.0083)
-        recorder.isClosing = true
+        recorder.transitionChanged(active: true, closing: true)
+        recorder.frame(at: 100.0166)
         recorder.frame(at: 100.05)
         recorder.streamStarted(duringTransition: false)
         recorder.end()
         let line = recorder.lastLine ?? ""
+        XCTAssertTrue(line.contains(" display=3024x1964@120 "), line)
         XCTAssertTrue(line.contains(" first_sharp=42ms "), line)
         XCTAssertTrue(line.contains(" frames=2 "), line)
-        XCTAssertTrue(line.contains(" close_max=41.7ms "), line)
-        XCTAssertTrue(line.contains(" stalls=1 stall_ms=42ms "), line)
+        XCTAssertTrue(line.contains(" close_max=33.4ms "), line)
+        XCTAssertTrue(line.contains(" stalls=1 stall_ms=33ms "), line)
         XCTAssertTrue(line.contains(" streams_during=0 streams_after=1 "), line)
+        // The line goes to the sink it was given, never to the app's log, so a test cannot pass for a session.
+        XCTAssertEqual(logged, [line])
+    }
+
+    /// A whole open (finger-tracked, then the spring) and close is measured end to end; ticks while Overview rests
+    /// open, or after it has closed, are not transition frames.
+    @MainActor
+    func testFramesAreCountedAcrossAWholeOpenAndClose() {
+        var logged: [String] = []
+        let recorder = OverviewSessionRecorder { logged.append($0) }
+        let budget = 1.0 / 120
+        recorder.begin(windowCount: 10, displaySize: CGSize(width: 3_456, height: 2_234), refreshRate: 120, at: 0)
+        var time = 0.0
+        func tick(_ count: Int) {
+            for _ in 0 ..< count {
+                recorder.frame(at: time)
+                time += budget
+            }
+        }
+        recorder.transitionChanged(active: true, closing: false)
+        tick(50)
+        recorder.transitionChanged(active: false, closing: false)
+        tick(200)
+        recorder.transitionChanged(active: true, closing: true)
+        tick(40)
+        recorder.transitionChanged(active: false, closing: false)
+        tick(10)
+        recorder.end()
+        let line = recorder.lastLine ?? ""
+        XCTAssertTrue(line.contains(" display=3456x2234@120 "), line)
+        XCTAssertTrue(line.contains(" frames=88 "), line)
+        XCTAssertTrue(line.contains(" stalls=0 "), line)
+        XCTAssertTrue(line.contains(" open_max=8.3ms "), line)
+        XCTAssertTrue(line.contains(" close_max=8.3ms "), line)
+        XCTAssertEqual(logged.count, 1)
+    }
+
+    @MainActor
+    func testTheFirstReasonCropsWereSkippedIsLoggedAndAnyCropClearsIt() {
+        let recorder = OverviewSessionRecorder { _ in }
+        recorder.begin(windowCount: 3, displaySize: .zero, refreshRate: 60, at: 0)
+        recorder.displayCropsSkipped(.stripMoving)
+        recorder.displayCropsSkipped(.captureFailed)
+        recorder.end()
+        XCTAssertTrue(recorder.lastLine?.contains(" crops=0 crop_skip=strip_moving ") == true)
+        recorder.begin(windowCount: 3, displaySize: .zero, refreshRate: 60, at: 0)
+        recorder.displayCrops(3)
+        recorder.end()
+        XCTAssertTrue(recorder.lastLine?.contains(" crops=3 crop_skip=- ") == true)
     }
 }

@@ -91,6 +91,22 @@ struct OverviewSampleBuffer {
     }
 }
 
+/// Why no window of a session was cut from the display picture.
+enum OverviewCropSkip: String, Equatable {
+    /// Reduce Motion: the zoom does not run, so there is nothing to start sharp.
+    case animationsOff = "animations_off"
+    /// The strip was still moving when Overview began, so frames would not match the picture.
+    case stripMoving = "strip_moving"
+    case noPermission = "no_permission"
+    /// The display or this app was not yet in ScreenCaptureKit's cached list.
+    case noCaptureTarget = "no_capture_target"
+    /// Every on-screen window was overlapped, partly off screen or fullscreen.
+    case noEligibleWindow = "no_eligible_window"
+    case captureFailed = "capture_failed"
+    /// Overview had closed before the picture came.
+    case closedEarly = "closed_early"
+}
+
 /// What one session measured, formatted into its log line.
 struct OverviewSessionStats {
     var windowCount = 0
@@ -107,6 +123,8 @@ struct OverviewSessionStats {
     var firstSharpMilliseconds: Double?
     /// Windows whose opening picture was cut from the display picture.
     var displayCrops = 0
+    /// Why none was, when none was.
+    var cropSkip: OverviewCropSkip?
     var stillsMilliseconds: Double?
     var streamsDuringTransition = 0
     var streamsAfterTransition = 0
@@ -120,6 +138,7 @@ struct OverviewSessionStats {
         stallMilliseconds = 0
         firstSharpMilliseconds = nil
         displayCrops = 0
+        cropSkip = nil
         stillsMilliseconds = nil
         streamsDuringTransition = 0
         streamsAfterTransition = 0
@@ -145,6 +164,10 @@ struct OverviewSessionStats {
 
 /// Measures every Overview session and writes one line to the log when it closes. Always on and cheap: frame times
 /// go into preallocated buffers, and the line is formatted once per session.
+///
+/// Frames are counted only while the open or close transition runs (`transitionChanged`), however the display link
+/// behaves around it. The line goes to `sink`, which is the app's log; tests pass their own so their made-up
+/// sessions never reach the log the owner reads.
 @MainActor
 final class OverviewSessionRecorder {
     @MainActor
@@ -157,29 +180,51 @@ final class OverviewSessionRecorder {
         }
     }
 
+    typealias Sink = @MainActor (String) -> Void
+
     private let clock = FrameClock()
+    private let sink: Sink
     private var stats = OverviewSessionStats()
     private var lastFrameTime: CFTimeInterval?
     private var beganAt: CFTimeInterval = 0
     private var openInterval: OverviewSignposts.Interval?
+    private(set) var isInTransition = false
     /// The transition being timed is the zoom back.
-    var isClosing = false
+    private(set) var isClosing = false
     private(set) var lastLine: String?
+
+    init(sink: @escaping Sink = { Log.overview.notice($0) }) {
+        self.sink = sink
+    }
 
     func begin(windowCount: Int, displaySize: CGSize, refreshRate: Int, at time: CFTimeInterval = CACurrentMediaTime()) {
         stats.reset(windowCount: windowCount, displaySize: displaySize, refreshRate: refreshRate)
         lastFrameTime = nil
         beganAt = time
-        isClosing = false
         openInterval = OverviewSignposts.beginOpen()
     }
 
-    /// Times every display refresh while the zoom runs, finger-tracked or animated. A late callback means the main
-    /// thread missed the frame.
+    /// The open or close transition started, changed direction or ended. Frame gaps are measured only inside one, and
+    /// never across the edge of one.
+    func transitionChanged(active: Bool, closing: Bool) {
+        if active != isInTransition || closing != isClosing { lastFrameTime = nil }
+        isInTransition = active
+        isClosing = closing
+        if !active, let openInterval {
+            OverviewSignposts.end(openInterval)
+            self.openInterval = nil
+        }
+    }
+
+    /// Times every display refresh of `screen` while it runs. A late callback means the main thread missed the frame.
+    /// The link asks for the display's full rate: left to itself, a ProMotion display may tick an idle app's link at
+    /// 60 Hz and every frame would read as a missed one.
     func startFrameClock(on screen: NSScreen?) {
         guard clock.link == nil, let screen else { return }
         clock.recorder = self
         let link = screen.displayLink(target: clock, selector: #selector(FrameClock.tick(_:)))
+        let rate = Float(max(60, screen.maximumFramesPerSecond))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
         link.add(to: .main, forMode: .common)
         clock.link = link
     }
@@ -190,8 +235,9 @@ final class OverviewSessionRecorder {
         lastFrameTime = nil
     }
 
-    /// One presented frame of the open or close transition, finger-tracked or animated.
+    /// One presented frame. Counted only inside a transition.
     func frame(at time: CFTimeInterval) {
+        guard isInTransition else { return }
         OverviewSignposts.trackedFrame()
         if let lastFrameTime, time > lastFrameTime {
             let gap = (time - lastFrameTime) * 1000
@@ -199,14 +245,6 @@ final class OverviewSessionRecorder {
             if gap < 500 { stats.record(gap: gap, closing: isClosing) }
         }
         lastFrameTime = time
-    }
-
-    func endTransitionSegment() {
-        lastFrameTime = nil
-        if let openInterval {
-            OverviewSignposts.end(openInterval)
-            self.openInterval = nil
-        }
     }
 
     func solve(milliseconds: Double) {
@@ -225,6 +263,13 @@ final class OverviewSessionRecorder {
 
     func displayCrops(_ count: Int) {
         stats.displayCrops = count
+        if count > 0 { stats.cropSkip = nil }
+    }
+
+    /// No window will be cut from the display picture, for `reason`. The first reason of a session is kept.
+    func displayCropsSkipped(_ reason: OverviewCropSkip) {
+        stats.displayCrops = 0
+        if stats.cropSkip == nil { stats.cropSkip = reason }
     }
 
     func streamStarted(duringTransition: Bool) {
@@ -237,10 +282,10 @@ final class OverviewSessionRecorder {
 
     func end() {
         stopFrameClock()
-        endTransitionSegment()
+        transitionChanged(active: false, closing: false)
         let line = Self.line(&stats)
         lastLine = line
-        Log.overview.notice(line)
+        sink(line)
     }
 
     nonisolated static func frameBudgetMilliseconds(refreshRate: Int) -> Double {
@@ -249,7 +294,7 @@ final class OverviewSessionRecorder {
 
     /// `overview windows=10 display=3456x2234@120 frames=82 p50=8.3ms p95=8.4ms max=12.5ms over=1 budget=8.3ms
     /// open_p95=8.4ms open_max=9.1ms close_p95=8.4ms close_max=12.5ms stalls=0 stall_ms=0ms first_sharp=38ms
-    /// crops=3 stills=61ms streams_during=0 streams_after=10 solves=0 solve_p50=- solve_max=-`
+    /// crops=3 crop_skip=- stills=61ms streams_during=0 streams_after=10 solves=0 solve_p50=- solve_max=-`
     static func line(_ stats: inout OverviewSessionStats) -> String {
         let budget = stats.budgetMilliseconds
         // A frame is over budget when it took longer than one refresh plus a quarter, so timer jitter is not counted.
@@ -270,6 +315,7 @@ final class OverviewSessionRecorder {
             + " stall_ms=\(Int(stats.stallMilliseconds.rounded()))ms"
             + " first_sharp=\(wholeMilliseconds(stats.firstSharpMilliseconds))"
             + " crops=\(stats.displayCrops)"
+            + " crop_skip=\(stats.cropSkip?.rawValue ?? "-")"
             + " stills=\(wholeMilliseconds(stats.stillsMilliseconds))"
             + " streams_during=\(stats.streamsDuringTransition)"
             + " streams_after=\(stats.streamsAfterTransition)"

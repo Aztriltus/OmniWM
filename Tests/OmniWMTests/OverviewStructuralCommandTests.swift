@@ -290,18 +290,18 @@ final class OverviewStructuralCommandTests: XCTestCase {
         }
     }
 
-    func testMouseDragInsertsNiriWindowAtExactColumnGap() throws {
+    func testMouseDragOnTheLeftOfAColumnInsertsANewColumnBeforeIt() throws {
         let fixture = try makeFixture()
         let workspaceId = fixture.workspaceIds[0]
         let first = try addManagedWindow(pid: 461_022, windowId: 26, to: workspaceId, fixture: fixture)
         let second = try addManagedWindow(pid: 461_022, windowId: 27, to: workspaceId, fixture: fixture)
         let dragged = try addManagedWindow(pid: 461_022, windowId: 28, to: workspaceId, fixture: fixture)
         let prepared = try prepareDragOverview(fixture)
-        let gap = try XCTUnwrap(
-            prepared.layout.niriColumnDropZonesByWorkspace[workspaceId]?
-                .first(where: { $0.insertIndex == 1 })
+        let column = try XCTUnwrap(
+            prepared.layout.niriColumnsByWorkspace[workspaceId]?.first(where: { $0.windowHandles == [second] })
         )
-        let dropPoint = CGPoint(x: gap.frame.midX, y: gap.frame.midY)
+        // The left 30% of a column means a new column right before it; the others move aside.
+        let dropPoint = CGPoint(x: column.frame.minX + column.frame.width * 0.15, y: column.frame.midY)
 
         withBlockedLayoutRefreshes(fixture) {
             prepared.overview.drag.beginDrag(on: fixture.monitor.id, handle: dragged, startPoint: .zero)

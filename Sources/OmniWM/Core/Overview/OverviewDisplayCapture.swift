@@ -19,20 +19,19 @@ enum OverviewDisplayCapture {
     typealias Completion = @MainActor @Sendable (OverviewPreviewFrame?) -> Void
 
     /// Requests the picture now; `completion` runs on the main actor with it, or nil when no picture could be taken.
-    /// Returns false, without calling `completion`, when the display or this app is not yet known to
-    /// ScreenCaptureKit, so the caller falls back to per-window stills.
+    /// Returns why, without calling `completion`, when it cannot be asked for (no permission, or the display or this
+    /// app not yet known to ScreenCaptureKit), so the caller falls back to per-window stills; nil when requested.
     static func capture(
         displayId: CGDirectDisplayID,
         pixelWidth: Int,
         pixelHeight: Int,
         coordinator: PreviewCaptureCoordinator = .shared,
         completion: @escaping Completion
-    ) -> Bool {
-        guard ScreenCapturePermissionMonitor.shared.isGranted, pixelWidth > 0, pixelHeight > 0,
-              let target = coordinator.displayPictureTarget(for: displayId)
-        else {
+    ) -> OverviewCropSkip? {
+        guard ScreenCapturePermissionMonitor.shared.isGranted else { return .noPermission }
+        guard pixelWidth > 0, pixelHeight > 0, let target = coordinator.displayPictureTarget(for: displayId) else {
             coordinator.scheduleContentRefresh()
-            return false
+            return .noCaptureTarget
         }
         let filter = SCContentFilter(
             display: target.display,
@@ -52,11 +51,12 @@ enum OverviewDisplayCapture {
             Task { @MainActor in
                 if frame == nil {
                     FallbackFiringRecorder.shared.note(.capture, "overviewDisplayPictureFailed")
+                    Log.overview.error("overviewDisplayPictureFailed error=\(failure ?? "no picture in the sample")")
                     if failure != nil { coordinator.scheduleContentRefresh() }
                 }
                 completion(frame)
             }
         }
-        return true
+        return nil
     }
 }

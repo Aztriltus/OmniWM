@@ -25,10 +25,6 @@ final class OverviewWindowSession {
     private var windows: [OverviewWindow] = []
     private var windowsByDisplayId: [CGDirectDisplayID: OverviewWindow] = [:]
     private var magnificationWindow: OverviewWindow?
-    var isTabPickerOpen: Bool {
-        windows.contains(where: \.isTabPickerOpen)
-    }
-
     init(
         projection: OverviewViewportProjection,
         ownedWindowRegistry: OwnedWindowRegistry,
@@ -72,12 +68,6 @@ final class OverviewWindowSession {
                 self?.projection.activeInteractionMonitorId = monitorId
                 controller?.input.dismissToSelection(animated: true)
             }
-            window.onScroll = { [weak controller] monitorId, delta in
-                controller?.input.adjustScrollOffset(by: delta, on: monitorId)
-            }
-            window.onScrollEvent = { [weak controller] monitorId, event in
-                controller?.input.handleScroll(event, on: monitorId)
-            }
             window.onDragBegin = { [weak controller] monitorId, handle, start in
                 controller?.drag.beginDrag(on: monitorId, handle: handle, startPoint: start)
             }
@@ -86,6 +76,15 @@ final class OverviewWindowSession {
             }
             window.onDragEnd = { [weak controller] monitorId, point in
                 controller?.drag.endDrag(on: monitorId, at: point)
+            }
+            window.onTileDragBegin = { [weak controller] monitorId, point in
+                controller?.drag.beginTileDrag(on: monitorId, at: point)
+            }
+            window.onTileDragUpdate = { [weak controller] _, point in
+                controller?.drag.updateTileDrag(at: point)
+            }
+            window.onTileDragEnd = { [weak controller] _, point in
+                controller?.drag.endTileDrag(at: point)
             }
             window.onHoverChanged = { [weak self] handle in
                 guard let self, hoveredHandle != handle else { return }
@@ -101,9 +100,6 @@ final class OverviewWindowSession {
     private func bindRibbonEvents(_ window: OverviewWindow, controller: OverviewController) {
         window.onTabSelected = { [weak controller] monitorId, handle in
             controller?.input.selectTab(handle, on: monitorId)
-        }
-        window.onStripPan = { [weak controller] monitorId, point, delta in
-            controller?.input.panStrip(at: point, by: delta, on: monitorId)
         }
     }
 
