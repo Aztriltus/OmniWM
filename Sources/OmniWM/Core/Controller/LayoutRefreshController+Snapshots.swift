@@ -152,7 +152,7 @@ extension LayoutRefreshController {
                     bounds: (monitorSnapshot.workingFrame.size, neighborAxes),
                     controller: controller
                 )
-                snapshot.desktopTileArrivalSize = entry.floatingState?.lastFrame.size ?? .zero
+                snapshot.desktopTileArrivalFrame = entry.floatingState?.lastFrame ?? .zero
                 windows.append(snapshot)
             }
 

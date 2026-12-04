@@ -223,7 +223,7 @@ extension NiriLayoutEngine {
         in workspaceId: WorkspaceDescriptor.ID,
         state: inout ViewportState
     ) {
-        guard column.children.isEmpty else { return }
+        guard column.children.isEmpty, !column.isDesktopTile else { return }
 
         // Window-close removals use removeWindows(...); this is structural cleanup for move/consume paths.
         column.remove()

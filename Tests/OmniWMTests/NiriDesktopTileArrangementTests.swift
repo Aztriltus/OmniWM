@@ -54,16 +54,28 @@ final class NiriDesktopTileArrangementTests: XCTestCase {
         }
     }
 
-    private func float(_ id: Int, at frame: CGRect, focused: Int? = nil) {
-        engine.addDesktopTileWindow(
-            token: token(id), arrivalSize: nil, to: workspaceId, focusedToken: focused.map(token)
-        )
+    private let quartered = Screen(
+        monitor: monitor(displayId: 3, width: 2_560, uuid: "33333333-3333-3333-3333-333333333333"),
+        profile: ScreenProfile(kind: .external, divisions: .normalized([2, 3, 4]))
+    )
+
+    private func float(_ id: Int, at frame: CGRect) {
+        engine.addDesktopTileWindow(token: token(id), arrivalSize: nil, to: workspaceId)
         window(id).tileFrame = frame
+    }
+
+    /// A sync as the app runs it, which keeps the desktop tile on the strip.
+    private func sync(_ ids: [Int]) {
+        engine.syncWindows(ids.map(token), in: workspaceId, selectedNodeId: nil, desktopTileMembers: [:])
+    }
+
+    private func moveTile(to index: Int) {
+        engine.root(for: workspaceId)!.insertChild(tile!, at: index)
     }
 
     private func setUp(on screen: Screen) {
         engine.isMutationSanctioned = true
-        for target in [large, laptop] {
+        for target in [large, laptop, quartered] {
             _ = engine.ensureMonitor(for: target.monitor.id, monitor: target.monitor, orientation: .horizontal)
             var settings = engine.globalResolvedSettings()
             settings.screenProfile = target.profile
@@ -91,20 +103,23 @@ final class NiriDesktopTileArrangementTests: XCTestCase {
         setUp(on: large)
         open(1 ... 3)
         let onLarge = CGRect(x: 0.1, y: 0.2, width: 0.3, height: 0.4)
-        float(10, at: onLarge, focused: 1)
+        float(10, at: onLarge)
+        moveTile(to: 1)
         tile?.width = .proportion(2.0 / 3.0)
         XCTAssertEqual(order(), [[1], [-1, 10], [2], [3]])
 
-        // First use of the laptop: the tile keeps its place and its windows' places, at the laptop's opening width.
+        // First use of the laptop: the tile keeps its place, its width (the laptop has 2/3 too) and its windows'
+        // places.
         switchScreen(to: laptop)
         XCTAssertEqual(order(), [[1], [-1, 10], [2], [3]])
-        XCTAssertEqual(tile?.width, .proportion(1))
+        XCTAssertEqual(tile?.width, .proportion(2.0 / 3.0))
         XCTAssertEqual(window(10).tileFrame, onLarge)
 
-        // On the laptop: move the window, move the tile to the end, and float a new window.
+        // On the laptop: move the window, move the tile to the end, narrow it, and float a new window.
         let onLaptop = CGRect(x: 0.5, y: 0.5, width: 0.2, height: 0.2)
         window(10).tileFrame = onLaptop
-        engine.root(for: workspaceId)!.insertChild(tile!, at: 3)
+        moveTile(to: 3)
+        tile?.width = .proportion(0.5)
         float(11, at: CGRect(x: 0, y: 0, width: 0.4, height: 0.2))
         XCTAssertEqual(order(), [[1], [2], [3], [-1, 10, 11]])
 
@@ -123,37 +138,75 @@ final class NiriDesktopTileArrangementTests: XCTestCase {
         switchScreen(to: laptop)
 
         XCTAssertEqual(order(), [[1], [2], [3], [-1, 10, 11]])
-        XCTAssertEqual(tile?.width, .proportion(1))
+        XCTAssertEqual(tile?.width, .proportion(0.5))
         XCTAssertEqual(window(10).tileFrame, onLaptop)
     }
 
-    func testAFloatingWindowOpenedWhereTheOtherScreenHadNoTileOpensOne() {
+    func testTheEmptyTilesPlaceAndWidthSurviveLargeToLaptopToLarge() {
         setUp(on: large)
-        open(1 ... 2)
+        sync([1, 2, 3])
+        XCTAssertEqual(order(), [[-1], [1], [2], [3]])
+        moveTile(to: 2)
+        tile?.width = .proportion(0.5)
+
+        // First use of the laptop derives from the large screen: same place, same width.
         switchScreen(to: laptop)
-        float(10, at: CGRect(x: 0, y: 0, width: 0.5, height: 0.5), focused: 1)
-        XCTAssertEqual(order(), [[1], [-1, 10], [2]])
+        XCTAssertEqual(order(), [[1], [2], [-1], [3]])
+        XCTAssertEqual(tile?.width, .proportion(0.5))
+
+        moveTile(to: 0)
+        tile?.width = .proportion(1)
+
+        switchScreen(to: large)
+        XCTAssertEqual(order(), [[1], [2], [-1], [3]])
+        XCTAssertEqual(tile?.width, .proportion(0.5))
+
+        switchScreen(to: laptop)
+        XCTAssertEqual(order(), [[-1], [1], [2], [3]])
+        XCTAssertEqual(tile?.width, .proportion(1))
+    }
+
+    func testFirstUseOfAScreenWithoutTheTilesWidthGivesItTheNarrowestWidth() {
+        setUp(on: quartered)
+        sync([1, 2])
+        tile?.width = .proportion(0.25)
+
+        switchScreen(to: laptop)
+
+        XCTAssertEqual(order(), [[-1], [1], [2]])
+        XCTAssertEqual(tile?.width, .proportion(1.0 / 3.0))
+    }
+
+    func testAStripHoldingOnlyTheEmptyTileIsRemembered() {
+        setUp(on: large)
+        sync([])
+        tile?.width = .proportion(0.5)
+
+        switchScreen(to: laptop)
+        XCTAssertEqual(order(), [[-1]])
+        XCTAssertEqual(tile?.width, .proportion(0.5))
+        tile?.width = .proportion(1)
 
         switchScreen(to: large)
 
-        XCTAssertEqual(order(), [[1], [-1, 10], [2]])
-        XCTAssertEqual(tile?.width, .proportion(1.0 / 3.0))
-        XCTAssertEqual(window(10).tileFrame, CGRect(x: 0.25, y: 0.25, width: 0.5, height: 0.5))
+        XCTAssertEqual(order(), [[-1]])
+        XCTAssertEqual(tile?.width, .proportion(0.5))
     }
 
     func testAWindowThatStoppedFloatingIsNotPutBackInTheTile() {
         setUp(on: large)
-        open(1 ... 2)
-        float(10, at: CGRect(x: 0, y: 0, width: 0.5, height: 0.5), focused: 1)
+        sync([1, 2])
+        float(10, at: CGRect(x: 0, y: 0, width: 0.5, height: 0.5))
         switchScreen(to: laptop)
         // Mod+G on the laptop tiles 10.
-        engine.syncWindows([1, 2, 10].map(token), in: workspaceId, selectedNodeId: nil, desktopTileMembers: [:])
-        XCTAssertEqual(order(), [[1], [10], [2]])
+        sync([1, 2, 10])
+        XCTAssertEqual(order(), [[-1], [10], [1], [2]])
 
         switchScreen(to: large)
 
-        XCTAssertNil(tile)
-        XCTAssertEqual(Set(order().flatMap(\.self)), [1, 2, 10])
+        XCTAssertNotNil(tile)
+        XCTAssertTrue(tile?.windowNodes.isEmpty == true)
+        XCTAssertEqual(Set(order().flatMap(\.self)), [-1, 1, 2, 10])
     }
 
     func testDerivingAOneRowScreenNeverSplitsTheTile() {
@@ -185,6 +238,8 @@ final class NiriDesktopTileArrangementTests: XCTestCase {
         XCTAssertTrue(derived.columns[0].isDesktopTile)
         XCTAssertEqual(derived.columns[0].windows, [token(10), token(11)])
         XCTAssertEqual(derived.columns[0].tileFrames, arrangement.columns[0].tileFrames)
+        // 1/2 is one of the laptop's widths, so the tile keeps it.
+        XCTAssertEqual(derived.columns[0].sizing.sizing.width, .proportion(0.5))
     }
 
     private nonisolated static func monitor(displayId: CGDirectDisplayID, width: CGFloat, uuid: String) -> Monitor {

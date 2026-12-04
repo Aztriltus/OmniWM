@@ -74,10 +74,12 @@ struct ScreenArrangementStore {
         arrangements[screen] = arrangement.columns.isEmpty ? nil : arrangement
     }
 
-    /// Forgets every screen whose arrangement holds no window that is still open.
+    /// Forgets every screen whose arrangement holds windows but none that is still open. An arrangement holding
+    /// no window at all (only the empty desktop tile) is kept: it still says where the tile goes and how wide.
     mutating func forgetScreens(holdingNoneOf open: Set<WindowToken>) {
         arrangements = arrangements.filter { _, arrangement in
-            arrangement.columns.contains { column in column.windows.contains(where: open.contains) }
+            let windows = arrangement.columns.flatMap(\.windows)
+            return windows.isEmpty || windows.contains(where: open.contains)
         }
     }
 }
@@ -103,11 +105,14 @@ enum ScreenArrangement {
 
     /// First use of a screen: column order kept, every column at the opening width, and stacked columns
     /// split into single rows, top to bottom becoming left to right, when the screen allows only 1 row.
-    /// Tabbed columns stay tabbed. The desktop tile stays whole, its windows at the same places in it.
+    /// Tabbed columns stay tabbed. The desktop tile stays whole and in its place, its windows at the same places in
+    /// it; it keeps its width when that is one of the screen's widths and takes the narrowest otherwise.
     static func derived(from current: NiriLayoutSnapshot, for profile: ScreenProfile) -> NiriLayoutSnapshot {
         var columns: [NiriLayoutSnapshot.Column] = []
         for column in current.columns {
-            let sizing = openingSizing(from: column.sizing.sizing, profile: profile)
+            let sizing = column.isDesktopTile
+                ? tileSizing(from: column.sizing.sizing, profile: profile)
+                : openingSizing(from: column.sizing.sizing, profile: profile)
             if profile.rows == 1, column.displayMode == .normal, !column.isDesktopTile, column.windows.count > 1 {
                 // Index 0 is the bottom of a column, so the top window comes last in `windows`.
                 for (index, token) in column.windows.reversed().enumerated() {
@@ -196,13 +201,25 @@ enum ScreenArrangement {
         )
     }
 
-    /// Windows not in `open` are dropped; a column left empty disappears.
+    /// Windows not in `open` are dropped; a column left empty disappears, except the desktop tile.
     static func droppingClosedWindows(
         _ arrangement: NiriLayoutSnapshot,
         keeping open: Set<WindowToken>
     ) -> NiriLayoutSnapshot {
         let columns = arrangement.columns.compactMap { column -> NiriLayoutSnapshot.Column? in
             let kept = column.windows.filter(open.contains)
+            if kept.isEmpty, column.isDesktopTile {
+                return column.with(
+                    windows: [],
+                    sizing: NiriColumnSizing(
+                        sizing: column.sizing.sizing,
+                        fittedWidth: column.sizing.fittedWidth,
+                        fittedHeight: column.sizing.fittedHeight,
+                        windows: [:]
+                    ),
+                    activeTile: 0
+                )
+            }
             guard !kept.isEmpty else { return nil }
             guard kept.count != column.windows.count else { return column }
             let active = column.windows.indices.contains(column.activeTile) ? column.windows[column.activeTile] : nil
@@ -363,6 +380,33 @@ enum ScreenArrangement {
             presetWidthIndex: profile.widths.firstIndex(of: profile.openingWidth),
             isFullWidth: false,
             savedWidth: nil,
+            hasManualSingleWindowWidthOverride: false,
+            height: base.height,
+            isFullHeight: base.isFullHeight,
+            savedHeight: base.savedHeight,
+            hasManualSingleWindowHeightOverride: base.hasManualSingleWindowHeightOverride
+        )
+    }
+
+    /// The desktop tile's sizing on a screen used for the first time: its width kept when the screen offers it,
+    /// otherwise the screen's narrowest width. Full width is kept.
+    private static func tileSizing(
+        from base: NiriContainerSizingState,
+        profile: ScreenProfile
+    ) -> NiriContainerSizingState {
+        let width: ProportionalSize = if case let .proportion(share) = base.width, profile.index(of: Double(share)) != nil {
+            base.width
+        } else {
+            .proportion(CGFloat((profile.widths.first ?? profile.openingWidth).value))
+        }
+        return NiriContainerSizingState(
+            width: width,
+            presetWidthIndex: width.isProportion ? profile.index(of: Double(width.value)) : nil,
+            isFullWidth: base.isFullWidth,
+            savedWidth: base.savedWidth.flatMap { saved in
+                if case let .proportion(share) = saved, profile.index(of: Double(share)) == nil { return nil }
+                return saved
+            },
             hasManualSingleWindowWidthOverride: false,
             height: base.height,
             isFullHeight: base.isFullHeight,

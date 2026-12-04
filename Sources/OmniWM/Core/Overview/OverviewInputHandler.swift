@@ -230,6 +230,17 @@ extension OverviewInputHandler {
             }
             controller?.executeStructuralHotkey(invocation.action, selectedHandle: selectedWindowHandle)
             return .handled
+        case .wider,
+             .narrower:
+            // Only the desktop tile is resized here: with no window in it, Overview is where it can be picked.
+            guard case .open = state,
+                  controller?.hasActiveDragSession == false,
+                  case let .desktopTile(workspaceId) = projection.selection
+            else {
+                return .blocked
+            }
+            controller?.stepDesktopTileWidth(wider: invocation.action == .wider, in: workspaceId)
+            return .handled
         default:
             return .blocked
         }
@@ -298,6 +309,7 @@ extension OverviewInputHandler {
         switch selection {
         case let .window(handle): selectAndActivateWindow(handle)
         case let .workspace(id): controller?.activateWorkspace(id)
+        case .desktopTile: break
         }
     }
 

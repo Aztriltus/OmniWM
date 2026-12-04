@@ -24,11 +24,14 @@ final class NiriOverviewOutcomeTests: XCTestCase {
         for id in 1 ... 5 {
             _ = engine.addWindow(token: token(id), to: workspaceId, afterSelection: nil, focusedToken: nil)
         }
-        engine.addDesktopTileWindow(
-            token: token(10), arrivalSize: CGSize(width: 400, height: 300), to: workspaceId, focusedToken: token(4)
-        )
-        engine.addDesktopTileWindow(
-            token: token(11), arrivalSize: CGSize(width: 300, height: 200), to: workspaceId, focusedToken: token(4)
+        engine.addDesktopTileWindow(token: token(10), arrivalSize: CGSize(width: 400, height: 300), to: workspaceId)
+        engine.addDesktopTileWindow(token: token(11), arrivalSize: CGSize(width: 300, height: 200), to: workspaceId)
+        // The tile opens first at the narrowest width; this strip has it after 4 at the opening width.
+        let tile = engine.desktopTile(in: workspaceId)!
+        engine.root(for: workspaceId)!.insertChild(tile, at: 4)
+        tile.width = .proportion(CGFloat(engine.screenProfile(in: workspaceId).openingWidth.value))
+        tile.presetWidthIdx = engine.screenProfile(in: workspaceId).widths.firstIndex(
+            of: engine.screenProfile(in: workspaceId).openingWidth
         )
         var state = ViewportState()
         let window2 = engine.findNode(for: token(2), in: workspaceId)!

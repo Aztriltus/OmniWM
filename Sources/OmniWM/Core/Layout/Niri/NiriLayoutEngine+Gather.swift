@@ -297,7 +297,7 @@ extension NiriLayoutEngine {
         }
         for column in touchedColumns {
             if column.children.isEmpty {
-                column.remove()
+                if !column.isDesktopTile { column.remove() }
             } else if column.isTabbed {
                 column.clampActiveTileIdx()
                 updateTabbedColumnVisibility(column: column)

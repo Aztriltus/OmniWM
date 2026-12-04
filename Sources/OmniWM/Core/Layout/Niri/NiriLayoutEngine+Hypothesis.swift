@@ -97,6 +97,7 @@ extension NiriLayoutEngine {
         let isHiddenInTabbedMode: Bool
         let tileFrame: CGRect?
         let tileArrivalSize: CGSize?
+        let tileArrivalOrigin: CGPoint?
         let moveXAnimation: MoveAnimation?
         let moveYAnimation: MoveAnimation?
         let resolvedHeight: CGFloat?
@@ -114,6 +115,7 @@ extension NiriLayoutEngine {
             isHiddenInTabbedMode = window.isHiddenInTabbedMode
             tileFrame = window.tileFrame
             tileArrivalSize = window.tileArrivalSize
+            tileArrivalOrigin = window.tileArrivalOrigin
             moveXAnimation = window.moveXAnimation
             moveYAnimation = window.moveYAnimation
             resolvedHeight = window.resolvedHeight
@@ -131,6 +133,7 @@ extension NiriLayoutEngine {
             window.isHiddenInTabbedMode = isHiddenInTabbedMode
             window.tileFrame = tileFrame
             window.tileArrivalSize = tileArrivalSize
+            window.tileArrivalOrigin = tileArrivalOrigin
             window.moveXAnimation = moveXAnimation
             window.moveYAnimation = moveYAnimation
             window.resolvedHeight = resolvedHeight

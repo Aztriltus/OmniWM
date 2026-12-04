@@ -32,14 +32,17 @@ enum DesktopTileGeometry {
     }
 
     /// `frame` moved, and shrunk when it is larger than the tile, so it lies inside `tile`. A window is never made
-    /// smaller than `minimumSize`; when that minimum is larger than the tile on an axis, the window starts at the
-    /// tile's minimum edge on that axis and overhangs the other.
+    /// smaller than `minimumSize`; when that minimum is wider than the tile, the window starts at the tile's left
+    /// edge and overhangs the right; when it is taller, the window's top meets the tile's top (frames are in AppKit
+    /// coordinates, y up) and it overhangs the bottom.
     static func clamped(_ frame: CGRect, in tile: CGRect, minimumSize: CGSize = .zero) -> CGRect {
         let (x, width) = clampedSpan(
-            start: frame.minX, length: frame.width, within: tile.minX, tile.width, minimum: minimumSize.width
+            start: frame.minX, length: frame.width, within: tile.minX, tile.width, minimum: minimumSize.width,
+            overhangsPastMax: true
         )
         let (y, height) = clampedSpan(
-            start: frame.minY, length: frame.height, within: tile.minY, tile.height, minimum: minimumSize.height
+            start: frame.minY, length: frame.height, within: tile.minY, tile.height, minimum: minimumSize.height,
+            overhangsPastMax: false
         )
         return CGRect(x: x, y: y, width: width, height: height)
     }
@@ -49,10 +52,11 @@ enum DesktopTileGeometry {
         length: CGFloat,
         within origin: CGFloat,
         _ span: CGFloat,
-        minimum: CGFloat
+        minimum: CGFloat,
+        overhangsPastMax: Bool
     ) -> (start: CGFloat, length: CGFloat) {
         let length = max(min(length, span), max(minimum, 1))
-        guard length <= span else { return (origin, length) }
+        guard length <= span else { return (overhangsPastMax ? origin : origin + span - length, length) }
         return (min(max(start, origin), origin + span - length), length)
     }
 
@@ -86,6 +90,25 @@ enum DesktopTileGeometry {
             steps += 1
         }
         return candidate
+    }
+
+    /// Where a window of `size` lands when it joins the tile from `origin` on screen: kept where it is when its
+    /// centre lies inside the tile (pulled in only as far as needed to fit), otherwise `placed`.
+    static func arrived(
+        size: CGSize,
+        origin: CGPoint?,
+        in tile: CGRect,
+        minimumSize: CGSize = .zero,
+        occupied: [CGRect] = []
+    ) -> CGRect {
+        guard let origin else {
+            return placed(size: size, in: tile, minimumSize: minimumSize, occupied: occupied)
+        }
+        let onScreen = CGRect(origin: origin, size: size)
+        guard tile.contains(CGPoint(x: onScreen.midX, y: onScreen.midY)) else {
+            return placed(size: size, in: tile, minimumSize: minimumSize, occupied: occupied)
+        }
+        return clamped(onScreen, in: tile, minimumSize: minimumSize)
     }
 
     private static func sameOrigin(_ lhs: CGRect, _ rhs: CGRect) -> Bool {

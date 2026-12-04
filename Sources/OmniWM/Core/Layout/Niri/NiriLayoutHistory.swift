@@ -300,14 +300,17 @@ extension NiriLayoutEngine {
             let present = column.windows.compactMap { windows[$0] }.filter { window in
                 window.parent == nil || isInDesktopTile(window) == column.isDesktopTile
             }
-            return present.isEmpty ? nil : (column, present)
+            // The desktop tile is kept even when it holds no window.
+            return present.isEmpty && !column.isDesktopTile ? nil : (column, present)
         }
         guard !wanted.isEmpty else { return false }
 
         let current = root.columns
         let existing = Dictionary(uniqueKeysWithValues: current.map { ($0.id, $0) })
+        // There is one desktop tile: the snapshot's tile is the strip's tile whatever its id.
+        let currentTile = current.first(where: \.isDesktopTile)
         let placed = wanted.map { column, present in
-            (column, present, existing[column.id] ?? NiriContainer())
+            (column, present, existing[column.id] ?? (column.isDesktopTile ? currentTile : nil) ?? NiriContainer())
         }
         for (column, present, container) in placed {
             container.isDesktopTile = column.isDesktopTile
@@ -321,7 +324,7 @@ extension NiriLayoutEngine {
         var order = placed.map(\.2)
         let kept = Set(order.map(\.id))
         for (index, column) in current.enumerated()
-            where !kept.contains(column.id) && !column.windowNodes.isEmpty
+            where !kept.contains(column.id) && (!column.windowNodes.isEmpty || column.isDesktopTile)
         {
             let previous = current[..<index].reversed().first { candidate in order.contains { $0 === candidate } }
             let at = previous.flatMap { previous in order.firstIndex { $0 === previous } }.map { $0 + 1 } ?? 0
@@ -330,7 +333,7 @@ extension NiriLayoutEngine {
         for (index, column) in order.enumerated() {
             root.insertChild(column, at: index)
         }
-        for column in root.columns where column.windowNodes.isEmpty {
+        for column in root.columns where column.windowNodes.isEmpty && !column.isDesktopTile {
             column.remove()
         }
 
@@ -344,6 +347,7 @@ extension NiriLayoutEngine {
                     if let frame = column.tileFrames[window.token] {
                         window.tileFrame = frame
                         window.tileArrivalSize = nil
+                        window.tileArrivalOrigin = nil
                     }
                 }
             }

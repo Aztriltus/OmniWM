@@ -181,6 +181,12 @@ extension OverviewController {
         return outcome
     }
 
+    /// Wider or narrower on the selected desktop tile; the windows are laid out again, then Overview follows.
+    func stepDesktopTileWidth(wider: Bool, in workspaceId: WorkspaceDescriptor.ID) {
+        guard wmController?.niriLayoutHandler.stepDesktopTileWidth(wider: wider, in: workspaceId) == true else { return }
+        mutationSession.completeColumnMove(in: workspaceId)
+    }
+
     /// The longest a keyboard open waits for the full-resolution stills before zooming anyway.
     static let stillsWaitLimit: Duration = .milliseconds(120)
 

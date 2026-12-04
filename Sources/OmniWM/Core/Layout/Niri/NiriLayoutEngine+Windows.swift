@@ -202,7 +202,7 @@ extension NiriLayoutEngine {
             updateTabbedColumnVisibility(column: column)
         }
 
-        if column.children.isEmpty {
+        if column.children.isEmpty, !column.isDesktopTile {
             let root = column.parent as? NiriRoot
             column.remove()
 
@@ -264,7 +264,7 @@ extension NiriLayoutEngine {
         focusedToken: WindowToken? = nil,
         containerSizingStates: [WindowToken: NiriContainerSizingState]? = nil,
         unpositionedPlacements: [WindowToken: PersistedNiriPlacement]? = nil,
-        desktopTileMembers: [WindowToken: CGSize]? = nil
+        desktopTileMembers: [WindowToken: CGRect]? = nil
     ) -> Set<WindowToken> {
         assertSanctionedMutation()
         let state = ensureState(for: workspaceId)
@@ -279,13 +279,12 @@ extension NiriLayoutEngine {
             focusedToken: focusedToken
         )
         for token in tokens where state.nodesByToken[token] == nil {
-            if let arrivalSize = desktopTileMembers?[token] {
+            if let arrival = desktopTileMembers?[token] {
                 addDesktopTileWindow(
                     token: token,
-                    arrivalSize: arrivalSize,
-                    to: workspaceId,
-                    focusedToken: focusedToken,
-                    selectedNodeId: selectedNodeId
+                    arrivalSize: arrival.size,
+                    arrivalOrigin: arrival.size.width >= 1 && arrival.size.height >= 1 ? arrival.origin : nil,
+                    to: workspaceId
                 )
                 continue
             }
@@ -338,14 +337,16 @@ extension NiriLayoutEngine {
         _ selectedNodeId: NodeId?,
         in workspaceId: WorkspaceDescriptor.ID
     ) -> NodeId? {
+        // The first window on the strip; the desktop tile, first by default, may hold none.
+        let firstWindow = columns(in: workspaceId).lazy.compactMap { $0.firstChild() }.first?.id
         guard let selectedId = selectedNodeId else {
-            return columns(in: workspaceId).first?.firstChild()?.id
+            return firstWindow
         }
 
         guard let root = root(for: workspaceId),
               let existingNode = root.findNode(by: selectedId)
         else {
-            return columns(in: workspaceId).first?.firstChild()?.id
+            return firstWindow
         }
 
         return existingNode.id

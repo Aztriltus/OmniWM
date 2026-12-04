@@ -87,6 +87,25 @@ extension NiriLayoutHandler {
         return committed
     }
 
+    /// Steps the desktop tile through the screen's widths. Overview is where an empty tile can be picked, so this
+    /// does not go through a focused window. One undo step.
+    func stepDesktopTileWidth(wider: Bool, in workspaceId: WorkspaceDescriptor.ID) -> Bool {
+        guard let controller, let engine = controller.niriEngine,
+              let tile = engine.desktopTile(in: workspaceId),
+              let context = overviewDropContext(in: workspaceId, engine: engine)
+        else { return false }
+        var stepped = false
+        controller.workspaceManager.withEngineMutationScope(in: workspaceId, label: "desktop_tile_width") {
+            controller.workspaceManager.withNiriViewportState(for: workspaceId) { state in
+                stepped = engine.stepContainerPrimarySpan(tile, wider: wider, context: context, state: &state)
+            }
+        }
+        if stepped {
+            recordLayoutOperation(.containerPrimarySpanChanged, in: workspaceId)
+        }
+        return stepped
+    }
+
     private func overviewDropContext(
         in workspaceId: WorkspaceDescriptor.ID,
         engine: NiriLayoutEngine

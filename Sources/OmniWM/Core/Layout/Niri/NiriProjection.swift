@@ -98,7 +98,7 @@ extension NiriLayoutEngine {
             let nodes = column.windowNodes
             let windows = Self.containsAny(of: excludedTokens, in: nodes)
                 ? nodes.filter { !excludedTokens.contains($0.token) } : nodes
-            if !windows.isEmpty || holdsLiveSpace(column, home: liveHomeColumnId) {
+            if !windows.isEmpty || column.isDesktopTile || holdsLiveSpace(column, home: liveHomeColumnId) {
                 projected.append(
                     NiriProjectedColumn(column: column, windows: windows, durableIndex: durableIndex)
                 )

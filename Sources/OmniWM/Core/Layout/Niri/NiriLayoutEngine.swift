@@ -162,7 +162,7 @@ final class NiriLayoutEngine {
     func claimEmptyColumnIfWorkspaceEmpty(in root: NiriRoot) -> NiriContainer? {
         guard root.allWindows.isEmpty else { return nil }
 
-        let emptyColumns = root.columns.filter(\.children.isEmpty)
+        let emptyColumns = root.columns.filter { $0.children.isEmpty && !$0.isDesktopTile }
         guard let target = emptyColumns.first else { return nil }
 
         for column in emptyColumns.dropFirst() {
@@ -175,7 +175,7 @@ final class NiriLayoutEngine {
     func removeEmptyColumnsIfWorkspaceEmpty(in root: NiriRoot) {
         guard root.allWindows.isEmpty else { return }
 
-        let emptyColumns = root.columns.filter(\.children.isEmpty)
+        let emptyColumns = root.columns.filter { $0.children.isEmpty && !$0.isDesktopTile }
         for column in emptyColumns {
             column.remove()
         }
@@ -200,7 +200,8 @@ final class NiriLayoutEngine {
         excluding excludedTokens: Set<WindowToken>? = nil
     ) -> SingleWindowLayoutContext? {
         let fit = effectiveSingleWindowFit(in: workspaceId)
-        guard fit.mode != .containerPrimarySpan else {
+        // Beside the desktop tile, even an empty one, a lone window keeps its width instead of covering the tile.
+        guard fit.mode != .containerPrimarySpan, desktopTile(in: workspaceId) == nil else {
             return nil
         }
 

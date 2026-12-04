@@ -133,7 +133,8 @@ extension WMController {
             to: applyingManualOverride
                 ? WindowRuleEngine.applyingManualOverride(baseDecision, manualOverride: manualOverride)
                 : baseDecision,
-            facts: facts
+            facts: facts,
+            appHasWindowOnStrip: appHasWindowOnStrip(besides: token)
         )
         return WindowDecisionEvaluation(
             token: token,
@@ -143,6 +144,13 @@ extension WMController {
             manualOverride: manualOverride,
             admissionGeometry: admissionGeometry
         )
+    }
+
+    /// Whether another window of the same app is on the strip: tiled, or in the desktop tile.
+    private func appHasWindowOnStrip(besides token: WindowToken) -> Bool {
+        workspaceManager.entries(forPid: token.pid).contains { entry in
+            entry.token != token && (entry.mode == .tiling || entry.isDesktopTileMember)
+        }
     }
 
     private static func ownedWindowDispositionEvaluation(token: WindowToken) -> WindowDecisionEvaluation {

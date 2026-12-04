@@ -38,10 +38,28 @@ final class NiriDesktopTileTests: XCTestCase {
         }
     }
 
-    private func float(_ id: Int, size: CGSize = CGSize(width: 400, height: 300), focused: Int? = nil) {
-        engine.addDesktopTileWindow(
-            token: token(id), arrivalSize: size, to: workspaceId, focusedToken: focused.map(token)
+    private func float(_ id: Int, size: CGSize = CGSize(width: 400, height: 300), at origin: CGPoint? = nil) {
+        engine.addDesktopTileWindow(token: token(id), arrivalSize: size, arrivalOrigin: origin, to: workspaceId)
+    }
+
+    /// A sync as the app runs it: every window, with the floating ones given as tile members.
+    private func sync(_ ids: [Int], members: [Int: CGRect] = [:], focused: Int? = nil) {
+        engine.syncWindows(
+            ids.map(token),
+            in: workspaceId,
+            selectedNodeId: nil,
+            focusedToken: focused.map(token),
+            desktopTileMembers: Dictionary(uniqueKeysWithValues: members.map { (token($0.key), $0.value) })
         )
+    }
+
+    private var narrowest: CGFloat {
+        CGFloat(engine.screenProfile(in: workspaceId).widths.first!.value)
+    }
+
+    /// A frame somewhere off the strip, for a window whose only arrival fact that matters is its size.
+    private func offStrip(_ size: CGSize = CGSize(width: 500, height: 400)) -> CGRect {
+        CGRect(origin: CGPoint(x: -50_000, y: -50_000), size: size)
     }
 
     private var context: NiriInteractionContext {
@@ -80,39 +98,82 @@ final class NiriDesktopTileTests: XCTestCase {
 
     // MARK: Lifecycle
 
-    func testTheFirstFloatingWindowOpensTheTileRightOfTheFocusedColumnAtTheOpeningWidth() {
-        open(1 ... 3)
+    func testAFreshStripHasTheTileFirstAtTheNarrowestWidth() {
+        sync([])
 
-        float(10, focused: 2)
+        XCTAssertEqual(order(), [[-1]])
+        XCTAssertEqual(tile?.width, .proportion(narrowest))
+        XCTAssertEqual(tile?.presetWidthIdx, 0)
 
-        XCTAssertEqual(order(), [[1], [2], [-1, 10], [3]])
-        let opening = CGFloat(engine.screenProfile(in: workspaceId).openingWidth.value)
-        XCTAssertEqual(tile?.width, .proportion(opening))
+        sync([1, 2])
 
-        float(11, focused: 1)
-
-        XCTAssertEqual(order(), [[1], [2], [-1, 10, 11], [3]])
+        XCTAssertEqual(order(), [[-1], [1], [2]])
     }
 
-    func testWithNothingFocusedTheTileOpensAtTheEnd() {
-        open(1 ... 2)
+    func testATileMadeForAStripThatHasColumnsStartsItAtTheNarrowestWidth() {
+        open(1 ... 3)
 
         float(10)
 
-        XCTAssertEqual(order(), [[1], [2], [-1, 10]])
+        XCTAssertEqual(order(), [[-1, 10], [1], [2], [3]])
+        XCTAssertEqual(tile?.width, .proportion(narrowest))
+        float(11)
+        XCTAssertEqual(order(), [[-1, 10, 11], [1], [2], [3]])
     }
 
-    func testTheTileClosesWithItsLastWindow() {
+    func testTheTileStaysWhenItsLastWindowCloses() {
         open(1 ... 2)
-        float(10, focused: 1)
+        float(10)
         float(11)
 
         engine.removeWindow(token: token(10), in: workspaceId)
-        XCTAssertEqual(order(), [[1], [-1, 11], [2]])
+        XCTAssertEqual(order(), [[-1, 11], [1], [2]])
 
         engine.removeWindow(token: token(11), in: workspaceId)
-        XCTAssertEqual(order(), [[1], [2]])
-        XCTAssertNil(tile)
+        XCTAssertEqual(order(), [[-1], [1], [2]])
+        XCTAssertNotNil(tile)
+    }
+
+    func testTheTileStaysWhenItsLastWindowIsRemovedWithTheStripsRemovalPass() {
+        open(1 ... 2)
+        float(10)
+        var state = ViewportState()
+        state.selectedNodeId = window(10).id
+
+        let result = engine.removeWindows(
+            [token(10)], context: context, state: &state, selectedNodeId: window(10).id, removedNodeIds: []
+        )
+
+        XCTAssertEqual(order(), [[-1], [1], [2]])
+        XCTAssertTrue(result.removedColumnIndicesBefore.isEmpty)
+        // Selection falls to a window, never to the empty tile.
+        XCTAssertEqual(state.selectedNodeId, window(1).id)
+    }
+
+    func testTheTileKeepsItsPlaceAndWidthWhileEmpty() {
+        sync([1, 2])
+        var state = ViewportState()
+        XCTAssertTrue(engine.moveColumn(tile!, direction: .right, context: context, state: &state))
+        XCTAssertTrue(engine.stepContainerPrimarySpan(tile!, wider: true, context: context, state: &state))
+        let width = tile?.width
+
+        sync([1, 2, 3], members: [3: offStrip()])
+        sync([1, 2])
+        sync([1, 2, 4], focused: 2)
+
+        XCTAssertEqual(order(), [[1], [-1], [2], [4]])
+        XCTAssertEqual(tile?.width, width)
+    }
+
+    func testAStripWithOnlyTheEmptyTileIsValidAndANewWindowNeverOpensInIt() {
+        sync([])
+        XCTAssertNil(engine.validateSelection(nil, in: workspaceId))
+        XCTAssertTrue(layout().isEmpty)
+
+        _ = engine.addWindow(token: token(1), to: workspaceId, afterSelection: nil)
+
+        XCTAssertEqual(order(), [[-1], [1]])
+        XCTAssertEqual(engine.validateSelection(nil, in: workspaceId), window(1).id)
     }
 
     // MARK: Tiled windows stay out
@@ -121,18 +182,19 @@ final class NiriDesktopTileTests: XCTestCase {
         engine.screenProfile = ScreenProfile(kind: .large)
         XCTAssertEqual(engine.screenProfile(in: workspaceId).rows, 2)
         open(1 ... 1)
-        float(10, focused: 1)
+        float(10)
         engine.noteOpeningWindow(token(2))
 
         open(2 ... 2, focused: 10)
 
-        XCTAssertEqual(order(), [[1], [-1, 10], [2]])
+        XCTAssertEqual(order(), [[-1, 10], [2], [1]])
     }
 
     func testAutomaticRowsNeverStackIntoTheTile() {
         engine.screenProfile = ScreenProfile(kind: .large)
+        sync([])
+        engine.noteOpeningWindow(token(1))
         open(1 ... 1)
-        float(10, focused: 1)
         engine.noteOpeningWindow(token(2))
         engine.noteOpeningWindow(token(3))
 
@@ -140,8 +202,8 @@ final class NiriDesktopTileTests: XCTestCase {
         open(3 ... 3, focused: 1)
 
         // 2 goes under 1 (index 0 is the visual bottom, so it comes first); the column is then full, so 3 opens its own
-        // column; the tile is left alone.
-        XCTAssertEqual(order(), [[2, 1], [3], [-1, 10]])
+        // column; the empty tile is left alone.
+        XCTAssertEqual(order(), [[-1], [2, 1], [3]])
     }
 
     func testATileAloneIsNotLaidOutAsASingleFullScreenWindow() {
@@ -150,52 +212,87 @@ final class NiriDesktopTileTests: XCTestCase {
         XCTAssertNil(engine.singleWindowLayoutContext(in: workspaceId))
     }
 
+    func testALoneTiledWindowBesideTheEmptyTileKeepsItsWidthAndLeavesTheTileUncovered() throws {
+        sync([1])
+        XCTAssertNil(engine.singleWindowLayoutContext(in: workspaceId))
+        var state = ViewportState()
+        state.activeColumnIndex = 1
+
+        let frame = try XCTUnwrap(layout(state)[token(1)])
+
+        let opening = CGFloat(engine.screenProfile(in: workspaceId).openingWidth.value)
+        XCTAssertEqual(frame.width, DesktopTileGeometry.columnSpan(share: opening, workingSpan: 3_000, gap: gap), accuracy: 2)
+        let rect = try XCTUnwrap(tile?.renderedFrame)
+        XCTAssertFalse(rect.intersects(frame))
+    }
+
+    func testTheStripScrollsToTheEmptyTile() throws {
+        sync([1, 2, 3, 4])
+        for column in engine.columns(in: workspaceId) where !column.isDesktopTile {
+            column.width = .proportion(1)
+        }
+        var state = ViewportState()
+        state.selectedNodeId = window(4).id
+        engine.ensureSelectionVisible(node: window(4), context: context, state: &state)
+        _ = layout(state)
+        XCTAssertFalse(workingFrame.contains(try XCTUnwrap(tile?.renderedFrame)))
+
+        engine.ensureSelectionVisible(node: try XCTUnwrap(tile), context: context, state: &state)
+        _ = layout(state)
+
+        XCTAssertEqual(state.activeColumnIndex, 0)
+        let rect = try XCTUnwrap(tile?.renderedFrame)
+        XCTAssertGreaterThanOrEqual(rect.minX, workingFrame.minX - 0.5)
+        XCTAssertLessThanOrEqual(rect.maxX, workingFrame.maxX + 0.5)
+    }
+
     func testMovesNeverCarryAWindowIntoOrOutOfTheTile() {
         open(1 ... 2)
-        float(10, focused: 1)
+        float(10)
         float(11)
         var state = ViewportState()
 
-        // Shift+Up on a floating window does nothing; Shift+Left moves the whole tile.
+        // Shift+Up on a floating window does nothing.
         XCTAssertNil(engine.shortcutMoveVertically(window(10), direction: .up, context: context, state: &state))
-        XCTAssertEqual(
-            engine.shortcutMoveSideways(window(10), direction: .left, context: context, state: &state),
-            .columnMoved
-        )
-        XCTAssertEqual(order(), [[-1, 10, 11], [1], [2]])
         // Shift+Up on the tiled window right of the tile joins the column on its other side.
         XCTAssertEqual(
             engine.shortcutMoveVertically(window(1), direction: .up, context: context, state: &state),
             .windowJoinedColumn
         )
         XCTAssertEqual(order(), [[-1, 10, 11], [2, 1]])
+        // Shift+Right on a floating window moves the whole tile.
+        XCTAssertEqual(
+            engine.shortcutMoveSideways(window(10), direction: .right, context: context, state: &state),
+            .columnMoved
+        )
+        XCTAssertEqual(order(), [[2, 1], [-1, 10, 11]])
         XCTAssertFalse(engine.consumeWindow(
-            window(2), into: tile!, enteringFrom: .right, context: context, state: &state
+            window(2), into: tile!, enteringFrom: .left, context: context, state: &state
         ))
         XCTAssertFalse(engine.toggleColumnTabbed(tile!, in: workspaceId, motion: .disabled, orientation: .horizontal))
-        XCTAssertEqual(order(), [[-1, 10, 11], [2, 1]])
+        XCTAssertEqual(order(), [[2, 1], [-1, 10, 11]])
     }
 
     // MARK: Width and order
 
     func testTheTileStepsThroughTheScreensWidthsAndReorders() {
         open(1 ... 2)
-        float(10, focused: 1)
+        float(10)
         var state = ViewportState()
         let column = tile!
 
         XCTAssertTrue(engine.stepContainerPrimarySpan(column, wider: true, context: context, state: &state))
-        XCTAssertEqual(column.width, .proportion(2.0 / 3.0))
+        XCTAssertEqual(column.width, .proportion(0.5))
         engine.toggleContainerFullPrimarySpan(column, context: context, state: &state)
         XCTAssertTrue(column.isFullWidth)
         XCTAssertTrue(engine.moveColumn(column, direction: .right, context: context, state: &state))
 
-        XCTAssertEqual(order(), [[1], [2], [-1, 10]])
+        XCTAssertEqual(order(), [[1], [-1, 10], [2]])
     }
 
     func testAMinimumWiderThanTheTileWidensItToTheNextScreenWidthThatFits() {
         open(1 ... 1)
-        float(10, focused: 1)
+        float(10)
         engine.updateWindowConstraints(
             for: token(10),
             constraints: WindowSizeConstraints(
@@ -212,11 +309,31 @@ final class NiriDesktopTileTests: XCTestCase {
         XCTAssertFalse(engine.fitDesktopTileWidth(in: workspaceId, workingSpan: workingFrame.width, gap: gap))
     }
 
+    func testANonResizableWindowWiderThanEveryWidthTakesTheFullScreenAtTheTilesLeftEdge() throws {
+        open(1 ... 1)
+        let size = CGSize(width: 3_200, height: 1_200)
+        float(10, size: size)
+        engine.updateWindowConstraints(
+            for: token(10), constraints: .fixed(size: size), in: workspaceId, motion: .disabled
+        )
+
+        XCTAssertTrue(engine.fitDesktopTileWidth(in: workspaceId, workingSpan: workingFrame.width, gap: gap))
+        XCTAssertEqual(tile?.width, .proportion(1))
+
+        let frame = try XCTUnwrap(layout()[token(10)])
+        let rect = try XCTUnwrap(tile?.renderedFrame)
+        // It keeps its size: left edges meet and it overhangs the right; taller than the tile, its top meets the
+        // tile's top (y is up) and it overhangs the bottom.
+        XCTAssertEqual(frame.size, size)
+        XCTAssertEqual(frame.minX, rect.minX, accuracy: 1)
+        XCTAssertEqual(frame.maxY, rect.maxY, accuracy: 1)
+    }
+
     // MARK: Frames
 
     func testFloatingWindowsFollowTheTileAcrossAScrollAndAResize() throws {
         open(1 ... 1)
-        float(10, size: CGSize(width: 400, height: 300), focused: 1)
+        float(10, size: CGSize(width: 400, height: 300))
         float(11, size: CGSize(width: 400, height: 300))
 
         let first = layout()
@@ -237,9 +354,7 @@ final class NiriDesktopTileTests: XCTestCase {
 
         column.width = .proportion(1)
         column.invalidateCachedPrimarySpan(orientation: .horizontal)
-        var onTile = ViewportState()
-        onTile.activeColumnIndex = 1
-        let third = layout(onTile)
+        let third = layout()
         let widenedRect = try XCTUnwrap(column.renderedFrame)
         XCTAssertGreaterThan(widenedRect.width, rect.width + 100)
         assertEqual(third[token(10)], DesktopTileGeometry.denormalized(relative, in: widenedRect))
@@ -248,7 +363,7 @@ final class NiriDesktopTileTests: XCTestCase {
 
     func testAMovedWindowIsKeptWherePutAndPulledBackInsideTheTile() throws {
         open(1 ... 1)
-        float(10, focused: 1)
+        float(10)
         _ = layout()
         let rect = try XCTUnwrap(tile?.renderedFrame)
 
@@ -264,9 +379,9 @@ final class NiriDesktopTileTests: XCTestCase {
 
     func testAParkedTileParksItsWindows() throws {
         open(1 ... 3)
-        float(10, focused: 3)
+        float(10)
         var state = ViewportState()
-        state.activeColumnIndex = 0
+        state.activeColumnIndex = 3
 
         let result = engine.calculateLayoutWithVisibility(
             state: state,
@@ -281,52 +396,82 @@ final class NiriDesktopTileTests: XCTestCase {
         XCTAssertNotNil(result.hiddenHandles[token(10)])
     }
 
+    // MARK: Adopting floating windows already on screen
+
+    func testAFloatingWindowAlreadyInsideTheTileIsAdoptedWhereItIs() throws {
+        sync([1])
+        _ = layout()
+        let rect = try XCTUnwrap(tile?.renderedFrame)
+        let onScreen = CGRect(x: rect.minX + 40, y: rect.minY + 60, width: 300, height: 200)
+
+        sync([1, 10], members: [10: onScreen])
+
+        assertEqual(layout()[token(10)], onScreen)
+        // Placed once: the next pass leaves it where it is.
+        assertEqual(layout()[token(10)], onScreen)
+    }
+
+    func testAFloatingWindowCentredInsideTheTileButOverhangingIsPulledInAsLittleAsNeeded() throws {
+        sync([1])
+        _ = layout()
+        let rect = try XCTUnwrap(tile?.renderedFrame)
+        let overhanging = CGRect(x: rect.maxX - 200, y: rect.minY + 60, width: 300, height: 200)
+
+        sync([1, 10], members: [10: overhanging])
+
+        assertEqual(layout()[token(10)], CGRect(x: rect.maxX - 300, y: rect.minY + 60, width: 300, height: 200))
+    }
+
+    func testAFloatingWindowOutsideTheTileIsCentredInIt() throws {
+        sync([1])
+        _ = layout()
+        let rect = try XCTUnwrap(tile?.renderedFrame)
+        let elsewhere = CGRect(x: rect.maxX + 400, y: rect.minY + 60, width: 300, height: 200)
+
+        sync([1, 10], members: [10: elsewhere])
+
+        assertEqual(layout()[token(10)], CGRect(x: rect.midX - 150, y: rect.midY - 100, width: 300, height: 200))
+    }
+
     // MARK: Mod+G
 
     func testFloatingAWindowMovesItIntoTheTileAndTilingItTakesItOutRightOfTheTile() {
         open(1 ... 3)
-        let tokens = [1, 2, 3, 4].map(token)
-        engine.syncWindows(tokens, in: workspaceId, selectedNodeId: nil, desktopTileMembers: [:])
-        XCTAssertEqual(order(), [[1], [2], [3], [4]])
+        sync([1, 2, 3, 4])
+        XCTAssertEqual(order(), [[-1], [1], [2], [3], [4]])
         let size = CGSize(width: 500, height: 400)
 
-        engine.syncWindows(
-            tokens, in: workspaceId, selectedNodeId: nil, desktopTileMembers: [token(2): size, token(4): size]
-        )
+        sync([1, 2, 3, 4], members: [2: offStrip(size), 4: offStrip(size)])
 
-        XCTAssertEqual(order(), [[1], [-1, 2, 4], [3]])
+        XCTAssertEqual(order(), [[-1, 2, 4], [1], [3]])
         XCTAssertEqual(window(2).tileArrivalSize, size)
 
-        engine.syncWindows(tokens, in: workspaceId, selectedNodeId: nil, desktopTileMembers: [token(4): size])
+        sync([1, 2, 3, 4], members: [4: offStrip(size)])
 
-        XCTAssertEqual(order(), [[1], [-1, 4], [2], [3]])
+        XCTAssertEqual(order(), [[-1, 4], [2], [1], [3]])
         let opening = CGFloat(engine.screenProfile(in: workspaceId).openingWidth.value)
         XCTAssertEqual(engine.findColumn(containing: window(2), in: workspaceId)?.width, .proportion(opening))
         XCTAssertNil(window(2).tileFrame)
 
-        engine.syncWindows(tokens, in: workspaceId, selectedNodeId: nil, desktopTileMembers: [:])
+        sync([1, 2, 3, 4])
 
-        XCTAssertEqual(order(), [[1], [4], [2], [3]])
-        XCTAssertNil(tile)
+        XCTAssertEqual(order(), [[-1], [4], [2], [1], [3]])
+        XCTAssertNotNil(tile)
     }
 
     func testANewFloatingWindowJoinsTheTileOnSync() {
         open(1 ... 2)
-        let size = CGSize(width: 300, height: 200)
 
-        engine.syncWindows(
-            [1, 2, 9].map(token), in: workspaceId, selectedNodeId: nil, focusedToken: token(1),
-            desktopTileMembers: [token(9): size]
-        )
+        sync([1, 2, 9], members: [9: offStrip(CGSize(width: 300, height: 200))], focused: 1)
 
-        XCTAssertEqual(order(), [[1], [-1, 9], [2]])
+        XCTAssertEqual(order(), [[-1, 9], [1], [2]])
     }
 
     // MARK: Undo
 
     func testUndoBringsBackTheTilesPlaceAndWidthButNotWhereItsWindowsWereMoved() {
         open(1 ... 2)
-        float(10, focused: 1)
+        float(10)
         window(10).tileFrame = CGRect(x: 0.1, y: 0.1, width: 0.3, height: 0.3)
         var state = ViewportState()
         let before = engine.layoutSnapshot(in: workspaceId, focused: nil)
@@ -336,23 +481,60 @@ final class NiriDesktopTileTests: XCTestCase {
         engine.recordLayoutChange(in: workspaceId, since: before)
         let moved = CGRect(x: 0.5, y: 0.5, width: 0.2, height: 0.2)
         window(10).tileFrame = moved
-        XCTAssertEqual(order(), [[1], [2], [-1, 10]])
+        XCTAssertEqual(order(), [[1], [-1, 10], [2]])
 
         XCTAssertNotNil(engine.stepLayoutHistory(.undo, in: workspaceId, focused: nil))
 
-        XCTAssertEqual(order(), [[1], [-1, 10], [2]])
-        XCTAssertEqual(tile?.width, .proportion(0.5))
+        XCTAssertEqual(order(), [[-1, 10], [1], [2]])
+        XCTAssertEqual(tile?.width, .proportion(narrowest))
         XCTAssertEqual(window(10).tileFrame, moved)
 
         XCTAssertNotNil(engine.stepLayoutHistory(.redo, in: workspaceId, focused: nil))
 
-        XCTAssertEqual(order(), [[1], [2], [-1, 10]])
-        XCTAssertEqual(tile?.width, .proportion(2.0 / 3.0))
+        XCTAssertEqual(order(), [[1], [-1, 10], [2]])
+        XCTAssertEqual(tile?.width, .proportion(0.5))
+    }
+
+    func testUndoAndRedoKeepTheEmptyTileAndItsPlaceAndWidth() {
+        sync([1, 2])
+        let emptyTile = tile
+        var state = ViewportState()
+        let before = engine.layoutSnapshot(in: workspaceId, focused: nil)
+
+        XCTAssertTrue(engine.moveColumn(tile!, direction: .right, context: context, state: &state))
+        XCTAssertTrue(engine.stepContainerPrimarySpan(tile!, wider: true, context: context, state: &state))
+        engine.recordLayoutChange(in: workspaceId, since: before)
+        XCTAssertEqual(order(), [[1], [-1], [2]])
+
+        XCTAssertNotNil(engine.stepLayoutHistory(.undo, in: workspaceId, focused: nil))
+
+        XCTAssertEqual(order(), [[-1], [1], [2]])
+        XCTAssertEqual(tile?.width, .proportion(narrowest))
+        XCTAssertTrue(tile === emptyTile)
+
+        XCTAssertNotNil(engine.stepLayoutHistory(.redo, in: workspaceId, focused: nil))
+
+        XCTAssertEqual(order(), [[1], [-1], [2]])
+        XCTAssertEqual(tile?.width, .proportion(0.5))
+        XCTAssertTrue(tile === emptyTile)
+    }
+
+    func testUndoOfAStepTakenBeforeTheTileHadAWindowKeepsTheWindowInTheTile() {
+        sync([1, 2])
+        var state = ViewportState()
+        let before = engine.layoutSnapshot(in: workspaceId, focused: nil)
+        XCTAssertTrue(engine.moveColumn(tile!, direction: .right, context: context, state: &state))
+        engine.recordLayoutChange(in: workspaceId, since: before)
+        sync([1, 2, 10], members: [10: offStrip()])
+
+        XCTAssertNotNil(engine.stepLayoutHistory(.undo, in: workspaceId, focused: nil))
+
+        XCTAssertEqual(order(), [[-1, 10], [1], [2]])
     }
 
     func testMovingAFloatingWindowInsideTheTileIsNotAnUndoStep() throws {
         open(1 ... 1)
-        float(10, focused: 1)
+        float(10)
         window(10).tileFrame = CGRect(x: 0.1, y: 0.1, width: 0.3, height: 0.3)
         let before = try XCTUnwrap(engine.layoutSnapshot(in: workspaceId, focused: nil))
 
@@ -360,5 +542,45 @@ final class NiriDesktopTileTests: XCTestCase {
 
         let after = try XCTUnwrap(engine.layoutSnapshot(in: workspaceId, focused: nil))
         XCTAssertTrue(after.hasSameLayout(as: before))
+    }
+
+    // MARK: Re-tile all
+
+    func testRetileAllOnTwoRowsLeavesTheEmptyTileInPlaceAndNeverPairsAcrossIt() {
+        engine.screenProfile = ScreenProfile(kind: .large)
+        sync([1, 2, 3])
+        let root = engine.root(for: workspaceId)!
+        root.insertChild(tile!, at: 2)
+        tile?.width = .proportion(0.5)
+        XCTAssertEqual(order(), [[1], [2], [-1], [3]])
+        var memory = ScreenArrangementMemory()
+
+        XCTAssertNotNil(memory.retile(on: nil, engine: engine, workspaceId: workspaceId, focused: nil))
+
+        XCTAssertEqual(order(), [[2, 1], [-1], [3]])
+        XCTAssertEqual(tile?.width, .proportion(0.5))
+    }
+
+    func testRetileAllOnOneRowLeavesTheEmptyTileInPlace() {
+        engine.screenProfile = ScreenProfile(kind: .laptop)
+        sync([1, 2, 3])
+        let root = engine.root(for: workspaceId)!
+        root.insertChild(tile!, at: 1)
+        tile?.width = .proportion(0.5)
+        var state = ViewportState()
+        XCTAssertEqual(
+            engine.shortcutMoveVertically(window(3), direction: .up, context: context, state: &state),
+            .windowJoinedColumn
+        )
+        let stacked = order()[2]
+        XCTAssertEqual(Set(stacked), [2, 3])
+        XCTAssertEqual(order().count, 3)
+        var memory = ScreenArrangementMemory()
+
+        XCTAssertNotNil(memory.retile(on: nil, engine: engine, workspaceId: workspaceId, focused: nil))
+
+        // Top to bottom becomes left to right (index 0 is the bottom of a column).
+        XCTAssertEqual(order(), [[1], [-1]] + stacked.reversed().map { [$0] })
+        XCTAssertEqual(tile?.width, .proportion(0.5))
     }
 }

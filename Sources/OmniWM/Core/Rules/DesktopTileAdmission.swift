@@ -1,35 +1,50 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
+import AppKit
 import Foundation
 
-/// Which floating windows live in the desktop tile. Pure: decided from the rule decision and the window's facts.
+/// Which floating windows live in the desktop tile. Pure: decided from the rule decision, the window's facts and
+/// whether its app already has a window on the strip.
 enum DesktopTileAdmission {
-    /// A floating window joins the tile when the user floated it:
-    /// - by Mod+G (a manual float override), or
-    /// - by listing its app in the apps that float (a user rule whose layout is float), and the window is one the
-    ///   rule engine's own heuristic would otherwise tile: a standard, resizable window with a fullscreen button,
-    ///   not modal.
-    /// Everything else that floats (dialogs, sheets, panels, utility windows, accessory surfaces) floats on its own
-    /// and stays over the window it belongs to.
-    static func joinsDesktopTile(_ decision: WindowDecision, facts: WindowRuleFacts) -> Bool {
+    /// A managed floating window joins the tile however it came to float (Mod+G, the apps that float, a built-in
+    /// rule, or the heuristics for windows without a fullscreen button, non-standard subroles, accessory windows and
+    /// panels), unless it is attached to another window. A window floated with Mod+G always joins.
+    static func joinsDesktopTile(
+        _ decision: WindowDecision,
+        facts: WindowRuleFacts,
+        appHasWindowOnStrip: Bool
+    ) -> Bool {
         guard decision.disposition == .floating else { return false }
-        switch decision.source {
-        case .manualOverride:
+        if case .manualOverride = decision.source { return true }
+        return !isAttached(facts, appHasWindowOnStrip: appHasWindowOnStrip)
+    }
+
+    /// A window that belongs to another window and stays over it, outside the tile:
+    /// - a sheet (AX role or subrole `AXSheet`);
+    /// - a window the WindowServer reports a parent for (`parentId`, the same fact that keeps child windows
+    ///   unmanaged);
+    /// - a modal window (`AXModal`: open and save panels, alerts) of an app that has another window on the strip.
+    static func isAttached(_ facts: WindowRuleFacts, appHasWindowOnStrip: Bool) -> Bool {
+        let sheet = kAXSheetRole as String
+        if facts.ax.role == sheet || facts.ax.subrole == sheet { return true }
+        if let windowServer = facts.windowServer,
+           windowServer.parentId != 0,
+           windowServer.parentId != windowServer.id
+        {
             return true
-        case .userRule:
-            guard decision.ruleProvenance.layout != nil, facts.ax.isModal != true else { return false }
-            return AXWindowService.heuristicDisposition(for: facts.ax).disposition == .managed
-        case .builtInRule,
-             .heuristic:
-            return false
         }
+        return facts.ax.isModal == true && appHasWindowOnStrip
     }
 
     /// `decision` with its admission hints saying whether the window joins the tile.
-    static func applying(to decision: WindowDecision, facts: WindowRuleFacts) -> WindowDecision {
+    static func applying(
+        to decision: WindowDecision,
+        facts: WindowRuleFacts,
+        appHasWindowOnStrip: Bool
+    ) -> WindowDecision {
         var hints = decision.admissionHints
-        hints.joinsDesktopTile = joinsDesktopTile(decision, facts: facts)
+        hints.joinsDesktopTile = joinsDesktopTile(decision, facts: facts, appHasWindowOnStrip: appHasWindowOnStrip)
         guard hints != decision.admissionHints else { return decision }
         return WindowDecision(
             disposition: decision.disposition,

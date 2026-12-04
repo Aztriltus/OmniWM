@@ -240,7 +240,8 @@ extension NiriLayoutEngine {
         let windows = column.windowNodes
         guard tileIndex >= 0, tileIndex < windows.count else { return TileRemovalStep() }
 
-        if windows.count == 1 {
+        // The desktop tile stays on the strip without its last window.
+        if windows.count == 1, !column.isDesktopTile {
             return removeColumnByIdx(
                 columnIndex,
                 context: context,

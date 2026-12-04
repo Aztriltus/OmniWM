@@ -425,7 +425,7 @@ extension NiriLayoutEngine {
         target targetColumn: NiriContainer,
         removeSource: Bool
     ) {
-        if removeSource {
+        if removeSource, !sourceColumn.isDesktopTile {
             sourceColumn.remove()
         }
 

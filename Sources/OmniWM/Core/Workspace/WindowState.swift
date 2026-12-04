@@ -218,7 +218,7 @@ struct WindowState: Equatable {
 }
 
 extension WindowState {
-    /// A floating window the user floated, kept in the desktop tile rather than free on the screen.
+    /// A floating window that stands on its own, kept in the desktop tile rather than free on the screen.
     var isDesktopTileMember: Bool {
         mode == .floating && layoutReason == .standard && admissionHints.joinsDesktopTile
     }

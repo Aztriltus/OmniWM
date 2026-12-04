@@ -49,8 +49,9 @@ final class ProductWindowRulesTests: XCTestCase {
         )
     }
 
+    /// Whether the window joins the desktop tile, its app having another window on the strip.
     private func joinsTile(_ decision: WindowDecision, _ facts: WindowRuleFacts) -> Bool {
-        DesktopTileAdmission.joinsDesktopTile(decision, facts: facts)
+        DesktopTileAdmission.joinsDesktopTile(decision, facts: facts, appHasWindowOnStrip: true)
     }
 
     // MARK: Unknown apps tile
@@ -109,14 +110,14 @@ final class ProductWindowRulesTests: XCTestCase {
         XCTAssertEqual(engine.decision(for: facts, token: nil, appFullscreen: false).disposition, .managed)
     }
 
-    func testADialogOfAListedAppFloatsButStaysOutOfTheDesktopTile() {
+    func testANonModalDialogOfAListedAppFloatsInTheDesktopTile() {
         let engine = engine(floatingApps: ["com.example.notes"])
         let facts = facts(bundleId: "com.example.notes", subrole: kAXDialogSubrole as String)
 
         let decision = engine.decision(for: facts, token: nil, appFullscreen: false)
 
         XCTAssertEqual(decision.disposition, .floating)
-        XCTAssertFalse(joinsTile(decision, facts))
+        XCTAssertTrue(joinsTile(decision, facts))
     }
 
     func testAListedAppKeepsItsMinimumSizeWhileFloating() throws {
@@ -176,19 +177,27 @@ final class ProductWindowRulesTests: XCTestCase {
         XCTAssertEqual(Set(FixedSettings.appMinimumSizeRules.map(\.bundleId)).count, ids.count)
     }
 
-    // MARK: Windows that float on their own
+    // MARK: Windows that float on their own join the desktop tile
 
-    func testADialogFloatsOnItsOwnAndIsNotADesktopTileMember() {
+    func testANonModalDialogIsADesktopTileMember() {
         let facts = facts(bundleId: "com.example.app", subrole: kAXDialogSubrole as String)
         let decision = engine().decision(for: facts, token: nil, appFullscreen: false)
 
         XCTAssertEqual(decision.disposition, .floating)
         XCTAssertEqual(decision.source, .heuristic)
-        XCTAssertFalse(joinsTile(decision, facts))
+        XCTAssertTrue(joinsTile(decision, facts))
     }
 
-    func testAFloatingPanelFloatsOnItsOwnAndIsNotADesktopTileMember() {
+    func testAFloatingPanelIsADesktopTileMember() {
         let facts = facts(bundleId: "com.example.app", subrole: kAXFloatingWindowSubrole as String)
+        let decision = engine().decision(for: facts, token: nil, appFullscreen: false)
+
+        XCTAssertEqual(decision.disposition, .floating)
+        XCTAssertTrue(joinsTile(decision, facts))
+    }
+
+    func testAModalDialogOfAnAppWithAWindowOnTheStripStaysOverIt() {
+        let facts = facts(bundleId: "com.example.app", subrole: kAXDialogSubrole as String, isModal: true)
         let decision = engine().decision(for: facts, token: nil, appFullscreen: false)
 
         XCTAssertEqual(decision.disposition, .floating)
@@ -206,29 +215,29 @@ final class ProductWindowRulesTests: XCTestCase {
         XCTAssertFalse(joinsTile(decision, facts))
     }
 
-    func testANonResizableWindowWithoutAFullscreenButtonFloatsOnItsOwn() {
+    func testAWindowWithoutAFullscreenButtonFloatsInTheDesktopTile() {
         let facts = facts(bundleId: "com.example.app", hasFullscreenButton: false)
         let decision = engine().decision(for: facts, token: nil, appFullscreen: false)
 
         XCTAssertEqual(decision.disposition, .floating)
         XCTAssertEqual(decision.heuristicReasons, [.missingFullscreenButton])
-        XCTAssertFalse(joinsTile(decision, facts))
+        XCTAssertTrue(joinsTile(decision, facts))
     }
 
-    func testAWindowWhoseFullscreenButtonIsDisabledFloatsOnItsOwn() {
+    func testAWindowWhoseFullscreenButtonIsDisabledFloatsInTheDesktopTile() {
         let facts = facts(bundleId: "com.example.app", fullscreenButtonEnabled: false)
         let decision = engine().decision(for: facts, token: nil, appFullscreen: false)
 
         XCTAssertEqual(decision.disposition, .floating)
         XCTAssertEqual(decision.heuristicReasons, [.disabledFullscreenButton])
-        XCTAssertFalse(joinsTile(decision, facts))
+        XCTAssertTrue(joinsTile(decision, facts))
     }
 
-    func testAnAccessoryAppWindowWithoutACloseButtonDoesNotTile() {
+    func testAnAccessoryAppWindowWithoutACloseButtonStaysUnmanaged() {
         let facts = facts(bundleId: "com.example.menubar", hasCloseButton: false, appPolicy: .accessory)
         let decision = engine().decision(for: facts, token: nil, appFullscreen: false)
 
-        XCTAssertNotEqual(decision.disposition, .managed)
+        XCTAssertEqual(decision.disposition, .unmanaged)
         XCTAssertFalse(joinsTile(decision, facts))
     }
 

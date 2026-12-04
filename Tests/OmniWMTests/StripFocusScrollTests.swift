@@ -150,8 +150,7 @@ final class StripFocusScrollTests: XCTestCase {
         fixture.engine.addDesktopTileWindow(
             token: WindowToken(pid: 620, windowId: id),
             arrivalSize: CGSize(width: 400, height: 300),
-            to: fixture.workspaceId,
-            focusedToken: fixture.window(focused).token
+            to: fixture.workspaceId
         )
     }
 

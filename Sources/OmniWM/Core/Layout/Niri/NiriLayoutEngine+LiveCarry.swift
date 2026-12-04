@@ -282,9 +282,11 @@ extension NiriLayoutEngine {
         if move.isWholeColumn {
             column.isLiveHomeSpot = false
         } else if column.windowNodes.isEmpty {
-            column.detach()
-            if move.carry == nil, column.id == move.originalSlot.columnId {
-                parked = column
+            if !column.isDesktopTile {
+                column.detach()
+                if move.carry == nil, column.id == move.originalSlot.columnId {
+                    parked = column
+                }
             }
         } else {
             if column.isTabbed, column.windowNodes.count == 1 {
@@ -371,7 +373,7 @@ extension NiriLayoutEngine {
     ) {
         let root = workspaceState.root
         if under == nil {
-            for empty in root.columns where empty.windowNodes.isEmpty {
+            for empty in root.columns where empty.windowNodes.isEmpty && !empty.isDesktopTile {
                 empty.remove()
             }
         }

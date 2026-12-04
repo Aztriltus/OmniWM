@@ -122,6 +122,7 @@ extension NiriLayoutEngine {
             guard isInDesktopTile(window) else { return false }
             window.tileFrame = relativeFrame
             window.tileArrivalSize = nil
+            window.tileArrivalOrigin = nil
             return true
         }
     }

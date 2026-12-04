@@ -69,6 +69,8 @@ final class NiriWindow: NiriNode {
     var tileFrame: CGRect?
     /// In the desktop tile and not yet placed: the size the window had when it joined.
     var tileArrivalSize: CGSize?
+    /// In the desktop tile and not yet placed: where the window was on screen when it joined, when known.
+    var tileArrivalOrigin: CGPoint?
 
     var isHiddenInTabbedMode: Bool = false
 

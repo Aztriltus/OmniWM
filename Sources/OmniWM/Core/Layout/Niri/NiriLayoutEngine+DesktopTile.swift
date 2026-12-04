@@ -19,15 +19,15 @@ extension NiriLayoutEngine {
         states[workspaceId]?.nodesByToken[token].map(isInDesktopTile) ?? false
     }
 
-    /// Puts the window in the desktop tile, making the tile right of the focused column when there is none.
-    /// `arrivalSize` is the window's size now; it is centred in the tile at that size the next time the strip is laid out.
+    /// Puts the window in the desktop tile, making the tile when there is none. `arrivalSize` is the window's size
+    /// now and `arrivalOrigin` where it is on screen; it is placed the next time the strip is laid out: where it is
+    /// when that lies inside the tile, otherwise centred at its size.
     @discardableResult
     func addDesktopTileWindow(
         token: WindowToken,
         arrivalSize: CGSize?,
-        to workspaceId: WorkspaceDescriptor.ID,
-        focusedToken: WindowToken? = nil,
-        selectedNodeId: NodeId? = nil
+        arrivalOrigin: CGPoint? = nil,
+        to workspaceId: WorkspaceDescriptor.ID
     ) -> NiriWindow {
         assertSanctionedMutation()
         let state = ensureState(for: workspaceId)
@@ -38,12 +38,10 @@ extension NiriLayoutEngine {
             return existing
         }
         openingWindows.remove(token)
-        let tile = ensureDesktopTile(
-            in: workspaceId,
-            after: referenceColumn(in: workspaceId, focusedToken: focusedToken, selectedNodeId: selectedNodeId)
-        )
+        let tile = ensureDesktopTile(in: workspaceId)
         let window = NiriWindow(token: token)
         window.tileArrivalSize = Self.usableSize(arrivalSize)
+        window.tileArrivalOrigin = Self.usablePoint(arrivalOrigin)
         tile.appendChild(window)
         state.index(window)
         return window
@@ -54,20 +52,21 @@ extension NiriLayoutEngine {
         assertSanctionedMutation()
         guard let column = findColumn(containing: window, in: workspaceId), !column.isDesktopTile else { return }
         cancelInteractions(for: [window.id], in: workspaceId)
-        let tile = ensureDesktopTile(in: workspaceId, after: column)
+        let tile = ensureDesktopTile(in: workspaceId)
         column.adjustActiveTileIdxForRemoval(of: window)
         window.stopMoveAnimations()
         window.sizingMode = .normal
         window.height = .default
         window.tileFrame = nil
         window.tileArrivalSize = Self.usableSize(arrivalSize) ?? Self.usableSize(window.frame?.size)
+        window.tileArrivalOrigin = nil
         window.isHiddenInTabbedMode = false
         tile.appendChild(window)
         closeIfEmptied(column, in: workspaceId)
     }
 
     /// Takes a window out of the desktop tile into its own column right after the tile, at the screen's opening
-    /// width (Mod+G on a floating window). The tile closes when it empties.
+    /// width (Mod+G on a floating window). The tile stays, empty or not.
     func moveOutOfDesktopTile(_ window: NiriWindow, in workspaceId: WorkspaceDescriptor.ID) {
         assertSanctionedMutation()
         guard let tile = findColumn(containing: window, in: workspaceId), tile.isDesktopTile,
@@ -79,25 +78,27 @@ extension NiriLayoutEngine {
         root.insertAfter(column, reference: tile)
         window.tileFrame = nil
         window.tileArrivalSize = nil
+        window.tileArrivalOrigin = nil
         column.appendChild(window)
-        closeIfEmptied(tile, in: workspaceId)
     }
 
-    /// Puts every window where its mode says it belongs: `members` (with each one's current size) in the tile,
-    /// every other token in `tokens` out of it. Also folds stray tile columns into one.
+    /// Puts every window where its mode says it belongs: `members` (with each one's frame now) in the tile, every
+    /// other token in `tokens` out of it. Makes the tile when the strip has none, and folds stray tile columns into
+    /// one.
     func reconcileDesktopTile(
-        members: [WindowToken: CGSize],
+        members: [WindowToken: CGRect],
         tokens: [WindowToken],
         in workspaceId: WorkspaceDescriptor.ID
     ) {
         assertSanctionedMutation()
+        ensureDesktopTile(in: workspaceId)
         guard let state = states[workspaceId] else { return }
         mergeDesktopTiles(in: workspaceId)
         for token in tokens {
             guard let window = state.nodesByToken[token] else { continue }
             let wantsTile = members[token] != nil
             if wantsTile, !isInDesktopTile(window) {
-                moveIntoDesktopTile(window, arrivalSize: members[token], in: workspaceId)
+                moveIntoDesktopTile(window, arrivalSize: members[token]?.size, in: workspaceId)
             } else if !wantsTile, isInDesktopTile(window) {
                 moveOutOfDesktopTile(window, in: workspaceId)
             }
@@ -114,9 +115,12 @@ extension NiriLayoutEngine {
             extra.remove()
         }
         for column in columns(in: workspaceId) where !column.isDesktopTile {
-            for window in column.windowNodes where window.tileFrame != nil || window.tileArrivalSize != nil {
+            for window in column.windowNodes
+                where window.tileFrame != nil || window.tileArrivalSize != nil || window.tileArrivalOrigin != nil
+            {
                 window.tileFrame = nil
                 window.tileArrivalSize = nil
+                window.tileArrivalOrigin = nil
             }
         }
     }
@@ -165,11 +169,13 @@ extension NiriLayoutEngine {
         )
         window.tileFrame = DesktopTileGeometry.normalized(adopted, in: rect)
         window.tileArrivalSize = nil
+        window.tileArrivalOrigin = nil
         return adopted
     }
 
     /// Frames for the tile's windows: each from its shares of the tile, kept inside the tile. Windows that have just
-    /// joined are placed first, centred at their own size and stepped past any window already exactly there.
+    /// joined are placed first: where they already are on screen when that lies inside the tile, otherwise centred
+    /// at their own size and stepped past any window already exactly there.
     func layoutDesktopTile(
         _ tile: NiriContainer,
         windows: [NiriWindow],
@@ -181,17 +187,22 @@ extension NiriLayoutEngine {
         let rendered = placement.renderedRect
         guard canonical.width > 1, canonical.height > 1 else { return }
         var occupied = windows.compactMap { window in
-            window.tileFrame.map { DesktopTileGeometry.denormalized($0, in: canonical) }
+            window.tileFrame.map { DesktopTileGeometry.denormalized($0, in: rendered) }
         }
         for window in windows {
             let minimum = window.constraints.normalized().minSize
             if window.tileFrame == nil {
                 let size = window.tileArrivalSize ?? CGSize(width: canonical.width / 2, height: canonical.height / 2)
-                let placed = DesktopTileGeometry.placed(
-                    size: size, in: canonical, minimumSize: minimum, occupied: occupied
+                let placed = DesktopTileGeometry.arrived(
+                    size: size,
+                    origin: window.tileArrivalOrigin,
+                    in: rendered,
+                    minimumSize: minimum,
+                    occupied: occupied
                 )
-                window.tileFrame = DesktopTileGeometry.normalized(placed, in: canonical)
+                window.tileFrame = DesktopTileGeometry.normalized(placed, in: rendered)
                 window.tileArrivalSize = nil
+                window.tileArrivalOrigin = nil
                 occupied.append(placed)
             }
             guard let relative = window.tileFrame else { continue }
@@ -208,39 +219,32 @@ extension NiriLayoutEngine {
         }
     }
 
-    private func ensureDesktopTile(
-        in workspaceId: WorkspaceDescriptor.ID,
-        after reference: NiriContainer?
-    ) -> NiriContainer {
+    /// The strip's desktop tile, made when there is none: the first column, at the screen's narrowest width. It is
+    /// never removed after that; it keeps whatever place and width it is given.
+    @discardableResult
+    func ensureDesktopTile(in workspaceId: WorkspaceDescriptor.ID) -> NiriContainer {
         if let tile = desktopTile(in: workspaceId) { return tile }
         let root = ensureRoot(for: workspaceId)
         let tile = NiriContainer()
         tile.isDesktopTile = true
-        initializeNewContainerSizing(tile, in: workspaceId)
-        if let reference, reference.parent === root {
-            root.insertAfter(tile, reference: reference)
+        let profile = screenProfile(in: workspaceId)
+        let narrowest = profile.widths.first ?? profile.openingWidth
+        applyContainerSizingState(initialContainerSizingState(for: CGFloat(narrowest.value)), to: tile)
+        tile.presetWidthIdx = profile.index(of: narrowest.value)
+        if let first = root.columns.first {
+            root.insertBefore(tile, reference: first)
         } else {
             root.appendChild(tile)
+        }
+        for column in root.columns {
+            column.cachedWidth = 0
         }
         return tile
     }
 
-    private func referenceColumn(
-        in workspaceId: WorkspaceDescriptor.ID,
-        focusedToken: WindowToken?,
-        selectedNodeId: NodeId?
-    ) -> NiriContainer? {
-        if let focusedToken, let node = states[workspaceId]?.nodesByToken[focusedToken] {
-            return findColumn(containing: node, in: workspaceId)
-        }
-        if let selectedNodeId, let node = findNode(by: selectedNodeId, in: workspaceId), let found = column(of: node) {
-            return found
-        }
-        return nil
-    }
-
+    /// Removes a column that `window` left when it holds nothing more; the desktop tile is never removed.
     private func closeIfEmptied(_ column: NiriContainer, in workspaceId: WorkspaceDescriptor.ID) {
-        if column.windowNodes.isEmpty {
+        if column.windowNodes.isEmpty, !column.isDesktopTile {
             let root = column.parent as? NiriRoot
             column.remove()
             for remaining in root?.columns ?? [] {
@@ -255,5 +259,10 @@ extension NiriLayoutEngine {
     private static func usableSize(_ size: CGSize?) -> CGSize? {
         guard let size, size.width >= 1, size.height >= 1, size.width.isFinite, size.height.isFinite else { return nil }
         return size
+    }
+
+    private static func usablePoint(_ point: CGPoint?) -> CGPoint? {
+        guard let point, point.x.isFinite, point.y.isFinite else { return nil }
+        return point
     }
 }

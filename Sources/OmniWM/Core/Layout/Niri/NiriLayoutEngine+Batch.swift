@@ -39,12 +39,12 @@ extension NiriLayoutEngine {
         if let active = settlement.active {
             column.setActiveTileIdx(active)
             updateTabbedColumnVisibility(column: column)
-        } else {
+        } else if !column.isDesktopTile {
             column.remove()
         }
         let destination = ensureState(for: row.destination)
         if settlement.clearsEmptyColumns {
-            for empty in destination.root.children { empty.remove() }
+            for empty in destination.root.columns where !empty.isDesktopTile { empty.remove() }
         }
         let inserted = NiriContainer()
         initializeNewContainerSizing(inserted, in: row.destination, initialState: row.sizing)

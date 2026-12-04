@@ -12,8 +12,8 @@ extension NiriLayoutHandler {
         preferredFocusToken: WindowToken?
     ) {
         let containerSizingStates = containerSizingStatesForMissingWindows(pass: pass)
-        let desktopTileMembers = pass.windows.reduce(into: [WindowToken: CGSize]()) { members, window in
-            members[window.token] = window.desktopTileArrivalSize
+        let desktopTileMembers = pass.windows.reduce(into: [WindowToken: CGRect]()) { members, window in
+            members[window.token] = window.desktopTileArrivalFrame
         }
         _ = pass.engine.syncWindows(
             pass.windowTokens,
@@ -28,7 +28,7 @@ extension NiriLayoutHandler {
             pass.engine.updateWindowConstraints(
                 for: window.token,
                 constraints: window.constraints,
-                packingHints: window.desktopTileArrivalSize == nil ? window.packingHints : .none,
+                packingHints: window.desktopTileArrivalFrame == nil ? window.packingHints : .none,
                 in: pass.wsId,
                 motion: controller?.motionPolicy.snapshot() ?? .enabled
             )
