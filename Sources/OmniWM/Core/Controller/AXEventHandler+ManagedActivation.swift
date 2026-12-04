@@ -237,6 +237,11 @@ extension AXEventHandler {
               controller.workspaceManager.monitor(for: wsId) != nil
         else { return nil }
         let preferredFrame = node.renderedFrame ?? node.frame
+        // While the desktop tile's edge is dragged only the drag moves the strip, and the tile stays the strip's
+        // selection (the press made it so; the release keeps it). A window still focused from before the press can
+        // report its activation again as the drag moves it, which must not pull the strip back to it. Focus itself is
+        // already confirmed above.
+        guard !engine.isDesktopTileResizing(in: wsId) else { return preferredFrame }
         var state = controller.workspaceManager.niriViewportState(for: wsId)
         let preservesPointerViewport = switch observation.focusObservation {
         case let .echoOf(intent),

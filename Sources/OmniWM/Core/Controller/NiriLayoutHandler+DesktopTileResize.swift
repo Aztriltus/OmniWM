@@ -36,14 +36,12 @@ extension NiriLayoutHandler {
         else { return }
         cancelActiveAnimations(for: workspaceId)
         var began = false
-        withNiriWorkspaceContext(for: workspaceId) { engine, wsId, motion, state, _, workingFrame, gaps, orientation in
+        withDesktopTileResizeContext(in: workspaceId) { engine, context, state in
             began = engine.beginDesktopTileResize(
                 edge: edge,
                 at: location,
-                focused: focusedToken(in: wsId),
-                context: NiriInteractionContext(
-                    workspaceId: wsId, motion: motion, workingFrame: workingFrame, gaps: gaps, orientation: orientation
-                ),
+                focused: focusedToken(in: workspaceId),
+                context: context,
                 state: &state
             )
         }
@@ -78,22 +76,44 @@ extension NiriLayoutHandler {
     private func finishDesktopTileResize(cancelled: Bool) {
         guard let controller, let workspaceId = desktopTileResizeWorkspaceId() else { return }
         var finished = false
-        withNiriWorkspaceContext(for: workspaceId) { engine, wsId, motion, state, _, workingFrame, gaps, orientation in
-            let context = NiriInteractionContext(
-                workspaceId: wsId, motion: motion, workingFrame: workingFrame, gaps: gaps, orientation: orientation
-            )
+        withDesktopTileResizeContext(in: workspaceId) { engine, context, state in
             finished = cancelled
                 ? engine.cancelDesktopTileResize(context: context, state: &state)
                 : engine.endDesktopTileResize(context: context, state: &state)
             if finished {
-                startScrollAnimationIfNeeded(for: wsId, state: state, engine: engine)
+                startScrollAnimationIfNeeded(for: workspaceId, state: state, engine: engine)
             }
         }
-        if !finished {
+        if finished {
+            // The tile stays selected, as the press made it, whatever reported focus while it was dragged.
+            noteDesktopTileSelection(.tileSelected(workspaceId))
+        } else {
             // The drag was already gone (a window it relied on closed): drop what is left of it.
             controller.niriEngine?.clearInteractiveResize()
         }
         recordLayoutOperation(.containerPrimarySpanChanged, in: workspaceId)
         requestLayoutCommandRelayout(in: workspaceId)
+    }
+
+    /// The strip as it stands, without the selection check other commands start with
+    /// (`withNiriWorkspaceContext` runs `reconcileProjectedSelection`, which moves the active column to the selected
+    /// window's without scrolling): the press and the release keep the view exactly where it is drawn.
+    private func withDesktopTileResizeContext(
+        in workspaceId: WorkspaceDescriptor.ID,
+        _ perform: (NiriLayoutEngine, NiriInteractionContext, inout ViewportState) -> Void
+    ) {
+        guard let controller, let engine = controller.niriEngine,
+              let monitor = controller.workspaceManager.monitor(for: workspaceId)
+        else { return }
+        let context = NiriInteractionContext(
+            workspaceId: workspaceId,
+            motion: controller.motionPolicy.snapshot(),
+            workingFrame: controller.niriWorkingFrame(for: monitor),
+            gaps: controller.innerGap(for: monitor),
+            orientation: resolvedOrientation(for: workspaceId, monitor: monitor, engine: engine)
+        )
+        controller.workspaceManager.withNiriViewportState(for: workspaceId) { state in
+            perform(engine, context, &state)
+        }
     }
 }

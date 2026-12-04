@@ -165,23 +165,15 @@ extension NiriLayoutHandler {
             }
         }
 
-        // A swipe that settled on the empty desktop tile leaves nothing selected; it rests there instead of being
-        // pulled back to another window's column.
-        let restsOnEmptyTile = state.selectedNodeId == nil && {
-            let columns = pass.engine.columns(in: pass.wsId)
-            guard columns.indices.contains(state.activeColumnIndex) else { return false }
-            let active = columns[state.activeColumnIndex]
-            return active.isDesktopTile && active.windowNodes.isEmpty
-        }()
-        if state.selectedNodeId == nil, !restsOnEmptyTile {
-            let fallbackToken = snapshot.preferredFocusToken.flatMap {
-                visibleWindowTokens.contains($0) ? $0 : nil
-            } ?? visibleWindowTokens.first
-            if let firstToken = fallbackToken,
-               let firstNode = pass.engine.findNode(for: firstToken, in: pass.wsId)
-            {
-                state.selectedNodeId = firstNode.id
-            }
+        // Nothing selected: the focused window, else the first shown one. Not while the strip rests on the empty
+        // desktop tile, nor while an edge is dragged (`idleFallbackSelection`).
+        if let fallback = pass.engine.idleFallbackSelection(
+            state: state,
+            shownTokens: visibleWindowTokens,
+            preferredFocusToken: snapshot.preferredFocusToken,
+            in: pass.wsId
+        ) {
+            state.selectedNodeId = fallback
         }
     }
 
@@ -211,74 +203,23 @@ extension NiriLayoutHandler {
         removal: RemovalContext,
         snapshot: NiriWorkspaceSnapshot
     ) -> Bool {
-        var viewportNeedsRecalc = removal.removalResult.viewportNeedsRecalc
-
         let isGestureOrAnimation = controller?.workspaceManager.animationDriver.hasMotion(in: pass.wsId) == true
 
         resolvePrimaryContainerSpansIfNeeded(pass: pass)
 
-        if !isGestureOrAnimation,
-           snapshot.isActiveWorkspace,
-           let selectedId = state.selectedNodeId,
-           let selectedNode = pass.engine.findNode(by: selectedId, in: pass.wsId),
-           !removal.removalResult.visibilityWasCorrected,
-           removal.removalResult.removedTokens.isEmpty || removal.removalResult.fromIndexForVisibility != nil,
-           scrollSelectionIntoView(
-               selectedNode,
-               projected: !snapshot.excludedTokens.isEmpty,
-               pass: pass,
-               state: &state
-           )
-        {
-            viewportNeedsRecalc = true
-        }
-
-        let correctionNeedsRecalc = correctViewportAfterSelection(
-            pass: pass, state: &state, removal: removal, snapshot: snapshot
+        let result = pass.engine.reconcileIdleViewport(
+            NiriLayoutEngine.IdleViewportPass(
+                scrollsSelection: !isGestureOrAnimation
+                    && snapshot.isActiveWorkspace
+                    && !removal.removalResult.visibilityWasCorrected
+                    && (removal.removalResult.removedTokens.isEmpty
+                        || removal.removalResult.fromIndexForVisibility != nil),
+                settles: snapshot.excludedTokens.isEmpty
+                    && removal.removalResult.removedColumnIndicesBefore.isEmpty
+            ),
+            context: pass.interactionContext,
+            state: &state
         )
-        return viewportNeedsRecalc || correctionNeedsRecalc
-    }
-
-    private func scrollSelectionIntoView(
-        _ selectedNode: NiriNode,
-        projected: Bool,
-        pass: NiriLayoutPass,
-        state: inout ViewportState
-    ) -> Bool {
-        let offsetBefore = state.viewOffset
-        let rebaseDeltaBefore = state.offsetTransition.rebaseDelta
-        if projected {
-            pass.engine.ensureProjectedSelectionVisible(
-                node: selectedNode,
-                context: pass.interactionContext,
-                state: &state,
-                animationConfig: nil
-            )
-        } else {
-            pass.engine.ensureSelectionVisible(
-                node: selectedNode,
-                context: pass.interactionContext,
-                state: &state
-            )
-        }
-        let liveOffsetDelta = state.hasPendingOffsetAnimation
-            ? state.offsetTransition.rebaseDelta - rebaseDeltaBefore
-            : state.viewOffset - offsetBefore
-        guard abs(liveOffsetDelta) > 1 else { return false }
-        MouseTrace.record(
-            "niri selection scroll ws=\(pass.wsId) delta=\(Int(liveOffsetDelta)) active=\(state.activeColumnIndex)"
-        )
-        return true
-    }
-
-    private func correctViewportAfterSelection(
-        pass: NiriLayoutPass,
-        state: inout ViewportState,
-        removal: RemovalContext,
-        snapshot: NiriWorkspaceSnapshot
-    ) -> Bool {
-        snapshot.excludedTokens.isEmpty
-            && removal.removalResult.removedColumnIndicesBefore.isEmpty
-            && pass.engine.correctViewportAfterColumnRemoval(context: pass.interactionContext, state: &state)
+        return removal.removalResult.viewportNeedsRecalc || result.scrolled || result.settled
     }
 }

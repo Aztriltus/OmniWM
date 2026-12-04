@@ -48,11 +48,7 @@ extension NiriLayoutEngine {
         tile.widthAnimation = nil
         tile.targetWidth = nil
         tile.cachedWidth = startWidth
-        let viewPosition = columnX(at: state.activeColumnIndex, columns: columns, gaps: context.gaps) + state.viewOffset
-        state.activeColumnIndex = index
-        state.jumpOffset(to: viewPosition - columnX(at: index, columns: columns, gaps: context.gaps))
-        state.selectedNodeId = (projectedActiveWindow(in: tile, workspaceId: workspaceId)
-            ?? projectedWindows(in: tile, workspaceId: workspaceId).first)?.id
+        selectDesktopTileInPlace(tile, at: index, context: context, state: &state)
         let sizing = containerSizingState(for: tile)
         interactiveResize = InteractiveResize(
             windowId: tile.id,
@@ -81,6 +77,12 @@ extension NiriLayoutEngine {
         else { return false }
         interactiveResize = nil
         guard let tile = desktopTile(in: context.workspaceId) else { return true }
+        // The tile is still the strip's selection, as the press made it; nothing else moved the strip meanwhile
+        // (`holdsViewportForResize`), but should anything have made another column active, the release takes the
+        // tile back where it is drawn rather than letting the strip scroll to that column.
+        if let index = columns(in: context.workspaceId).firstIndex(where: { $0 === tile }) {
+            selectDesktopTileInPlace(tile, at: index, context: context, state: &state)
+        }
         // A left-edge drag settles keeping the right edge still, as it moved, unless the left edge was held at the
         // screen's left (`DesktopTileResizeViewport.leadingEdgeOffset`): then the left edge stays and the right moves.
         let keptTrailingEdge = resize.originalViewOffset.map { original in
@@ -110,6 +112,15 @@ extension NiriLayoutEngine {
                     scale: displayScale(in: context.workspaceId)
                 )
             }
+            // The strip holds the place the release left it at, so idle relayouts keep it there rather than moving it
+            // to a kind of place it held before the drag (re-centring the tile at its new width, say).
+            let strip = ViewportState.restStrip(
+                columns(in: context.workspaceId),
+                context: context,
+                scale: displayScale(in: context.workspaceId),
+                viewFrame: monitorForWorkspace(context.workspaceId)?.frame
+            )
+            state.noteRest(StripRest.kind(at: strip.columns[index].position + state.viewOffset, of: index, in: strip))
         }
         tile.desktopTileValidatedSize = nil
         if let before = start.before {
@@ -117,6 +128,23 @@ extension NiriLayoutEngine {
         }
         NiriLayoutTrace.record(.resize, workspaceId: context.workspaceId, "end desktop-tile")
         return true
+    }
+
+    /// Makes the tile the active column without moving anything on screen, and the strip's selected window the
+    /// tile's own (none when it is empty).
+    private func selectDesktopTileInPlace(
+        _ tile: NiriContainer, at index: Int, context: NiriInteractionContext, state: inout ViewportState
+    ) {
+        let workspaceId = context.workspaceId
+        if state.activeColumnIndex != index {
+            let columns = columns(in: workspaceId)
+            let viewPosition = columnX(at: state.activeColumnIndex, columns: columns, gaps: context.gaps)
+                + state.viewOffset
+            state.activeColumnIndex = index
+            state.jumpOffset(to: viewPosition - columnX(at: index, columns: columns, gaps: context.gaps))
+        }
+        state.selectedNodeId = (projectedActiveWindow(in: tile, workspaceId: workspaceId)
+            ?? projectedWindows(in: tile, workspaceId: workspaceId).first)?.id
     }
 
     /// Escape during the drag: the tile goes back to the width it had at the press, animated, and the strip to where
@@ -129,6 +157,9 @@ extension NiriLayoutEngine {
         else { return false }
         interactiveResize = nil
         guard let tile = desktopTile(in: context.workspaceId) else { return true }
+        if let index = columns(in: context.workspaceId).firstIndex(where: { $0 === tile }) {
+            selectDesktopTileInPlace(tile, at: index, context: context, state: &state)
+        }
         let drawn = tile.cachedWidth
         applyContainerSizingState(start.sizing, to: tile)
         let restored = tile.resolvedWidthPixels(

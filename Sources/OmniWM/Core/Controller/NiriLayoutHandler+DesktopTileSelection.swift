@@ -55,6 +55,19 @@ extension NiriLayoutHandler {
         )
     }
 
+    /// Whether the strip's selection must not be handed to the window macOS reports focused by focus recovery
+    /// (`WMController.ensureFocusedTokenValid`): the tile is selected, the strip rests on the empty tile (a swipe
+    /// settled there), or an edge is being dragged. Only the documented ways move the selection off the tile.
+    func holdsStripSelection(in workspaceId: WorkspaceDescriptor.ID) -> Bool {
+        guard let controller, let engine = controller.niriEngine else { return false }
+        return isDesktopTileSelected(in: workspaceId)
+            || engine.holdsViewportForResize(in: workspaceId)
+            || engine.restsOnEmptyDesktopTile(
+                state: controller.workspaceManager.niriViewportState(for: workspaceId),
+                in: workspaceId
+            )
+    }
+
     /// The strip whose desktop tile is selected, when it is the one shortcuts act on.
     func selectedDesktopTileWorkspaceId() -> WorkspaceDescriptor.ID? {
         guard let workspaceId = controller?.activeWorkspace()?.id, isDesktopTileSelected(in: workspaceId)

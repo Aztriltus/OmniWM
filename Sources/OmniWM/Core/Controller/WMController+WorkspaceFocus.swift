@@ -19,8 +19,13 @@ extension WMController {
     ) {
         let monitorId = workspaceManager.monitorId(for: workspaceId)
 
+        // Focus recovery after a relayout reads the window macOS still has focused. While the desktop tile is the
+        // strip's selection, or an edge is being dragged, it only remembers that window: making it the strip's
+        // selection again would have the next relayout scroll the strip back to it (on 2026-12-04 a right-edge drag
+        // growing the empty tile scrolled the strip left on every move this way).
         if let engine = niriEngine,
-           let node = engine.findNode(for: token, in: workspaceId)
+           let node = engine.findNode(for: token, in: workspaceId),
+           !niriLayoutHandler.holdsStripSelection(in: workspaceId)
         {
             _ = workspaceManager.commitWorkspaceSelection(
                 nodeId: node.id,
