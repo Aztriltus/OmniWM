@@ -184,6 +184,26 @@ Rows marked *(default)* were chosen by Claude and not yet confirmed by the owner
 
 </details>
 
+## Scrolling the strip
+
+**Where it stands:** A fast three-finger flick moves exactly one column and lands it against the left edge. A slow drag follows the fingers and settles on the nearest resting place, which can be flush left, centred or flush right. Switching to an app or picking a window in Overview centres its column; clicking a window does not move the strip more than it must.
+
+**Replaced:** none
+
+<details>
+<summary>6 decisions</summary>
+
+| Date | Decision | Why | Turned down |
+| --- | --- | --- | --- |
+| 2026-12-04 | **A fast flick moves exactly one column, however hard, and lands it flush left.** | Owner: "3 finger swipe fast swipe should move just 1 app"; on where it lands: "when I'm swiping fast, usually I'm trying to find a window to land on, so maybe left aligned is fine and centering only for slow drag". Centring a half-width column leaves a quarter showing each side instead of another half. | A flick projected by its speed across several columns (upstream behaviour); landing a flick centred (Claude's suggestion). |
+| 2026-12-04 | **A slow drag follows the fingers until release and settles on the nearest resting place of any column: flush left, centred, or flush right.** A long drag can cross any number of columns. | Owner: "long swipe will just allow until they release it. So for slow swipe, user can aim to center a screen if its 66%, 50%, etc, or long swipe to go beyond 200% for many pages too". | Only flush-left and flush-right resting places (upstream behaviour). |
+| 2026-12-04 | **The drag keeps its present speed relative to the fingers.** | Owner: "whatever slow drag we have now is fine to keep". | Making the strip move exactly as far as the fingers (Claude's suggestion). |
+| 2026-12-04 | **Switching to an app, or picking a window in Overview, centres that window's column** when it is narrower than the screen. **Clicking a window does not**: the strip moves only as far as needed to show it. | Owner, asked about each: switching apps or picking in Overview "yes"; clicking "no". | Centring on every focus change; never centring on focus. |
+| 2026-12-04 | **The first and last columns may rest centred,** with desktop showing beside them; dragging further rubber-bands back. *(default)* | Needed for a centred resting place to exist for the end columns. | Clamping the strip so its ends never leave the screen edges. |
+| 2026-12-04 | **How many columns a flick moves is not a setting.** | Owner, on making it customisable: "ok ignore for now". | A setting for columns per flick. |
+
+</details>
+
 ## Menu-bar menu
 
 **Where it stands:** The menu shows the app name, the kind of screen in use, that screen's width toggles, opening width and rows, then Re-tile all, Pause tiling, Settings and Quit.

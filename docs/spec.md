@@ -27,6 +27,17 @@ Status: **Built**
 - Layout changes animate.
 - The user can undo and redo layout changes: moves, width changes, full width and tabs. Fullscreen, floating and Overview are not undo steps.
 
+## Scrolling the strip
+
+Status: **Planned**. Today a release lands only flush left or flush right, and a hard flick crosses several columns.
+
+- A fast three-finger flick sideways moves the strip by exactly one column in that direction, however hard the flick, and rests that column against the left edge.
+- A slow three-finger drag moves the strip with the fingers for as long as they stay down, across any number of columns. On release the strip settles on the nearest resting place.
+- Every column narrower than the screen has three resting places: against the left edge, centred, and against the right edge. A full-width column has one.
+- The first and last columns can rest centred, with the desktop showing beside them. Dragging beyond that resists and springs back.
+- Switching to an app, or picking a window in Overview, scrolls its column to the centre when it is narrower than the screen. Clicking a window only scrolls as far as needed to show it fully.
+- A resting place holds: the strip does not drift back to an edge when windows open, close or resize elsewhere.
+
 ## Rows and tabs within a column
 
 Status: **Built**
@@ -101,7 +112,7 @@ Status: **Built**
 - Dragging a window by its title bar reorders columns live.
 - Dragging a window edge resizes its column (see Widths).
 - Double-clicking a title bar toggles full width.
-- A three-finger sideways swipe scrolls the strip and settles on a column.
+- A three-finger sideways swipe scrolls the strip (see Scrolling the strip).
 - Holding a modifier while turning the mouse wheel scrolls the strip.
 
 ## Floating windows and the desktop tile
