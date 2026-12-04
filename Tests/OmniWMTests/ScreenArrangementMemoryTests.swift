@@ -30,6 +30,20 @@ final class ScreenArrangementMemoryTests: XCTestCase {
         XCTAssertEqual(ScreenChange.decide(previous: external, current: external, known: []), .revalidate)
     }
 
+    func testTheSameDisplayReadUnderAnotherIdentityOnlyRevalidates() {
+        // macOS can report no UUID for a moment; the identity then falls back to the name. Same display: no switch.
+        let byName = ScreenIdentity(displayUUID: nil, name: "Built-in")!
+        XCTAssertEqual(
+            ScreenChange.decide(previous: laptop, current: byName, known: [laptop, byName], sameDisplay: true),
+            .revalidate
+        )
+        XCTAssertEqual(
+            ScreenChange.decide(previous: laptop, current: byName, known: [laptop, byName]),
+            .switchScreens(outgoing: laptop, incoming: byName, arrival: .restore),
+            "two displays are still a switch"
+        )
+    }
+
     func testNoDisplayIsIgnored() {
         XCTAssertEqual(ScreenChange.decide(previous: external, current: nil, known: [external]), .ignore)
         XCTAssertEqual(ScreenChange.decide(previous: nil, current: nil, known: []), .ignore)

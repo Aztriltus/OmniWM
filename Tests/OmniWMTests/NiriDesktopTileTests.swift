@@ -335,6 +335,29 @@ final class NiriDesktopTileTests: XCTestCase {
         XCTAssertEqual(order(), [[1], [-1, 10], [2]])
     }
 
+    func testHidingOneFloatingWindowsAppNeverNarrowsTheTileToAnotherWindowsFixedWidth() throws {
+        open(1 ... 2)
+        float(10)
+        float(11, size: CGSize(width: 400, height: 300))
+        // A fixed-size floating panel (no resize controls): its minimum and maximum width are its own width.
+        engine.updateWindowConstraints(
+            for: token(11), constraints: .fixed(size: CGSize(width: 400, height: 300)), in: workspaceId,
+            motion: .disabled
+        )
+        var state = ViewportState()
+        XCTAssertTrue(engine.stepContainerPrimarySpan(tile!, wider: true, context: context, state: &state))
+        let half = (workingFrame.width - gap) * 0.5 - gap
+        _ = layout(state)
+        XCTAssertEqual(try XCTUnwrap(tile?.frame?.width), half, accuracy: 0.5)
+
+        // Window 10's app is hidden (Cmd+H): the tile is laid out from its other windows only.
+        engine.setProjectionExclusions([token(10)], in: workspaceId)
+        _ = layout(state)
+
+        XCTAssertEqual(try XCTUnwrap(tile?.frame?.width), half, accuracy: 0.5, "not window 11's 400")
+        XCTAssertEqual(tile?.width, .proportion(0.5))
+    }
+
     func testAMinimumWiderThanTheTileWidensItToTheNextScreenWidthThatFits() {
         open(1 ... 1)
         float(10)

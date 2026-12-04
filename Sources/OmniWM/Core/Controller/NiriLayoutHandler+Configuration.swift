@@ -50,6 +50,15 @@ extension NiriLayoutHandler {
         guard let controller, let engine = controller.niriEngine else { return }
 
         controller.workspaceManager.withEngineMutationScope {
+            // A strip whose screen is not resolved yet (first launch, a display event in progress) uses the engine's
+            // fallback profile. It was External's defaults whatever the screen, so a window added in that moment
+            // opened at External's opening width and the tile at External's narrowest width. The fallback is now the
+            // tiled screen's own profile: the main display, the one the strip is put on.
+            let monitors = controller.workspaceManager.monitors
+            if let tiled = monitors.first(where: \.isMain) ?? monitors.first {
+                let profile = controller.settings.profile(for: tiled)
+                if engine.screenProfile != profile { engine.screenProfile = profile }
+            }
             for monitor in controller.workspaceManager.monitors {
                 let resolved = ResolvedNiriSettings.fixed(profile: controller.settings.profile(for: monitor))
                 _ = engine.ensureMonitor(for: monitor.id, monitor: monitor, orientation: FixedSettings.orientation)

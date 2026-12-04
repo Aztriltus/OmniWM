@@ -55,6 +55,15 @@ final class SurfaceReconciler {
             else { return }
             controller.niriLayoutHandler.selectDesktopTile(onMonitor: monitorId)
         }
+        desktopTileFrameManager.onEdgeDrag = { [weak self] monitorId, drag in
+            guard let controller = self?.controller else { return }
+            if case .began = drag {
+                guard controller.isEnabled, !controller.isTilingPaused, !controller.isOverviewOpen(),
+                      !controller.mouseEventHandler.isInputSuppressed
+                else { return }
+            }
+            controller.niriLayoutHandler.handleDesktopTileEdgeDrag(drag, onMonitor: monitorId)
+        }
     }
 
     func noteRestackOccurred() {

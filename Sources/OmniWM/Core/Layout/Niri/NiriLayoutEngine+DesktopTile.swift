@@ -140,9 +140,7 @@ extension NiriLayoutEngine {
         guard let tile = desktopTile(in: workspaceId), !tile.isFullWidth,
               case let .proportion(share) = tile.width
         else { return false }
-        // The tile's visible frame takes a border off each side, so the window's minimum has to fit inside that.
-        let minimumWidth = (tile.windowNodes.map { $0.constraints.normalized().minSize.width }.max() ?? 0)
-            + 2 * DesktopTileFrameGeometry.borderWidth
+        let minimumWidth = desktopTileMinimumWidth(tile)
         let profile = screenProfile(in: workspaceId)
         guard let widened = DesktopTileGeometry.widenedShare(
             minimumWidth: minimumWidth,
@@ -155,6 +153,13 @@ extension NiriLayoutEngine {
         tile.presetWidthIdx = profile.index(of: Double(widened))
         tile.invalidateCachedPrimarySpan(orientation: .horizontal)
         return true
+    }
+
+    /// The least width the tile can take: its widest window's minimum width, plus the frame's border on each side
+    /// (the tile's visible frame takes a border off each side, so the minimum has to fit inside that).
+    func desktopTileMinimumWidth(_ tile: NiriContainer) -> CGFloat {
+        (tile.windowNodes.map { $0.constraints.normalized().minSize.width }.max() ?? 0)
+            + 2 * DesktopTileFrameGeometry.borderWidth
     }
 
     /// The user dragged or resized a window in the tile with the pointer and let go: keep where they put it,
@@ -250,7 +255,9 @@ extension NiriLayoutEngine {
         guard !windows.isEmpty,
               canonical.width > 1, canonical.height > 1, rendered.width > 1, rendered.height > 1
         else { return }
-        if tile.desktopTileValidatedSize != canonical.size {
+        // While an edge of the tile's frame is being dragged its windows keep their stored places and may hang past
+        // it; they are checked once, at the size the tile settles on.
+        if tile.desktopTileValidatedSize != canonical.size, interactiveResize?.windowId != tile.id {
             for window in windows {
                 guard let relative = window.tileFrame else { continue }
                 window.tileFrame = DesktopTileGeometry.revalidated(
@@ -327,16 +334,21 @@ extension NiriLayoutEngine {
     /// the narrowest width of a profile that was not the screen's. Once the screen is known, a tile still at that
     /// width takes the narrowest width of the screen's own profile. A tile the user or an arrangement has since
     /// given another width is left alone.
+    ///
+    /// This happens once: the mark is dropped the first time the screen is known, whatever the tile's width then.
+    /// It used to be kept, set to the screen's narrowest width, so every later settings refresh (every menu change and
+    /// display event) could still pull a tile that happened to sit on that width to a new narrowest one.
     func alignInitialDesktopTileWidth(in workspaceId: WorkspaceDescriptor.ID) {
         assertSanctionedMutation()
         guard monitorContaining(workspace: workspaceId) != nil,
               let tile = desktopTile(in: workspaceId),
-              let initial = tile.desktopTileInitialShare,
-              case let .proportion(share) = tile.width, abs(share - initial) < 0.0005, !tile.isFullWidth
+              let initial = tile.desktopTileInitialShare
+        else { return }
+        tile.desktopTileInitialShare = nil
+        guard case let .proportion(share) = tile.width, abs(share - initial) < 0.0005, !tile.isFullWidth
         else { return }
         let profile = screenProfile(in: workspaceId)
         let narrowest = profile.widths.first ?? profile.openingWidth
-        tile.desktopTileInitialShare = CGFloat(narrowest.value)
         guard abs(CGFloat(narrowest.value) - initial) >= 0.0005 else {
             tile.presetWidthIdx = profile.index(of: narrowest.value)
             return

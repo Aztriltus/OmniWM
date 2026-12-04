@@ -67,7 +67,15 @@ extension NiriLayoutEngine {
         let clamped = column.clampedToWidthBounds(current, contentInset: contentInset)
         let springs = column.targetWidth != nil || clamped > current + 0.5
         guard springs else {
-            column.cachedWidth = clamped
+            // The drawn width is worked out again from the column's share under the new bounds. Clamping the drawn
+            // width instead kept a limit that no longer applies: a window that read as fixed-size while it was
+            // opening (the app had not yet given it its resize controls) capped its new column at its own width,
+            // and when the limit went the column stayed that narrow, under the opening width it was given.
+            if column.fittedWidth == nil, column.liveSlotSpan == nil, !isInteractivelyResized(column, in: workspaceId) {
+                column.cachedWidth = 0
+            } else {
+                column.cachedWidth = clamped
+            }
             return
         }
         guard clamped != current else { return }

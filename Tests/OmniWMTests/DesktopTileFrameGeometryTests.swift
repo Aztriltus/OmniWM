@@ -50,10 +50,91 @@ final class DesktopTileFrameGeometryTests: XCTestCase {
         )
     }
 
-    func testAPanelHoldsTheFrameAndTheLineOutsideIt() {
+    func testAPanelHoldsTheFrameTheLineOutsideItAndTheEdgeGrabsBesideIt() {
         let frame = CGRect(x: 100, y: 50, width: 300, height: 200)
 
-        assertEqual(DesktopTileFrameGeometry.panelRect(frame: frame), CGRect(x: 99, y: 49, width: 302, height: 202))
+        assertEqual(DesktopTileFrameGeometry.panelRect(frame: frame), CGRect(x: 94, y: 49, width: 312, height: 202))
+    }
+
+    // MARK: Edge zones
+
+    func testPressesWithinTheGrabEitherSideOfALineTakeThatEdgeOverTheFullHeight() {
+        let frame = CGRect(x: 100, y: 50, width: 300, height: 200)
+        let grab = DesktopTileFrameGeometry.edgeGrabWidth
+        func zone(_ x: CGFloat, _ y: CGFloat = 150) -> DesktopTileFrameHitZone {
+            DesktopTileFrameGeometry.hitZone(at: CGPoint(x: x, y: y), frame: frame)
+        }
+
+        XCTAssertEqual(zone(100), .leftEdge)
+        XCTAssertEqual(zone(100 - grab), .leftEdge, "outside the line, in the gap")
+        XCTAssertEqual(zone(100 + grab), .leftEdge, "inside the line")
+        XCTAssertEqual(zone(400), .rightEdge)
+        XCTAssertEqual(zone(400 + grab), .rightEdge)
+        XCTAssertEqual(zone(400 - grab), .rightEdge)
+        XCTAssertEqual(zone(100, 50), .leftEdge, "bottom corner")
+        XCTAssertEqual(zone(400, 250), .rightEdge, "top corner")
+        XCTAssertEqual(zone(400, 250 + DesktopTileFrameGeometry.outerLineWidth), .rightEdge, "on the outer line")
+    }
+
+    func testPastTheGrabAPressInsideSelectsAndOneOutsideIsNotTaken() {
+        let frame = CGRect(x: 100, y: 50, width: 300, height: 200)
+        let grab = DesktopTileFrameGeometry.edgeGrabWidth
+        func zone(_ x: CGFloat, _ y: CGFloat = 150) -> DesktopTileFrameHitZone {
+            DesktopTileFrameGeometry.hitZone(at: CGPoint(x: x, y: y), frame: frame)
+        }
+
+        XCTAssertEqual(zone(100 + grab + 1), .inside)
+        XCTAssertEqual(zone(250), .inside)
+        XCTAssertEqual(zone(400 - grab - 1), .inside)
+        XCTAssertEqual(zone(100 - grab - 1), .outside)
+        XCTAssertEqual(zone(400 + grab + 1), .outside)
+        XCTAssertEqual(zone(100, 300), .outside, "above the frame")
+        XCTAssertEqual(zone(400, 10), .outside, "below the frame")
+        XCTAssertEqual(DesktopTileFrameGeometry.hitZone(at: CGPoint(x: 100, y: 150), frame: .null), .outside)
+    }
+
+    func testOnATileNarrowerThanBothGrabsThePressTakesTheNearerEdge() {
+        let frame = CGRect(x: 100, y: 50, width: 8, height: 200)
+
+        XCTAssertEqual(DesktopTileFrameGeometry.hitZone(at: CGPoint(x: 103, y: 100), frame: frame), .leftEdge)
+        XCTAssertEqual(DesktopTileFrameGeometry.hitZone(at: CGPoint(x: 105, y: 100), frame: frame), .rightEdge)
+    }
+
+    func testAnEdgeZoneNamesItsEdgeAndTheOthersNone() {
+        XCTAssertEqual(DesktopTileFrameHitZone.leftEdge.edge, .left)
+        XCTAssertEqual(DesktopTileFrameHitZone.rightEdge.edge, .right)
+        XCTAssertNil(DesktopTileFrameHitZone.inside.edge)
+        XCTAssertNil(DesktopTileFrameHitZone.outside.edge)
+    }
+
+    // MARK: Width from the pointer
+
+    func testTheRightEdgeWidensAsThePointerMovesRightAndTheLeftEdgeAsItMovesLeft() {
+        func span(_ delta: CGFloat, leading: Bool) -> CGFloat {
+            InteractiveResizeSpan.span(
+                original: 500, pointerDelta: delta, fromLeadingEdge: leading, minimum: 300, maximum: 1_700
+            )
+        }
+
+        XCTAssertEqual(span(120, leading: false), 620)
+        XCTAssertEqual(span(-120, leading: false), 380)
+        XCTAssertEqual(span(-120, leading: true), 620)
+        XCTAssertEqual(span(120, leading: true), 380)
+        XCTAssertEqual(span(0, leading: true), 500)
+    }
+
+    func testTheWidthStopsAtTheMinimumAndTheMaximum() {
+        func span(_ delta: CGFloat, leading: Bool, maximum: CGFloat = 1_700) -> CGFloat {
+            InteractiveResizeSpan.span(
+                original: 500, pointerDelta: delta, fromLeadingEdge: leading, minimum: 300, maximum: maximum
+            )
+        }
+
+        XCTAssertEqual(span(-400, leading: false), 300)
+        XCTAssertEqual(span(400, leading: true), 300)
+        XCTAssertEqual(span(5_000, leading: false), 1_700)
+        XCTAssertEqual(span(-5_000, leading: true), 1_700)
+        XCTAssertEqual(span(5_000, leading: false, maximum: 200), 300, "a maximum below the minimum gives the minimum")
     }
 
     func testATileTooSmallForAFrameHasNoFrameAndKeepsItsOwnRectangleToClampAgainst() {

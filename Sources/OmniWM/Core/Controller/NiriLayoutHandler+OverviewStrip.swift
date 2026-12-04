@@ -97,7 +97,9 @@ extension NiriLayoutHandler {
         var stepped = false
         controller.workspaceManager.withEngineMutationScope(in: workspaceId, label: "desktop_tile_width") {
             controller.workspaceManager.withNiriViewportState(for: workspaceId) { state in
-                stepped = engine.stepContainerPrimarySpan(tile, wider: wider, context: context, state: &state)
+                stepped = engine.stepDesktopTileWidthAsUndoStep(
+                    tile, wider: wider, focused: focusedToken(in: workspaceId), context: context, state: &state
+                )
             }
         }
         if stepped {

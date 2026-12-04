@@ -10,6 +10,8 @@ final class DesktopTileFrameManager {
     private var panels: [Monitor.ID: DesktopTileFramePanel] = [:]
     /// A press on the tile's empty area of the display's frame: the tile is to be selected.
     var onTileClicked: (@MainActor (Monitor.ID) -> Void)?
+    /// A drag on the left or right edge of the display's frame (`DesktopTileFrameEdgeDrag`).
+    var onEdgeDrag: (@MainActor (Monitor.ID, DesktopTileFrameEdgeDrag) -> Void)?
 
     isolated deinit {
         for panel in panels.values { panel.destroy() }
@@ -24,6 +26,7 @@ final class DesktopTileFrameManager {
             } else if frame.isVisible {
                 let panel = DesktopTileFramePanel(monitorId: frame.monitorId)
                 panel.onClick = { [weak self] monitorId in self?.onTileClicked?(monitorId) }
+                panel.onEdgeDrag = { [weak self] monitorId, drag in self?.onEdgeDrag?(monitorId, drag) }
                 panels[frame.monitorId] = panel
                 panel.apply(frame)
             }
@@ -63,6 +66,7 @@ final class DesktopTileFramePanel: NSPanel {
     private var accessibilityObserver: NSObjectProtocol?
     private var accentObserver: NSObjectProtocol?
     var onClick: (@MainActor (Monitor.ID) -> Void)?
+    var onEdgeDrag: (@MainActor (Monitor.ID, DesktopTileFrameEdgeDrag) -> Void)?
 
     init(monitorId: Monitor.ID) {
         self.monitorId = monitorId
@@ -94,6 +98,10 @@ final class DesktopTileFramePanel: NSPanel {
         root.onClick = { [weak self] in
             guard let self else { return }
             onClick?(self.monitorId)
+        }
+        root.onEdgeDrag = { [weak self] drag in
+            guard let self else { return }
+            onEdgeDrag?(self.monitorId, drag)
         }
         for layer in [outerLineLayer, lineLayer] {
             layer.fillColor = nil
@@ -149,6 +157,8 @@ final class DesktopTileFramePanel: NSPanel {
         let panelRect = DesktopTileFrameGeometry.panelRect(frame: desired.frame)
         let shown = panelRect.intersection(desired.displayFrame)
         guard desired.isVisible, !shown.isNull, shown.width > 0, shown.height > 0 else {
+            // A frame that hides (Overview opens, tiling pauses, the tile leaves the display) ends a drag on its edge.
+            clickView.endEdgeDrag(cancelled: true)
             if isVisible { orderOut(nil) }
             return
         }
@@ -229,7 +239,9 @@ final class DesktopTileFramePanel: NSPanel {
             NotificationCenter.default.removeObserver(accentObserver)
         }
         accentObserver = nil
+        clickView.endEdgeDrag(cancelled: true)
         onClick = nil
+        onEdgeDrag = nil
         applied = nil
         SurfaceCoordinator.shared.unregister(id: surfaceId)
         orderOut(nil)
@@ -237,13 +249,36 @@ final class DesktopTileFramePanel: NSPanel {
     }
 }
 
-/// The frame panel's only view. It takes presses on the tile (`DesktopTileFrameGeometry.catchesClick`) and passes
-/// nothing on: no drag, no menu, no activation.
+/// A drag on an edge of the tile's frame, as the frame panel reports it. Points are in screen coordinates; only the
+/// horizontal distance from the press is used.
+enum DesktopTileFrameEdgeDrag: Equatable {
+    case began(DesktopTileFrameEdge, CGPoint)
+    case moved(CGPoint)
+    case ended
+    /// Escape, or the frame hid while the drag was on.
+    case cancelled
+}
+
+/// The frame panel's only view. It takes presses on the tile and the gap beside it
+/// (`DesktopTileFrameGeometry.hitZone`) and passes nothing on: no menu, no activation. A press inside selects the
+/// tile; a press on the left or right edge zone starts a drag that resizes it, shown by the horizontal resize cursor
+/// while the pointer is over the zone. The window server gives the panel only presses no window above it took, so a
+/// floating window lying over an edge keeps its own presses.
 @MainActor
 final class DesktopTileFrameClickView: NSView {
     /// The tile's frame in this view's coordinates.
-    var tileFrame: CGRect = .null
+    var tileFrame: CGRect = .null {
+        didSet {
+            if tileFrame != oldValue { updateEdgeTracking() }
+        }
+    }
+
     var onClick: (@MainActor () -> Void)?
+    var onEdgeDrag: (@MainActor (DesktopTileFrameEdgeDrag) -> Void)?
+    private var edgeTrackingAreas: [NSTrackingArea] = []
+    private var isDraggingEdge = false
+    private var escapeMonitors: [Any] = []
+    private var showsResizeCursor = false
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = superview.map { convert(point, from: $0) } ?? point
@@ -258,15 +293,119 @@ final class DesktopTileFrameClickView: NSView {
         false
     }
 
-    override func mouseDown(with _: NSEvent) {
-        onClick?()
+    override func mouseDown(with event: NSEvent) {
+        let local = convert(event.locationInWindow, from: nil)
+        guard let edge = DesktopTileFrameGeometry.hitZone(at: local, frame: tileFrame).edge else {
+            onClick?()
+            return
+        }
+        isDraggingEdge = true
+        setResizeCursor(true)
+        watchEscape()
+        onEdgeDrag?(.began(edge, screenPoint(event)))
     }
 
-    override func mouseDragged(with _: NSEvent) {}
+    override func mouseDragged(with event: NSEvent) {
+        guard isDraggingEdge else { return }
+        onEdgeDrag?(.moved(screenPoint(event)))
+    }
 
-    override func mouseUp(with _: NSEvent) {}
+    override func mouseUp(with event: NSEvent) {
+        guard isDraggingEdge else { return }
+        onEdgeDrag?(.moved(screenPoint(event)))
+        endEdgeDrag(cancelled: false)
+    }
 
     override func rightMouseDown(with _: NSEvent) {}
 
     override func otherMouseDown(with _: NSEvent) {}
+
+    /// Ends a drag on an edge, if one is on: released, or cancelled (Escape, the frame hidden or removed).
+    func endEdgeDrag(cancelled: Bool) {
+        guard isDraggingEdge else { return }
+        isDraggingEdge = false
+        stopWatchingEscape()
+        if !isPointerOverEdge() { setResizeCursor(false) }
+        onEdgeDrag?(cancelled ? .cancelled : .ended)
+    }
+
+    // MARK: Cursor
+
+    override func mouseEntered(with _: NSEvent) {
+        setResizeCursor(true)
+    }
+
+    override func mouseExited(with _: NSEvent) {
+        if !isDraggingEdge { setResizeCursor(false) }
+    }
+
+    override func cursorUpdate(with _: NSEvent) {
+        if showsResizeCursor { NSCursor.resizeLeftRight.set() }
+    }
+
+    private func updateEdgeTracking() {
+        for area in edgeTrackingAreas { removeTrackingArea(area) }
+        edgeTrackingAreas.removeAll()
+        guard !tileFrame.isNull, tileFrame.width > 0 else { return }
+        let grab = DesktopTileFrameGeometry.edgeGrabWidth
+        let panel = DesktopTileFrameGeometry.panelRect(frame: tileFrame)
+        for x in [tileFrame.minX, tileFrame.maxX] {
+            let zone = CGRect(x: x - grab, y: panel.minY, width: 2 * grab, height: panel.height)
+            let area = NSTrackingArea(
+                rect: zone,
+                options: [.mouseEnteredAndExited, .cursorUpdate, .activeAlways],
+                owner: self,
+                userInfo: nil
+            )
+            addTrackingArea(area)
+            edgeTrackingAreas.append(area)
+        }
+    }
+
+    private func isPointerOverEdge() -> Bool {
+        guard let window else { return false }
+        let local = convert(window.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil)
+        return DesktopTileFrameGeometry.hitZone(at: local, frame: tileFrame).edge != nil
+    }
+
+    private func setResizeCursor(_ shown: Bool) {
+        guard shown != showsResizeCursor else { return }
+        showsResizeCursor = shown
+        if shown {
+            NSCursor.resizeLeftRight.push()
+        } else {
+            NSCursor.pop()
+        }
+    }
+
+    // MARK: Escape
+
+    /// The panel never becomes key and this app is usually not active, so Escape is watched for globally (and
+    /// locally, for when one of this app's windows is key) while the drag lasts.
+    private func watchEscape() {
+        stopWatchingEscape()
+        let isEscape: (NSEvent) -> Bool = { $0.keyCode == 53 }
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
+            guard isEscape(event) else { return }
+            MainActor.assumeIsolated { self?.endEdgeDrag(cancelled: true) }
+        }) {
+            escapeMonitors.append(global)
+        }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
+            guard isEscape(event) else { return event }
+            MainActor.assumeIsolated { self?.endEdgeDrag(cancelled: true) }
+            return nil
+        }) {
+            escapeMonitors.append(local)
+        }
+    }
+
+    private func stopWatchingEscape() {
+        for monitor in escapeMonitors { NSEvent.removeMonitor(monitor) }
+        escapeMonitors.removeAll()
+    }
+
+    private func screenPoint(_ event: NSEvent) -> CGPoint {
+        window?.convertPoint(toScreen: event.locationInWindow) ?? event.locationInWindow
+    }
 }

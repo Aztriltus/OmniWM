@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
+import CoreGraphics
 import Foundation
 
 /// The strip as it was on the screen being left, captured before the display change touches anything.
@@ -9,6 +10,8 @@ struct ScreenDeparture {
     let screen: ScreenIdentity?
     /// Nil while the strip holds a live drop or home spot (an Overview drag); nothing is saved then.
     let arrangement: NiriLayoutSnapshot?
+    /// The display the strip was on, so an identity that only reads differently is not taken for a screen switch.
+    var displayId: CGDirectDisplayID?
 }
 
 /// Gives each screen back the arrangement last used on it. Arrangements live in memory only.
@@ -20,12 +23,14 @@ struct ScreenArrangementMemory {
         from screen: ScreenIdentity?,
         engine: NiriLayoutEngine,
         workspaceId: WorkspaceDescriptor.ID,
-        focused: WindowToken?
+        focused: WindowToken?,
+        displayId: CGDirectDisplayID? = nil
     ) -> ScreenDeparture {
         ScreenDeparture(
             workspaceId: workspaceId,
             screen: screen,
-            arrangement: engine.layoutSnapshot(in: workspaceId, focused: focused)
+            arrangement: engine.layoutSnapshot(in: workspaceId, focused: focused),
+            displayId: displayId
         )
     }
 
@@ -35,13 +40,17 @@ struct ScreenArrangementMemory {
     mutating func arrive(
         _ departure: ScreenDeparture,
         on screen: ScreenIdentity?,
+        displayId: CGDirectDisplayID? = nil,
         engine: NiriLayoutEngine
     ) -> ScreenChange? {
         let workspaceId = departure.workspaceId
         guard let root = engine.root(for: workspaceId) else { return nil }
         let open = Set(root.allWindows.map(\.token))
         store.forgetScreens(holdingNoneOf: open)
-        let change = ScreenChange.decide(previous: departure.screen, current: screen, known: store.screens)
+        let sameDisplay = displayId != nil && displayId == departure.displayId
+        let change = ScreenChange.decide(
+            previous: departure.screen, current: screen, known: store.screens, sameDisplay: sameDisplay
+        )
         let profile = engine.screenProfile(in: workspaceId)
         switch change {
         case .ignore:

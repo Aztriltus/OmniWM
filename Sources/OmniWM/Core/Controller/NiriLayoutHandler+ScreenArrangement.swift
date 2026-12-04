@@ -10,12 +10,13 @@ extension NiriLayoutHandler {
               let engine = controller.niriEngine,
               let workspaceId = controller.activeWorkspace()?.id
         else { return nil }
-        let screen = controller.workspaceManager.monitor(for: workspaceId).flatMap(ScreenIdentity.init(monitor:))
+        let monitor = controller.workspaceManager.monitor(for: workspaceId)
         return screenArrangements.depart(
-            from: screen,
+            from: monitor.flatMap(ScreenIdentity.init(monitor:)),
             engine: engine,
             workspaceId: workspaceId,
-            focused: focusedToken(in: workspaceId)
+            focused: focusedToken(in: workspaceId),
+            displayId: monitor?.displayId
         )
     }
 
@@ -25,9 +26,11 @@ extension NiriLayoutHandler {
     func arriveOnScreen(after departure: ScreenDeparture) {
         guard let controller else { return }
         let workspaceId = departure.workspaceId
-        let screen = controller.workspaceManager.monitor(for: workspaceId).flatMap(ScreenIdentity.init(monitor:))
+        let monitor = controller.workspaceManager.monitor(for: workspaceId)
+        let screen = monitor.flatMap(ScreenIdentity.init(monitor:))
         withNiriWorkspaceContext(for: workspaceId) { engine, wsId, _, state, _, workingFrame, gaps, orientation in
-            guard screenArrangements.arrive(departure, on: screen, engine: engine) != nil else { return }
+            guard screenArrangements.arrive(departure, on: screen, displayId: monitor?.displayId, engine: engine) != nil
+            else { return }
             let focused = departure.arrangement?.focused.flatMap { engine.findNode(for: $0, in: wsId) }
                 ?? state.selectedNodeId.flatMap { engine.findNode(by: $0, in: wsId) as? NiriWindow }
                 ?? engine.root(for: wsId)?.allWindows.first

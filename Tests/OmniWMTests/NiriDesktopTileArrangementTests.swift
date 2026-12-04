@@ -130,6 +130,53 @@ final class NiriDesktopTileArrangementTests: XCTestCase {
         XCTAssertEqual(tile?.width, .proportion(0.5))
     }
 
+    func testTheTileIsAlignedOnceAndALaterSettingsRefreshLeavesItsWidthAlone() {
+        engine.isMutationSanctioned = true
+        _ = engine.ensureMonitor(for: laptop.monitor.id, monitor: laptop.monitor, orientation: .horizontal)
+        var settings = engine.globalResolvedSettings()
+        settings.screenProfile = laptop.profile
+        engine.updateMonitorSettings(settings, for: laptop.monitor.id)
+        // Made before the screen was known, at the fallback's narrowest width (1/3, the laptop's too).
+        engine.ensureDesktopTile(in: workspaceId)
+        assign(to: laptop)
+        XCTAssertEqual(tile?.width, .proportion(CGFloat(ScreenFraction(1, 3).value)))
+        XCTAssertNil(tile?.desktopTileInitialShare, "aligned once, then forgotten")
+
+        // Quarters are switched on: every menu change refreshes the screen's settings. 1/3 is still offered.
+        settings.screenProfile = ScreenProfile(kind: .laptop, divisions: .normalized([2, 3, 4]))
+        engine.updateMonitorSettings(settings, for: laptop.monitor.id)
+
+        XCTAssertEqual(tile?.width, .proportion(CGFloat(ScreenFraction(1, 3).value)), "not pulled to the new narrowest")
+    }
+
+    func testADisplayEventThatOnlyRenamesTheScreenKeepsTheTilesWidth() {
+        let byName = Screen(
+            monitor: Monitor(
+                id: laptop.monitor.id, displayId: laptop.monitor.displayId, frame: laptop.monitor.frame,
+                visibleFrame: laptop.monitor.visibleFrame, hasNotch: false, name: laptop.monitor.name
+            ),
+            profile: laptop.profile
+        )
+        setUp(on: laptop)
+        sync([1, 2])
+        // An earlier moment when the laptop read by name left an arrangement with the narrow tile under that name.
+        var departure = memory.depart(
+            from: laptop.identity, engine: engine, workspaceId: workspaceId, focused: nil, displayId: 2
+        )
+        _ = memory.arrive(departure, on: byName.identity, engine: engine)
+        departure = memory.depart(from: byName.identity, engine: engine, workspaceId: workspaceId, focused: nil)
+        _ = memory.arrive(departure, on: laptop.identity, engine: engine)
+        tile?.width = .proportion(2.0 / 3.0)
+
+        // The same display reads by name again (no UUID for a moment). It is the same display: nothing is restored.
+        departure = memory.depart(
+            from: laptop.identity, engine: engine, workspaceId: workspaceId, focused: nil, displayId: 2
+        )
+        _ = memory.arrive(departure, on: byName.identity, displayId: 2, engine: engine)
+
+        XCTAssertEqual(tile?.width, .proportion(2.0 / 3.0))
+    }
+
     func testTheTileAndItsWindowsPlacesSurviveLargeToLaptopToLarge() throws {
         setUp(on: large)
         open(1 ... 3)

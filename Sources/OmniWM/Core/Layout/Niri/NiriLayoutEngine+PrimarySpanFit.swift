@@ -269,6 +269,10 @@ extension NiriLayoutEngine {
         _ span: CGFloat, of column: borrowing NiriContainer,
         windows: borrowing Span<NiriWindow>, geometry: NiriSizingGeometry
     ) -> CGFloat {
+        // The desktop tile's width is one of the screen's widths; its floating windows are kept inside it, never the
+        // other way round (`NiriContainer.widthBounds`). Read from its members, a hidden app's window or a fixed-size
+        // panel left in the tile would narrow the tile to that window's width.
+        guard !column.isDesktopTile else { return span }
         let orientation = geometry.orientation
         let availableSpace = orientation == .horizontal ? geometry.workingFrame.width : geometry.workingFrame.height
         let contentInset = orientation == .horizontal && windows.count > 1 ? tabContentInset(for: column) : 0

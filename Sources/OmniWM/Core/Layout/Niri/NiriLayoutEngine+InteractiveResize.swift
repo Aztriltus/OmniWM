@@ -26,6 +26,20 @@ extension NiriLayoutEngine {
         clearInteractiveResize()
     }
 
+    /// The column the resize in progress changes: the resized window's column, or the desktop tile itself when its
+    /// frame's edge is being dragged (`InteractiveResize.windowId` is then the tile's id).
+    func interactiveResizeColumn() -> NiriContainer? {
+        guard let resize = interactiveResize else { return nil }
+        let node = findNode(by: resize.windowId, in: resize.workspaceId)
+        if let window = node as? NiriWindow { return findColumn(containing: window, in: resize.workspaceId) }
+        if let column = node as? NiriContainer, column.isDesktopTile { return column }
+        return nil
+    }
+
+    func isInteractivelyResized(_ column: NiriContainer, in workspaceId: WorkspaceDescriptor.ID) -> Bool {
+        interactiveResize?.workspaceId == workspaceId && interactiveResizeColumn() === column
+    }
+
     func hitTestTiled(
         point: CGPoint,
         in workspaceId: WorkspaceDescriptor.ID
@@ -243,7 +257,22 @@ extension NiriLayoutEngine {
     ) -> Bool {
         guard let resize = interactiveResize else { return false }
 
-        guard let windowNode = findNode(by: resize.windowId, in: resize.workspaceId) as? NiriWindow else {
+        let node = findNode(by: resize.windowId, in: resize.workspaceId)
+        if let tile = node as? NiriContainer, tile.isDesktopTile {
+            // The edge of the desktop tile's frame: only the tile's width follows the pointer.
+            let context = ResizeUpdateContext(
+                resize: resize,
+                delta: CGPoint(
+                    x: currentLocation.x - resize.startMouseLocation.x,
+                    y: currentLocation.y - resize.startMouseLocation.y
+                ),
+                monitorFrame: monitorFrame,
+                gaps: gaps
+            )
+            return resizeHorizontalColumn(tile, context: context, viewportState: viewportState)
+        }
+
+        guard let windowNode = node as? NiriWindow else {
             clearInteractiveResize()
             return false
         }
@@ -275,6 +304,8 @@ extension NiriLayoutEngine {
         for column: NiriContainer,
         workspaceId: WorkspaceDescriptor.ID
     ) -> (min: CGFloat, max: CGFloat?) {
+        // The desktop tile is not sized by its floating windows (`NiriContainer.widthBounds`).
+        guard !column.isDesktopTile else { return (1, nil) }
         let windows = projectedWindows(in: column, workspaceId: workspaceId)
         var minimum: CGFloat = 1
         var maximum: CGFloat?
@@ -298,6 +329,7 @@ extension NiriLayoutEngine {
         for column: NiriContainer,
         workspaceId: WorkspaceDescriptor.ID
     ) -> (min: CGFloat, max: CGFloat?) {
+        guard !column.isDesktopTile else { return (1, nil) }
         let windows = projectedWindows(in: column, workspaceId: workspaceId)
         var minimum: CGFloat = 1
         var maximum: CGFloat?

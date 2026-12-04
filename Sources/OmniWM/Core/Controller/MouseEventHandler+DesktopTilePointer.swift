@@ -24,6 +24,13 @@ extension MouseEventHandler {
         // A press on one of the tile's windows takes the selection off the tile itself.
         if pressed { controller.niriLayoutHandler.noteDesktopTileSelection(.windowFocused) }
         guard pressed || tileRect.contains(location) else { return }
+        // A press on an edge of the tile's frame resizes the tile (the frame panel runs that drag). Holding the
+        // windows here would keep them from following the tile and then store them where they were left.
+        if !pressed, let frame = DesktopTileFrameGeometry.frameRect(tile: tileRect),
+           DesktopTileFrameGeometry.hitZone(at: location, frame: frame).edge != nil
+        {
+            return
+        }
         state.desktopTilePress = DesktopTilePress(workspaceId: workspaceId, tokens: members.map(\.token))
     }
 

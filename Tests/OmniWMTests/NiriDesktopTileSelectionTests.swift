@@ -144,6 +144,30 @@ final class NiriDesktopTileSelectionTests: XCTestCase {
         XCTAssertEqual(order(), [[-1], [1], [2]])
     }
 
+    func testOverviewsWidthStepIsItsOwnUndoStepSoUndoingAnEarlierStepNeverNarrowsTheTile() {
+        strip([1, 2])
+        var state = ViewportState()
+        // An earlier step: the tile moved right.
+        let before = engine.layoutSnapshot(in: workspaceId, focused: nil)
+        XCTAssertTrue(engine.performDesktopTileCommand(.move(.right), context: context, state: &state))
+        engine.recordLayoutChange(in: workspaceId, since: before)
+        XCTAssertEqual(order(), [[1], [-1], [2]])
+
+        // Overview widens the tile.
+        XCTAssertTrue(engine.stepDesktopTileWidthAsUndoStep(
+            tile, wider: true, focused: nil, context: context, state: &state
+        ))
+        XCTAssertEqual(tile.width, .proportion(widths[1]))
+
+        // The first undo takes back the widening only; the move stays.
+        XCTAssertNotNil(engine.stepLayoutHistory(.undo, in: workspaceId, focused: nil))
+        XCTAssertEqual(tile.width, .proportion(widths[0]))
+        XCTAssertEqual(order(), [[1], [-1], [2]])
+
+        XCTAssertNotNil(engine.stepLayoutHistory(.redo, in: workspaceId, focused: nil))
+        XCTAssertEqual(tile.width, .proportion(widths[1]))
+    }
+
     func testTheWidthKeysStepATileHoldingAWindow() {
         strip([1], floating: [10])
         var state = ViewportState()

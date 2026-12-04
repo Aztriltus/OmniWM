@@ -27,6 +27,25 @@ extension NiriLayoutEngine {
         return true
     }
 
+    /// Steps the tile through the screen's widths as one undo step of its own (Overview's width keys). Shortcut
+    /// paths that already record the step around the command must call `stepContainerPrimarySpan` instead. Until
+    /// 2026-12-04 Overview's step was not recorded, so undoing any earlier step put the tile back to the width that
+    /// step had seen, without the user asking for the tile to change.
+    @discardableResult
+    func stepDesktopTileWidthAsUndoStep(
+        _ tile: NiriContainer,
+        wider: Bool,
+        focused: WindowToken?,
+        context: NiriInteractionContext,
+        state: inout ViewportState
+    ) -> Bool {
+        assertSanctionedMutation()
+        let before = layoutSnapshot(in: context.workspaceId, focused: focused)
+        guard stepContainerPrimarySpan(tile, wider: wider, context: context, state: &state) else { return false }
+        recordLayoutChange(in: context.workspaceId, since: before)
+        return true
+    }
+
     /// Runs `command` on the desktop tile, which stays the active column and in view. Returns whether the strip changed: a width step past
     /// either end of the screen's widths, or a move against the end of the strip, changes nothing.
     @discardableResult

@@ -43,13 +43,18 @@ enum ScreenChange: Equatable, Sendable {
     case revalidate
     case switchScreens(outgoing: ScreenIdentity, incoming: ScreenIdentity, arrival: Arrival)
 
+    /// `sameDisplay`: the display before and after is the same physical display (same `CGDirectDisplayID`). Its
+    /// identity can still read differently across a display event, when macOS reports no UUID for a moment and the
+    /// identity falls back to the display's name; that is not a switch, and restoring the other identity's older
+    /// arrangement would put back old widths, the desktop tile's included.
     static func decide(
         previous: ScreenIdentity?,
         current: ScreenIdentity?,
-        known: Set<ScreenIdentity>
+        known: Set<ScreenIdentity>,
+        sameDisplay: Bool = false
     ) -> ScreenChange {
         guard let current else { return .ignore }
-        guard let previous, previous != current else { return .revalidate }
+        guard let previous, previous != current, !sameDisplay else { return .revalidate }
         return .switchScreens(
             outgoing: previous,
             incoming: current,

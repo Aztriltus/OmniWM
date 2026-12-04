@@ -127,14 +127,24 @@ extension NiriLayoutEngine {
         let delta = horizontal ? context.delta.x : context.delta.y
         let gap = horizontal ? context.gaps.horizontal : context.gaps.vertical
         let workingSpan = horizontal ? context.monitorFrame.width : context.monitorFrame.height
-        let bounds = horizontal
+        var bounds = horizontal
             ? projectedWidthBounds(for: column, workspaceId: resize.workspaceId)
             : projectedHeightBounds(for: column, workspaceId: resize.workspaceId)
+        if column.isDesktopTile, let narrowest = screenProfile(in: resize.workspaceId).widths.first {
+            // The tile follows the pointer down to the screen's narrowest width; its windows are not read while it
+            // moves (they keep their places and are checked once it settles).
+            bounds.min = max(bounds.min, (workingSpan - gap) * CGFloat(narrowest.value) - gap)
+        }
         let viewportMaxSpan = min(workingSpan - 2 * gap, column.edgePeekCap ?? .infinity)
         let maximumSpan = max(bounds.min, min(viewportMaxSpan, bounds.max ?? viewportMaxSpan))
-        let requestedSpan = originalSpan + (leadingEdge ? -delta : delta)
         let span = constrainedProjectedPrimarySpan(
-            requestedSpan.clamped(to: bounds.min ... maximumSpan),
+            InteractiveResizeSpan.span(
+                original: originalSpan,
+                pointerDelta: delta,
+                fromLeadingEdge: leadingEdge,
+                minimum: bounds.min,
+                maximum: maximumSpan
+            ),
             for: NiriProjectedColumn(
                 column: column,
                 windows: projectedWindows(in: column, workspaceId: resize.workspaceId),

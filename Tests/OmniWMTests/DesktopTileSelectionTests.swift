@@ -110,15 +110,17 @@ final class DesktopTileSelectionTests: XCTestCase {
 
     // MARK: Presses on the frame
 
-    func testAPressInsideTheTileOrOnItsLineIsCaughtAndOneOutsideIsNot() {
+    func testAPressInsideTheTileOrOnItsLineOrEdgeIsCaughtAndOneOutsideIsNot() {
         let frame = CGRect(x: 100, y: 50, width: 400, height: 600)
         let line = DesktopTileFrameGeometry.outerLineWidth
+        let grab = DesktopTileFrameGeometry.edgeGrabWidth
 
         XCTAssertTrue(DesktopTileFrameGeometry.catchesClick(at: CGPoint(x: 300, y: 350), frame: frame))
         XCTAssertTrue(DesktopTileFrameGeometry.catchesClick(at: CGPoint(x: 100, y: 50), frame: frame))
         XCTAssertTrue(DesktopTileFrameGeometry.catchesClick(at: CGPoint(x: 100 - line / 2, y: 300), frame: frame))
+        XCTAssertTrue(DesktopTileFrameGeometry.catchesClick(at: CGPoint(x: 100 - grab, y: 300), frame: frame))
 
-        XCTAssertFalse(DesktopTileFrameGeometry.catchesClick(at: CGPoint(x: 100 - line - 1, y: 300), frame: frame))
+        XCTAssertFalse(DesktopTileFrameGeometry.catchesClick(at: CGPoint(x: 100 - grab - 1, y: 300), frame: frame))
         XCTAssertFalse(DesktopTileFrameGeometry.catchesClick(at: CGPoint(x: 520, y: 300), frame: frame))
         XCTAssertFalse(DesktopTileFrameGeometry.catchesClick(at: CGPoint(x: 300, y: 700), frame: frame))
         XCTAssertFalse(DesktopTileFrameGeometry.catchesClick(at: CGPoint(x: 300, y: 350), frame: .null))

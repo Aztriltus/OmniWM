@@ -37,7 +37,10 @@ extension NiriLayoutEngine {
         let current = horizontal ? column.cachedWidth : column.cachedHeight
         guard current > 0 else { return }
         let geometry = context.sizingGeometry
-        let bounds = horizontal
+        // The desktop tile settles on a width its floating windows fit in at their minimum widths.
+        let bounds = horizontal && column.isDesktopTile
+            ? (min: desktopTileMinimumWidth(column), max: nil)
+            : horizontal
             ? projectedWidthBounds(for: column, workspaceId: context.workspaceId)
             : projectedHeightBounds(for: column, workspaceId: context.workspaceId)
         func share(_ span: CGFloat) -> Double {

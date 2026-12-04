@@ -181,7 +181,7 @@ Status: **Built**. All removed on 2026-12-03.
 
 ## Known issues
 
-- The desktop tile gets narrower by itself. Reported by the owner on 2026-12-04; trigger and cause not yet established.
-- A new window opens narrower than the opening width (set to a half on the laptop screen). Reported by the owner on 2026-12-04; not yet reproduced or explained.
+- The desktop tile got narrower by itself (owner, 2026-12-04). Four ways it could happen were found and fixed, the likeliest being that hiding or minimising an app with a window in the tile shrank the tile to the remaining windows. Not yet confirmed gone in use.
+- A new window could open narrower than the opening width (owner, 2026-12-04). Cause found and fixed: a window still launching was read as fixed-size and its column kept that narrow width. Not yet confirmed gone in use. A window that really cannot be made wider still gets a column its own width.
 - Overview's opening and closing are not yet smooth. Three real sessions on an optimised build (2026-12-04, MacBook display at 120 Hz, 8 to 9 windows) had 4 to 6 stalls each, a 95th percentile frame of 20 to 33 ms against a budget of 8.3 ms, and one frame of 132 ms. The app's stall watchdog captured the causes: re-subscribing to window notifications during the close, activating the app during the open, a Space query during the close, and the window system being busy while the Overview panel is first shown. A fix for each is in progress.
 - The owner tried the build on 2026-12-04 and reported problems without detail yet; treat features marked "not yet tried" as unverified.

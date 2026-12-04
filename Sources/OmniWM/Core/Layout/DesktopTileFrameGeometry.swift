@@ -31,21 +31,71 @@ enum DesktopTileFrameGeometry {
         return frame.insetBy(dx: borderWidth, dy: borderWidth)
     }
 
-    /// The panel that draws the frame: the frame and the outer line around it.
+    /// How far either side of the frame's left and right lines a press grabs that edge to resize the tile, in points.
+    /// The strip's gap between columns is 6 pt, so outside the frame the grab covers the gap and stops at the
+    /// neighbouring window.
+    static let edgeGrabWidth: CGFloat = 6
+
+    /// The panel that draws the frame: the frame and the outer line around it, widened to the edge grab on the left
+    /// and right.
     static func panelRect(frame: CGRect) -> CGRect {
-        frame.insetBy(dx: -outerLineWidth, dy: -outerLineWidth)
+        frame.insetBy(dx: -max(outerLineWidth, edgeGrabWidth), dy: -outerLineWidth)
     }
 
-    /// Whether a press at `point` lands on the tile and selects it. The panel sits below every app window, so a press
-    /// that reaches it is on the tile's empty area: inside the frame or on its line it is caught (it never reaches
-    /// the wallpaper, so macOS does not sweep the windows aside to show the desktop); anywhere else it is not.
+    /// Where a press at `point` lands. The panel sits below every app window, so a press that reaches it is on the
+    /// tile's empty area or the gap beside it: within `edgeGrabWidth` of the frame's left or right line, over its full
+    /// height, it grabs that edge (the nearer one when the two zones meet); elsewhere inside the frame or on its line
+    /// it selects the tile. Either way it never reaches the wallpaper, so macOS does not sweep the windows aside to
+    /// show the desktop.
+    static func hitZone(at point: CGPoint, frame: CGRect) -> DesktopTileFrameHitZone {
+        guard isUsable(frame), point.x.isFinite, point.y.isFinite else { return .outside }
+        let panel = panelRect(frame: frame)
+        guard point.y >= panel.minY, point.y <= panel.maxY else { return .outside }
+        let toLeft = abs(point.x - frame.minX)
+        let toRight = abs(point.x - frame.maxX)
+        if min(toLeft, toRight) <= edgeGrabWidth {
+            return toLeft <= toRight ? .leftEdge : .rightEdge
+        }
+        return panel.contains(point) && point.x > frame.minX && point.x < frame.maxX ? .inside : .outside
+    }
+
+    /// Whether a press at `point` is the panel's to take: on an edge or inside the frame.
     static func catchesClick(at point: CGPoint, frame: CGRect) -> Bool {
-        isUsable(frame) && panelRect(frame: frame).contains(point)
+        hitZone(at: point, frame: frame) != .outside
     }
 
     private static func isUsable(_ rect: CGRect) -> Bool {
         !rect.isNull && !rect.isInfinite && rect.width.isFinite && rect.height.isFinite
             && rect.width > 0 && rect.height > 0
+    }
+}
+
+/// A left or right edge of the desktop tile's frame.
+enum DesktopTileFrameEdge: Equatable, Sendable, CustomStringConvertible {
+    case left
+    case right
+
+    var description: String {
+        self == .left ? "left" : "right"
+    }
+}
+
+/// Where a press on the frame's panel lands (`DesktopTileFrameGeometry.hitZone`).
+enum DesktopTileFrameHitZone: Equatable, Sendable {
+    /// Grabs the left edge: a drag resizes the tile, keeping its right edge still.
+    case leftEdge
+    /// Grabs the right edge: a drag resizes the tile, keeping its left edge still.
+    case rightEdge
+    /// The tile's empty area: a click selects the tile.
+    case inside
+    case outside
+
+    var edge: DesktopTileFrameEdge? {
+        switch self {
+        case .leftEdge: .left
+        case .rightEdge: .right
+        case .inside, .outside: nil
+        }
     }
 }
 
